@@ -3,7 +3,7 @@
  * deck buyer, Pit Boss runs) and the Charm Forge. DOM-free; main.ts ticks
  * the desk once a second.
  */
-import type { GameState } from './state';
+import { DOUBLER_PREFERENCE, type GameState, type TableDoubler } from './state';
 import type { Purchases } from './purchase';
 import { collectTips, tipsFull } from './floorManager';
 import { TABLE_DECK_COUNT } from './tables';
@@ -68,11 +68,18 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
     const items: [() => { ok: boolean; cost: number }, () => boolean][] = [
       [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
       [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
-      [() => purchases.canBuyMultiHand(), () => purchases.buyMultiHand()],
-      [() => purchases.canBuyFlush(), () => purchases.buyFlush()],
-      [() => purchases.canBuyStraight(), () => purchases.buyStraight()],
-      [() => purchases.canBuyLuckySlot(), () => purchases.buyLuckySlot()],
     ];
+    // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 (the first one unlocked of
+    // Full House, Flush, Straight) for every table.
+    for (const t of s.tables) {
+      items.push([() => purchases.canBuyMultiHand(t.id), () => purchases.buyMultiHand(t.id)]);
+      items.push([() => purchases.canBuyLuckySlot(t.id), () => purchases.buyLuckySlot(t.id)]);
+      const pick = (): TableDoubler | null => DOUBLER_PREFERENCE.find((d) => !purchases.canBuyDoubler(d, t.id).locked) ?? null;
+      items.push([
+        () => { const d = pick(); return d ? purchases.canBuyDoubler(d, t.id) : { ok: false, cost: 0 }; },
+        () => { const d = pick(); return !!d && purchases.buyDoubler(d, t.id); },
+      ]);
+    }
     for (let i = 0; i < 20; i++) {
       // Cheapest affordable item that fits the budget.
       let best: { cost: number; buy: () => boolean } | null = null;
@@ -149,7 +156,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
 function placeCharm(s: GameState, c: LuckyCharm): number | null {
   const tables = s.tables.slice().sort((a, b) => b.bestShuffleGain - a.bestShuffleGain);
   for (const t of tables) {
-    if (charmsOn(s, t.id).length < luckySlots(s) && assignCharm(s, c.id, t.id)) return t.id;
+    if (charmsOn(s, t.id).length < luckySlots(s, t.id) && assignCharm(s, c.id, t.id)) return t.id;
   }
   return null;
 }

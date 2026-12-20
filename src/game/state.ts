@@ -80,6 +80,22 @@ export interface TableState {
   tips: number;
   /** Date.now() until which a claimed hot-table bonus is active (transient). */
   boostUntil: number;
+  /** Multi-Hand tiers bought for this table (each = +1 hand per deck). */
+  multiHand: number;
+  /** This table's one ×2 payout upgrade (Flush, Straight or Full House). */
+  doubler: TableDoubler | null;
+  /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
+  luckySlots: number;
+}
+
+/** Hands a table's ×2 payout upgrade can double (one per table). */
+export const TABLE_DOUBLERS = ['Flush', 'Straight', 'Full House'] as const;
+export type TableDoubler = typeof TABLE_DOUBLERS[number];
+/** Best-paying first (Full House is most of a table's income mid-game):
+ *  the order the Automation Desk and the sims pick a ×2 in. */
+export const DOUBLER_PREFERENCE: readonly TableDoubler[] = ['Full House', 'Flush', 'Straight'];
+export function isTableDoubler(v: unknown): v is TableDoubler {
+  return typeof v === 'string' && (TABLE_DOUBLERS as readonly string[]).includes(v);
 }
 
 /** A saved deck. `d` is the 52-character encoded order (current format);
@@ -98,6 +114,10 @@ export interface TableSnapshot {
   bestShuffleGain?: number;
   earned?: number;
   tips?: number;
+  /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
+  multiHand?: number;
+  doubler?: TableDoubler | null;
+  luckySlots?: number;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -134,6 +154,9 @@ export function makeTable(id: number, slot: number): TableState {
     lastShuffleAt: 0,
     tips: 0,
     boostUntil: 0,
+    multiHand: 0,
+    doubler: null,
+    luckySlots: 0,
   };
 }
 
@@ -145,11 +168,15 @@ export interface FlushMasterState {
 }
 
 export interface ShopState {
-  handsPerLineTier: number;          // 0 = 1 hand/line, 1 = 2/line, etc.
+  /** Retired Dec 2026: Multi-Hand is per table now (TableState.multiHand).
+   *  Old saves' global tier is copied onto every table on load. */
+  handsPerLineTier: number;
   turboTiersBought: number;          // retired (Turbo Cut removed); kept for old saves
   autoShuffleUnlocked: boolean;
   autoShuffleEnabled: boolean;
   autoShuffleSpeedTier: number;      // 0..N
+  /** Retired Dec 2026: the ×2 upgrades are per table (TableState.doubler).
+   *  Old saves' global ones are copied onto every table on load. */
   flushUpgradeBought: boolean;
   straightUpgradeBought: boolean;
   /** Shuffle Chain bought in the Pro Shop (the manual combo multiplier). */
@@ -684,13 +711,36 @@ export class GameState {
     return rolled;
   }
 
-  /** Hands each deck scores: 1 + Multi-Hand tiers bought + Line Collector
-   *  bonus hands (tiers 2–4 give +1 each; tier 1 only unlocks Multi-Hand). */
-  handsPerLineLimit(): number {
-    return 1 + this.shop.handsPerLineTier + this.lineCollectorBonusHands();
+  /** Hands each deck on a table scores: 1 + that table's Multi-Hand tiers
+   *  + Line Collector bonus hands (tiers 2–4 give +1 each; tier 1 only
+   *  unlocks Multi-Hand). Defaults to the selected table. */
+  handsPerLineLimit(tableId: number = this.activeTableId): number {
+    const t = this.tableById(tableId) ?? this.activeTable;
+    return 1 + t.multiHand + this.lineCollectorBonusHands();
   }
   lineCollectorBonusHands(): number {
     return Math.max(0, Math.min(3, (this.achievementTiers['line_collector'] ?? 0) - 1));
+  }
+
+  /** Saves from before per-table upgrades (Dec 2026) had one global
+   *  Multi-Hand tier and global Flush/Straight ×2. Every table they already
+   *  own gets the same tier and a ×2 (Flush if they had it, else Straight),
+   *  so nobody loses income; if they owned both, the Straight ×2 is
+   *  refunded. Tables bought from now on start without them. Runs once:
+   *  the global fields are cleared afterwards. */
+  migrateGlobalTableUpgrades(): void {
+    const shop = this.shop;
+    const tier = shop.handsPerLineTier > 0 ? shop.handsPerLineTier : 0;
+    const dbl: TableDoubler | null = shop.flushUpgradeBought ? 'Flush' : shop.straightUpgradeBought ? 'Straight' : null;
+    if (!tier && !dbl) return;
+    for (const t of this.tables) {
+      t.multiHand = Math.max(t.multiHand, tier);
+      if (dbl && !t.doubler) t.doubler = dbl;
+    }
+    if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += ECONOMY.flushStraightUpgradePrice;
+    shop.handsPerLineTier = 0;
+    shop.flushUpgradeBought = false;
+    shop.straightUpgradeBought = false;
   }
 
   toJSON(): StateSnapshot {
@@ -759,6 +809,9 @@ export class GameState {
         bestShuffleGain: t.bestShuffleGain,
         earned: t.earned,
         tips: Math.floor(t.tips),
+        multiHand: t.multiHand,
+        doubler: t.doubler,
+        luckySlots: t.luckySlots,
       })),
       activeTableId: this.activeTableId,
       lastSaveAt: Date.now(),
@@ -890,6 +943,9 @@ export class GameState {
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
+        multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
+        doubler: isTableDoubler(t.doubler) ? t.doubler : null,
+        luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,
@@ -907,6 +963,7 @@ export class GameState {
       ? snap.activeTableId
       : this.tables[0]!.id;
     this.floorOpenTableId = null;
+    this.migrateGlobalTableUpgrades();
 
     this.lastSaveAt = snap.lastSaveAt;
   }

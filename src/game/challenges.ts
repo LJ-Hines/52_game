@@ -32,15 +32,24 @@ export const RARITIES: Record<Rarity, { label: string; bonus: number; color: str
 };
 /** Charms each table holds before any Lucky Slot upgrades. */
 export const LUCKY_SLOTS = 2;
-/** Lucky Slot upgrades in the Shop: +1 charm per table each, up to this many. */
+/** Lucky Slot upgrades: +1 charm on one table each, up to this many per
+ *  table. Bought per table (Dec 2026), so they go with the table at
+ *  cash-out like Multi-Hand. */
 export const LUCKY_SLOT_UPGRADES = 5;
-/** Cash price of the next Lucky Slot upgrade (n bought so far). */
+/** Cash price of a table's next Lucky Slot (n extra slots it has so far).
+ *  Was $500M × 4ⁿ when one purchase covered every table. */
 export function luckySlotCost(n: number): number {
-  return Math.round(500_000_000 * Math.pow(4, n));
+  return Math.round(100_000_000 * Math.pow(4, n));
 }
-/** Charms each table can hold right now. */
-export function luckySlots(s: GameState): number {
-  return LUCKY_SLOTS + Math.max(0, Math.min(LUCKY_SLOT_UPGRADES, s.pit.slotsBought));
+/** Extra slots a table has: its own purchases plus any global Lucky Slots
+ *  bought before they went per table (those were "kept for good"). */
+export function luckyExtra(s: GameState, tableId: number): number {
+  const t = s.tableById(tableId);
+  return Math.max(0, Math.min(LUCKY_SLOT_UPGRADES, s.pit.slotsBought + (t?.luckySlots ?? 0)));
+}
+/** Charms a table can hold right now. */
+export function luckySlots(s: GameState, tableId: number): number {
+  return LUCKY_SLOTS + luckyExtra(s, tableId);
 }
 
 export interface LuckyCharm { id: number; rarity: Rarity; tableId: number | null; at: number }
@@ -333,7 +342,7 @@ export function assignCharm(s: GameState, charmId: number, tableId: number | nul
   if (!c) return false;
   if (tableId !== null) {
     if (!s.tableById(tableId)) return false;
-    if (c.tableId !== tableId && charmsOn(s, tableId).length >= luckySlots(s)) return false;
+    if (c.tableId !== tableId && charmsOn(s, tableId).length >= luckySlots(s, tableId)) return false;
   }
   c.tableId = tableId;
   s.markChanged();

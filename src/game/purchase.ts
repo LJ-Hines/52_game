@@ -2,7 +2,7 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
-import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from './challenges';
+import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUpgradeCost, type RushUpgradeId } from './rushHour';
@@ -45,7 +45,14 @@ import {
   tableDeckPriceMult,
 } from './tables';
 import { Deck } from '../core/Deck';
-import { makeTable } from './state';
+import { makeTable, type TableDoubler } from './state';
+
+/** Which shop unlock gates each ×2 upgrade. */
+export const DOUBLER_GATE: Record<TableDoubler, 'flush_2x' | 'straight_2x' | 'full_house_2x'> = {
+  Flush: 'flush_2x',
+  Straight: 'straight_2x',
+  'Full House': 'full_house_2x',
+};
 
 export class Purchases {
   constructor(private readonly state: GameState) {}
@@ -105,24 +112,36 @@ export class Purchases {
     return true;
   }
 
-  canBuyMultiHand(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** Table ordinal (0 = first table) — later tables' per-table upgrades
+   *  cost more, on the same ×deckPriceStep ladder as their decks. */
+  private ordinal(tableId: number): number {
+    return Math.max(0, this.state.tables.findIndex((t) => t.id === tableId));
+  }
+
+  /** Multi-Hand is per table: each table buys its own tiers. */
+  multiHandCostFor(tableId: number = this.state.activeTableId): number {
+    const t = this.state.tableById(tableId) ?? this.state.activeTable;
+    return Math.ceil(multiHandCost(t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
+  }
+  canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    const tier = st.shop.handsPerLineTier;
-    if (tier >= maxMultiHandTier(st)) {
+    const t = st.tableById(tableId) ?? st.activeTable;
+    if (t.multiHand >= maxMultiHandTier(st)) {
       return { ok: false, cost: 0, reason: 'Max tier reached' };
     }
+    const cost = this.multiHandCostFor(t.id);
     const unlock = shopUnlockState(st, 'multi_hand');
-    if (!unlock.ok) return { ok: false, cost: multiHandCost(tier), reason: unlock.reason, locked: true };
-    const cost = multiHandCost(tier);
+    if (!unlock.ok) return { ok: false, cost, reason: unlock.reason, locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
-  buyMultiHand(): boolean {
-    const check = this.canBuyMultiHand();
+  buyMultiHand(tableId: number = this.state.activeTableId): boolean {
+    const check = this.canBuyMultiHand(tableId);
     if (!check.ok) return false;
     const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= check.cost;
-    st.shop.handsPerLineTier += 1;
+    t.multiHand += 1;
     st.events.emit('purchase', { kind: 'multi_hand', cost: check.cost });
     st.markChanged();
     return true;
@@ -175,43 +194,53 @@ export class Purchases {
     return true;
   }
 
-  canBuyFlush(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** ×2 payout upgrade: one per table — Flush, Straight OR Full House. */
+  doublerCostFor(hand: TableDoubler, tableId: number = this.state.activeTableId): number {
+    const base = hand === 'Full House' ? ECONOMY.fullHouseUpgradePrice : ECONOMY.flushStraightUpgradePrice;
+    return Math.ceil(base * tableDeckPriceMult(this.ordinal(tableId), 0));
+  }
+  canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    if (st.shop.flushUpgradeBought) return { ok: false, cost: 0, reason: 'Already owned' };
-    const unlock = shopUnlockState(st, 'flush_2x');
-    if (!unlock.ok) return { ok: false, cost: ECONOMY.flushStraightUpgradePrice, reason: unlock.reason, locked: true };
-    const cost = ECONOMY.flushStraightUpgradePrice;
+    const t = st.tableById(tableId) ?? st.activeTable;
+    if (t.doubler) return { ok: false, cost: 0, reason: t.doubler === hand ? 'Already owned' : `Table ${t.id} has ${t.doubler} ×2` };
+    const cost = this.doublerCostFor(hand, t.id);
+    const unlock = shopUnlockState(st, DOUBLER_GATE[hand]);
+    if (!unlock.ok) return { ok: false, cost, reason: unlock.reason, locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
-  buyFlush(): boolean {
-    const c = this.canBuyFlush();
+  buyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): boolean {
+    const c = this.canBuyDoubler(hand, tableId);
     if (!c.ok) return false;
-    this.state.cash -= c.cost;
-    this.state.shop.flushUpgradeBought = true;
-    this.state.events.emit('purchase', { kind: 'flush_2x', cost: c.cost });
-    this.state.markChanged();
+    const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
+    st.cash -= c.cost;
+    t.doubler = hand;
+    st.events.emit('purchase', { kind: DOUBLER_GATE[hand], cost: c.cost });
+    st.events.emit('toast', { message: `TABLE ${t.id} · ${hand.toUpperCase()} PAYS ×2`, variant: 'success' });
+    st.markChanged();
     return true;
   }
 
-  /** Lucky Slot: every table holds one more Lucky Charm (up to +5). Kept for good. */
-  canBuyLuckySlot(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** Lucky Slot: one table holds one more Lucky Charm (up to +5 per table). */
+  canBuyLuckySlot(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    const n = st.pit.slotsBought;
+    const n = luckyExtra(st, tableId);
     if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
     const cost = luckySlotCost(n);
-    if (!st.staff.pit && n === 0) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
+    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
-  buyLuckySlot(): boolean {
-    const c = this.canBuyLuckySlot();
+  buyLuckySlot(tableId: number = this.state.activeTableId): boolean {
+    const c = this.canBuyLuckySlot(tableId);
     if (!c.ok) return false;
     const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
-    st.pit.slotsBought += 1;
+    t.luckySlots += 1;
     st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost });
-    st.events.emit('toast', { message: `♣ LUCKY SLOT · every table now holds ${luckySlots(st)} Lucky Charms`, variant: 'success' });
+    st.events.emit('toast', { message: `♣ LUCKY SLOT · Table ${t.id} now holds ${luckySlots(st, t.id)} Lucky Charms`, variant: 'success' });
     st.markChanged();
     return true;
   }
@@ -231,25 +260,6 @@ export class Purchases {
     this.state.shop.comboUnlocked = true;
     this.state.events.emit('purchase', { kind: 'combo_unlock', cost: c.cost });
     this.state.events.emit('toast', { message: '⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +5% a shuffle', variant: 'success' });
-    this.state.markChanged();
-    return true;
-  }
-
-  canBuyStraight(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
-    const st = this.state;
-    if (st.shop.straightUpgradeBought) return { ok: false, cost: 0, reason: 'Already owned' };
-    const unlock = shopUnlockState(st, 'straight_2x');
-    if (!unlock.ok) return { ok: false, cost: ECONOMY.flushStraightUpgradePrice, reason: unlock.reason, locked: true };
-    const cost = ECONOMY.flushStraightUpgradePrice;
-    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
-    return { ok: true, cost };
-  }
-  buyStraight(): boolean {
-    const c = this.canBuyStraight();
-    if (!c.ok) return false;
-    this.state.cash -= c.cost;
-    this.state.shop.straightUpgradeBought = true;
-    this.state.events.emit('purchase', { kind: 'straight_2x', cost: c.cost });
     this.state.markChanged();
     return true;
   }

@@ -3641,15 +3641,20 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-qs.has-ready .fx-win__bar h3 { animation: fx-qs-blink 1.6s steps(2, end) infinite; }
 @keyframes fx-qs-blink { 50% { color: var(--fx-brass-hi); } }
 .fx-qs__list { display: grid; gap: 7px; }
+.fx-qs__rows { display: grid; gap: 6px; }
+.fx-qs__sect { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.fx-qs__sect::before, .fx-qs__sect::after { content: ""; flex: 1; height: 2px; background: rgba(160, 101, 47, .45); }
+.fx-qs__sect span { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
 .fx-qs__item {
   position: relative;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  grid-template-areas: "icon text" "icon price";
-  column-gap: 8px;
-  row-gap: 3px;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-areas: "icon name price" "icon eff eff";
+  align-items: center;
+  column-gap: 7px;
+  row-gap: 2px;
   width: 100%;
-  padding: 7px 8px 9px;
+  padding: 6px 7px 8px;
   text-align: left;
   cursor: pointer;
   color: var(--text);
@@ -3661,41 +3666,32 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-qs__item.is-buy:active { transform: translateY(2px); box-shadow: inset 3px 0 0 var(--fx-brass); }
 .fx-qs__icon {
   grid-area: icon;
-  align-self: center;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  font-size: 18px;
+  width: 26px;
+  height: 26px;
+  font-size: 16px;
   line-height: 1;
   color: var(--fx-ink);
   background: var(--fx-brass);
   border: 2px solid var(--fx-wood-edge);
 }
-.fx-qs__text { grid-area: text; display: grid; min-width: 0; }
-.fx-qs__name { font-size: 18px; font-weight: normal; line-height: 1.05; color: var(--fx-brass-hi); }
-.fx-qs__eff { font-size: 15px; line-height: 1.1; color: var(--text-dim); }
+.fx-qs__name { grid-area: name; min-width: 0; font-size: 18px; font-weight: normal; line-height: 1; color: var(--fx-brass-hi); }
+.fx-qs__eff { grid-area: eff; min-width: 0; font-size: 15px; line-height: 1.05; color: var(--text-dim); }
 .fx-qs__price {
   grid-area: price;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 17px;
+  padding: 2px 4px 1px;
+  font-size: 16px;
   line-height: 1;
-  color: var(--fx-brass);
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.fx-qs__price small {
-  font-family: var(--font-title);
-  font-size: 8px;
-  letter-spacing: 1px;
-  padding: 3px 4px 2px;
   color: var(--fx-ink);
-  background: var(--fx-mint);
-  box-shadow: inset 0 -2px 0 var(--fx-mint-dk);
+  background: var(--fx-brass);
+  box-shadow: inset 0 -2px 0 var(--fx-brass-dk);
 }
+.fx-qs__item.is-poor .fx-qs__price { color: var(--text-dim); background: none; box-shadow: none; padding-right: 0; }
+.fx-qs__item.is-locked .fx-qs__eff { color: var(--text-dim); }
 /* Not affordable yet: greyed out, with a savings bar along the bottom. */
-.fx-qs__lock { grid-area: price; font-size: 15px; line-height: 1.1; color: var(--text-dim); }
 .fx-qs__item.is-poor,
 .fx-qs__item.is-locked {
   cursor: default;
@@ -3706,8 +3702,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   filter: grayscale(1);
   opacity: .72;
 }
-.fx-qs__item.is-poor .fx-qs__name,
-.fx-qs__item.is-poor .fx-qs__price { color: var(--text-dim); }
+.fx-qs__item.is-poor .fx-qs__name { color: var(--text-dim); }
 .fx-qs__item.is-poor .fx-qs__eff { color: var(--text-faint); }
 .fx-qs__item.is-locked .fx-qs__name { color: var(--text-dim); }
 .fx-qs__item.is-locked .fx-qs__icon,
@@ -3721,8 +3716,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 .fx-qs__item.is-bought { animation: fx-qs-bought .5s ease-out; }
 @keyframes fx-qs-bought { from { background: var(--fx-mint); } }
-.fx-qs__empty { display: grid; gap: 4px; font-size: 16px; color: var(--text-dim); }
-.fx-qs__empty b { font-family: var(--font-title); font-size: 9px; font-weight: normal; color: var(--fx-brass); }
+.fx-qs__empty { font-size: 16px; line-height: 1.1; color: var(--text-dim); }
 .fx-qs__more {
   justify-self: start;
   padding: 2px 0;
@@ -3749,3 +3743,35 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     .fx-controls { display: none; }
   }
 }
+
+/* ◀ TABLE N ▶ — which table the shop's table upgrades are for (TablePicker.ts) */
+.fx-tpick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; gap: 4px; }
+.fx-tpick.is-solo { grid-template-columns: minmax(0, 1fr); }
+.fx-tpick__nav {
+  width: 28px;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--fx-bar-text);
+  background: var(--fx-bar);
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+}
+.fx-tpick__nav:hover { filter: brightness(1.12); }
+.fx-tpick__nav:active { transform: translateY(1px); }
+.fx-tpick__nav[hidden] { display: none; }
+.fx-tpick__label {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 4px 4px;
+  text-align: center;
+  background: #120c08;
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: inset 0 0 0 1px #5a3a1c;
+}
+.fx-tpick__name { font-family: var(--font-title); font-size: 10px; font-weight: normal; letter-spacing: 1px; color: var(--fx-brass); }
+.fx-tpick__sub { font-size: 14px; line-height: 1; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* In the Shop tab, beside the Table Upgrades sign */
+.fx-shelf__sign .fx-tpick { max-width: 320px; margin-top: 6px; }

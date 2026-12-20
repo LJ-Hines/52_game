@@ -4,10 +4,10 @@
  * tab and the Quick Shop beside the game stage, so both always agree on
  * what costs what and what can be bought.
  */
-import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from '../game/challenges';
+import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../game/challenges';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
-import type { Purchases } from '../game/purchase';
+import { DOUBLER_GATE, type Purchases } from '../game/purchase';
 import { ECONOMY, computeAutoInterval } from '../game/economy';
 import { autoIntervalMs } from '../game/trials';
 import {
@@ -63,7 +63,8 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
   const t = state.activeTable;
   const L = t.lines.length;
 
-  // Tables & decks
+  // Table upgrades: everything here is for the selected table (the
+  // Quick Shop's / Shop tab's ◀ TABLE N ▶ picker, or the one you sit at).
   const tableItems: Item[] = [];
   {
     const c = purchases.canBuyLine();
@@ -71,7 +72,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     const capped = !full && L > state.maxLines;
     const sm = state.achievementTiers['shuffle_master'] ?? 0;
     tableItems.push({
-      id: 'line', icon: '🂠', title: `New Deck · Table ${t.id}`,
+      id: 'line', icon: '🂠', title: 'New Deck',
       effect: full ? 'Table is full (52 decks)' : `${L} → ${L + 1} decks`,
       desc: 'Another 52-card deck on this table. Every deck shuffles and scores on every SHUFFLE.',
       price: c.cost, currency: 'cash',
@@ -84,9 +85,9 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     const up = purchases.canUpgradeTable();
     const lv = t.charms.length;
     tableItems.push({
-      id: 'table_upgrade', icon: '★', title: `Upgrade Table ${t.id}`,
+      id: 'table_upgrade', icon: '★', title: 'Upgrade Table',
       effect: `LV${lv + 1} → LV${lv + 2} · earns ×${tableLevelMult(lv).toFixed(1)} → ×${tableLevelMult(lv + 1).toFixed(1)}`,
-      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level and charm for the run.',
+      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm, Multi-Hand and ×2 for the run.',
       price: up.cost, currency: 'cash',
       state: L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
       lockReason: `Fill Table ${t.id} to 52 decks (${L}/52)`,
@@ -97,20 +98,57 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     });
   }
   {
-    const tb = purchases.canBuyTable();
-    const n = state.tables.length;
+    const mh = purchases.canBuyMultiHand();
+    const lvl = t.multiHand;
+    const max = maxMultiHandTier(state);
+    const gate = shopUnlockState(state, 'multi_hand');
+    const now = state.handsPerLineLimit(t.id);
     tableItems.push({
-      id: 'table', icon: '▦', title: 'New Table',
-      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : `${n} → ${n + 1} tables`,
-      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again.',
-      price: tb.cost, currency: 'cash',
-      state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked),
-      lockReason: 'Unlock Auto-Shuffle',
+      id: 'multi', icon: '✦', title: 'Multi-Hand',
+      effect: lvl >= max ? `${now} hands per deck (max)` : `${now} → ${now + 1} hands per deck`,
+      desc: `Each deck on Table ${t.id} scores one more non-overlapping hand every shuffle. Every table buys its own.`,
+      price: mh.cost || purchases.multiHandCostFor(t.id), currency: 'cash',
+      state: lvl >= max ? 'maxed' : stateFrom(mh.ok, gate.ok),
+      lockReason: gate.badge || undefined,
+      pips: { current: lvl, max },
     });
-    actions.set('table', () => { purchases.buyTable(); });
+    actions.set('multi', () => { purchases.buyMultiHand(); });
+  }
+  for (const [id, hand, icon] of [
+    ['flush', 'Flush', '♥'],
+    ['straight', 'Straight', '⇒'],
+    ['full_house', 'Full House', '⌂'],
+  ] as const) {
+    const c = purchases.canBuyDoubler(hand);
+    const gate = shopUnlockState(state, DOUBLER_GATE[hand]);
+    const mine = t.doubler === hand;
+    tableItems.push({
+      id, icon, title: `${hand} ×2`,
+      effect: `${hand} pays ×1 → ×2`,
+      desc: `Every ${hand} on Table ${t.id} pays double for the run. One ×2 per table: Flush, Straight or Full House.`,
+      price: c.cost || purchases.doublerCostFor(hand, t.id), currency: 'cash',
+      state: mine ? 'owned' : t.doubler ? 'locked' : stateFrom(c.ok, gate.ok),
+      lockReason: t.doubler && !mine ? `Table ${t.id} has ${t.doubler} ×2` : gate.badge || undefined,
+    });
+    actions.set(id, () => { purchases.buyDoubler(hand); });
+  }
+  {
+    const ls = purchases.canBuyLuckySlot();
+    const n = luckyExtra(state, t.id);
+    const now = luckySlots(state, t.id);
+    tableItems.push({
+      id: 'lucky_slot', icon: '♣', title: 'Lucky Slot',
+      effect: n >= LUCKY_SLOT_UPGRADES ? `${now} Lucky Charms (max)` : `${now} → ${now + 1} Lucky Charms`,
+      desc: `Table ${t.id} holds one more Lucky Charm from the Pit Boss's reward boxes. Every table buys its own.`,
+      price: ls.cost || luckySlotCost(Math.min(n, LUCKY_SLOT_UPGRADES - 1)), currency: 'cash',
+      state: n >= LUCKY_SLOT_UPGRADES ? 'maxed' : stateFrom(ls.ok, !ls.locked),
+      lockReason: ls.locked ? ls.reason : undefined,
+      pips: { current: n, max: LUCKY_SLOT_UPGRADES },
+    });
+    actions.set('lucky_slot', () => { purchases.buyLuckySlot(); });
   }
 
-  // Speed & automation
+  // Speed & automation: global upgrades, the same whichever table is picked.
   const speedItems: Item[] = [];
   {
     const au = purchases.canBuyAutoShuffle();
@@ -144,29 +182,10 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     });
     actions.set('speed', () => { purchases.buySpeed(); });
   }
-
-  // Payout upgrades
-  const payItems: Item[] = [];
-  {
-    const mh = purchases.canBuyMultiHand();
-    const lvl = state.shop.handsPerLineTier;
-    const max = maxMultiHandTier(state);
-    const gate = shopUnlockState(state, 'multi_hand');
-    payItems.push({
-      id: 'multi', icon: '✦', title: 'Multi-Hand',
-      effect: (() => { const now = state.handsPerLineLimit(); return lvl >= max ? `${now} hands per deck (max)` : `${now} → ${now + 1} hands per deck`; })(),
-      desc: 'Each deck scores one more non-overlapping hand every shuffle.',
-      price: mh.cost, currency: 'cash',
-      state: lvl >= max ? 'maxed' : stateFrom(mh.ok, gate.ok),
-      lockReason: gate.badge || undefined,
-      pips: { current: lvl, max },
-    });
-    actions.set('multi', () => { purchases.buyMultiHand(); });
-  }
   {
     const cb = purchases.canBuyCombo();
-    payItems.push({
-      id: 'combo', icon: '⚡', title: 'Shuffle Chain',
+    speedItems.push({
+      id: 'combo', icon: '⛓', title: 'Shuffle Chain',
       effect: '+5% per shuffle in a row (up to ×2)',
       desc: 'Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays 5% more; a meter above SHUFFLE shows it.',
       price: ECONOMY.comboUnlockPrice, currency: 'cash',
@@ -176,33 +195,17 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     actions.set('combo', () => { purchases.buyCombo(); });
   }
   {
-    const ls = purchases.canBuyLuckySlot();
-    const n = state.pit.slotsBought;
-    payItems.push({
-      id: 'lucky_slot', icon: '♣', title: 'Lucky Slot',
-      effect: n >= LUCKY_SLOT_UPGRADES ? `${luckySlots(state)} charms per table (max)` : `${luckySlots(state)} → ${luckySlots(state) + 1} Lucky Charms per table`,
-      desc: 'Every table holds one more Lucky Charm from the Pit Boss\'s reward boxes. Kept when you cash out.',
-      price: ls.cost || luckySlotCost(Math.min(n, LUCKY_SLOT_UPGRADES - 1)), currency: 'cash',
-      state: n >= LUCKY_SLOT_UPGRADES ? 'maxed' : stateFrom(ls.ok, !ls.locked),
-      lockReason: ls.locked ? ls.reason : undefined,
-      pips: { current: n, max: LUCKY_SLOT_UPGRADES },
+    const tb = purchases.canBuyTable();
+    const n = state.tables.length;
+    speedItems.push({
+      id: 'table', icon: '▦', title: 'New Table',
+      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : `${n} → ${n + 1} tables`,
+      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own Multi-Hand and ×2.',
+      price: tb.cost, currency: 'cash',
+      state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked),
+      lockReason: 'Unlock Auto-Shuffle',
     });
-    actions.set('lucky_slot', () => { purchases.buyLuckySlot(); });
-  }
-  for (const [id, hand, icon, owned, buy, gateId] of [
-    ['flush', 'Flush', '♥', state.shop.flushUpgradeBought, () => purchases.buyFlush(), 'flush_2x'],
-    ['straight', 'Straight', '⇒', state.shop.straightUpgradeBought, () => purchases.buyStraight(), 'straight_2x'],
-  ] as const) {
-    const gate = shopUnlockState(state, gateId);
-    payItems.push({
-      id, icon, title: `${hand} ×2`,
-      effect: `${hand} pays ×1 → ×2`,
-      desc: `One-time: every ${hand} on every table pays double, forever this run.`,
-      price: ECONOMY.flushStraightUpgradePrice, currency: 'cash',
-      state: owned ? 'owned' : stateFrom(state.cash >= ECONOMY.flushStraightUpgradePrice, gate.ok),
-      lockReason: gate.badge || undefined,
-    });
-    actions.set(id, () => { buy(); });
+    actions.set('table', () => { purchases.buyTable(); });
   }
 
   // Rush Hour
@@ -252,9 +255,8 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
   }
 
   return [
-    { slug: 'tables', title: 'Tables & Decks', blurb: `For Table ${t.id} (the one you last sat at) and the casino floor.`, items: tableItems },
-    { slug: 'speed', title: 'Speed & Automation', blurb: 'Auto-Shuffle plays every table for you; Auto Speed makes it faster.', items: speedItems },
-    { slug: 'payouts', title: 'Payout Upgrades', blurb: 'Permanent boosts to what every deck earns.', items: payItems },
+    { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
+    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Shuffle Chain and new tables.', items: speedItems },
     { slug: 'rush', title: 'Rush Hour', blurb: 'Keep the game open and the popularity meter on the back wall fills. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];

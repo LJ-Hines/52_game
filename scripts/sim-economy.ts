@@ -20,7 +20,7 @@
  * whether it upgrades full tables and buys new tables. No prestige.
  */
 import './sim-shim';
-import { GameState } from '../src/game/state';
+import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
 import { AchievementEngine } from '../src/game/achievementEngine';
@@ -136,6 +136,11 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     }
   }
 
+  /** The ×2 the bot buys for a table: the first one unlocked of Full House,
+   *  Flush, Straight (one per table). */
+  function pickDoubler(tableId: number): TableDoubler | null {
+    return DOUBLER_PREFERENCE.find((d) => !pur.canBuyDoubler(d, tableId).locked) ?? null;
+  }
   /** Point New Deck at the table with the cheapest next deck. */
   function chooseDeckTable(): void {
     const cap = st.maxLines + 1;
@@ -166,11 +171,10 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     };
     chooseDeckTable();
     add(pur.canBuyLine(), `deck ${st.totalLines() + 1} (T${st.activeTableId})`, () => pur.buyLine());
-    add(pur.canBuyMultiHand(), `multi-hand ${st.shop.handsPerLineTier + 1}`, () => pur.buyMultiHand());
+    for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), `multi-hand ${tb.multiHand + 1} (T${tb.id})`, () => pur.buyMultiHand(tb.id));
     add(pur.canBuyAutoShuffle(), 'AUTO-SHUFFLE', () => pur.buyAutoShuffle());
     add(pur.canBuySpeed(), `speed ${st.shop.autoShuffleSpeedTier + 1}`, () => pur.buySpeed());
-    add(pur.canBuyFlush(), 'flush x2', () => pur.buyFlush());
-    add(pur.canBuyStraight(), 'straight x2', () => pur.buyStraight());
+    for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), `${d} x2 (T${tb.id})`, () => pur.buyDoubler(d, tb.id)); }
     if (policy.buyTables) add(pur.canBuyTable(), `NEW TABLE ${st.tables.length + 1}`, () => pur.buyTable());
     if (policy.upgradeTables) {
       for (const tb of st.tables) {
@@ -204,11 +208,10 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     };
     chooseDeckTable();
     push(pur.canBuyLine());
-    push(pur.canBuyMultiHand());
+    for (const tb of st.tables) push(pur.canBuyMultiHand(tb.id));
     push(pur.canBuyAutoShuffle());
     push(pur.canBuySpeed());
-    push(pur.canBuyFlush());
-    push(pur.canBuyStraight());
+    for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) push(pur.canBuyDoubler(d, tb.id)); }
     if (policy.buyTables) push(pur.canBuyTable());
     if (policy.tablesFirst) {
       const tb = pur.canBuyTable();
@@ -263,7 +266,7 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
       checkpoints.push(
         `${fmtT(cps[nextCp]!).padStart(6)}  avg ${fmt(avg).padStart(10)}/s  now ${fmt(lastRate).padStart(10)}/s  cash ${fmt(st.cash).padStart(10)}  ` +
         `decks ${String(st.totalLines()).padStart(3)}  tables ${st.tables.length}  charms ${st.totalCharms()}  ` +
-        `MH ${st.shop.handsPerLineTier}  speed ${st.shop.autoShuffleSpeedTier}  SM T${st.achievementTiers['shuffle_master'] ?? 0}  ` +
+        `MH ${st.tables.map((x) => x.multiHand).join('/')}  speed ${st.shop.autoShuffleSpeedTier}  SM T${st.achievementTiers['shuffle_master'] ?? 0}  ` +
         `per table ${st.tables.map((x) => x.lines.length + (x.charms.length ? '*' + x.charms.length : '')).join('/')}`,
       );
       if (cps[nextCp]! >= 24 * 3600 && cps[nextCp]! % (24 * 3600) === 0) checkpoints.push('          income by hand (table 1): ' + shareLine(incomeShare(st, eng)));

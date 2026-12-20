@@ -51,8 +51,9 @@ function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult'
   return {
     bag: state.handUpgrades,
     flushBonusBySuit,
-    flushDoubler: state.shop.flushUpgradeBought,
-    straightDoubler: state.shop.straightUpgradeBought,
+    // ×2 upgrades are per table now: show the selected table's.
+    flushDoubler: state.activeTable.doubler === 'Flush',
+    straightDoubler: state.activeTable.doubler === 'Straight',
     pairMasterBonus,
     angelIncomeMult: angel.incomeMult,
   };
