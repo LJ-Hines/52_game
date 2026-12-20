@@ -1,15 +1,24 @@
 /**
- * Leaderboard panel — "Hall of Fame". Local-only for now: a podium for
- * the top three on the selected board, then ranks 4–50, with the
- * player's row highlighted.
+ * Leaderboard panel — "Hall of Fame". Online boards shared by every
+ * player (see game/onlineLeaderboard.ts): lifetime earnings, lifetime
+ * shuffles and unique shuffles, plus the shared shuffle pool (everyone's
+ * unique shuffles added up). A podium for the top three, then ranks 4–50,
+ * with the player's row highlighted (and shown under the list if they're
+ * further down).
  */
 
 import { GameState } from '../../game/state';
 import {
-  loadStore,
-  BOARD_LABELS,
-  type LeaderboardKind,
-} from '../../game/localLeaderboard';
+  fetchBoard,
+  cachedBoard,
+  submitScores,
+  sortedFor,
+  myPublicId,
+  canSubmit,
+  type OnlineBoard,
+  type OnlinePlayer,
+  type OnlineSnapshot,
+} from '../../game/onlineLeaderboard';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { formatMoney, formatShort } from '../../utils/format';
@@ -18,105 +27,163 @@ interface Deps {
   state: GameState;
 }
 
-const BOARD_ORDER: LeaderboardKind[] = [
-  'lifetime',
-  'unique_shuffles',
-  'best_single',
-  'best_combo',
-  'speed_to_million',
-];
+const REFRESH_MS = 30_000;
+/** 52! — the number of possible deck orders. */
+const DECK_ORDERS = 8.065817517094388e67;
 
-const BOARD_DESC: Record<LeaderboardKind, string> = {
-  lifetime: 'Total $ ever earned across all runs.',
-  unique_shuffles: 'Distinct deck orderings the player has produced.',
-  best_single: 'Biggest single-shuffle payout.',
-  best_combo: 'Longest manual-shuffle chain.',
-  speed_to_million: 'Time to reach $1M from a fresh run (lower is better).',
+const BOARD_ORDER: OnlineBoard[] = ['lifetime', 'shuffles', 'unique'];
+
+const BOARD_LABEL: Record<OnlineBoard, string> = {
+  lifetime: 'Lifetime Earnings',
+  shuffles: 'Lifetime Shuffles',
+  unique: 'Unique Shuffles',
 };
 
-export function LeaderboardPanel({ state }: Deps): HTMLElement {
-  let active: LeaderboardKind = 'lifetime';
+const BOARD_DESC: Record<OnlineBoard, string> = {
+  lifetime: 'Total $ ever earned, across every cash-out.',
+  shuffles: 'Every deck ever shuffled.',
+  unique: 'Distinct deck orders each player has produced.',
+};
 
-  const picker = segmented<LeaderboardKind>('Board',
-    BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABELS[k].toUpperCase() })),
+type Status = 'loading' | 'ok' | 'error';
+
+export function LeaderboardPanel({ state }: Deps): HTMLElement {
+  let active: OnlineBoard = 'lifetime';
+  let snap: OnlineSnapshot | null = cachedBoard();
+  let status: Status = snap ? 'ok' : 'loading';
+
+  const picker = segmented<OnlineBoard>('Board',
+    BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })),
     (k) => { active = k; view.refresh(true); });
 
   const front = PaneFront({
     theme: 'fame',
     title: 'HALL OF FAME',
-    sub: 'Local leaderboards. Share your save string (Stats tab) to carry your rank between devices.',
+    sub: canSubmit
+      ? 'Online boards, shared by every player. Set your name in the Stats tab.'
+      : 'Online boards (dev build: showing the live board, your scores are not posted).',
     purses: [
       { label: 'YOUR RANK', icon: '#', tone: 'red' },
-      { label: 'YOUR BEST', icon: '★', tone: 'gold' },
-      { label: 'ON THE BOARD', icon: '♟', tone: 'silver' },
+      { label: 'YOUR SCORE', icon: '★', tone: 'gold' },
+      { label: 'PLAYERS', icon: '♟', tone: 'silver' },
     ],
     tools: [picker.el],
   });
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane leaderboard-view' }, front.el, host);
 
+  const me = (): string | null => myPublicId(state.profile.clientId);
+
   const view = liveRender({
     state, root, host,
-    key: () => JSON.stringify([active, loadStore()[active].slice(0, 50).map((e) => [e.clientId, e.displayName, e.value])]),
-    render: () => {
-      const list = loadStore()[active];
-      const myId = state.profile.clientId;
-      const podium = list.slice(0, 3);
-      const rest = list.slice(3, 50);
-      const body: Node[] = [];
-      if (!list.length) {
-        body.push(h('div', { class: 'fx-shop__empty' },
-          h('b', {}, 'NO ENTRIES YET'),
-          h('span', {}, 'Play a few shuffles to put your name on the board.')));
-      } else {
-        body.push(h('div', { class: 'fx-podium' },
-          ...podium.map((e, i) => h('div', {
-            class: `fx-podium__step fx-podium__step--${i + 1}${e.clientId === myId ? ' is-me' : ''}`,
-          },
-            h('span', { class: 'fx-podium__medal', aria: { hidden: 'true' } }, ['♛', '★', '✦'][i]),
-            h('b', { class: 'fx-podium__name' }, e.displayName + (e.clientId === myId ? ' (YOU)' : '')),
-            h('span', { class: 'fx-podium__value' }, formatValue(active, e.value)),
-            h('span', { class: 'fx-podium__block' }, `#${i + 1}`),
-          ))));
-        if (rest.length) {
-          body.push(h('ol', { class: 'fx-ranks', start: 4 },
-            ...rest.map((e, i) => h('li', { class: 'fx-ranks__row' + (e.clientId === myId ? ' is-me' : '') },
-              h('span', { class: 'fx-ranks__pos' }, `#${i + 4}`),
-              h('span', { class: 'fx-ranks__name' }, e.displayName + (e.clientId === myId ? ' (you)' : '')),
-              h('span', { class: 'fx-ranks__val' }, formatValue(active, e.value)),
-            ))));
-        }
-      }
-      return [shelf({ slug: 'fame', title: BOARD_LABELS[active], blurb: BOARD_DESC[active], body, layout: 'free' })];
-    },
+    key: () => JSON.stringify([active, status, snap?.at ?? 0, me()]),
+    render: () => [poolShelf(snap, status), boardShelf(active, snap, status, me())],
     live: () => {
-      const list = loadStore()[active];
-      const myId = state.profile.clientId;
-      const i = list.findIndex((e) => e.clientId === myId);
+      const list = snap ? sortedFor(active, snap.players) : [];
+      const id = me();
+      const i = id ? list.findIndex((p) => p.id === id) : -1;
       front.setPurse(0, i >= 0 ? `#${i + 1}` : '—');
-      front.setPurse(1, i >= 0 ? formatValue(active, list[i]!.value) : '—');
-      front.setPurse(2, String(list.length));
+      front.setPurse(1, i >= 0 ? formatValue(active, list[i]![active]) : '—');
+      front.setPurse(2, snap ? String(snap.totals.players) : '—');
       picker.sync(active);
     },
   });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  let alive = true;
+  const load = async (): Promise<void> => {
+    try {
+      // Post our latest numbers first so the board includes them.
+      await submitScores(state, { force: true });
+      snap = await fetchBoard();
+      status = 'ok';
+    } catch {
+      status = snap ? 'ok' : 'error';
+    }
+    if (alive) view.refresh();
+  };
+  void load();
+  const timer = window.setInterval(() => { void load(); }, REFRESH_MS);
+
+  (root as { __cleanup?: () => void }).__cleanup = () => {
+    alive = false;
+    window.clearInterval(timer);
+    view.off();
+  };
   return root;
 }
 
-function formatValue(kind: LeaderboardKind, v: number): string {
-  if (kind === 'speed_to_million') {
-    if (!isFinite(v) || v <= 0) return '—';
-    const s = Math.round(v / 1000);
-    const mins = Math.floor(s / 60);
-    const secs = s % 60;
-    return `${mins}m ${secs}s`;
+function poolShelf(snap: OnlineSnapshot | null, status: Status): HTMLElement {
+  const total = snap?.totals.unique ?? 0;
+  const body: Node[] = [];
+  if (status === 'ok' && snap) {
+    body.push(h('div', { class: 'fx-pool' },
+      h('b', { class: 'fx-pool__value' }, total.toLocaleString()),
+      h('span', { class: 'fx-pool__label' },
+        `unique shuffles from ${snap.totals.players} player${snap.totals.players === 1 ? '' : 's'}`),
+      h('span', { class: 'fx-pool__odds' }, oddsLine(total)),
+    ));
+  } else {
+    body.push(h('div', { class: 'fx-pool' },
+      h('span', { class: 'fx-pool__label' }, status === 'loading' ? 'Counting the pool…' : '—')));
   }
-  if (kind === 'best_combo') {
-    return `${v.toLocaleString()} in a row`;
+  return shelf({
+    slug: 'fame',
+    title: 'Shared Shuffle Pool',
+    blurb: 'Every player\'s unique shuffles added together. A deck has 52! possible orders, so the odds of two shuffles ever matching are effectively zero.',
+    body,
+    layout: 'free',
+  });
+}
+
+/** "That's 1 in 6.7 × 10^60 of every possible deck." */
+function oddsLine(total: number): string {
+  if (total <= 0) return 'No shuffles in the pool yet.';
+  const ratio = DECK_ORDERS / total;
+  const exp = Math.floor(Math.log10(ratio));
+  const mant = ratio / 10 ** exp;
+  return `That's 1 in every ${mant.toFixed(1)} × 10^${exp} possible decks.`;
+}
+
+function boardShelf(active: OnlineBoard, snap: OnlineSnapshot | null, status: Status, myId: string | null): HTMLElement {
+  const body: Node[] = [];
+  const list = snap ? sortedFor(active, snap.players) : [];
+  if (status === 'loading' && !snap) {
+    body.push(empty('LOADING', 'Fetching the board…'));
+  } else if (status === 'error' && !snap) {
+    body.push(empty('OFFLINE', 'Can\'t reach the online board right now. Your progress is saved and will post when you\'re back online.'));
+  } else if (!list.length) {
+    body.push(empty('NO ENTRIES YET', 'Play a few shuffles to put your name on the board.'));
+  } else {
+    const isMe = (p: OnlinePlayer): boolean => !!myId && p.id === myId;
+    const podium = list.slice(0, 3);
+    const rest = list.slice(3, 50);
+    body.push(h('div', { class: 'fx-podium' },
+      ...podium.map((p, i) => h('div', {
+        class: `fx-podium__step fx-podium__step--${i + 1}${isMe(p) ? ' is-me' : ''}`,
+      },
+        h('span', { class: 'fx-podium__medal', aria: { hidden: 'true' } }, ['♛', '★', '✦'][i]),
+        h('b', { class: 'fx-podium__name' }, p.name + (isMe(p) ? ' (YOU)' : '')),
+        h('span', { class: 'fx-podium__value' }, formatValue(active, p[active])),
+        h('span', { class: 'fx-podium__block' }, `#${i + 1}`),
+      ))));
+    const row = (p: OnlinePlayer, rank: number): HTMLElement =>
+      h('li', { class: 'fx-ranks__row' + (isMe(p) ? ' is-me' : '') },
+        h('span', { class: 'fx-ranks__pos' }, `#${rank}`),
+        h('span', { class: 'fx-ranks__name' }, p.name + (isMe(p) ? ' (you)' : '')),
+        h('span', { class: 'fx-ranks__val' }, formatValue(active, p[active])),
+      );
+    const rows = rest.map((p, i) => row(p, i + 4));
+    const myIdx = myId ? list.findIndex((p) => p.id === myId) : -1;
+    if (myIdx >= 50) rows.push(row(list[myIdx]!, myIdx + 1));
+    if (rows.length) body.push(h('ol', { class: 'fx-ranks', start: 4 }, ...rows));
   }
-  if (kind === 'unique_shuffles') {
-    return formatShort(v);
-  }
-  return formatMoney(v);
+  return shelf({ slug: 'fame', title: BOARD_LABEL[active], blurb: BOARD_DESC[active], body, layout: 'free' });
+}
+
+function empty(title: string, text: string): HTMLElement {
+  return h('div', { class: 'fx-shop__empty' }, h('b', {}, title), h('span', {}, text));
+}
+
+function formatValue(board: OnlineBoard, v: number): string {
+  return board === 'lifetime' ? formatMoney(v) : formatShort(v);
 }
