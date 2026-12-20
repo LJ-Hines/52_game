@@ -9,7 +9,7 @@
  *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80]
  */
 import './sim-shim';
-import { GameState } from '../src/game/state';
+import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
 import { AchievementEngine } from '../src/game/achievementEngine';
@@ -87,6 +87,11 @@ function step(dt: number): void {
   if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb, st)) collectTips(st, tb.id);
 }
 
+/** The ×2 the bot buys for a table: the first one unlocked of Full House,
+ *  Flush, Straight (one per table). */
+function pickDoubler(tableId: number): TableDoubler | null {
+  return DOUBLER_PREFERENCE.find((d) => !pur.canBuyDoubler(d, tableId).locked) ?? null;
+}
 function chooseDeckTable(): void {
   const open = st.tables.filter((x) => x.lines.length < Math.min(st.maxLines + 1, TABLE_DECK_COUNT));
   if (!open.length) return;
@@ -98,11 +103,10 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   const add = (c: { ok: boolean; cost: number }, what: string, buy: () => boolean) => { if (c.ok) out.push({ cost: c.cost, what, buy }); };
   chooseDeckTable();
   add(pur.canBuyLine(), 'deck', () => pur.buyLine());
-  add(pur.canBuyMultiHand(), 'mh', () => pur.buyMultiHand());
+  for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), 'mh', () => pur.buyMultiHand(tb.id));
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   add(pur.canBuySpeed(), 'speed', () => pur.buySpeed());
-  add(pur.canBuyFlush(), 'flush', () => pur.buyFlush());
-  add(pur.canBuyStraight(), 'straight', () => pur.buyStraight());
+  for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
   add(pur.canBuyTable(), 'NEW TABLE', () => pur.buyTable());
   for (const tb of st.tables) {
     if (tb.lines.length < TABLE_DECK_COUNT) continue;
@@ -115,8 +119,8 @@ function nextGoal(): number {
   const costs: number[] = [];
   const push = (c: { cost: number; ok: boolean; reason?: string }) => { if (c.ok || c.reason === 'Not enough cash') costs.push(c.cost); };
   chooseDeckTable();
-  push(pur.canBuyLine()); push(pur.canBuyMultiHand()); push(pur.canBuyAutoShuffle()); push(pur.canBuySpeed());
-  push(pur.canBuyFlush()); push(pur.canBuyStraight()); push(pur.canBuyTable());
+  push(pur.canBuyLine()); push(pur.canBuyAutoShuffle()); push(pur.canBuySpeed()); push(pur.canBuyTable());
+  for (const tb of st.tables) { push(pur.canBuyMultiHand(tb.id)); const d = pickDoubler(tb.id); if (d) push(pur.canBuyDoubler(d, tb.id)); }
   const tb = pur.canBuyTable();
   if (tb.reason === 'Not enough cash' && tb.cost / rate < 900) return tb.cost;
   for (const x of st.tables) if (x.lines.length >= TABLE_DECK_COUNT) costs.push(tableUpgradeCost(x.charms.length));

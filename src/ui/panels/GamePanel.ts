@@ -656,7 +656,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     // Multi-Hand
     {
       const mh = purchases.canBuyMultiHand();
-      const tier = state.shop.handsPerLineTier;
+      const tier = t.multiHand;
       const max = maxMultiHandTier(state);
       multiBtn.hidden = tier >= max;
       if (tier < max) {

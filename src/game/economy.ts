@@ -64,6 +64,10 @@ export const ECONOMY = Object.freeze({
   /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
   comboUnlockPrice: 50_000,
   flushStraightUpgradePrice: 140_000,       // was 320_000
+  /** Full House ×2 (per table, Dec 2026). Full Houses are most of a
+   *  table's income mid-game, so this ×2 is worth ~4× a Flush ×2: priced
+   *  at Auto-Shuffle's level so it doesn't rush the first half hour. */
+  fullHouseUpgradePrice: 1_000_000,
 
   /** Offline auto-shuffle catch-up (beta — generous but bounded) */
   offlineMaxWallMs: 12 * 60 * 60 * 1000, // 12h

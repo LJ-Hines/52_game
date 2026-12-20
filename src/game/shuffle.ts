@@ -44,7 +44,8 @@ interface TickContext {
   pairMasterBonus: number;
   flushBonusBySuit: Partial<Record<Suit, number>>;
   casinoOwnerTier: number;
-  handsPerLineLimit: number;
+  /** Line Collector's bonus hands (each table adds its own Multi-Hand). */
+  bonusHands: number;
   /** Per-hand payout multipliers from completed set bonuses. */
   setMults: Partial<Record<HandType, number>>;
   /** Rush Hour's multiplier for every table (1 when there's no rush). */
@@ -88,7 +89,7 @@ export class ShuffleEngine {
       pairMasterBonus: this._pairMasterBonus(),
       flushBonusBySuit: this._flushBonusBySuit(),
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
-      handsPerLineLimit: state.handsPerLineLimit(),
+      bonusHands: state.lineCollectorBonusHands(),
       setMults: setHandMults(state),
       rush: rushMult(state),
       trial: trialHandMods(state),
@@ -98,19 +99,20 @@ export class ShuffleEngine {
   /** Detector options for one table — built once per table per tick. */
   private _detectOptions(ctx: TickContext, table: TableState, comboMult: number): DetectOptions {
     const { state } = this;
-    const shop = state.shop;
     const charms = table.charms;
     const tier = ctx.casinoOwnerTier;
     const trialMult = ctx.trial.mult;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
     const setMults = ctx.setMults;
+    const fullHouse2x = table.doubler === 'Full House';
     return {
       pairMasterBonus: ctx.pairMasterBonus,
       flushBonusBySuit: ctx.flushBonusBySuit,
-      flushMultiplier: shop.flushUpgradeBought ? 2 : 1,
-      straightMultiplier: shop.straightUpgradeBought ? 2 : 1,
-      handsPerLineLimit: ctx.handsPerLineLimit,
+      // This table's ×2 upgrade (Flush / Straight here, Full House below).
+      flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
+      straightMultiplier: table.doubler === 'Straight' ? 2 : 1,
+      handsPerLineLimit: 1 + table.multiHand + ctx.bonusHands,
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
       // …and Rush Hour (every table, while the crowd is in).
@@ -129,6 +131,7 @@ export class ShuffleEngine {
           * (charms.length ? charmMult(charms, handType, tier) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
           * (setMults[handType] ?? 1)
+          * (fullHouse2x && handType === 'Full House' ? 2 : 1)
           // 5) Challenges: the running handicap and beaten-tier rewards.
           * (trialMult ? trialMult(handType, cards) : 1),
       ...(ctx.trial.filter ? { handFilter: ctx.trial.filter } : {}),

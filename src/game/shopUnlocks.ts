@@ -20,6 +20,7 @@ export type ShopUnlockId =
   | 'multi_hand'
   | 'flush_2x'
   | 'straight_2x'
+  | 'full_house_2x'
   | 'booster_one_pair'
   | 'booster_two_pair'
   | 'booster_three_kind'
@@ -47,6 +48,7 @@ export interface UnlockState {
 const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
   multi_hand:            { ach: 'line_collector',         tier: 1, label: 'LINE COLLECTOR T1 (5 LINES)' },
   straight_2x:           { ach: 'straight_shooter',       tier: 1, label: 'STRAIGHT SHOOTER T1 (50 STRAIGHTS)' },
+  full_house_2x:         { ach: 'full_house_hunter',      tier: 1, label: 'FULL HOUSE HUNTER T1 (10 FH)' },
   booster_one_pair:      { ach: 'pair_master',            tier: 1, label: 'PAIR MASTER T1 (8 PAIRS)' },
   booster_two_pair:      { ach: 'pair_master',            tier: 2, label: 'PAIR MASTER T2 (50 PAIRS)' },
   booster_three_kind:    { ach: 'pair_master',            tier: 3, label: 'PAIR MASTER T3 (150 PAIRS)' },

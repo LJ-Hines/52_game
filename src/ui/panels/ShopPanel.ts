@@ -32,6 +32,7 @@ import {
 } from '../../game/chipShop';
 import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
+import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 
 interface Deps {
@@ -241,6 +242,8 @@ export function ShopPanel(deps: Deps): HTMLElement {
           h('h3', {}, s.title.toUpperCase()),
           ready ? h('span', { class: 'fx-shelf__count' }, `${ready} READY`) : null,
           h('p', {}, s.blurb),
+          // Table upgrades: pick which table they're for.
+          s.slug === 'tables' && state.shopSubTab !== 'chip' ? TablePicker(state, purchases).el : null,
         ),
         h('div', { class: 'fx-shelf__items' }, ...items.map(card)),
         h('div', { class: 'fx-shelf__plank', aria: { hidden: 'true' } }),
