@@ -1,12 +1,12 @@
 /**
  * GamePanel — the Game tab, casino-floor layout.
  *
- *   ┌──────────── stage ────────────┐┌─ rail ─┐
- *   │ casino floor                  ││ shop   │
- *   │   or the selected table's     ││ cards  │
- *   │   card view                   ││        │
- *   │          [ SHUFFLE ]          ││        │
- *   └───────────────────────────────┘└────────┘
+ *   ┌ quick ┐┌──────────── stage ────────────┐┌─ rail ─┐
+ *   │ shop  ││ casino floor                  ││missions│
+ *   │       ││   or the selected table's     ││ rare   │
+ *   │       ││   card view                   ││ hands  │
+ *   │       ││          [ SHUFFLE ]          ││        │
+ *   └───────┘└───────────────────────────────┘└────────┘
  *
  * The stage is the casino floor from the start. Clicking a table zooms
  * in and opens its card view; ◀ FLOOR (or Esc) goes back.
@@ -26,6 +26,7 @@ import { formatMoney } from '../../utils/format';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
+import { QuickShop } from '../QuickShop';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
@@ -513,7 +514,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     floor.el, felt, tableview, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip,
   );
   const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  const root = h('div', { class: 'view view--game fx-game' }, stage, rail);
+  const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail);
 
   // ── View switching ──────────────────────────────────────────────────
   const floorShowing = (): boolean => state.floorMode && state.floorOpenTableId === null;
