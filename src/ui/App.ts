@@ -17,6 +17,7 @@ import { ArchivePanel } from './panels/ArchivePanel';
 import { LeaderboardPanel } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel } from './panels/ManagePanel';
+import { ChallengesPanel } from './panels/ChallengesPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { CashFlyManager } from './CashFly';
@@ -235,6 +236,9 @@ export class App {
         break;
       case 'achievements':
         view = AchievementsPanel(this.state);
+        break;
+      case 'challenges':
+        view = ChallengesPanel(this.state);
         break;
       case 'stats':
         view = StatsPanel({

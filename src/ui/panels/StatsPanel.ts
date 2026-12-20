@@ -1,4 +1,5 @@
 import { tipCap, forceHotCall } from '../../game/floorManager';
+import { startRush, rushActive } from '../../game/rushHour';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -246,6 +247,17 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             }
           },
         }, 'CALL HOT TABLE'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            if (rushActive(state)) {
+              state.events.emit('toast', { message: 'TEST · Rush Hour is already on', variant: 'warn' });
+              return;
+            }
+            startRush(state);
+            document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
+          },
+        }, 'START RUSH HOUR'),
         ...(['shuffler', 'prize'] as const).map((kind) => h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

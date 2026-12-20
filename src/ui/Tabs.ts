@@ -11,6 +11,7 @@ export const TABS: readonly TabDef[] = [
   { id: 'game',         label: 'Game',         icon: '♠' },
   { id: 'shop',         label: 'Shop',         icon: '◆' },
   { id: 'achievements', label: 'Achievements', icon: '★' },
+  { id: 'challenges',   label: 'Challenges',   icon: '♛' },
   { id: 'hands',        label: 'Hands',        icon: '♣' },
   { id: 'upgrades',     label: 'Upgrades',     icon: '⚡' },
   { id: 'manage',       label: 'Manage',       icon: '⚙' },

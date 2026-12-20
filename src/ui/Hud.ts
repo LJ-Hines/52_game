@@ -15,7 +15,8 @@
 import type { GameState } from '../game/state';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
-import { computeAutoInterval } from '../game/economy';
+import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
+import { rushActive, rushMeter } from '../game/rushHour';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { FEATURES } from '../game/features';
 
@@ -60,6 +61,8 @@ export class Hud {
   /** Running average of batch payouts, to spot a big one. */
   private gainAvg = 0;
   private readonly savedPill: HTMLElement;
+  private readonly rushPill: HTMLElement;
+  private readonly trialPill: HTMLElement;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
 
@@ -80,6 +83,8 @@ export class Hud {
     this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', title: 'Rush Hour: keep the game open to fill the popularity meter' }, '');
+    this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, '');
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
 
@@ -109,7 +114,7 @@ export class Hud {
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
       h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.speedPill, this.streakPill, this.savedPill,
+        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.speedPill, this.streakPill, this.savedPill,
       ),
       replay,
     );
@@ -196,7 +201,7 @@ export class Hud {
     if (!state.shop.autoShuffleUnlocked) {
       setText(this.autoPill, 'AUTO LOCKED');
     } else if (state.shop.autoShuffleEnabled) {
-      const ms = computeAutoInterval(state.shop.autoShuffleSpeedTier, state.angel.levels['velocity'] ?? 0);
+      const ms = autoIntervalMs(state);
       setText(this.autoPill, `AUTO ${(ms / 1000).toFixed(2)}S`);
     } else {
       setText(this.autoPill, 'AUTO OFF');
@@ -209,6 +214,20 @@ export class Hud {
     if (!this.speedPill.hidden) setText(this.speedPill, `SPEED RUN ${Math.ceil((c.speedRunUntil - now) / 1000)}S`);
     this.streakPill.hidden = c.hotStreakUntil <= now;
     if (!this.streakPill.hidden) setText(this.streakPill, `HOT STREAK ${Math.ceil((c.hotStreakUntil - now) / 1000)}S`);
+
+    const rush = rushActive(state, now);
+    setText(this.rushPill, rush
+      ? `RUSH HOUR ${Math.max(0, Math.ceil((state.rush.until - now) / 1000))}S`
+      : `POPULARITY ${Math.floor(rushMeter(state, now) * 100)}%`);
+    this.rushPill.classList.toggle('is-on', rush);
+
+    const tr = activeTrial(state, now);
+    this.trialPill.hidden = !tr;
+    if (tr) {
+      const secs = Math.max(0, Math.ceil((tr.endsAt - now) / 1000));
+      const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      setText(this.trialPill, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)} · ${formatShort(tr.score)}/${formatShort(trialGoal(tr.id, tr.tier))} · ${clock}`);
+    }
 
     this.refreshSaved();
   }

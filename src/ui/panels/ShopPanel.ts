@@ -23,6 +23,10 @@ import { Purchases } from '../../game/purchase';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
 import { ECONOMY, computeAutoInterval } from '../../game/economy';
+import { autoIntervalMs } from '../../game/trials';
+import {
+  RUSH_UPGRADES, RUSH_UPGRADE_IDS, RUSH_PER_LEVEL, rushBonus, rushDurationMs, rushBuildMs,
+} from '../../game/rushHour';
 import {
   CONSUMABLES,
   CONSUMABLE_IDS,
@@ -213,7 +217,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
     const speedItems: Item[] = [];
     {
       const au = purchases.canBuyAutoShuffle();
-      const ms = computeAutoInterval(state.shop.autoShuffleSpeedTier, state.angel.levels['velocity'] ?? 0);
+      const ms = autoIntervalMs(state);
       speedItems.push({
         id: 'auto', icon: '◐', title: 'Auto-Shuffle',
         effect: `Every table shuffles every ${(ms / 1000).toFixed(1)}s`,
@@ -304,6 +308,30 @@ export function ShopPanel(deps: Deps): HTMLElement {
       actions.set(id, () => { buy(); });
     }
 
+    // Rush Hour
+    const rushItems: Item[] = [];
+    for (const id of RUSH_UPGRADE_IDS) {
+      const def = RUSH_UPGRADES[id];
+      const c = purchases.canBuyRush(id);
+      const lvl = state.rush.levels[id];
+      const x = (b: number): string => `×${(1 + b).toFixed(2).replace(/\.?0+$/, '')}`;
+      const s = (ms: number): string => `${Math.round(ms / 1000)}s`;
+      const m = (ms: number): string => `${(ms / 60_000).toFixed(1).replace(/\.0$/, '')} min`;
+      const effect = id === 'boost'
+        ? (c.maxed ? `Tables pay ${x(rushBonus(state))} (max)` : `Tables pay ${x(rushBonus(state))} → ${x(rushBonus(state) + RUSH_PER_LEVEL.boost)}`)
+        : id === 'length'
+          ? (c.maxed ? `Lasts ${s(rushDurationMs(state))} (max)` : `Lasts ${s(rushDurationMs(state))} → ${s(rushDurationMs(state) + RUSH_PER_LEVEL.length)}`)
+          : (c.maxed ? `Meter fills in ${m(rushBuildMs(state))} (max)` : `Meter fills in ${m(rushBuildMs(state))} → ${m(rushBuildMs(state) - RUSH_PER_LEVEL.buzz)}`);
+      rushItems.push({
+        id: `rush_${id}`, icon: def.icon, title: def.name,
+        effect, desc: def.desc,
+        price: c.cost, currency: 'cash',
+        state: c.maxed ? 'maxed' : stateFrom(c.ok, true),
+        pips: { current: lvl, max: def.max },
+      });
+      actions.set(`rush_${id}`, () => { purchases.buyRush(id); });
+    }
+
     // Consumables
     const bag: Item[] = [];
     for (const id of CONSUMABLE_IDS) {
@@ -330,6 +358,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
       { slug: 'tables', title: 'Tables & Decks', blurb: `For Table ${t.id} (the one you last sat at) and the casino floor.`, items: tableItems },
       { slug: 'speed', title: 'Speed & Automation', blurb: 'Auto-Shuffle plays every table for you; Auto Speed makes it faster.', items: speedItems },
       { slug: 'payouts', title: 'Payout Upgrades', blurb: 'Permanent boosts to what every deck earns.', items: payItems },
+      { slug: 'rush', title: 'Rush Hour', blurb: 'Keep the game open and the popularity meter on the back wall fills. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
       { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
     ];
   }

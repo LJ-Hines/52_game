@@ -30,6 +30,8 @@ import {
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal } from '../game/challenges';
+import { rushActive, rushMeter, rushBonus } from '../game/rushHour';
+import { trialTableClosed } from '../game/trials';
 import { h } from '../utils/dom';
 
 // ---------- World layout ----------
@@ -174,6 +176,26 @@ const STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
   pit: { x: 320, y: 78 },
   casino: { x: W - 26, y: 78 },
 };
+/** Rush Hour crowd: outfits, how many, where they stand round a table. */
+const CROWD_OUTFITS: Outfit[] = [
+  { suit: '#2f5d8a', suitDk: '#1f3f5e', arm: '#284f75', shirt: '#f4ead8', tie: '#f0c674', tieStyle: 'long', hair: '#3a2416' },
+  { suit: '#8a3a5c', suitDk: '#5e263e', arm: '#76304e', shirt: '#ffffff', tie: '#1c1a24', tieStyle: 'bow', hair: '#e0c080' },
+  { suit: '#3f6e3a', suitDk: '#2a4a26', arm: '#365e32', shirt: '#f4ead8', tie: '#c0392b', tieStyle: 'long', hair: '#1c1410', hat: 'visor' },
+  { suit: '#c9a14a', suitDk: '#8a6a2a', arm: '#b08a3c', shirt: '#ffffff', tie: '#5b2a6e', tieStyle: 'bow', hair: '#6a3a1a', pin: '#e85d75' },
+  { suit: '#5a5a66', suitDk: '#3c3c46', arm: '#4c4c56', shirt: '#f4ead8', tie: '#2f8a6a', tieStyle: 'long', hair: '#c8d0d8', tash: true },
+  { suit: '#a8452a', suitDk: '#72301c', arm: '#923c24', shirt: '#f4ead8', tie: '#f4ead8', tieStyle: 'bow', hair: '#2a1a10' },
+];
+/** Feet positions round a table (relative to its top-left corner). */
+const CROWD_SEATS: { dx: number; dy: number }[] = [
+  { dx: 14, dy: 74 }, { dx: TW - 14, dy: 74 }, { dx: -9, dy: 40 }, { dx: TW + 9, dy: 40 },
+  { dx: 34, dy: 74 }, { dx: TW - 34, dy: 74 }, { dx: -9, dy: 22 }, { dx: TW + 9, dy: 22 },
+];
+const CROWD_MAX = 24;
+const CROWD_WALK = 150;
+const CROWD_STAGGER_MS = 140;
+/** Time after a rush for the crowd to walk back out. */
+const CROWD_LEAVE_MS = 6_000;
+
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
 
@@ -697,6 +719,7 @@ export class CasinoFloor {
     const order = st.tables.slice().sort((a, b) => (SLOTS[a.slot]?.y ?? 0) - (SLOTS[b.slot]?.y ?? 0));
     for (const t of order) this.drawTable(t, now);
     for (const role of STAFF_ORDER) if (st.staff[role]) this.drawStaff(role, now);
+    this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
     this.drawPops(now);
   }
@@ -764,6 +787,8 @@ export class CasinoFloor {
     } else {
       this.drawScoreboard(now, 'spare', BOARD_X.spare, 'JACKPOT AT 8 TABLES', 0, '');
     }
+
+    this.drawPopularity(now);
 
     // Side walls (caps only)
     g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
@@ -907,6 +932,7 @@ export class CasinoFloor {
       const wall = Date.now();
       const called = !!st.hotCall && st.hotCall.tableId === t.id && wall < st.hotCall.until;
       if (called || t.boostUntil > wall) this.drawTableFire(x, y, now, called ? 1 : 0.7, t.id);
+      else if (rushActive(st, wall)) this.drawTableFire(x, y, now, 0.55, t.id);
     }
     const lastCharm = t.charms[lv - 1];
     const felt = lastCharm ? CHARM_FELT[lastCharm] : BASE_FELT;
@@ -1006,6 +1032,9 @@ export class CasinoFloor {
         // being called out, smaller once the ×2 is running), with embers.
         const label = called ? 'HOT TABLE!' : `HOT X${HOT.mult} ${Math.ceil((t.boostUntil - wall) / 1000)}S`;
         this.txtOut(label, Math.round(x + TW / 2 - txtW(label) / 2), y - 22, called ? (blink ? '#ffd23a' : '#ff8a3c') : '#ffb347', '#000');
+      } else if (rushActive(st, wall)) {
+        const label = `RUSH X${(1 + rushBonus(st)).toFixed(2).replace(/\.?0+$/, '')}`;
+        this.txtOut(label, Math.round(x + TW / 2 - txtW(label) / 2), y - 22, '#ffd23a', '#000');
       }
     }
 
@@ -1046,6 +1075,14 @@ export class CasinoFloor {
         g.fillStyle = can ? '#1f7a4f' : '#7e3212'; g.fillRect(tx, tyy, tw, TAG_H);
         this.txt(tip, tx + 3, tyy + 2, '#fff3e0');
       }
+    }
+
+    // Skeleton Crew challenge: every table but yours is closed.
+    if (trialTableClosed(st, t.id)) {
+      g.fillStyle = 'rgba(8, 6, 10, 0.62)';
+      g.fillRect(x - 2, y - 2, TW + 4, TH + FH + 4);
+      const lab = 'CLOSED';
+      this.txtOut(lab, Math.round(x + TW / 2 - txtW(lab) / 2), y + TH / 2 - 2, '#ff8a6a', '#000');
     }
 
     if (this.hover === t.id) {
@@ -1292,6 +1329,84 @@ export class CasinoFloor {
       g.fillStyle = '#fff6e0'; g.fillRect(cx - 2, cy - 2, 5, 5);
       g.fillStyle = '#c0392b'; g.fillRect(cx - 1, cy - 1, 3, 3);
     }
+  }
+
+  /** Rush Hour's popularity meter, on the wood panelling under the sign. */
+  private drawPopularity(now: number): void {
+    const g = this.g;
+    const st = this.deps.state;
+    const wall = Date.now();
+    const on = rushActive(st, wall);
+    const frac = rushMeter(st, wall);
+    const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = 41;
+    g.fillStyle = '#000'; g.fillRect(x0 - 2, y - 1, w + 4, hgt + 2);
+    g.fillStyle = on ? '#fff1c4' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
+    g.fillStyle = '#140b07'; g.fillRect(x0, y + 1, w, hgt - 2);
+    const fw = Math.round((w - 2) * frac);
+    if (fw > 0) {
+      const blink = on && !this.reduced && Math.floor(now / 250) % 2 === 0;
+      const hi = on ? (blink ? '#fff1a0' : '#ffd23a') : frac > 0.9 ? '#ffb347' : '#c95a26';
+      const lo = on ? '#f0a020' : frac > 0.9 ? '#e07a2a' : '#8a3a1a';
+      for (let i = 0; i < fw; i += 4) {
+        g.fillStyle = (i / 4) % 2 ? lo : hi;
+        g.fillRect(x0 + 1 + i, y + 2, Math.min(4, fw - i), hgt - 4);
+      }
+    }
+    const label = on
+      ? `RUSH HOUR!  ${Math.max(0, Math.ceil((st.rush.until - wall) / 1000))}S`
+      : `POPULARITY ${Math.floor(frac * 100)}%`;
+    this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : '#fff3e0', '#000');
+  }
+
+  /** Rush Hour crowd: walks in up the aisle, stands round the tables, walks out. */
+  private drawCrowd(now: number): void {
+    const st = this.deps.state;
+    const r = st.rush;
+    if (!r.startedAt || !r.until || !st.tables.length) return;
+    const wall = Date.now();
+    const leaving = wall - r.until;
+    if (leaving > CROWD_LEAVE_MS || wall < r.startedAt) return;
+    const tables = st.tables.slice().sort((a, b) => a.id - b.id);
+    const n = Math.min(CROWD_MAX, Math.max(8, tables.length * 3));
+    const people: { x: number; y: number; walking: boolean; o: Outfit; i: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = tables[i % tables.length]!;
+      const pos = SLOTS[t.slot];
+      if (!pos) continue;
+      const seat = CROWD_SEATS[Math.floor(i / tables.length) % CROWD_SEATS.length]!;
+      const tx = pos.x + seat.dx, ty = pos.y + seat.dy;
+      // Path: up the aisle to the lane under the table's row, across, then up to the seat.
+      const lane = pos.y + 74;
+      const ax = VISITOR_X - 6 + (i % 4) * 4;
+      const legs: [number, number][] = [[ax, VISITOR_START_Y], [ax, lane], [tx, lane], [tx, ty]];
+      let total = 0;
+      for (let k = 1; k < legs.length; k++) total += Math.abs(legs[k]![0] - legs[k - 1]![0]) + Math.abs(legs[k]![1] - legs[k - 1]![1]);
+      const delay = i * CROWD_STAGGER_MS;
+      const d = leaving > 0
+        ? Math.max(0, total - Math.max(0, leaving - delay * 0.5) * (CROWD_WALK / 1000))
+        : Math.min(total, Math.max(0, wall - r.startedAt - delay) * (CROWD_WALK / 1000));
+      if (leaving <= 0 && wall - r.startedAt < delay) continue;
+      if (leaving > 0 && d <= 0) continue;
+      let rem = d, px = legs[0]![0], py = legs[0]![1];
+      for (let k = 1; k < legs.length && rem > 0; k++) {
+        const [x1, y1] = legs[k]!;
+        const len = Math.abs(x1 - px) + Math.abs(y1 - py);
+        const f = len ? Math.min(1, rem / len) : 1;
+        px += (x1 - px) * f; py += (y1 - py) * f;
+        rem -= len;
+      }
+      people.push({ x: Math.round(px), y: Math.round(py), walking: d < total, o: CROWD_OUTFITS[i % CROWD_OUTFITS.length]!, i });
+    }
+    const g = this.g;
+    people.sort((a, b) => a.y - b.y);
+    for (const p of people) {
+      g.globalAlpha = Math.min(1, Math.max(0, (VISITOR_START_Y - p.y) / 10));
+      const step = p.walking && !this.reduced ? Math.floor(now / 140 + p.i) % 2 : 0;
+      // Standing at a table: the odd cheer (a little hop).
+      const hop = !p.walking && !this.reduced && leaving <= 0 && Math.floor(now / 400 + p.i * 3) % 7 === 0 ? 1 : 0;
+      this.drawPerson(p.x, p.y - hop, p.o, step);
+    }
+    g.globalAlpha = 1;
   }
 
   /** Pixel flames all round a table (hot-table call / ×2 bonus). */

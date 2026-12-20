@@ -1,0 +1,125 @@
+/**
+ * ChallengesPanel — "The Back Room": opt-in, three-minute handicap runs.
+ *
+ * One card per challenge: the rule, the goal for the next tier, the
+ * permanent reward so far and next, and START (or the live meter + clock
+ * and GIVE UP while it runs). Goals are fixed amounts, so they start out
+ * almost impossible and get easier as the casino grows.
+ */
+import { GameState } from '../../game/state';
+import {
+  TRIALS, TRIAL_IDS, TRIAL_TIERS, TRIAL_MS, activeTrial, canStartTrial, startTrial, abandonTrial,
+  trialGoal, roman, type TrialId,
+} from '../../game/trials';
+import { h } from '../../utils/dom';
+import { formatMoney } from '../../utils/format';
+import { PaneFront, shelf, liveRender } from '../paneKit';
+
+export function ChallengesPanel(state: GameState): HTMLElement {
+  const front = PaneFront({
+    theme: 'challenge',
+    title: 'THE BACK ROOM',
+    sub: 'Optional challenges. Switch one on and play under its rule for 3 minutes. Hit the goal to beat that tier and keep its reward for good, even after you cash out. The goals never shrink, so a challenge that looks impossible now gets easier as your casino grows.',
+    purses: [
+      { label: 'TIERS BEATEN', icon: '♛' },
+      { label: 'RUNNING', icon: '⏱', tone: 'red' },
+    ],
+  });
+  const host = h('div', { class: 'fx-pane__host' });
+  const root = h('div', { class: 'view fx-pane view--challenges' }, front.el, host);
+
+  const clock = (ms: number): string => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  function card(id: TrialId): HTMLElement {
+    const def = TRIALS[id];
+    const done = state.trials.done[id];
+    const a = activeTrial(state);
+    const running = a?.id === id;
+    const maxed = done >= TRIAL_TIERS;
+    const tier = running ? a!.tier : done;
+    const rows: HTMLElement[] = [];
+    if (done > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, def.reward(done))));
+    if (!maxed) {
+      rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, 'GOAL'), h('b', {}, `Earn ${formatMoney(trialGoal(id, tier))} in ${clock(TRIAL_MS)}`)));
+      rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, done ? 'NEXT' : 'REWARD'), h('b', {}, def.reward(done + 1))));
+    }
+    let foot: HTMLElement;
+    if (maxed) {
+      foot = h('div', { class: 'fx-prod__sold' }, '★ ALL TIERS BEATEN');
+    } else if (running) {
+      foot = h('div', { class: 'fx-trial__live' },
+        h('div', { class: 'fx-prod__meter' },
+          h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', dataset: { fill: id } })),
+          h('span', { class: 'fx-prod__meter-text', dataset: { text: id } }, '')),
+        h('button', { class: 'fx-trial__quit', type: 'button', dataset: { quit: id } }, 'GIVE UP'));
+    } else {
+      const can = canStartTrial(state, id);
+      const best = state.trials.best[id];
+      foot = h('div', { class: 'fx-trial__foot' },
+        best > 0 ? h('p', { class: 'fx-prod__note' }, `Best try at tier ${roman(tier + 1)}: ${formatMoney(best)}`) : null,
+        can.ok
+          ? h('button', { class: 'fx-prod__buy', type: 'button', dataset: { start: id } }, h('b', {}, 'START'), h('span', {}, `TIER ${roman(tier + 1)}`))
+          : h('div', { class: 'fx-prod__lock' }, can.reason ?? 'Locked'));
+    }
+    return h('article', {
+      class: `fx-prod fx-trial${running ? ' is-running' : ''}${maxed ? ' is-complete' : ''}`,
+      dataset: { id },
+    },
+      h('div', { class: 'fx-prod__window' },
+        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, def.icon),
+        h('div', { class: 'fx-prod__pips', aria: { label: `${done} of ${TRIAL_TIERS} tiers beaten` } },
+          ...Array.from({ length: TRIAL_TIERS }, (_, i) => h('span', { class: i < done ? 'on' : '' }))),
+        h('span', { class: 'fx-prod__badge' }, maxed ? '★ DONE' : `TIER ${roman(tier + 1)}`),
+        running ? h('span', { class: 'fx-prod__ribbon' }, 'LIVE') : null,
+        maxed ? h('span', { class: 'fx-prod__stamp' }, 'BEATEN') : null,
+      ),
+      h('h3', { class: 'fx-prod__title' }, def.name),
+      h('p', { class: 'fx-prod__desc' }, def.rule),
+      h('div', { class: 'fx-prod__rows' }, ...rows),
+      foot,
+    );
+  }
+
+  const view = liveRender({
+    state, root, host,
+    also: ['trial'],
+    key: () => {
+      const a = activeTrial(state);
+      return JSON.stringify([state.trials.done, a?.id ?? null, a?.tier ?? null,
+        TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
+    },
+    render: () => [shelf({
+      slug: 'trials',
+      title: 'Challenges',
+      blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
+      badge: `${TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0)}/${TRIAL_IDS.length * TRIAL_TIERS} TIERS`,
+      body: TRIAL_IDS.map(card),
+    })],
+    live: () => {
+      const beaten = TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0);
+      front.setPurse(0, `${beaten}/${TRIAL_IDS.length * TRIAL_TIERS}`);
+      const a = activeTrial(state);
+      front.setPurse(1, a ? `${TRIALS[a.id].name.toUpperCase()} ${clock(a.endsAt - Date.now())}` : 'NONE');
+      if (!a) return;
+      const goal = trialGoal(a.id, a.tier);
+      const fill = host.querySelector<HTMLElement>(`[data-fill="${a.id}"]`);
+      if (fill) fill.style.width = `${Math.min(100, Math.floor((a.score / goal) * 100))}%`;
+      const txt = host.querySelector<HTMLElement>(`[data-text="${a.id}"]`);
+      const t = `${formatMoney(a.score)} / ${formatMoney(goal)} · ${clock(a.endsAt - Date.now())} left`;
+      if (txt && txt.textContent !== t) txt.textContent = t;
+    },
+  });
+
+  host.addEventListener('click', (e) => {
+    const el = e.target as HTMLElement;
+    const start = el.closest<HTMLElement>('[data-start]');
+    if (start) { startTrial(state, start.dataset.start as TrialId); return; }
+    if (el.closest('[data-quit]')) abandonTrial(state);
+  });
+
+  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  return root;
+}

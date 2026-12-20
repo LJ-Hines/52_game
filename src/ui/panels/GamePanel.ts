@@ -30,7 +30,8 @@ import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVis
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
-import { computeAutoInterval } from '../../game/economy';
+import { autoIntervalMs } from '../../game/trials';
+import { rushActive, rushBonus } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, applicantRole, type StaffRole } from '../../game/visitors';
 import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
@@ -257,6 +258,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       const tg: [string, string][] = [];
       if (call === t.id) tg.push(['is-hot', '🔥 HOT']);
       if (t.boostUntil > now) tg.push(['is-boost', `×${HOT.mult}`]);
+      if (rushActive(state, now)) tg.push(['is-boost', `RUSH ×${(1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '')}`]);
       if (state.staff.floor && tipsFull(t, state)) tg.push(['is-tips', 'TIPS FULL']);
       if (t.lines.length >= TABLE_DECK_COUNT) tg.push(['is-up', 'FULL']);
       const sig = tg.map((x) => x[1]).join('|');
@@ -490,7 +492,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const shop = state.shop;
     let sub: string; let ok = true; let title: string;
     if (shop.autoShuffleUnlocked) {
-      const ms = computeAutoInterval(shop.autoShuffleSpeedTier, state.angel.levels['velocity'] ?? 0);
+      const ms = autoIntervalMs(state);
       sub = shop.autoShuffleEnabled ? `ON · ${(ms / 1000).toFixed(1)}S` : 'OFF';
       title = shop.autoShuffleEnabled ? 'Auto-Shuffle is on — click to pause it' : 'Auto-Shuffle is off — click to turn it on';
     } else {
