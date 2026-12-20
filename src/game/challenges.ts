@@ -18,7 +18,7 @@
  * DOM-free: the floor, the table view and the modals read this state.
  */
 import type { GameState, TableState } from './state';
-import { computeAutoInterval } from './economy';
+import { autoIntervalMs } from './trials';
 
 // ── Lucky Charms ─────────────────────────────────────────────────────────
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -151,7 +151,7 @@ export function emptyPit(): PitState {
 /** Shuffles a second the player is likely to manage (auto, else clicking). */
 function shufflesPerSec(s: GameState): number {
   if (s.shop.autoShuffleUnlocked && s.shop.autoShuffleEnabled) {
-    return 1000 / computeAutoInterval(s.shop.autoShuffleSpeedTier, s.angel.levels['velocity'] ?? 0);
+    return 1000 / autoIntervalMs(s);
   }
   return 1;
 }

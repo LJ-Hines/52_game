@@ -18,6 +18,8 @@ import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
 import { setHandMults, chipDrop, autoBookmarkRoyals } from './sets';
+import { rushMult } from './rushHour';
+import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore } from './trials';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
 
@@ -45,6 +47,10 @@ interface TickContext {
   handsPerLineLimit: number;
   /** Per-hand payout multipliers from completed set bonuses. */
   setMults: Partial<Record<HandType, number>>;
+  /** Rush Hour's multiplier for every table (1 when there's no rush). */
+  rush: number;
+  /** Challenge handicaps + permanent challenge rewards. */
+  trial: ReturnType<typeof trialHandMods>;
 }
 
 /** Counter snapshot used to scale sampled work up to the full amount. */
@@ -84,6 +90,8 @@ export class ShuffleEngine {
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       handsPerLineLimit: state.handsPerLineLimit(),
       setMults: setHandMults(state),
+      rush: rushMult(state),
+      trial: trialHandMods(state),
     };
   }
 
@@ -93,6 +101,7 @@ export class ShuffleEngine {
     const shop = state.shop;
     const charms = table.charms;
     const tier = ctx.casinoOwnerTier;
+    const trialMult = ctx.trial.mult;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
     const setMults = ctx.setMults;
@@ -104,8 +113,9 @@ export class ShuffleEngine {
       handsPerLineLimit: ctx.handsPerLineLimit,
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
+      // …and Rush Hour (every table, while the crowd is in).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * luckyMult(this.state, table.id),
+        * luckyMult(this.state, table.id) * ctx.rush,
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
@@ -118,7 +128,10 @@ export class ShuffleEngine {
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
-          * (setMults[handType] ?? 1),
+          * (setMults[handType] ?? 1)
+          // 5) Challenges: the running handicap and beaten-tier rewards.
+          * (trialMult ? trialMult(handType, cards) : 1),
+      ...(ctx.trial.filter ? { handFilter: ctx.trial.filter } : {}),
     };
   }
 
@@ -253,6 +266,8 @@ export class ShuffleEngine {
     const focusId = state.floorOpenTableId ?? state.activeTableId;
     let shuffledCount = 0;
     for (const table of state.tables) {
+      // Skeleton Crew (challenge): only the table you sit at plays.
+      if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; continue; }
       let tableGain = 0;
       let bestRank = 0;
       let bestScore = -1;
@@ -318,6 +333,7 @@ export class ShuffleEngine {
     state.stats.runMoney += totalGained;
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
+    addTrialScore(state, totalGained);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
     // the full batch so we can spot cross-line patterns.
@@ -805,7 +821,8 @@ export class ShuffleEngine {
   tickAutoShuffle(deltaMs: number, intervalMs: number, opts: { force?: boolean } = {}): number {
     const { state } = this;
     const force = opts.force ?? false;
-    if (!force && (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled)) {
+    // The Hands Only challenge switches every kind of auto-shuffle off.
+    if (trialBlocksAuto(state) || (!force && (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled))) {
       state.autoShuffleAccumulatorMs = 0;
       return 0;
     }
@@ -840,7 +857,7 @@ export class ShuffleEngine {
     estimated: boolean;
   } {
     const { state } = this;
-    if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled) {
+    if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled || trialBlocksAuto(state)) {
       return {
         simulated: 0, earnings: 0, wallMs: wallDeltaMs,
         cappedByTime: false, cappedByShuffles: false,

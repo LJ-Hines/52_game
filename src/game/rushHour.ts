@@ -1,0 +1,172 @@
+/**
+ * Rush Hour — a crowd that rewards keeping the game open.
+ *
+ *   While the game is open and on screen, a POPULARITY meter on the casino's
+ *   back wall fills (RUSH.buildMs of open time to fill it). When it's full,
+ *   Rush Hour starts: a crowd floods in through the entrance, gathers round
+ *   every table, and every table pays ×(1 + bonus) for RUSH.durationMs.
+ *   Then the crowd heads home and the meter starts filling again.
+ *
+ *   The meter only fills while the tab is visible (never offline), and it
+ *   doesn't fill during a rush. It's kept in the save, so a reload carries
+ *   on where it left off.
+ *
+ *   Three Shop upgrades tune it (bought with cash, reset on cash-out like
+ *   the rest of the shop): a bigger bonus, a longer rush, and a faster meter.
+ *   The Skeleton Crew challenge's reward adds to the rush length for good.
+ *
+ * DOM-free: the floor draws the meter and the crowd, main.ts ticks it.
+ */
+import type { GameState } from './state';
+
+export const RUSH = {
+  /** Open time to fill the popularity meter. */
+  buildMs: 5 * 60_000,
+  /** How long a rush lasts. */
+  durationMs: 30_000,
+  /** Every table pays ×(1 + bonus) during a rush. */
+  bonus: 0.5,
+  /** Ticks further apart than this (a stalled tab) only count this much. */
+  maxTickMs: 2_000,
+};
+
+export type RushUpgradeId = 'boost' | 'length' | 'buzz';
+
+export interface RushUpgradeDef {
+  id: RushUpgradeId;
+  name: string;
+  icon: string;
+  desc: string;
+  max: number;
+  /** Price of level n+1 = base × growth^n. */
+  base: number;
+  growth: number;
+}
+
+export const RUSH_UPGRADES: Record<RushUpgradeId, RushUpgradeDef> = {
+  boost: {
+    id: 'boost', name: 'Crowd Pleaser', icon: '♪', max: 5, base: 25_000, growth: 12,
+    desc: 'Free drinks for the crowd. Every table pays more during Rush Hour.',
+  },
+  length: {
+    id: 'length', name: 'Late License', icon: '◷', max: 5, base: 15_000, growth: 12,
+    desc: 'Stay open later. Rush Hour lasts longer.',
+  },
+  buzz: {
+    id: 'buzz', name: 'Word of Mouth', icon: '✉', max: 5, base: 40_000, growth: 12,
+    desc: 'People talk. The popularity meter fills faster.',
+  },
+};
+export const RUSH_UPGRADE_IDS: RushUpgradeId[] = ['boost', 'length', 'buzz'];
+
+/** Per level: +0.25 bonus, +6 s, −30 s of meter. */
+export const RUSH_PER_LEVEL = { boost: 0.25, length: 6_000, buzz: 30_000 };
+
+export interface RushState {
+  /** Open time banked toward the next rush (ms). */
+  meterMs: number;
+  /** Current/last rush: wall-clock start and end (0 = none yet). */
+  startedAt: number;
+  until: number;
+  /** Rushes so far (lifetime). */
+  count: number;
+  /** Shop levels (run-scoped). */
+  levels: Record<RushUpgradeId, number>;
+}
+
+export function emptyRush(): RushState {
+  return { meterMs: 0, startedAt: 0, until: 0, count: 0, levels: { boost: 0, length: 0, buzz: 0 } };
+}
+
+export function loadRush(raw: unknown): RushState {
+  const out = emptyRush();
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Partial<RushState>;
+  const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+  out.meterMs = num(r.meterMs);
+  out.startedAt = num(r.startedAt);
+  out.until = num(r.until);
+  out.count = Math.floor(num(r.count));
+  for (const id of RUSH_UPGRADE_IDS) {
+    out.levels[id] = Math.max(0, Math.min(RUSH_UPGRADES[id].max, Math.floor(num(r.levels?.[id]))));
+  }
+  return out;
+}
+
+/** Extra Rush Hour length from beaten Skeleton Crew challenge tiers (set by
+ *  trials.ts so this module doesn't import it). */
+let extraLengthMs: (s: GameState) => number = () => 0;
+export function setRushLengthBonus(fn: (s: GameState) => number): void { extraLengthMs = fn; }
+
+export function rushBonus(s: GameState): number {
+  return RUSH.bonus + RUSH_PER_LEVEL.boost * s.rush.levels.boost;
+}
+export function rushDurationMs(s: GameState): number {
+  return RUSH.durationMs + RUSH_PER_LEVEL.length * s.rush.levels.length + extraLengthMs(s);
+}
+export function rushBuildMs(s: GameState): number {
+  return RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz;
+}
+
+export function rushActive(s: GameState, now = Date.now()): boolean {
+  return s.rush.until > now && s.rush.startedAt <= now;
+}
+/** Meter fill, 0–1 (1 while a rush is on). */
+export function rushMeter(s: GameState, now = Date.now()): number {
+  if (rushActive(s, now)) return 1;
+  return Math.max(0, Math.min(1, s.rush.meterMs / rushBuildMs(s)));
+}
+
+/** Payout multiplier every table gets from a running rush. */
+export function rushMult(s: GameState, now = Date.now()): number {
+  return rushActive(s, now) ? 1 + rushBonus(s) : 1;
+}
+
+export function rushUpgradeCost(id: RushUpgradeId, level: number): number {
+  const d = RUSH_UPGRADES[id];
+  return Math.round(d.base * Math.pow(d.growth, level));
+}
+
+let lastTick = 0;
+/** startedAt of the last rush whose end has been announced. */
+let endedFor = 0;
+
+/** Start a rush right now (also used by the dev panel). */
+export function startRush(s: GameState, now = Date.now()): void {
+  s.rush.meterMs = 0;
+  s.rush.startedAt = now;
+  s.rush.until = now + rushDurationMs(s);
+  s.rush.count += 1;
+  const x = (1 + rushBonus(s)).toFixed(2).replace(/\.?0+$/, '');
+  s.events.emit('toast', {
+    message: `🎉 RUSH HOUR! The crowd pours in · every table pays ×${x} for ${Math.round(rushDurationMs(s) / 1000)}s`,
+    variant: 'success',
+  });
+  s.events.emit('rushHour', { phase: 'start' });
+  s.markChanged();
+}
+
+/**
+ * Advance the meter and end a finished rush. Call about once a second with
+ * `visible` = the game is on screen. Only visible time fills the meter.
+ */
+export function tickRush(s: GameState, now = Date.now(), visible = true): void {
+  const dt = lastTick ? Math.max(0, Math.min(RUSH.maxTickMs, now - lastTick)) : 0;
+  lastTick = now;
+  const r = s.rush;
+  if (rushActive(s, now)) { s.markChanged(); return; }
+  if (r.until && endedFor !== r.startedAt) {
+    endedFor = r.startedAt;
+    // (A rush that ended while the game was closed just ends quietly.)
+    if (now - r.until < 10_000) {
+      s.events.emit('rushHour', { phase: 'end' });
+      s.events.emit('toast', { message: 'The Rush Hour crowd heads home. Popularity starts building again.', variant: 'info' });
+    }
+    s.markChanged();
+  }
+  if (!visible || !dt) return;
+  const before = Math.floor(rushMeter(s, now) * 100);
+  r.meterMs += dt;
+  if (r.meterMs >= rushBuildMs(s)) { startRush(s, now); return; }
+  if (Math.floor(rushMeter(s, now) * 100) !== before) s.markChanged();
+}

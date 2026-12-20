@@ -18,6 +18,8 @@ import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
 export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
 import { type ShuffleArchive, emptyArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { type PitState, emptyPit, loadPit } from './challenges';
+import { type RushState, emptyRush, loadRush } from './rushHour';
+import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
 import { platinumForRunTime, perkLevel, SEED_MONEY, HEAD_START_DECKS, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
@@ -218,7 +220,8 @@ export type ViewId =
   | 'archive'
   | 'leaderboard'
   | 'stats'
-  | 'manage';
+  | 'manage'
+  | 'challenges';
 
 /** Coin-flip minigame stats (persisted). */
 export interface CasinoStats {
@@ -260,6 +263,8 @@ export interface StateSnapshot {
   pit?: unknown;
   tipJarsCollected?: number;
   hotSprees?: number;
+  rush?: unknown;
+  trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   missionsUnlocked?: boolean;
@@ -341,6 +346,10 @@ export type GameEvents = {
   /** Daily objective completed. */
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
   tipsCollected: { tableId: number; amount: number };
+  /** Rush Hour started or ended. */
+  rushHour: { phase: 'start' | 'end' };
+  /** A Challenge (trials.ts) started, was beaten, or ran out / was abandoned. */
+  trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -382,6 +391,10 @@ export class GameState {
   tipJarsCollected = 0;
   /** 10-second manual shuffle sprees at a hot table, ever (Hot Hands). */
   hotSprees = 0;
+  /** Rush Hour: popularity meter, the current rush, shop levels. */
+  rush: RushState = emptyRush();
+  /** Challenges: the one running and the tiers beaten (permanent). */
+  trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Per-table pay tables (hand → steps of 10%; -1 = cut). Table ids are
@@ -641,6 +654,12 @@ export class GameState {
       comboUnlocked: this.shop.comboUnlocked,
     };
 
+    // Rush Hour's shop upgrades are cash-bought, so they reset too. The
+    // popularity meter (and a rush already under way) carry on.
+    this.rush.levels = { boost: 0, length: 0, buzz: 0 };
+    // Challenges are permanent, but one in progress ends with the run.
+    this.trials.active = null;
+
     // Consumables are cash-purchased — they reset alongside the rest of the
     // shop. Lifetime `bought` counters reset too so prices return to baseline.
     this.consumables = emptyConsumables();
@@ -696,6 +715,8 @@ export class GameState {
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
       hotSprees: this.hotSprees,
+      rush: this.rush,
+      trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       missionsUnlocked: this.missionsUnlocked,
@@ -771,6 +792,8 @@ export class GameState {
     this.pit = loadPit(snap.pit);
     this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
     this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
+    this.rush = loadRush(snap.rush);
+    this.trials = loadTrials(snap.trials);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
     this.payTables = loadPayTables(snap.payTables);

@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit && tsc -p netlify",
-    "sim": "npx --yes tsx scripts/sim-economy.ts"
+    "sim": "npx --yes tsx scripts/sim-economy.ts",
+    "sim:challenges": "npx --yes tsx scripts/sim-challenges.ts"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",

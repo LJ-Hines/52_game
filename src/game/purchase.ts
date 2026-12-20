@@ -5,6 +5,7 @@
 import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
+import { RUSH_UPGRADES, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -81,6 +82,25 @@ export class Purchases {
     st.stats.totalLinesBought += 1;
     st.addLine();
     st.events.emit('purchase', { kind: 'line', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth). */
+  canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean } {
+    const st = this.state;
+    const lvl = st.rush.levels[id];
+    const maxed = lvl >= RUSH_UPGRADES[id].max;
+    const cost = rushUpgradeCost(id, Math.min(lvl, RUSH_UPGRADES[id].max - 1));
+    return { ok: !maxed && st.cash >= cost, cost, maxed };
+  }
+  buyRush(id: RushUpgradeId): boolean {
+    const c = this.canBuyRush(id);
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.rush.levels[id] += 1;
+    st.events.emit('purchase', { kind: `rush_${id}`, cost: c.cost });
     st.markChanged();
     return true;
   }

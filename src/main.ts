@@ -34,12 +34,15 @@ import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal, type WelcomeBackSummary } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
-import { ECONOMY, computeAutoInterval } from './game/economy';
+import { ECONOMY } from './game/economy';
+import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
 import { attachGameAudio } from './game/gameAudio';
 import { tickVisitors } from './game/visitors';
 import { tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
+import { tickRush } from './game/rushHour';
+import { tickTrials } from './game/trials';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -79,10 +82,7 @@ let offlineSummary: WelcomeBackSummary | null = null;
 const SHOW_MODAL_THRESHOLD_MS = 2 * 60 * 1000;
 if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
   const delta = Date.now() - state.lastSaveAt;
-  const interval = computeAutoInterval(
-    state.shop.autoShuffleSpeedTier,
-    state.angel.levels['velocity'] ?? 0,
-  );
+  const interval = autoIntervalMs(state);
   if (delta > 10_000) {
     // Mute achievement toasts during the offline simulation — the
     // WelcomeBackModal aggregates earned tiers so the player gets one
@@ -189,6 +189,7 @@ state.events.on('purchase',        saveNow);
 state.events.on('achievement',     saveNow);
 state.events.on('handUpgradeTier', saveNow);
 state.events.on('cashout',         saveNow);
+state.events.on('trial',           saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
@@ -206,10 +207,7 @@ document.addEventListener('visibilitychange', () => {
   lastTickMs = performance.now();
   if (!since || !state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled) return;
   const away = Date.now() - since;
-  const interval = computeAutoInterval(
-    state.shop.autoShuffleSpeedTier,
-    state.angel.levels['velocity'] ?? 0,
-  );
+  const interval = autoIntervalMs(state);
   if (away <= 10_000) {
     engine.tickAutoShuffle(away, interval);
     return;
@@ -251,10 +249,7 @@ function tick(now: number): void {
   if (speedRunActive) {
     engine.tickAutoShuffle(delta, ECONOMY.autoShuffleMinIntervalMs, { force: true });
   } else if (state.shop.autoShuffleUnlocked && state.shop.autoShuffleEnabled) {
-    const interval = computeAutoInterval(
-      state.shop.autoShuffleSpeedTier,
-      state.angel.levels['velocity'] ?? 0,
-    );
+    const interval = autoIntervalMs(state);
     engine.tickAutoShuffle(delta, interval);
   }
 
@@ -268,6 +263,10 @@ requestAnimationFrame((n) => { lastTickMs = n; requestAnimationFrame(tick); });
 setInterval(() => {
   tickVisitors(state, Date.now(), { canSpawn: !document.hidden });
   if (!document.hidden) tickFloorManager(state);
+  // Rush Hour: the popularity meter only fills while the game is on screen.
+  tickRush(state, Date.now(), !document.hidden);
+  // Challenges: end one whose 3 minutes are up.
+  tickTrials(state);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   tickAutomation(state, purchases);
 }, 1000);

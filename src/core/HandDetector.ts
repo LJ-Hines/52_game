@@ -48,6 +48,12 @@ export interface DetectOptions {
    * Called with (handType, handCards) → returns multiplier or 1 if none.
    */
   improvementMult?: (handType: HandType, cards: Card[]) => number;
+  /**
+   * Optional: return false to stop a hand from scoring at all (it pays
+   * nothing and leaves its cards free for other hands). Hand counters
+   * (`detected`) still see it. Used by the Challenges' handicaps.
+   */
+  handFilter?: (handType: HandType, cards: Card[]) => boolean;
   /** Global multiplier applied at the end (angel prestige, challenge bonuses, etc.). */
   globalMultiplier?: number;
 }
@@ -126,6 +132,7 @@ export class HandDetector {
       straightMultiplier = 1,
       handsPerLineLimit,
       improvementMult,
+      handFilter,
       globalMultiplier = 1,
     } = opts;
 
@@ -167,6 +174,7 @@ export class HandDetector {
       }
 
       if (type === 'Invalid Hand' || type === 'High Card') continue;
+      if (handFilter && !handFilter(type, slice)) continue;
 
       let score = HAND_VALUES[type];
 
@@ -257,7 +265,8 @@ export class HandDetector {
         if (used.has(i) || used.has(i + 1) || used.has(i + 2) || used.has(i + 3)) continue;
         const c0 = cards[i]!; const c1 = cards[i + 1]!;
         const c2 = cards[i + 2]!; const c3 = cards[i + 3]!;
-        if (c0.rank === c1.rank && c1.rank === c2.rank && c2.rank === c3.rank) {
+        if (c0.rank === c1.rank && c1.rank === c2.rank && c2.rank === c3.rank
+          && (!handFilter || handFilter('Four of a Kind', [c0, c1, c2, c3]))) {
           let v = RUN_FOUR_OF_KIND_BASE;
           if (improvementMult) {
             const m = improvementMult('Four of a Kind', [c0, c1, c2, c3]);
@@ -279,7 +288,8 @@ export class HandDetector {
       for (let i = 0; i < cards.length - 2; i++) {
         if (used.has(i) || used.has(i + 1) || used.has(i + 2)) continue;
         const c0 = cards[i]!; const c1 = cards[i + 1]!; const c2 = cards[i + 2]!;
-        if (c0.rank === c1.rank && c1.rank === c2.rank) {
+        if (c0.rank === c1.rank && c1.rank === c2.rank
+          && (!handFilter || handFilter('Three of a Kind', [c0, c1, c2]))) {
           let v = RUN_THREE_OF_KIND_BASE;
           if (improvementMult) {
             const m = improvementMult('Three of a Kind', [c0, c1, c2]);
@@ -301,7 +311,7 @@ export class HandDetector {
       for (let i = 0; i < cards.length - 1; i++) {
         if (used.has(i) || used.has(i + 1)) continue;
         const c0 = cards[i]!; const c1 = cards[i + 1]!;
-        if (c0.rank === c1.rank) {
+        if (c0.rank === c1.rank && (!handFilter || handFilter('One Pair', [c0, c1]))) {
           let v = RUN_PAIR_BASE + (pairMasterBonus > 0 ? pairMasterBonus : 0);
           if (improvementMult) {
             const m = improvementMult('One Pair', [c0, c1]);
