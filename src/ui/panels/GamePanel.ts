@@ -31,7 +31,7 @@ import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
-import { rushActive, rushBonus } from '../../game/rushHour';
+import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, applicantRole, type StaffRole } from '../../game/visitors';
 import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
@@ -320,8 +320,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
   const tvGain = h('b', { class: 'fx-tv__gain' }, '$0');
+  // Rush Hour: a row of flames along the top of the value box and a ×N tag
+  // beside the number, so the buff shows on the table itself.
+  const rushTag = h('span', { class: 'fx-tv__rush-x', hidden: true }, '');
+  const rushFire = h('span', { class: 'fx-tv__rush-fire', aria: { hidden: 'true' } },
+    ...Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } })));
   const tvValue = h('div', { class: 'fx-tv__value', title: 'What this table made on its last shuffle' },
-    h('small', {}, 'SHUFFLE VALUE'), tvGain);
+    rushFire, h('small', {}, 'SHUFFLE VALUE'), h('div', { class: 'fx-tv__gainrow' }, tvGain, rushTag));
+  const tvValueLabel = tvValue.querySelector('small')!;
+  const rushFill = h('i', {});
+  tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
   // Table actions: buy a deck for this table / upgrade it once it's full.
   const deckBtn = h('button', {
     class: 'fx-tv__act', type: 'button',
@@ -588,6 +596,28 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       if (hotTime.textContent !== ht) hotTime.textContent = ht;
       hotFill.style.transform = `scaleX(${Math.max(0, Math.min(1, msLeft / hotBoostMs(state))).toFixed(3)})`;
       hotBadge.classList.toggle('is-ending', left <= 5);
+    }
+    // Rush Hour (all tables)
+    {
+      const now = Date.now();
+      const on = rushActive(state, now);
+      rushTag.hidden = !on;
+      tvMid.classList.toggle('is-rush', on);
+      if (on) {
+        const rMs = state.rush.until - now;
+        const rLeft = Math.max(0, Math.ceil(rMs / 1000));
+        const x = '×' + (1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '');
+        if (rushTag.textContent !== x) rushTag.textContent = x;
+        const lbl = `RUSH HOUR · ${rLeft}S`;
+        if (tvValueLabel.textContent !== lbl) tvValueLabel.textContent = lbl;
+        rushFill.style.transform = `scaleX(${Math.max(0, Math.min(1, rMs / rushDurationMs(state))).toFixed(3)})`;
+        tvValue.classList.toggle('is-ending', rLeft <= 5);
+        tvValue.title = `Rush Hour: this table pays ${x} for ${rLeft} more seconds`;
+      } else if (tvValue.title !== 'What this table made on its last shuffle') {
+        tvValue.title = 'What this table made on its last shuffle';
+        tvValueLabel.textContent = 'SHUFFLE VALUE';
+        tvValue.classList.remove('is-ending');
+      }
     }
     // Pit Boss challenge
     {
