@@ -15,6 +15,7 @@ import {
   ACHIEVEMENT_GROUPS,
   progressFor,
   staffInputs,
+  setInputs,
   type AchievementDef,
   type AchievementGroup,
 } from '../../game/achievements';
@@ -65,6 +66,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       autoShuffleUnlocked: state.shop.autoShuffleUnlocked,
       casinosOwned: state.totalCharms(),
       ...staffInputs(state),
+      ...setInputs(state),
     };
   }
 

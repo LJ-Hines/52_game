@@ -16,6 +16,7 @@
  * so a button is never swapped out between press and release.
  */
 import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from '../../game/challenges';
+import { maxMultiHandTier } from '../../game/sets';
 import { FEATURES } from '../../game/features';
 import { GameState, type ShopSubTab } from '../../game/state';
 import { Purchases } from '../../game/purchase';
@@ -248,7 +249,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
     {
       const mh = purchases.canBuyMultiHand();
       const lvl = state.shop.handsPerLineTier;
-      const max = ECONOMY.handsPerLineUpgradeMaxTier;
+      const max = maxMultiHandTier(state);
       const gate = shopUnlockState(state, 'multi_hand');
       payItems.push({
         id: 'multi', icon: '✦', title: 'Multi-Hand',

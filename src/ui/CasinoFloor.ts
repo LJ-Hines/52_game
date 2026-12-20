@@ -445,8 +445,15 @@ export class CasinoFloor {
     this.canvas.width = Math.max(1, Math.round(this.cssW * this.dpr));
     this.canvas.height = Math.max(1, Math.round(this.cssH * this.dpr));
   }
-  private toWorld(sx: number, sy: number): { x: number; y: number } {
+  /** Device pixels per world pixel. Once the camera settles, snap it to a
+   *  whole number so every art pixel is the same size (Windows display
+   *  scaling at 125%/150% otherwise gives uneven, blurry-looking pixels). */
+  private pxScale(): number {
     const s = this.cam.z * this.dpr;
+    return this.cam.z === this.cam.tz ? Math.max(1, Math.round(s)) : s;
+  }
+  private toWorld(sx: number, sy: number): { x: number; y: number } {
+    const s = this.pxScale();
     const ox = Math.round(this.canvas.width / 2 - this.cam.x * s);
     const oy = Math.round(this.canvas.height / 2 - this.cam.y * s);
     return { x: (sx * this.dpr - ox) / s, y: (sy * this.dpr - oy) / s };
@@ -637,7 +644,7 @@ export class CasinoFloor {
 
   private blit(): void {
     const { ctx, canvas } = this;
-    const s = this.cam.z * this.dpr;
+    const s = this.pxScale();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#07060a';
     ctx.fillRect(0, 0, canvas.width, canvas.height);

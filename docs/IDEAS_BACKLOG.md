@@ -119,7 +119,14 @@ unlock a "Custom Modifier" slot — let the player pick a saved combo.
 
 ---
 
-## F. Set bonuses (synergy across existing systems)
+## F. Set bonuses (synergy across existing systems) — 🟡 PARTLY SHIPPED
+
+Shipped (Dec 2026): Suit Master, Royal Court, Statistician, Coin Counter (hidden while chips are parked),
+Combo King. See `src/game/sets.ts` and the "Set Bonuses" shelf in the
+Trophy Room. Not built yet: Speed Demon (Turbo Cut is retired and manual
+shuffles already hit every deck, so it needs a new trigger and reward) and
+Daily Devotee (there is no login streak to read yet; see G.2). Suit
+medallions in the header were left out.
 
 The data is already in state — we just have to reward combinations.
 Zero new mechanics, satisfying meta-goals.

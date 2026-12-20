@@ -164,11 +164,59 @@ Royal Flush was a tier-up that doubled the row (×1.6e29 after 97 RFs in
 one run). Targets now always grow by at least 1, and saves with a stuck
 row are rebuilt from their hit count on load (`ensureRow`).
 
-### Still worth a look
+### Still worth a look (both fixed in v5 below)
 
-- Auto-Shuffle lands at ~16 min, not the ~30 min the v3 table above
-  targets — the old shadow sim didn't model Hand Upgrades or the free
-  Multi-Hand tier from Line Collector.
-- Rare-hand upgrade rows grow faster than linear (Royal Flush value ∝
-  hits², Straight Flush ∝ hits^1.6), and more decks mean more hits, so
-  late-game income climbs steeply and is very swingy between runs.
+- ~~Auto-Shuffle lands at ~16 min, not the ~30 min the v3 table above
+  targets.~~ Fixed in v5.
+- ~~Rare-hand upgrade rows grow faster than linear, so late-game income
+  climbs steeply and is very swingy between runs.~~ Fixed in v5.
+
+---
+
+## v5 — Auto-Shuffle at 30 min, tamer late game (Dec 2026)
+
+### What changed
+
+| Knob | Was | Now | Why |
+|---|---:|---:|---|
+| `ECONOMY.autoShuffleUnlockPrice` | $120K | **$1M** | Lands at a median of 30.0 min (40 runs, middle half 29.3–30.5 min), was 17.5 min. Pre-Auto income flattens around $2K/s once Multi-Hand 5 is bought (~22 min), so the price has to cover ~8 min of that plateau. |
+| Royal Flush row `targetGrowth` | 1.40 | **1.57** | Growth exponent 1.21 → 0.90 (see below). |
+| Straight Flush row `targetGrowth` | 1.40 | **1.80** | Exponent 1.58 → 0.90. |
+| Four of a Kind row `targetGrowth` | 1.45 | **1.68** | Exponent 1.18 → 0.85. |
+| `TABLE_TUNING.newTableGrowth` | 4.8 | **3.72** | Late income is lower now, so tables 9–12 are cheaper to keep the first run to 12 tables near 43h (Table 12: $1.62T → $127B). |
+
+**The growth exponent.** After N hits a Hand Upgrade row's multiplier is
+about N^(ln valueGrowth / ln targetGrowth). Above 1, every hit is worth
+more than the one before, so income grows faster than the decks feeding
+it and a lucky streak of rare hands snowballs. Every row is now under 1
+(Full House 0.83 is the highest after the three above). Only
+`targetGrowth` moved: each tier-up is still the same chunky ×1.5 / ×1.7
+/ ×1.55, it just takes more hits to reach. Saves keep the multipliers
+they've earned; their next targets grow at the new rate.
+
+The first Royal Flush still pays the $1M bounty, so about 1 run in 10
+buys Auto-Shuffle early (10–20 min). That's a jackpot, left as is.
+
+### Sim results (eager bot, before → after)
+
+Income is the **average since the previous checkpoint** (new column in
+`sim-economy.ts`; the old per-step figure is one scaled sample and a
+single Straight Flush in it swung it up to 11× between runs).
+
+| | Before | After |
+|---|---|---|
+| Auto-Shuffle (median) | 17.5 min | 30.0 min |
+| 12 tables, single runs | 34.2–44.1 h (8 runs) | 41.2–42.8 h (4 runs) |
+| 12 tables, campaign first run | 44.5 h, 44.9 h | 42.0 h |
+| Avg income at 24 h | $155–169M/s | $25.0–25.8M/s |
+| Avg income at 48 h | $796–919M/s | $71–73M/s |
+| Avg income at 72 h | $2.28–2.75B/s | $156.5–158.4M/s |
+| Growth 24→48 h / 48→72 h | ×5.1–5.5 / ×2.9–3.0 | ×2.8–2.9 / ×2.2 |
+| Table upgrades by 72 h | 20–21 (first ~10 h) | 9 (first ~15 h) |
+| Late income by hand (table 1) | 4K 41–73%, SF up to 47% | Full House ~70%, Flush/4K ~13% each |
+
+Late-game income is now driven by what the player buys (tables, decks,
+upgrades) rather than by rare-hand compounding, and three runs land
+within ~1% of each other at 72 h. Upgrades come about every 6 h, close
+to the v4 intent of "one every 4–5 h"; before this change they chained
+to ~20.

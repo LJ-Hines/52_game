@@ -19,6 +19,7 @@ import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
 import { isLineVisible } from './lineVisibility';
 import { HAND_COLOR } from './CasinoFloor';
+import { uiZoom } from './uiScale';
 
 const HAND_RANK: Partial<Record<HandType, number>> = {
   'One Pair': 1, 'Two Pair': 2, 'Three of a Kind': 3, 'Straight': 4, 'Flush': 5,
@@ -92,6 +93,8 @@ export class CashFlyManager {
     if (!box) return;
     const b = box.getBoundingClientRect();
     const sx = box.scrollLeft, sy = box.scrollTop;
+    // Rects are viewport px; positions inside the box are CSS px (÷ UI zoom).
+    const z = uiZoom();
     const plan: { x: number; y: number; it: { score: number; best: HandType | null; sc: number } }[] = [];
     for (const [lineId, it] of items) {
       if (this.active + plan.length >= MAX_ACTIVE) break;
@@ -100,7 +103,7 @@ export class CashFlyManager {
       const r = row.getBoundingClientRect();
       if (r.bottom < b.top || r.top > b.bottom || r.width === 0) continue;
       // A little sideways spread so neighbouring rows' pops don't stack in a column.
-      plan.push({ x: r.left + r.width * (0.5 + (Math.random() - 0.5) * 0.3) - b.left + sx, y: r.top - b.top + sy + 14, it });
+      plan.push({ x: (r.left + r.width * (0.5 + (Math.random() - 0.5) * 0.3) - b.left) / z + sx, y: (r.top - b.top) / z + sy + 14, it });
     }
     for (const { x, y, it } of plan) {
       const pop = h('div', {

@@ -56,7 +56,8 @@ function endpoint(): string {
 }
 
 /** Posting is on for real builds (the website, playtest .html and .exe). */
-export const canSubmit = import.meta.env.PROD;
+// Guarded so the node balance sims (no Vite env) can import this module.
+export const canSubmit = typeof import.meta.env !== 'undefined' && import.meta.env.PROD === true;
 
 // ── Who am I on the board ─────────────────────────────────────────────
 // The server answers each post with our public id; remember it (tied to

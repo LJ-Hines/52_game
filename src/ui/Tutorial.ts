@@ -11,6 +11,8 @@
  * re-runs after the player wipes their save.
  */
 
+import { uiZoom } from './uiScale';
+
 const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
 
 export interface TutorialStep {
@@ -438,10 +440,12 @@ export class Tutorial {
     const sTop = rect.top - padding;
     const sWidth = rect.width + padding * 2;
     const sHeight = rect.height + padding * 2;
-    this.spotlight.style.left = `${sLeft}px`;
-    this.spotlight.style.top = `${sTop}px`;
-    this.spotlight.style.width = `${sWidth}px`;
-    this.spotlight.style.height = `${sHeight}px`;
+    // Rects are in viewport px; style px are divided by the UI zoom.
+    const z = uiZoom();
+    this.spotlight.style.left = `${sLeft / z}px`;
+    this.spotlight.style.top = `${sTop / z}px`;
+    this.spotlight.style.width = `${sWidth / z}px`;
+    this.spotlight.style.height = `${sHeight / z}px`;
 
     // Measure the popup so we can place it relative to the spotlight
     const pRect = this.popup.getBoundingClientRect();
@@ -490,7 +494,7 @@ export class Tutorial {
     popupLeft = Math.max(margin, Math.min(viewportW - pRect.width  - margin, popupLeft));
     popupTop  = Math.max(margin, Math.min(viewportH - pRect.height - margin, popupTop));
 
-    this.popup.style.left = `${popupLeft}px`;
-    this.popup.style.top  = `${popupTop}px`;
+    this.popup.style.left = `${popupLeft / z}px`;
+    this.popup.style.top  = `${popupTop / z}px`;
   }
 }

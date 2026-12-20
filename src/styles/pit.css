@@ -58,7 +58,7 @@
 .fx-pit__table { font-family: var(--font-title); font-size: 8px; color: var(--tier); letter-spacing: 1px; }
 .fx-pit__goal { font-size: 19px; line-height: 1.1; color: var(--text); }
 .fx-pit__time { font-size: 16px; color: var(--text-dim); }
-.fx-pit__prize { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-family: var(--font-title); font-size: 7px; letter-spacing: 1px; color: var(--tier); }
+.fx-pit__prize { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--tier); }
 .fx-pit__live {
   --tier: #c98a4a;
   display: flex; align-items: center; gap: 12px; padding: 12px;
@@ -119,7 +119,7 @@
   text-align: center;
 }
 .fx-case__item b { font-weight: normal; font-size: 15px; line-height: 1; color: #e8e2dc; padding-inline: 4px; }
-.fx-case__item small { font-family: var(--font-title); font-size: 7px; color: var(--rc); }
+.fx-case__item small { font-family: var(--font-title); font-size: 8px; color: var(--rc); }
 .fx-case__glyph { font-family: var(--font-card); font-weight: 700; font-size: 34px; line-height: 1; color: var(--rc); text-shadow: 0 0 10px var(--rc); }
 .fx-case__marker {
   position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%);
@@ -177,7 +177,7 @@
 .fx-tv__ch-icon { font-size: 26px; color: #ff6a6a; text-shadow: 0 0 6px rgba(255, 90, 90, .7); animation: fx-ch-spin 3s linear infinite; }
 @keyframes fx-ch-spin { 50% { transform: scale(1.15); } }
 .fx-tv__ch-txt { display: grid; line-height: 1; }
-.fx-tv__ch-txt small { font-family: var(--font-title); font-size: 7px; letter-spacing: 1px; color: #8fe0b0; white-space: nowrap; }
+.fx-tv__ch-txt small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #8fe0b0; white-space: nowrap; }
 .fx-tv__ch-txt b { font-weight: normal; font-size: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-tv__ch-bar { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
 .fx-tv__ch-bar i { display: block; height: 100%; background: #8fe0b0; transform-origin: left; transition: transform .4s ease-out; }
@@ -229,7 +229,7 @@
 .fx-ltable__slots { display: grid; gap: 4px; }
 .fx-ltable__empty {
   display: grid; place-items: center; height: 38px;
-  font-family: var(--font-title); font-size: 7px; letter-spacing: 1px; color: #5a4a3a;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #5a4a3a;
   border: 2px dashed #3a2a1a;
 }
 .fx-charm {
@@ -241,7 +241,7 @@
 .fx-charm__glyph { flex: none; width: 26px; text-align: center; font-family: var(--font-card); font-weight: 700; font-size: 20px; color: var(--rc); text-shadow: 0 0 6px var(--rc); }
 .fx-charm__txt { display: grid; min-width: 0; line-height: 1.05; flex: 1; }
 .fx-charm__txt b { font-weight: normal; font-size: 17px; color: #fff3e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fx-charm__txt small { font-family: var(--font-title); font-size: 6px; letter-spacing: 1px; color: var(--rc); }
+.fx-charm__txt small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--rc); }
 .fx-charm__x { flex: none; width: 22px; height: 22px; padding: 0; cursor: pointer; font-size: 12px; color: #c8c2bc; background: #2a1d14; border: 2px solid #5a3a20; }
 .fx-charm__x:hover { color: #fff; background: #7e3212; }
 .fx-lucky__locked {
@@ -257,7 +257,7 @@
 
 /* Tall popups (hire, Pit Boss, boxes) scroll inside the card on short
    screens instead of running off the bottom. */
-.fx-modal__card { max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
+.fx-modal__card { max-height: calc(calc(100dvh / var(--ui-zoom, 1)) - 32px); overflow-y: auto; overscroll-behavior: contain; }
 
 /* ── Jackpot ── */
 .fx-pit__card { --tier: #f0c674; padding-top: 14px; }
@@ -297,7 +297,7 @@
 .fx-pay__intro { margin: 0 12px; color: var(--text-dim); font-size: 17px; line-height: 1.15; }
 .fx-pay__points { display: flex; gap: 8px; margin: 10px 12px 0; }
 .fx-pay__points > span { flex: 1; display: grid; gap: 2px; padding: 6px 10px; background: #140d0a; border: 2px solid #3a2a1a; }
-.fx-pay__points small { font-family: var(--font-title); font-size: 7px; letter-spacing: 1px; color: var(--text-dim); }
+.fx-pay__points small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--text-dim); }
 .fx-pay__points b { font-size: 24px; line-height: 1; font-weight: normal; color: var(--text); }
 .fx-pay__points b.is-free { color: #f0c674; }
 .fx-pay { display: grid; gap: 4px; margin: 10px 12px 0; }
@@ -309,7 +309,7 @@
 .fx-pay__row.is-up { background: #1f1a0c; border-color: #5a4518; border-left-color: var(--hc); }
 .fx-pay__hand { font-family: var(--font-title); font-size: 8px; font-weight: normal; letter-spacing: 1px; color: var(--hc); }
 .fx-pay__cut {
-  min-width: 82px; padding: 5px 6px 4px; cursor: pointer; font-family: var(--font-title); font-size: 7px; letter-spacing: 1px;
+  min-width: 82px; padding: 5px 6px 4px; cursor: pointer; font-family: var(--font-title); font-size: 8px; letter-spacing: 1px;
   color: var(--text-dim); background: #0f0a08; border: 2px solid #3a2a1a;
 }
 .fx-pay__cut.is-on { color: #ffd0d4; background: #7a2230; border-color: #b3263a; }
@@ -324,7 +324,7 @@
 .fx-pay__row.is-up .fx-pay__val { color: #f0c674; }
 .fx-pay__row.is-cut .fx-pay__val { color: #e85d75; }
 .fx-pay__total { display: grid; justify-items: end; font-size: 20px; color: var(--text); font-variant-numeric: tabular-nums; }
-.fx-pay__total small { font-family: var(--font-title); font-size: 6px; letter-spacing: 1px; color: #8fe0b0; }
+.fx-pay__total small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #8fe0b0; }
 .fx-pay__note { min-height: 20px; margin: 6px 12px; color: #e85d75; font-size: 16px; }
 @media (max-width: 560px) {
   .fx-pay__row { grid-template-columns: minmax(0, 1fr) auto; }

@@ -5,7 +5,7 @@
  *   • ~2 min  → first New Deck affordable
  *   • ~10 min → 4–5 lines bought (Line Collector T1 unlocks Multi-Hand)
  *   • ~20 min → Multi-Hand 1 affordable
- *   • ~30 min → Auto-Shuffle unlocked + affordable
+ *   • ~30 min → Auto-Shuffle unlocked + affordable (sim median 30 min)
  *
  * Slowing the *cash earn rate* directly would also slow Hand Upgrades and
  * the angel curve, which we want to leave alone, so we tune the **costs**
@@ -42,7 +42,11 @@ export const ECONOMY = Object.freeze({
   handsPerLineUpgradeMaxTier: 5,
 
   /** Auto-shuffle */
-  autoShuffleUnlockPrice: 120_000,         // was 95_000   (lands at ~30 min in sim)
+  /** Dec 2026: $120K landed at ~17 min once Hand Upgrades and the free
+   *  Multi-Hand tier were simulated. $1M → median 30 min over 40 sim runs
+   *  (middle half 29–31 min). A lucky first Royal Flush ($1M bounty) still
+   *  buys it early — about 1 run in 10. */
+  autoShuffleUnlockPrice: 1_000_000,       // was 120_000 (~17 min)
   autoShuffleBaseIntervalMs: 5_000,
   autoShuffleSpeedUpgradeBasePrice: 450_000, // was 280_000
   autoShuffleSpeedUpgradeGrowth: 1.62,     // was 1.58

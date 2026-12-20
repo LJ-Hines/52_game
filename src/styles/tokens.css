@@ -83,7 +83,7 @@
   --fs-3xl: 3.45rem;
   --fs-4xl: 4.65rem;
   /* Pixel fonts: minimum legible size for Press Start 2P / dense HUD */
-  --fs-pixel-min: clamp(0.82rem, 0.74rem + 0.28vw, 0.98rem);
+  --fs-pixel-min: clamp(0.82rem, 0.74rem + calc(0.28vw / var(--ui-zoom, 1)), 0.98rem);
 
   /* === Spacing === */
   --sp-1: 4px;

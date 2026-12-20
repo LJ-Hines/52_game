@@ -3,6 +3,7 @@
  * `purchase.buyLine()` etc. Each returns true on success.
  */
 import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from './challenges';
+import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
 import { GameState } from './state';
 import {
@@ -87,7 +88,7 @@ export class Purchases {
   canBuyMultiHand(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const tier = st.shop.handsPerLineTier;
-    if (tier >= ECONOMY.handsPerLineUpgradeMaxTier) {
+    if (tier >= maxMultiHandTier(st)) {
       return { ok: false, cost: 0, reason: 'Max tier reached' };
     }
     const unlock = shopUnlockState(st, 'multi_hand');
