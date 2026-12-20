@@ -442,7 +442,7 @@ body.fx-body::before { display: none; }
 /* ---------- Game tab: stage + rail ---------- */
 body.fx-body .fx-main > .fx-game {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: 236px minmax(0, 1fr) 310px;
   gap: 14px;
   height: 100%;
   min-height: 0;
@@ -1323,6 +1323,9 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   body.fx-body #app { height: auto; min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .fx-app { height: auto; }
   body.fx-body .fx-main > .fx-game { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .fx-game > .fx-stage { order: 0; }
+  .fx-game > .fx-qs { order: 1; align-self: stretch; }
+  .fx-game > .fx-rail { order: 2; }
   .fx-stage { height: min(calc(72vh / var(--ui-zoom, 1)), 600px); }
   .fx-rail { overflow: visible; }
   .fx-hud__pills { margin-left: 0; }
@@ -3575,4 +3578,132 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall, .fx-tv__value.is-pop .fx-tv__gain { animation: none; }
+}
+
+/* =====================================================================
+   Quick Shop: the small shop window left of the stage (QuickShop.ts).
+   Rows start greyed out and light up the moment you can afford them.
+   ===================================================================== */
+.fx-qs { align-self: start; max-height: 100%; overflow: auto; }
+.fx-qs .fx-win__bar { align-items: center; }
+.fx-qs__count {
+  font-family: var(--font-title);
+  font-size: 8px;
+  letter-spacing: 1px;
+  padding: 3px 4px 2px;
+  color: var(--fx-ink);
+  background: var(--fx-brass);
+  box-shadow: 1px 1px 0 var(--fx-bar-dk);
+}
+.fx-qs__count:empty { display: none; }
+.fx-qs.has-ready .fx-win__bar h3 { animation: fx-qs-blink 1.6s steps(2, end) infinite; }
+@keyframes fx-qs-blink { 50% { color: var(--fx-brass-hi); } }
+.fx-qs__list { display: grid; gap: 7px; }
+.fx-qs__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-areas: "icon text" "icon price";
+  column-gap: 8px;
+  row-gap: 3px;
+  width: 100%;
+  padding: 7px 8px 9px;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+  background: linear-gradient(90deg, #3a2a12, #1c140c 75%);
+  border: 2px solid var(--fx-brass);
+  box-shadow: inset 3px 0 0 var(--fx-brass), 2px 2px 0 rgba(0, 0, 0, .5);
+}
+.fx-qs__item.is-buy:hover { filter: brightness(1.12); }
+.fx-qs__item.is-buy:active { transform: translateY(2px); box-shadow: inset 3px 0 0 var(--fx-brass); }
+.fx-qs__icon {
+  grid-area: icon;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--fx-ink);
+  background: var(--fx-brass);
+  border: 2px solid var(--fx-wood-edge);
+}
+.fx-qs__text { grid-area: text; display: grid; min-width: 0; }
+.fx-qs__name { font-size: 18px; font-weight: normal; line-height: 1.05; color: var(--fx-brass-hi); }
+.fx-qs__eff { font-size: 15px; line-height: 1.1; color: var(--text-dim); }
+.fx-qs__price {
+  grid-area: price;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--fx-brass);
+  font-variant-numeric: tabular-nums;
+}
+.fx-qs__price small {
+  font-family: var(--font-title);
+  font-size: 8px;
+  letter-spacing: 1px;
+  padding: 3px 4px 2px;
+  color: var(--fx-ink);
+  background: var(--fx-mint);
+  box-shadow: inset 0 -2px 0 var(--fx-mint-dk);
+}
+/* Not affordable yet: greyed out, with a savings bar along the bottom. */
+.fx-qs__lock { grid-area: price; font-size: 15px; line-height: 1.1; color: var(--text-dim); }
+.fx-qs__item.is-poor,
+.fx-qs__item.is-locked {
+  cursor: default;
+  color: var(--text-faint);
+  background: #1d1714;
+  border-color: #3d3530;
+  box-shadow: inset 3px 0 0 #3d3530;
+  filter: grayscale(1);
+  opacity: .72;
+}
+.fx-qs__item.is-poor .fx-qs__name,
+.fx-qs__item.is-poor .fx-qs__price { color: var(--text-dim); }
+.fx-qs__item.is-poor .fx-qs__eff { color: var(--text-faint); }
+.fx-qs__item.is-locked .fx-qs__name { color: var(--text-dim); }
+.fx-qs__item.is-locked .fx-qs__icon,
+.fx-qs__item.is-poor .fx-qs__icon { color: var(--text-dim); background: var(--fx-disabled); }
+.fx-qs__bar { position: absolute; left: 3px; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, .5); }
+.fx-qs__bar > span { display: block; height: 100%; width: 0; background: var(--fx-brass-dk); transition: width .4s; }
+/* Just became affordable: a short glow so the eye catches it. */
+.fx-qs__item.is-new { animation: fx-qs-ready .6s steps(2, end) 4; }
+@keyframes fx-qs-ready {
+  50% { box-shadow: inset 3px 0 0 var(--fx-brass), 0 0 0 3px var(--fx-brass-hi), 0 0 14px var(--fx-brass); }
+}
+.fx-qs__item.is-bought { animation: fx-qs-bought .5s ease-out; }
+@keyframes fx-qs-bought { from { background: var(--fx-mint); } }
+.fx-qs__empty { display: grid; gap: 4px; font-size: 16px; color: var(--text-dim); }
+.fx-qs__empty b { font-family: var(--font-title); font-size: 9px; font-weight: normal; color: var(--fx-brass); }
+.fx-qs__more {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--fx-brass) !important;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-qs.has-ready .fx-win__bar h3, .fx-qs__item.is-new, .fx-qs__item.is-bought { animation: none; }
+}
+
+/* The stage is narrower with the Quick Shop beside it, so the bottom HUD
+   follows the stage's own width rather than the window's. */
+.fx-stage { container: fx-stage / inline-size; }
+@media (min-width: 861px) {
+  @container fx-stage (max-width: 1060px) {
+    .fx-goalstack { flex-direction: column; max-width: min(300px, calc(50% - 150px)); }
+    .fx-goalstack > * { flex: none; }
+  }
+  @container fx-stage (max-width: 820px) {
+    .fx-controls { display: none; }
+  }
 }

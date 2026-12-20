@@ -410,7 +410,8 @@ export class CasinoFloor {
     const z = Math.round(Math.min(this.cssW / W, this.cssH / H) * 1.15);
     // Keep the pixel text readable on desktop even when the floor box is
     // short; the player scrolls to see the rest of the room.
-    const min = this.cssW >= 900 ? 2 : 1;
+    // (700, not 900: the Quick Shop column narrows the stage on laptops.)
+    const min = this.cssW >= 700 ? 2 : 1;
     return Math.max(min, Math.min(5, z));
   }
   /** First time the floor has a size: fit zoom + home view (top of the
