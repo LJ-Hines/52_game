@@ -84,6 +84,8 @@ export interface TableState {
   multiHand: number;
   /** This table's one ×2 payout upgrade (Flush, Straight or Full House). */
   doubler: TableDoubler | null;
+  /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
+  luckySlots: number;
 }
 
 /** Hands a table's ×2 payout upgrade can double (one per table). */
@@ -115,6 +117,7 @@ export interface TableSnapshot {
   /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
   multiHand?: number;
   doubler?: TableDoubler | null;
+  luckySlots?: number;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -153,6 +156,7 @@ export function makeTable(id: number, slot: number): TableState {
     boostUntil: 0,
     multiHand: 0,
     doubler: null,
+    luckySlots: 0,
   };
 }
 
@@ -807,6 +811,7 @@ export class GameState {
         tips: Math.floor(t.tips),
         multiHand: t.multiHand,
         doubler: t.doubler,
+        luckySlots: t.luckySlots,
       })),
       activeTableId: this.activeTableId,
       lastSaveAt: Date.now(),
@@ -940,6 +945,7 @@ export class GameState {
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
+        luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,

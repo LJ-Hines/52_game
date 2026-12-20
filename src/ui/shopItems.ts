@@ -4,7 +4,7 @@
  * tab and the Quick Shop beside the game stage, so both always agree on
  * what costs what and what can be bought.
  */
-import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from '../game/challenges';
+import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../game/challenges';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { DOUBLER_GATE, type Purchases } from '../game/purchase';
@@ -134,11 +134,12 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
   }
   {
     const ls = purchases.canBuyLuckySlot();
-    const n = state.pit.slotsBought;
+    const n = luckyExtra(state, t.id);
+    const now = luckySlots(state, t.id);
     tableItems.push({
       id: 'lucky_slot', icon: '♣', title: 'Lucky Slot',
-      effect: n >= LUCKY_SLOT_UPGRADES ? `${luckySlots(state)} charms per table (max)` : `${luckySlots(state)} → ${luckySlots(state) + 1} Lucky Charms per table`,
-      desc: 'Every table holds one more Lucky Charm from the Pit Boss\'s reward boxes. Kept when you cash out.',
+      effect: n >= LUCKY_SLOT_UPGRADES ? `${now} Lucky Charms (max)` : `${now} → ${now + 1} Lucky Charms`,
+      desc: `Table ${t.id} holds one more Lucky Charm from the Pit Boss's reward boxes. Every table buys its own.`,
       price: ls.cost || luckySlotCost(Math.min(n, LUCKY_SLOT_UPGRADES - 1)), currency: 'cash',
       state: n >= LUCKY_SLOT_UPGRADES ? 'maxed' : stateFrom(ls.ok, !ls.locked),
       lockReason: ls.locked ? ls.reason : undefined,

@@ -28,7 +28,7 @@ import {
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, liveRender } from '../paneKit';
 import { FEATURES } from '../../game/features';
-import { RARITIES, RARITY_ORDER, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
+import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { autoOwned, forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST, AUTO_KINDS, type AutoKind } from '../../game/prestigePerks';
 
@@ -159,7 +159,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function charmsBoard(): HTMLElement {
     const boxes = state.pit.boxes;
     const free = state.pit.charms.filter((c) => c.tableId === null).sort(sortCharms);
-    const openSlots = state.tables.reduce((n, t) => n + Math.max(0, luckySlots(state) - charmsOn(state, t.id).length), 0);
+    const openSlots = state.tables.reduce((n, t) => n + Math.max(0, luckySlots(state, t.id) - charmsOn(state, t.id).length), 0);
     const tables = state.tables.map((t) => {
       const on = charmsOn(state, t.id).sort(sortCharms);
       const bonus = luckyMult(state, t.id) - 1;
@@ -167,14 +167,14 @@ export function ManagePanel(deps: Deps): HTMLElement {
         h('div', { class: 'fx-ltable__head' }, h('b', {}, `TABLE ${t.id}`), h('span', {}, bonus > 0 ? `+${Math.round(bonus * 100)}% payouts` : 'no charms')),
         h('div', { class: 'fx-ltable__slots' },
           ...on.map((c) => charmChip(c, true)),
-          ...Array.from({ length: Math.max(0, luckySlots(state) - on.length) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
+          ...Array.from({ length: Math.max(0, luckySlots(state, t.id) - on.length) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
         ),
       );
     });
     const tableOptions = (c: LuckyCharm): HTMLElement => h('select', { class: 'fx-charm__pick', dataset: { assign: String(c.id) }, aria: { label: 'Put this charm on a table' } },
       h('option', { value: '' }, 'PUT ON TABLE…'),
       ...state.tables.map((t) => {
-        const full = charmsOn(state, t.id).length >= luckySlots(state);
+        const full = charmsOn(state, t.id).length >= luckySlots(state, t.id);
         return h('option', { value: String(t.id), disabled: full }, `Table ${t.id}${full ? ' (full)' : ''}`);
       }),
     );
@@ -199,7 +199,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
             : h('p', { class: 'fx-lucky__none' }, state.pit.charms.length ? 'Every charm is on a table.' : 'No charms yet. Open a reward box to get one.'),
         ),
         h('div', { class: 'fx-lucky__tables' },
-          h('small', { class: 'fx-lucky__cap' }, `TABLES · ${luckySlots(state)} SLOTS EACH`),
+          h('small', { class: 'fx-lucky__cap' }, 'TABLES · BUY MORE SLOTS PER TABLE IN THE SHOP'),
           h('div', { class: 'fx-lucky__grid' }, ...tables),
         ),
       ),
@@ -228,7 +228,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const free = state.pit.charms.filter((c) => c.tableId === null).sort(sortCharms);
     const tables = state.tables.slice().sort((a, b) => b.bestShuffleGain - a.bestShuffleGain);
     for (const t of tables) {
-      while (free.length && charmsOn(state, t.id).length < luckySlots(state)) assignCharm(state, free.shift()!.id, t.id);
+      while (free.length && charmsOn(state, t.id).length < luckySlots(state, t.id)) assignCharm(state, free.shift()!.id, t.id);
     }
   }
 
@@ -279,13 +279,13 @@ export function ManagePanel(deps: Deps): HTMLElement {
     key: () => JSON.stringify([
       plat ? [pending(), state.angel.angelsBanked, state.angel.levels,
         Object.keys(ANGEL_UPGRADES).map((id) => purchases.canBuyAngelUpgrade(id).ok)] : 0,
-      state.pit.charms.map((c) => [c.id, c.tableId]), state.pit.boxes, state.tables.length, state.pit.slotsBought,
+      state.pit.charms.map((c) => [c.id, c.tableId]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
     render: () => [
       shelf({
         slug: 'lucky', title: 'Lucky Charms',
-        blurb: `Won from Pit Boss reward boxes. Each adds +2% (Common) up to +10% (Legendary) to one table's payouts; ${luckySlots(state)} per table.`,
+        blurb: `Won from Pit Boss reward boxes. Each adds +2% (Common) up to +10% (Legendary) to one table's payouts. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one to a table).`,
         badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
         body: charmsBoard(), layout: 'free',
       }),

@@ -2,7 +2,7 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
-import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from './challenges';
+import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUpgradeCost, type RushUpgradeId } from './rushHour';
@@ -222,24 +222,25 @@ export class Purchases {
     return true;
   }
 
-  /** Lucky Slot: every table holds one more Lucky Charm (up to +5). Kept for good. */
-  canBuyLuckySlot(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** Lucky Slot: one table holds one more Lucky Charm (up to +5 per table). */
+  canBuyLuckySlot(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    const n = st.pit.slotsBought;
+    const n = luckyExtra(st, tableId);
     if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
     const cost = luckySlotCost(n);
-    if (!st.staff.pit && n === 0) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
+    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
-  buyLuckySlot(): boolean {
-    const c = this.canBuyLuckySlot();
+  buyLuckySlot(tableId: number = this.state.activeTableId): boolean {
+    const c = this.canBuyLuckySlot(tableId);
     if (!c.ok) return false;
     const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
-    st.pit.slotsBought += 1;
+    t.luckySlots += 1;
     st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost });
-    st.events.emit('toast', { message: `♣ LUCKY SLOT · every table now holds ${luckySlots(st)} Lucky Charms`, variant: 'success' });
+    st.events.emit('toast', { message: `♣ LUCKY SLOT · Table ${t.id} now holds ${luckySlots(st, t.id)} Lucky Charms`, variant: 'success' });
     st.markChanged();
     return true;
   }
