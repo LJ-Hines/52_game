@@ -50,6 +50,7 @@ import {
   currentValue, targetValue, rewardFor,
 } from './dailyHands';
 import { submit as submitLB, loadStore, saveStore } from './localLeaderboard';
+import { submitScores } from './onlineLeaderboard';
 
 /**
  * Shuffle engine — performs a "tick" shuffle across one or all lines,
@@ -786,6 +787,8 @@ export class ShuffleEngine {
       state.speedrunSubmitted = true;
     }
     if (changed) saveStore(store);
+    // Online board: throttles itself to one post a minute.
+    void submitScores(state);
   }
 
   tickAutoShuffle(deltaMs: number, intervalMs: number, opts: { force?: boolean } = {}): number {

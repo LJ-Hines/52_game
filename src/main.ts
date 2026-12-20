@@ -40,6 +40,7 @@ import { attachGameAudio } from './game/gameAudio';
 import { tickVisitors } from './game/visitors';
 import { tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
+import { installExitFlush } from './game/onlineLeaderboard';
 
 const mount = document.getElementById('app');
 if (!mount) throw new Error('[52!] #app mount point not found');
@@ -60,6 +61,8 @@ state.events.on('change', () => achievements.checkAll());
 
 // ============ Save / load ============
 const hadSave = saveSystem.load();
+// Online leaderboard: one last post when the tab is hidden or closed.
+installExitFlush(state);
 // First run: nothing is dealt or scored until the player presses SHUFFLE
 // (the table shows "SHUFFLE TO DEAL" until then).
 

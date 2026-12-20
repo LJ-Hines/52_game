@@ -1,0 +1,156 @@
+/**
+ * Online leaderboard client — talks to the Netlify Function in
+ * netlify/functions/leaderboard.mts.
+ *
+ * - Sends this player's lifetime $, lifetime shuffles and unique shuffles
+ *   at most once a minute (and once more when the tab is hidden/closed).
+ * - Reads the shared board for the Hall of Fame tab.
+ *
+ * Where it points:
+ *   - Served from a website (Netlify, any domain): the same site's /api.
+ *   - Anywhere else (the single-file playtest .html, the .exe, `npm run dev`):
+ *     the live site below.
+ * `VITE_LEADERBOARD_URL` overrides both.
+ *
+ * Dev builds only read the board; they never post, so dev cheats can't
+ * land on the shared board.
+ */
+import type { GameState } from './state';
+
+export const LIVE_SITE = 'https://52factorial.netlify.app';
+
+export type OnlineBoard = 'lifetime' | 'shuffles' | 'unique';
+
+export interface OnlinePlayer {
+  /** Public id (a hash of the private clientId). */
+  id: string;
+  name: string;
+  lifetime: number;
+  shuffles: number;
+  unique: number;
+  ts: number;
+}
+
+export interface OnlineTotals {
+  players: number;
+  lifetime: number;
+  shuffles: number;
+  unique: number;
+}
+
+export interface OnlineSnapshot {
+  players: OnlinePlayer[];
+  totals: OnlineTotals;
+  at: number;
+}
+
+const SUBMIT_EVERY_MS = 60_000;
+const ME_KEY = '52game:leaderboard:online-id';
+
+function endpoint(): string {
+  const override = import.meta.env.VITE_LEADERBOARD_URL as string | undefined;
+  if (override) return override;
+  const { protocol, hostname } = location;
+  const onWebsite = protocol === 'https:' && hostname !== 'localhost' && hostname !== '127.0.0.1';
+  return onWebsite ? '/api/leaderboard' : `${LIVE_SITE}/api/leaderboard`;
+}
+
+/** Posting is on for real builds (the website, playtest .html and .exe). */
+export const canSubmit = import.meta.env.PROD;
+
+// ── Who am I on the board ─────────────────────────────────────────────
+// The server answers each post with our public id; remember it (tied to
+// the clientId, so importing another save string doesn't mix them up).
+export function myPublicId(clientId: string): string | null {
+  try {
+    const raw = localStorage.getItem(ME_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { clientId?: string; id?: string };
+    return v.clientId === clientId && typeof v.id === 'string' ? v.id : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberId(clientId: string, id: string): void {
+  try { localStorage.setItem(ME_KEY, JSON.stringify({ clientId, id })); } catch { /* storage full */ }
+}
+
+// ── Submitting ────────────────────────────────────────────────────────
+let lastSentAt = 0;
+let lastSentKey = '';
+let inFlight = false;
+
+function payload(state: GameState) {
+  return {
+    clientId: state.profile.clientId,
+    name: state.profile.displayName,
+    lifetime: Math.floor(state.stats.lifetimeMoney),
+    shuffles: state.stats.totalShuffles,
+    unique: state.shuffleArchive.uniqueCount,
+  };
+}
+
+/**
+ * Send this player's numbers if they changed and the last send was over a
+ * minute ago (or `force`). Never throws; the board just misses an update.
+ */
+export async function submitScores(state: GameState, opts: { force?: boolean; keepalive?: boolean } = {}): Promise<void> {
+  if (!canSubmit || inFlight) return;
+  const body = payload(state);
+  if (body.shuffles <= 0) return; // nothing worth posting yet
+  const key = JSON.stringify(body);
+  const now = Date.now();
+  if (key === lastSentKey) return;
+  if (!opts.force && now - lastSentAt < SUBMIT_EVERY_MS) return;
+  lastSentAt = now;
+  inFlight = true;
+  try {
+    const res = await fetch(endpoint(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: key,
+      keepalive: !!opts.keepalive,
+    });
+    if (res.ok) {
+      lastSentKey = key;
+      const data = (await res.json().catch(() => null)) as { id?: string } | null;
+      if (data?.id) rememberId(body.clientId, data.id);
+    }
+  } catch {
+    // Offline or the site is down; try again next minute.
+  } finally {
+    inFlight = false;
+  }
+}
+
+/** Post once more when the player leaves or hides the tab. */
+export function installExitFlush(state: GameState): void {
+  if (!canSubmit) return;
+  const flush = (): void => { void submitScores(state, { force: true, keepalive: true }); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  window.addEventListener('pagehide', flush);
+}
+
+// ── Reading ───────────────────────────────────────────────────────────
+let cache: OnlineSnapshot | null = null;
+
+export function cachedBoard(): OnlineSnapshot | null {
+  return cache;
+}
+
+export async function fetchBoard(): Promise<OnlineSnapshot> {
+  // A 10-second bucket keeps the CDN cache useful and steps around any
+  // old service worker that still caches GETs.
+  const url = `${endpoint()}?v=${Math.floor(Date.now() / 10_000)}`;
+  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`leaderboard ${res.status}`);
+  const data = (await res.json()) as OnlineSnapshot;
+  if (!data || !Array.isArray(data.players) || !data.totals) throw new Error('leaderboard: bad reply');
+  cache = data;
+  return data;
+}
+
+export function sortedFor(board: OnlineBoard, players: OnlinePlayer[]): OnlinePlayer[] {
+  return [...players].sort((a, b) => b[board] - a[board] || a.ts - b.ts);
+}

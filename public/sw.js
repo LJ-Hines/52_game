@@ -4,10 +4,11 @@
  * - Page loads (navigations, index.html): network first, so a new deploy is
  *   picked up on the next visit; the cached copy is only used offline.
  * - Built assets (hashed file names): cache first, filled as they load.
+ * - /api/ calls (the online leaderboard) are never cached.
  *
  * Bump CACHE_VERSION whenever you change the SW logic.
  */
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const CACHE_NAME = `52game-${CACHE_VERSION}`;
 const CORE_ASSETS = [
   './',
@@ -47,6 +48,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
 
   const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (isPage) {
