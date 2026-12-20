@@ -610,8 +610,8 @@
 }
 /* Fallback for browsers without container-query support. */
 @supports not (container-type: inline-size) {
-  .line__cards > .card .card__rank { font-size: clamp(9px, 0.95vw, 18px); }
-  .line__cards > .card .card__suit { font-size: clamp(11px, 1.55vw, 30px); }
+  .line__cards > .card .card__rank { font-size: clamp(9px, calc(0.95vw / var(--ui-zoom, 1)), 18px); }
+  .line__cards > .card .card__suit { font-size: clamp(11px, calc(1.55vw / var(--ui-zoom, 1)), 30px); }
 }
 
 /*

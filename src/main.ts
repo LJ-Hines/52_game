@@ -41,6 +41,7 @@ import { tickVisitors } from './game/visitors';
 import { tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
 import { installExitFlush } from './game/onlineLeaderboard';
+import { initUiScale } from './ui/uiScale';
 
 const mount = document.getElementById('app');
 if (!mount) throw new Error('[52!] #app mount point not found');
@@ -48,6 +49,9 @@ if (!mount) throw new Error('[52!] #app mount point not found');
 // 8-bit theme: chunky pixel-art aesthetic. Remove this class (or comment out
 // the import above) to revert to the default "Midnight Atelier" look.
 document.body.classList.add('theme-8bit');
+
+// Scale the whole UI up on big screens (see ui/uiScale.ts).
+initUiScale();
 
 // ============ Systems ============
 const state = new GameState();

@@ -2,6 +2,7 @@
 import { FEATURES } from './features';
 import type { Suit } from '../core/types';
 import type { GameState } from './state';
+import { SET_IDS, SET_TUNING } from './sets';
 
 export interface AchievementProgress {
   current: number;
@@ -15,7 +16,7 @@ export interface AchievementProgress {
 
 export type AchievementCategory = 'progress' | 'moment';
 /** Visual grouping shown in the Achievements panel. */
-export type AchievementGroup = 'general' | 'hand' | 'flush' | 'moment' | 'casino' | 'staff';
+export type AchievementGroup = 'general' | 'hand' | 'flush' | 'set' | 'moment' | 'casino' | 'staff';
 
 export interface AchievementDef {
   id: string;
@@ -400,6 +401,71 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     rewardHint: () => '+$100 per Club flush',
   },
 
+  // ============ Set Bonuses (see sets.ts) ============
+  // One tier each. The reward is permanent: it survives cash-outs, and a
+  // Row Rebirth on the Royal Flush row doesn't take Royal Court away.
+  [SET_IDS.suitMaster]: {
+    id: SET_IDS.suitMaster,
+    name: 'Suit Master',
+    emblem: '❖',
+    group: 'set',
+    accent: 'var(--hand-flush)',
+    metric: 'Flush Masters',
+    tiers: [4],
+    describe: (t) => t >= 1 ? 'Set complete — every suit mastered.' : 'Complete all four Flush Masters',
+    rewardHint: () => `Flushes pay +${Math.round((SET_TUNING.suitMasterFlushMult - 1) * 100)}%`,
+  },
+  [SET_IDS.royalCourt]: {
+    id: SET_IDS.royalCourt,
+    name: 'Royal Court',
+    emblem: '♛',
+    group: 'set',
+    accent: 'var(--hand-royal)',
+    metric: 'Royal Flush upgrade tier',
+    tiers: [SET_TUNING.royalCourtRowTier],
+    describe: (t) => t >= 1 ? 'Set complete — the court is in session.' : `Take the Royal Flush Hand Upgrade to tier ${SET_TUNING.royalCourtRowTier}`,
+    rewardHint: () => `Royal Flushes pay +${Math.round((SET_TUNING.royalCourtRoyalMult - 1) * 100)}% · auto-bookmarked in the Archive`,
+  },
+  [SET_IDS.statistician]: {
+    id: SET_IDS.statistician,
+    name: 'Statistician',
+    emblem: '∑',
+    group: 'set',
+    accent: 'var(--accent-teal)',
+    metric: '% done',
+    tiers: [100],
+    describe: (t) => t >= 1
+      ? 'Set complete — the numbers love you.'
+      : `Find ${fmtGoal(SET_TUNING.statisticianUnique)} unique shuffles and shuffle ${fmtGoal(SET_TUNING.statisticianShuffles)} times`,
+    rewardHint: () => `+${SET_TUNING.statisticianMultiHandTiers} Multi-Hand tier in the shop (past the old max)`,
+  },
+  // Chips are parked (FEATURES.chips): Coin Counter only shows while they're on.
+  // Chips still accrue, so it's claimed as soon as they come back.
+  ...(FEATURES.chips ? {
+    [SET_IDS.coinCounter]: {
+      id: SET_IDS.coinCounter,
+      name: 'Coin Counter',
+      emblem: '♟',
+      group: 'set',
+      accent: 'var(--accent-gold)',
+      metric: 'lifetime chips',
+      tiers: [SET_TUNING.coinCounterChips],
+      describe: (t: number) => t >= 1 ? 'Set complete — every chip accounted for.' : `Earn ${fmtGoal(SET_TUNING.coinCounterChips)} chips lifetime`,
+      rewardHint: () => `Chip drops +${Math.round((SET_TUNING.coinCounterDropMult - 1) * 100)}%`,
+    },
+  } : {}),
+  [SET_IDS.comboKing]: {
+    id: SET_IDS.comboKing,
+    name: 'Combo King',
+    emblem: '♚',
+    group: 'set',
+    accent: 'var(--accent-crimson)',
+    metric: 'best manual combo',
+    tiers: [SET_TUNING.comboKingChain],
+    describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain}-shuffle manual combo`,
+    rewardHint: () => 'Combo Insurance is free forever: a lapsed combo is always saved',
+  },
+
   // ============ Rare Moments ============
   moment_pocket_aces: {
     id: 'moment_pocket_aces',
@@ -456,6 +522,7 @@ export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: st
   { id: 'general', title: 'General Progress', blurb: 'Core meta milestones — shuffles, lines, lifetime $.' },
   { id: 'hand',    title: 'Hand Mastery',     blurb: 'Per-hand counters. Each tier unlocks or boosts a shop item.' },
   { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Completing any one unlocks Flush ×2.' },
+  { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus. Kept when you cash out.' },
   { id: 'casino',  title: 'Casino Floor',  blurb: 'Table-upgrade milestones. Track resets on angel prestige.' },
   { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss challenges, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
   { id: 'moment',  title: 'Rare Moments',     blurb: 'Share-worthy one-in-a-million events.' },
@@ -487,6 +554,9 @@ export interface ProgressInputs {
   jackpotPeak?: number;
   tipJarsCollected?: number;
   hotSprees?: number;
+  /** Set-bonus inputs (see setInputs). */
+  royalRowTier?: number;
+  chipsLifetime?: number;
 }
 
 /** The floor-staff counters every ProgressInputs builder adds. */
@@ -496,6 +566,14 @@ export function staffInputs(s: GameState): Pick<ProgressInputs, 'challengesWon' 
     jackpotPeak: s.pit.jackpotPeak,
     tipJarsCollected: s.tipJarsCollected,
     hotSprees: s.hotSprees,
+  };
+}
+
+/** The set-bonus counters every ProgressInputs builder adds. */
+export function setInputs(s: GameState): Pick<ProgressInputs, 'royalRowTier' | 'chipsLifetime'> {
+  return {
+    royalRowTier: s.handUpgrades['royal_flush']?.tier ?? 0,
+    chipsLifetime: s.chipShop.chipsLifetime,
   };
 }
 
@@ -529,6 +607,16 @@ export function progressFor(
     case 'jackpot_baron':      current = inputs.jackpotPeak ?? 0; break;
     case 'tip_collector':      current = inputs.tipJarsCollected ?? 0; break;
     case 'hot_hands':          current = inputs.hotSprees ?? 0; break;
+    case SET_IDS.suitMaster:
+      current = Object.values(inputs.flushesBySuit).filter((n) => n >= SET_TUNING.suitMasterFlushes).length;
+      break;
+    case SET_IDS.royalCourt:   current = inputs.royalRowTier ?? 0; break;
+    case SET_IDS.statistician:
+      current = Math.floor(50 * Math.min(1, (inputs.uniqueShuffles ?? 0) / SET_TUNING.statisticianUnique)
+        + 50 * Math.min(1, inputs.totalShuffles / SET_TUNING.statisticianShuffles));
+      break;
+    case SET_IDS.coinCounter:  current = inputs.chipsLifetime ?? 0; break;
+    case SET_IDS.comboKing:    current = inputs.bestCombo ?? 0; break;
     case 'moment_pocket_aces': current = inputs.momentCounts?.['pocket_aces'] ?? 0; break;
     case 'moment_royale':      current = inputs.momentCounts?.['royale_with_cheese'] ?? 0; break;
     case 'moment_rainbow':     current = inputs.momentCounts?.['rainbow'] ?? 0; break;

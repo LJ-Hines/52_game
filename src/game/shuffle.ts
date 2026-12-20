@@ -17,6 +17,7 @@ import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
+import { setHandMults, chipDrop, autoBookmarkRoyals } from './sets';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
 
@@ -42,6 +43,8 @@ interface TickContext {
   flushBonusBySuit: Partial<Record<Suit, number>>;
   casinoOwnerTier: number;
   handsPerLineLimit: number;
+  /** Per-hand payout multipliers from completed set bonuses. */
+  setMults: Partial<Record<HandType, number>>;
 }
 
 /** Counter snapshot used to scale sampled work up to the full amount. */
@@ -80,6 +83,7 @@ export class ShuffleEngine {
       flushBonusBySuit: this._flushBonusBySuit(),
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       handsPerLineLimit: state.handsPerLineLimit(),
+      setMults: setHandMults(state),
     };
   }
 
@@ -91,6 +95,7 @@ export class ShuffleEngine {
     const tier = ctx.casinoOwnerTier;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
+    const setMults = ctx.setMults;
     return {
       pairMasterBonus: ctx.pairMasterBonus,
       flushBonusBySuit: ctx.flushBonusBySuit,
@@ -107,11 +112,13 @@ export class ShuffleEngine {
       //   3) This table's charms — additive per charm of the matching
       //      hand type. The Casino Owner achievement boosts stacking
       //      efficiency at tiers 2/3/4 (+10/20/30%).
+      //   4) Completed set bonuses (Suit Master, Royal Court).
       improvementMult: (handType: HandType, cards: Card[]) =>
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier) : 1)
-          * (pay ? pay[handType] ?? 1 : 1),
+          * (pay ? pay[handType] ?? 1 : 1)
+          * (setMults[handType] ?? 1),
     };
   }
 
@@ -482,6 +489,7 @@ export class ShuffleEngine {
     chipsEarned += outcome.detected.fourOfAKinds.length * CHIP_DROPS.fourOfAKind;
     chipsEarned += outcome.detected.straightFlushes.length * CHIP_DROPS.straightFlush;
     chipsEarned += outcome.detected.royalFlushes.length * CHIP_DROPS.royalFlush;
+    chipsEarned = chipDrop(state, chipsEarned);
     if (chipsEarned > 0) {
       state.chipShop.chips += chipsEarned;
       state.chipShop.chipsLifetime += chipsEarned;
@@ -523,6 +531,7 @@ export class ShuffleEngine {
       rollingMedian: this.recentMedianLineScore(),
       capBonus: state.chipShop.archiveCapBonus,
       ...(momentId ? { momentId } : {}),
+      ...(bestHand === 'Royal Flush' && autoBookmarkRoyals(state) ? { bookmark: true } : {}),
     });
 
     // Emit moment events + toasts (+ chip rewards)
@@ -530,12 +539,13 @@ export class ShuffleEngine {
       state.momentCounts[id] = (state.momentCounts[id] ?? 0) + 1;
       state.events.emit('moment', { id, lineId: line.id });
       // Moments drop the largest chip reward — they're rare AND share-worthy.
-      state.chipShop.chips += CHIP_DROPS.moment;
-      state.chipShop.chipsLifetime += CHIP_DROPS.moment;
+      const momentChips = chipDrop(state, CHIP_DROPS.moment);
+      state.chipShop.chips += momentChips;
+      state.chipShop.chipsLifetime += momentChips;
       const def = MOMENTS[id];
       if (def) {
         state.events.emit('toast', {
-          message: `${def.emblem}  ${def.name.toUpperCase()} — ${def.flavor}` + (FEATURES.chips ? `  ·  +${CHIP_DROPS.moment}♟` : ''),
+          message: `${def.emblem}  ${def.name.toUpperCase()} — ${def.flavor}` + (FEATURES.chips ? `  ·  +${momentChips}♟` : ''),
           variant: 'success',
         });
       }
@@ -670,12 +680,13 @@ export class ShuffleEngine {
       if (id !== 'rainbow') continue;
       this.state.momentCounts[id] = (this.state.momentCounts[id] ?? 0) + 1;
       this.state.events.emit('moment', { id, lineId: primary.lineId });
-      this.state.chipShop.chips += CHIP_DROPS.moment;
-      this.state.chipShop.chipsLifetime += CHIP_DROPS.moment;
+      const momentChips = chipDrop(this.state, CHIP_DROPS.moment);
+      this.state.chipShop.chips += momentChips;
+      this.state.chipShop.chipsLifetime += momentChips;
       const def = MOMENTS[id];
       if (def) {
         this.state.events.emit('toast', {
-          message: `${def.emblem}  ${def.name.toUpperCase()} — ${def.flavor}` + (FEATURES.chips ? `  ·  +${CHIP_DROPS.moment}♟` : ''),
+          message: `${def.emblem}  ${def.name.toUpperCase()} — ${def.flavor}` + (FEATURES.chips ? `  ·  +${momentChips}♟` : ''),
           variant: 'success',
         });
       }

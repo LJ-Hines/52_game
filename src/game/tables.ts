@@ -44,7 +44,7 @@ export const TABLE_TUNING = {
   deckPricePerCharm: 4,
   /** Table 2's price; each further table costs ×newTableGrowth. */
   newTableBase: 250_000,
-  newTableGrowth: 4.8,              // Nov 2026: first run to 12 tables ≈ 43h (was 3 ≈ 7h)
+  newTableGrowth: 3.72,             // Dec 2026: 12 tables ≈ 43h after the rare-hand retune (was 4.8; 3 ≈ 7h)
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,

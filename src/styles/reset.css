@@ -7,7 +7,7 @@
 
 html {
   /* Fluid root: text scales with viewport (clamped for phones and ultrawide). */
-  font-size: clamp(15px, 0.55vw + 12.5px, 22px);
+  font-size: clamp(15px, calc(0.55vw / var(--ui-zoom, 1)) + 12.5px, 22px);
 }
 
 html, body {
@@ -21,6 +21,9 @@ body {
   background: var(--bg-darker);
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+  /* The pixel fonts ship one weight: never fake bold/italic, it smears the pixels. */
+  font-synthesis: none;
+  font-kerning: none;
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
 }

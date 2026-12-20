@@ -38,8 +38,8 @@ body::before {
 #app {
   position: relative;
   z-index: 1;
-  height: 100vh;
-  height: 100dvh;
+  height: calc(100vh / var(--ui-zoom, 1));
+  height: calc(100dvh / var(--ui-zoom, 1));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -359,7 +359,7 @@ body::before {
   padding: 0 var(--sp-3);
   overflow: hidden;
   position: relative;
-  min-height: clamp(2.1rem, 5.5vw, 2.65rem);
+  min-height: clamp(2.1rem, calc(5.5vw / var(--ui-zoom, 1)), 2.65rem);
   display: flex;
   align-items: center;
   box-shadow: var(--sh-inset-deep), 0 1px 0 rgba(255, 255, 255, 0.03);
@@ -511,8 +511,8 @@ body::before {
   /* On narrow widths fall back to a single document scroll — having two
      stacked overflow regions is awkward at this size. */
   html, body { overflow: auto; height: auto; }
-  #app { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
-  .app-shell { height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+  #app { height: auto; min-height: calc(100vh / var(--ui-zoom, 1)); min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
+  .app-shell { height: auto; min-height: calc(100vh / var(--ui-zoom, 1)); min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .app-main { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); }
   .view, .sidebar { height: auto; overflow: visible; }
   :root {

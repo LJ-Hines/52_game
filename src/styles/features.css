@@ -547,7 +547,7 @@
 }
 .modal--casino {
   max-width: 760px;
-  width: 92vw;
+  width: calc(92vw / var(--ui-zoom, 1));
   padding: var(--sp-6) var(--sp-6) var(--sp-5);
   background: linear-gradient(160deg, var(--bg-panel), var(--bg-panel-deep));
   border: 1px solid rgba(240, 198, 116, 0.4);
@@ -1526,7 +1526,7 @@
   align-items: center;
   z-index: 200;
   pointer-events: none;
-  max-width: calc(100vw - 32px);
+  max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
 }
 .toast-stack > .toast {
   position: static;
@@ -1909,7 +1909,7 @@
 }
 
 /* Modal showing 52-card layout — wider so we can fit a single row */
-.modal--archive { max-width: min(98vw, 1400px); }
+.modal--archive { max-width: min(calc(98vw / var(--ui-zoom, 1)), 1400px); }
 .archive-modal-header { margin-bottom: var(--sp-3); }
 .archive-modal-header h3 {
   margin: 0 0 4px;
@@ -1969,8 +1969,8 @@
 .archive-deck-row--single > .archive-deck-card .archive-deck-card__r { font-size: 38cqw; }
 .archive-deck-row--single > .archive-deck-card .archive-deck-card__s { font-size: 60cqw; margin-top: 1px; }
 @supports not (container-type: inline-size) {
-  .archive-deck-row--single > .archive-deck-card .archive-deck-card__r { font-size: clamp(8px, 1vw, 14px); }
-  .archive-deck-row--single > .archive-deck-card .archive-deck-card__s { font-size: clamp(10px, 1.4vw, 20px); }
+  .archive-deck-row--single > .archive-deck-card .archive-deck-card__r { font-size: clamp(8px, calc(1vw / var(--ui-zoom, 1)), 14px); }
+  .archive-deck-row--single > .archive-deck-card .archive-deck-card__s { font-size: clamp(10px, calc(1.4vw / var(--ui-zoom, 1)), 20px); }
 }
 
 /* Scoring-hand highlights — tinted backgrounds + glow ring */
@@ -2761,9 +2761,9 @@
   backdrop-filter: blur(12px);
 }
 .modal--hands {
-  max-width: min(96vw, 1100px);
+  max-width: min(calc(96vw / var(--ui-zoom, 1)), 1100px);
   width: 100%;
-  max-height: 88vh;
+  max-height: calc(88vh / var(--ui-zoom, 1));
   display: flex;
   flex-direction: column;
   padding: 0;

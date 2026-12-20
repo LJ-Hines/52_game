@@ -7,6 +7,7 @@ import { h } from '../../utils/dom';
 import { formatMoney, formatFull } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
+import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { PaneFront, shelf } from '../paneKit';
 
@@ -106,6 +107,33 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const audio = paper('SOUND',
     h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser. No audio files.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
+  );
+
+  const scaleNote = h('p', { class: 'fx-paper__fine' }, '');
+  const scaleBtns = UI_SCALE_OPTIONS.map((o) => ({
+    o,
+    el: h('button', {
+      class: 'fx-paper__btn fx-paper__seg', type: 'button',
+      onClick: () => { setUiScalePref(o.value); syncScale(); },
+    }, o.label) as HTMLButtonElement,
+  }));
+  const syncScale = (): void => {
+    const pref = getUiScalePref();
+    const max = maxZoom();
+    for (const { o, el } of scaleBtns) {
+      el.classList.toggle('is-on', o.value === pref);
+      el.disabled = o.value !== 'auto' && o.value > max;
+    }
+    const pct = `${Math.round(uiZoom() * 100)}%`;
+    scaleNote.textContent = pref === 'auto'
+      ? `Auto is using ${pct} on this screen.`
+      : `Showing at ${pct}. Bigger sizes unlock on bigger windows.`;
+  };
+  syncScale();
+  const display = paper('DISPLAY',
+    h('p', {}, 'UI size. Auto makes everything bigger on large screens; pick a size to fix it for this device.'),
+    h('div', { class: 'fx-paper__btns' }, ...scaleBtns.map((b) => b.el)),
+    scaleNote,
   );
 
   const lastSaved = h('p', {}, '');
@@ -302,7 +330,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const root = h('div', { class: 'view fx-pane view--stats' },
     front.el,
     shelf({ slug: 'ledger', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    shelf({ slug: 'ledger', title: 'Paperwork', body: [profile, audio, save], layout: 'free' }),
+    shelf({ slug: 'ledger', title: 'Paperwork', body: [profile, audio, display, save], layout: 'free' }),
     shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
   );
 
@@ -328,6 +356,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
 
   sync();
   const off = state.events.on('change', sync);
-  (root as { __cleanup?: () => void }).__cleanup = off;
+  const offScale = onUiZoomChange(syncScale);
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); };
   return root;
 }

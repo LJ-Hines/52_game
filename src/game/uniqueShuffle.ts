@@ -180,6 +180,8 @@ export interface RecordIngestInput {
   rollingMedian: number;
   /** Optional moment id forcing archival + bookmark. */
   momentId?: string;
+  /** Bookmark the record if it gets archived (Royal Court set bonus). */
+  bookmark?: boolean;
   /** Optional extra cap on top of ARCHIVE_RECORD_CAP from chip-shop purchases. */
   capBonus?: number;
 }
@@ -220,6 +222,7 @@ export function ingestRecord(
     lineId: input.lineId,
     ts: Date.now(),
     ...(input.momentId ? { momentId: input.momentId, bookmarked: true } : {}),
+    ...(input.bookmark ? { bookmarked: true } : {}),
   };
   archive.records.unshift(rec);
   trimArchive(archive, input.capBonus ?? 0);

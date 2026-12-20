@@ -15,6 +15,7 @@
  * up to date, but only rows near the viewport hold their 52 card nodes.
  */
 import type { GameState, LineState } from '../../game/state';
+import { maxMultiHandTier } from '../../game/sets';
 import type { ShuffleEngine } from '../../game/shuffle';
 import type { Purchases } from '../../game/purchase';
 import type { HandType } from '../../core/types';
@@ -622,7 +623,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     {
       const mh = purchases.canBuyMultiHand();
       const tier = state.shop.handsPerLineTier;
-      const max = ECONOMY.handsPerLineUpgradeMaxTier;
+      const max = maxMultiHandTier(state);
       multiBtn.hidden = tier >= max;
       if (tier < max) {
         const now = state.handsPerLineLimit();

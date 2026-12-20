@@ -1,4 +1,7 @@
-import { ACHIEVEMENTS, progressFor, ProgressInputs, staffInputs } from './achievements';
+import { ACHIEVEMENTS, progressFor, ProgressInputs, staffInputs, setInputs } from './achievements';
+import { SET_IDS, SET_TUNING } from './sets';
+
+const pct = (mult: number): number => Math.round((mult - 1) * 100);
 import { GameState } from './state';
 
 /**
@@ -53,6 +56,7 @@ export class AchievementEngine {
       autoShuffleUnlocked: s.shop.autoShuffleUnlocked,
       casinosOwned: s.totalCharms(),
       ...staffInputs(s),
+      ...setInputs(s),
     };
   }
 
@@ -153,6 +157,21 @@ export class AchievementEngine {
         break;
       case 'hot_hands':
         this._toast(`HOT HANDS TIER ${tier} — hot tables pay ×2 for ${30 + 10 * tier}s`);
+        break;
+      case SET_IDS.suitMaster:
+        this._toast(`SET COMPLETE: SUIT MASTER — flushes pay +${pct(SET_TUNING.suitMasterFlushMult)}%`);
+        break;
+      case SET_IDS.royalCourt:
+        this._toast(`SET COMPLETE: ROYAL COURT — Royal Flushes pay +${pct(SET_TUNING.royalCourtRoyalMult)}% and are bookmarked in the Archive`);
+        break;
+      case SET_IDS.statistician:
+        this._toast('SET COMPLETE: STATISTICIAN — one more Multi-Hand tier in the shop');
+        break;
+      case SET_IDS.coinCounter:
+        this._toast(`SET COMPLETE: COIN COUNTER — chip drops +${pct(SET_TUNING.coinCounterDropMult)}%`);
+        break;
+      case SET_IDS.comboKing:
+        this._toast('SET COMPLETE: COMBO KING — Combo Insurance is now free forever');
         break;
       default:
         break;

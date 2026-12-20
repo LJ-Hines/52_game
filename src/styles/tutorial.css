@@ -209,14 +209,14 @@ body.theme-8bit .tut-popup {
 /* ------------------- small screens ------------------- */
 @media (max-width: 600px) {
   .tut-popup {
-    width: calc(100vw - 32px);
+    width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
     left: 16px !important;
     right: 16px;
     padding: var(--sp-3) var(--sp-4);
   }
   .tut-popup--center {
     left: 50% !important;
-    width: calc(100vw - 32px);
+    width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
   }
 }
 
@@ -299,7 +299,7 @@ body.theme-8bit .tut-popup {
   left: 0;
   /* Anchor below + slightly left of the button. clamp width for small screens */
   width: clamp(280px, 38ch, 420px);
-  max-width: calc(100vw - 32px);
+  max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
   background: var(--bg-panel);
   color: var(--text);
   border: 3px solid #000;

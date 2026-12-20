@@ -4,7 +4,7 @@
  * open Achievements; pin a different one with ☆ on any achievement card.
  */
 import type { GameState } from '../game/state';
-import { ACHIEVEMENTS, progressFor, staffInputs } from '../game/achievements';
+import { ACHIEVEMENTS, progressFor, staffInputs, setInputs } from '../game/achievements';
 import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
 
@@ -51,6 +51,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       autoShuffleUnlocked: state.shop.autoShuffleUnlocked,
       casinosOwned: state.totalCharms(),
       ...staffInputs(state),
+      ...setInputs(state),
     });
     const pct = prog.complete ? 100 : Math.min(100, Math.floor((prog.current / Math.max(1, prog.target)) * 100));
     set(name, def.name.toUpperCase());

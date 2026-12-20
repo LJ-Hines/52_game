@@ -223,6 +223,11 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
   const end = hours * 3600;
   const cps = [600, 1800, 3600, 3 * 3600, 6 * 3600, 12 * 3600, 24 * 3600, 48 * 3600, 72 * 3600].filter((x) => x <= end);
   let nextCp = 0;
+  // Average income since the previous checkpoint. The per-step rate is
+  // one scaled sample (a single Straight Flush in it swings it 10×), so
+  // the average is the number to compare between runs.
+  let cpMoney = 0;
+  let cpT = 0;
   while (t < end) {
     // Buy greedily, cheapest first.
     for (let guard = 0; guard < 500; guard++) {
@@ -252,8 +257,11 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     const dt = Math.min(maxStep, Math.max(1, Number.isFinite(need) ? need / lastRate : maxStep), end - t);
     step(dt);
     while (nextCp < cps.length && t >= cps[nextCp]!) {
+      const avg = (st.stats.lifetimeMoney - cpMoney) / Math.max(1, t - cpT);
+      cpMoney = st.stats.lifetimeMoney;
+      cpT = t;
       checkpoints.push(
-        `${fmtT(cps[nextCp]!).padStart(6)}  ${fmt(lastRate).padStart(10)}/s  cash ${fmt(st.cash).padStart(10)}  ` +
+        `${fmtT(cps[nextCp]!).padStart(6)}  avg ${fmt(avg).padStart(10)}/s  now ${fmt(lastRate).padStart(10)}/s  cash ${fmt(st.cash).padStart(10)}  ` +
         `decks ${String(st.totalLines()).padStart(3)}  tables ${st.tables.length}  charms ${st.totalCharms()}  ` +
         `MH ${st.shop.handsPerLineTier}  speed ${st.shop.autoShuffleSpeedTier}  SM T${st.achievementTiers['shuffle_master'] ?? 0}  ` +
         `per table ${st.tables.map((x) => x.lines.length + (x.charms.length ? '*' + x.charms.length : '')).join('/')}`,
@@ -266,7 +274,7 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
   if (!quiet) {
     console.log(`\n===== ${policy.name} — ${hours}h =====`);
     for (const e of events) console.log(`  ${fmtT(e.t).padStart(7)}  ${e.what.padEnd(30)} ${e.cost ? fmt(e.cost) : ''}`);
-    console.log('  --- checkpoints (income / cash / build) ---');
+    console.log('  --- checkpoints (avg income since last checkpoint / income this step / cash / build) ---');
     for (const c of checkpoints) console.log('  ' + c);
   }
   return { events, checkpoints, state: st };

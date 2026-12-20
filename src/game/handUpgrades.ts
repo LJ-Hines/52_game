@@ -83,11 +83,19 @@ export const VALUE_GROWTH = 1.25;
  *    (each one matters; tier-ups are chunky and exciting).
  *  - Common hands → high initial target, steep targetGrowth, tiny valueGrowth
  *    (volume drives bar progress but barely moves per-hit payout).
+ *
+ * After many hits a row's multiplier is about hits^(ln valueGrowth / ln
+ * targetGrowth). Keep that exponent under 1 for every row: above 1, each
+ * hit is worth more than the last, so income runs away as decks pile up
+ * and swings hard with rare-hand luck. Dec 2026 retune (exponent before →
+ * after): Royal Flush 1.21 → 0.90, Straight Flush 1.58 → 0.90, Four of a
+ * Kind 1.18 → 0.85. Only targetGrowth changed, so each tier-up still pays
+ * the same chunky boost; they just come less often. Full House is 0.83.
  */
 export const HAND_UPGRADE_ROWS: Readonly<HandUpgradeRowDef[]> = Object.freeze([
-  { id: 'royal_flush',     label: 'Royal Flush',        emblem: '♛',  initialTarget: 1,    targetGrowth: 1.40, valueGrowth: 1.50, colorVar: '--hand-royal',          group: 'rare' },
-  { id: 'straight_flush',  label: 'Straight Flush',     emblem: '★',  initialTarget: 3,    targetGrowth: 1.40, valueGrowth: 1.70, colorVar: '--hand-straight-flush', group: 'rare' },
-  { id: 'four_kind',       label: 'Four of a Kind',     emblem: '4',  initialTarget: 10,   targetGrowth: 1.45, valueGrowth: 1.55, colorVar: '--hand-four',           group: 'rare' },
+  { id: 'royal_flush',     label: 'Royal Flush',        emblem: '♛',  initialTarget: 1,    targetGrowth: 1.57, valueGrowth: 1.50, colorVar: '--hand-royal',          group: 'rare' },
+  { id: 'straight_flush',  label: 'Straight Flush',     emblem: '★',  initialTarget: 3,    targetGrowth: 1.80, valueGrowth: 1.70, colorVar: '--hand-straight-flush', group: 'rare' },
+  { id: 'four_kind',       label: 'Four of a Kind',     emblem: '4',  initialTarget: 10,   targetGrowth: 1.68, valueGrowth: 1.55, colorVar: '--hand-four',           group: 'rare' },
   { id: 'full_house',      label: 'Full House',         emblem: '⌂',  initialTarget: 25,   targetGrowth: 1.50, valueGrowth: 1.40, colorVar: '--hand-full-house',     group: 'rare' },
   { id: 'flush_spades',    label: 'Flush ♠',            emblem: '♠',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },
   { id: 'flush_hearts',    label: 'Flush ♥',            emblem: '♥',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },

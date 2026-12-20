@@ -1481,7 +1481,7 @@ body.theme-8bit .upgrade--compact .upgrade__emblem {
   font-size: 13px !important;
 }
 body.theme-8bit .upgrade--compact .upgrade__tier-badge {
-  font-size: 7px !important;
+  font-size: 8px !important;
   padding: 1px 3px !important;
   top: -4px;
   right: -6px;
@@ -1490,7 +1490,7 @@ body.theme-8bit .upgrade--compact .upgrade__label {
   font-size: 9px !important;
 }
 body.theme-8bit .upgrade--compact .upgrade__mult {
-  font-size: 7px !important;
+  font-size: 8px !important;
   padding: 1px 3px !important;
 }
 body.theme-8bit .upgrade--compact .upgrade__value {
@@ -1500,5 +1500,5 @@ body.theme-8bit .upgrade--compact .upgrade__bar {
   height: 14px !important;
 }
 body.theme-8bit .upgrade--compact .upgrade__bar-text {
-  font-size: 7px !important;
+  font-size: 8px !important;
 }

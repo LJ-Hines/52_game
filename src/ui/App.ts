@@ -1,4 +1,5 @@
 import { GameState, ViewId } from '../game/state';
+import { permanentComboInsurance } from '../game/sets';
 import { ShuffleEngine } from '../game/shuffle';
 import { Purchases } from '../game/purchase';
 import { SaveSystem } from '../game/saveSystem';
@@ -84,11 +85,15 @@ export class App {
       const hotStreakUp = this.state.consumables.hotStreakUntil > Date.now();
       const windowMs = hotStreakUp ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
       if (c.count > 0 && Date.now() - c.lastClickAt > windowMs) {
-        if (this.state.chipShop.comboInsurance > 0) {
-          this.state.chipShop.comboInsurance -= 1;
+        // Combo King (set bonus) saves every lapsed chain for free.
+        const free = permanentComboInsurance(this.state);
+        if (free || this.state.chipShop.comboInsurance > 0) {
+          if (!free) this.state.chipShop.comboInsurance -= 1;
           c.lastClickAt = Date.now();
           this.state.events.emit('toast', {
-            message: `🛡  COMBO INSURANCE — chain ${c.count} saved (${this.state.chipShop.comboInsurance} left)`,
+            message: free
+              ? `♚  COMBO KING — chain ${c.count} saved`
+              : `🛡  COMBO INSURANCE — chain ${c.count} saved (${this.state.chipShop.comboInsurance} left)`,
             variant: 'info',
           });
           this.state.markChanged();

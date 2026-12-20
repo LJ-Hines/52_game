@@ -20,7 +20,7 @@
 /* 2. Spinning light rays */
 .rf-cel__rays {
   position: absolute; left: 50%; top: 45%;
-  width: 240vmax; height: 240vmax; margin: -120vmax 0 0 -120vmax;
+  width: calc(240vmax / var(--ui-zoom, 1)); height: calc(240vmax / var(--ui-zoom, 1)); margin: calc(-120vmax / var(--ui-zoom, 1)) 0 0 calc(-120vmax / var(--ui-zoom, 1));
   pointer-events: none; opacity: 0.32;
   background: repeating-conic-gradient(from 0deg, rgba(255, 223, 140, 0.55) 0deg 6deg, transparent 6deg 18deg);
   -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.7) 22%, transparent 48%);
@@ -28,8 +28,8 @@
   animation: rf-rays-in 0.9s ease-out both, rf-spin 24s linear infinite;
 }
 .rf-cel__glow {
-  position: absolute; left: 50%; top: 45%; width: 70vmin; height: 70vmin;
-  margin: -35vmin 0 0 -35vmin; border-radius: 50%; pointer-events: none;
+  position: absolute; left: 50%; top: 45%; width: calc(70vmin / var(--ui-zoom, 1)); height: calc(70vmin / var(--ui-zoom, 1));
+  margin: calc(-35vmin / var(--ui-zoom, 1)) 0 0 calc(-35vmin / var(--ui-zoom, 1)); border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, rgba(255, 214, 120, 0.45), transparent 65%);
   animation: rf-pulse 1.6s ease-in-out infinite;
 }
@@ -39,17 +39,17 @@
 .rf-cel__stage {
   position: relative; z-index: 2;
   display: flex; flex-direction: column; align-items: center; gap: 14px;
-  padding: 16px; max-width: calc(100vw - 32px); text-align: center;
+  padding: 16px; max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px); text-align: center;
 }
 .rf-cel__kicker {
-  font-family: var(--font-title); font-size: clamp(10px, 1.4vw, 14px);
+  font-family: var(--font-title); font-size: clamp(10px, calc(1.4vw / var(--ui-zoom, 1)), 14px);
   letter-spacing: 0.3em; color: #fff4c9;
   text-shadow: 0 0 12px rgba(255, 214, 120, 0.9);
   animation: rf-drop 0.5s 0.15s cubic-bezier(.2, 1.6, .4, 1) both;
 }
 .rf-cel__title {
   position: relative;
-  font-family: var(--font-title); font-size: clamp(30px, 7.5vw, 92px); line-height: 1;
+  font-family: var(--font-title); font-size: clamp(30px, calc(7.5vw / var(--ui-zoom, 1)), 92px); line-height: 1;
   letter-spacing: 0.04em; white-space: nowrap;
   color: #ffd66e;
   background: linear-gradient(100deg, #b8860b 0%, #ffd66e 30%, #fffbe6 45%, #ffd66e 60%, #b8860b 100%);
@@ -58,10 +58,10 @@
   filter: drop-shadow(0 4px 0 #5a3a05) drop-shadow(0 0 24px rgba(255, 200, 80, 0.75));
   animation: rf-slam 0.7s 0.1s cubic-bezier(.2, 1.5, .35, 1) both, rf-shine 2.4s 0.8s linear infinite;
 }
-.rf-cel__cards { display: flex; gap: clamp(4px, 1vw, 12px); margin: 8px 0 4px; perspective: 900px; }
+.rf-cel__cards { display: flex; gap: clamp(4px, calc(1vw / var(--ui-zoom, 1)), 12px); margin: 8px 0 4px; perspective: 900px; }
 .rf-cel__card {
   position: relative;
-  width: clamp(50px, 9vw, 104px); aspect-ratio: 5 / 7;
+  width: clamp(50px, calc(9vw / var(--ui-zoom, 1)), 104px); aspect-ratio: 5 / 7;
   border-radius: 9px; background: linear-gradient(160deg, #fffdf5, #f1e6c8);
   border: 2px solid #f0c674; color: #1b1b22;
   box-shadow: 0 0 0 3px rgba(255, 214, 110, 0.25), 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 30px rgba(255, 210, 100, 0.55);
@@ -79,16 +79,16 @@
 .rf-cel__corner {
   position: absolute; top: 5%; left: 8%;
   display: flex; flex-direction: column; align-items: center;
-  font-weight: 700; font-size: clamp(11px, 1.8vw, 20px); line-height: 1;
+  font-weight: 700; font-size: clamp(11px, calc(1.8vw / var(--ui-zoom, 1)), 20px); line-height: 1;
 }
 .rf-cel__corner i { font-style: normal; font-size: 0.85em; }
 .rf-cel__corner--br { top: auto; left: auto; bottom: 5%; right: 8%; transform: rotate(180deg); }
 .rf-cel__pip {
   position: absolute; inset: 0; display: grid; place-items: center;
-  font-size: clamp(26px, 4.6vw, 54px);
+  font-size: clamp(26px, calc(4.6vw / var(--ui-zoom, 1)), 54px);
 }
 .rf-cel__sub {
-  font-family: var(--font-body); font-size: clamp(18px, 2.4vw, 26px); color: #fff4c9;
+  font-family: var(--font-body); font-size: clamp(18px, calc(2.4vw / var(--ui-zoom, 1)), 26px); color: #fff4c9;
   animation: rf-rise 0.5s 1.3s ease-out both;
 }
 .rf-cel__bounty {
@@ -98,9 +98,9 @@
   box-shadow: 0 0 24px rgba(240, 198, 116, 0.45), inset 0 0 18px rgba(240, 198, 116, 0.18);
   animation: rf-rise 0.5s 1.45s ease-out both;
 }
-.rf-cel__bounty span { font-family: var(--font-title); font-size: clamp(9px, 1.1vw, 12px); color: #e8c4a0; letter-spacing: 0.2em; }
+.rf-cel__bounty span { font-family: var(--font-title); font-size: clamp(9px, calc(1.1vw / var(--ui-zoom, 1)), 12px); color: #e8c4a0; letter-spacing: 0.2em; }
 .rf-cel__amount {
-  font-family: var(--font-title); font-size: clamp(18px, 3.2vw, 36px); color: #8fff9c;
+  font-family: var(--font-title); font-size: clamp(18px, calc(3.2vw / var(--ui-zoom, 1)), 36px); color: #8fff9c;
   text-shadow: 0 0 14px rgba(120, 255, 140, 0.7); font-variant-numeric: tabular-nums;
 }
 .rf-cel__amount.is-done { animation: rf-pop 0.45s ease-out; }
@@ -136,7 +136,7 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 }
 @keyframes rf-shine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
 @keyframes rf-card-in {
-  0% { opacity: 0; transform: translateY(-70vh) rotate(calc(var(--tilt) * -4)) rotateY(180deg); }
+  0% { opacity: 0; transform: translateY(calc(-70vh / var(--ui-zoom, 1))) rotate(calc(var(--tilt) * -4)) rotateY(180deg); }
   70% { opacity: 1; transform: translateY(calc(var(--lift) + 10px)) rotate(var(--tilt)) rotateY(0); }
   100% { opacity: 1; transform: translateY(var(--lift)) rotate(var(--tilt)); }
 }
@@ -158,11 +158,11 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 }
 
 /* ── Collection complete: 9 hand-type stamps instead of cards ── */
-.rf-cel__title.is-long { font-size: clamp(22px, 5.6vw, 72px); white-space: normal; }
+.rf-cel__title.is-long { font-size: clamp(22px, calc(5.6vw / var(--ui-zoom, 1)), 72px); white-space: normal; }
 .rf-cel__tiles {
   display: grid; grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: clamp(4px, 0.8vw, 10px); margin: 8px 0 4px;
-  width: min(980px, calc(100vw - 32px));
+  gap: clamp(4px, calc(0.8vw / var(--ui-zoom, 1)), 10px); margin: 8px 0 4px;
+  width: min(980px, calc(calc(100vw / var(--ui-zoom, 1)) - 32px));
 }
 .rf-cel__tile {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
@@ -173,22 +173,22 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
   animation: rf-stamp 0.45s calc(0.5s + var(--i) * 0.11s) cubic-bezier(.2, 1.6, .4, 1) both;
 }
 .rf-cel__tile-emblem {
-  font-family: var(--font-card); font-weight: 700; font-size: clamp(18px, 2.8vw, 34px); line-height: 1;
+  font-family: var(--font-card); font-weight: 700; font-size: clamp(18px, calc(2.8vw / var(--ui-zoom, 1)), 34px); line-height: 1;
   color: #ffd66e; text-shadow: 0 0 10px rgba(255, 200, 80, 0.8);
 }
 .rf-cel__tile-name {
-  font-family: var(--font-title); font-size: clamp(6px, 0.75vw, 9px); line-height: 1.3;
+  font-family: var(--font-title); font-size: clamp(8px, calc(0.75vw / var(--ui-zoom, 1)), 9px); line-height: 1.3;
   color: #fff4c9; text-transform: uppercase; min-height: 2.6em;
   display: flex; align-items: center; text-align: center;
 }
-.rf-cel__tile-count { font-family: var(--font-body); font-size: clamp(13px, 1.4vw, 17px); color: #8fff9c; }
+.rf-cel__tile-count { font-family: var(--font-body); font-size: clamp(13px, calc(1.4vw / var(--ui-zoom, 1)), 17px); color: #8fff9c; }
 @keyframes rf-stamp {
   0% { opacity: 0; transform: scale(2.4) rotate(-8deg); }
   70% { opacity: 1; transform: scale(0.94) rotate(1deg); }
   100% { opacity: 1; transform: none; }
 }
 @media (max-width: 600px) {
-  .rf-cel__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(330px, calc(100vw - 32px)); }
+  .rf-cel__tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(330px, calc(calc(100vw / var(--ui-zoom, 1)) - 32px)); }
   .rf-cel__tile { flex-direction: row; justify-content: flex-start; padding: 6px; gap: 6px; }
   .rf-cel__tile-name { display: none; }
   .rf-cel__tile-emblem { font-size: 18px; width: 1.6em; text-align: center; }
@@ -196,16 +196,16 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 @media (max-width: 600px) { .rf-cel__sub { font-size: 17px; } }
 
 /* ── Jackpot: a row of big gold coins dropping in ── */
-.rf-cel__coins { display: flex; gap: clamp(6px, 1.4vw, 16px); margin: 8px 0 4px; }
+.rf-cel__coins { display: flex; gap: clamp(8px, calc(1.4vw / var(--ui-zoom, 1)), 16px); margin: 8px 0 4px; }
 .rf-cel__coin {
   display: grid; place-items: center;
-  width: clamp(46px, 8vw, 92px); aspect-ratio: 1; border-radius: 50%;
-  font-family: var(--font-title); font-size: clamp(18px, 3.4vw, 40px); color: #7a5212;
+  width: clamp(46px, calc(8vw / var(--ui-zoom, 1)), 92px); aspect-ratio: 1; border-radius: 50%;
+  font-family: var(--font-title); font-size: clamp(18px, calc(3.4vw / var(--ui-zoom, 1)), 40px); color: #7a5212;
   background: radial-gradient(circle at 35% 30%, #fff6d6 0 8%, transparent 9%), radial-gradient(circle, #ffe08a, #f0c674 55%, #b8862a);
   border: 4px solid #5a3a05;
   box-shadow: inset 0 -6px 0 #a8742a, inset 0 4px 0 #fff1c4, 0 0 26px rgba(255, 210, 100, .7);
   animation: rf-coin-in .6s calc(.4s + var(--i) * .12s) cubic-bezier(.2, 1.5, .4, 1) both, rf-coin-spin 1.6s calc(1.2s + var(--i) * .12s) ease-in-out infinite;
 }
-@keyframes rf-coin-in { 0% { opacity: 0; transform: translateY(-60vh) rotate(-30deg); } 100% { opacity: 1; transform: none; } }
+@keyframes rf-coin-in { 0% { opacity: 0; transform: translateY(calc(-60vh / var(--ui-zoom, 1))) rotate(-30deg); } 100% { opacity: 1; transform: none; } }
 @keyframes rf-coin-spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.15); } }
 @media (prefers-reduced-motion: reduce) { .rf-cel__coin { animation: none; } }
