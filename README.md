@@ -1,0 +1,180 @@
+# 52Game
+
+> A cozy, retro incremental card-shuffling poker game.
+> Beta rebuild of the original `shuffle-game/`, re-architected for showcase and deployment.
+
+![build size](https://img.shields.io/badge/JS-15KB%20gzip-informational)
+![build size](https://img.shields.io/badge/CSS-5KB%20gzip-informational)
+![tech](https://img.shields.io/badge/Vite-5-646cff)
+![tech](https://img.shields.io/badge/TypeScript-5-3178c6)
+
+## What is this?
+
+You shuffle a 52-card deck — over and over. Poker hands detected in sliding 5-card windows pay out cash. Cash buys more decks (lines), upgrades, auto-shuffle, and eventually angel prestige resets.
+
+Inspired by Adventure Capitalist, Cookie Clicker, and a love of card-shuffle math (52! ≈ 8 × 10⁶⁷ unique orderings).
+
+## Run locally
+
+```bash
+cd 52Game
+npm install
+npm run dev
+```
+
+Opens on `http://localhost:5173`.
+
+## Production build
+
+```bash
+npm run build       # tsc --noEmit && vite build
+npm run preview     # serves dist/ on http://localhost:4173
+```
+
+Output is a single static `dist/` folder. Deploy it anywhere (Netlify / Vercel / Cloudflare Pages / S3 / GitHub Pages).
+
+## One-click deploy
+
+- **Netlify** — drop `52Game/` into Netlify Drop, or point it at the repo (it will pick up `netlify.toml`).
+- **Vercel** — import the repo; Vercel picks up `vercel.json`.
+- **GitHub Pages** — `npm run build`, push the `dist/` contents to your `gh-pages` branch (or use `actions/deploy-pages`).
+
+No backend required.
+
+## Controls
+
+| Action | |
+|---|---|
+| SHUFFLE | Click the big gold button (all lines shuffle at once) |
+| AUTO · ON/OFF | Toggle auto-shuffle once unlocked |
+| Tabs | `Game / Shop / Achievements / Stats / Manage` |
+| Save | Auto every 30s, on tab hide/unload, or via Manage → SAVE NOW |
+| Export / Import | Base64 string in Manage tab |
+
+## Features in this beta
+
+- ✅ Fisher-Yates shuffle, poker hand detection (2,598,960 possible hands)
+- ✅ 9 hand types scored; Multi-Hand upgrade scores 1..6 non-overlapping hands per line
+- ✅ Shop: Lines, Multi-Hand, Turbo Cut, Auto-Shuffle, Speed, Flush/Straight ×2, Royal Flush Charm
+- ✅ Achievements (11 defs, multi-tier) with auto-claim + toast
+- ✅ Angel prestige: cash out lifetime earnings for angels → permanent multipliers + 3 upgrade trees
+- ✅ Offline catch-up (up to 12h of auto-shuffles simulated on reopen, hard-capped)
+- ✅ LocalStorage save with backup, import/export codes
+- ✅ PWA (installable, offline shell)
+- ✅ Retro VT323 + Press Start 2P typography, midnight-atelier palette
+- ✅ Responsive card sizing for smaller viewports (desktop-first, but gracefully shrinks)
+
+## Casino floor (tables + charms)
+
+- Until Auto-Shuffle is bought, the Game tab is the classic card table.
+- Buying Auto-Shuffle pulls the camera back to a 3/4 top-down pixel **casino floor** (`src/ui/CasinoFloor.ts`, drawn on a canvas). Drag or click the floor to scroll, wheel or +/−/FIT to zoom, click a table to open its card view, **◀ FLOOR** to go back. SHUFFLE stays in the header.
+- **New Table** (shop, or click the "TABLE FOR SALE" spot) opens another table. Every table shuffles every time; New Deck buys into the selected table.
+- At **52 decks** a table can be **upgraded**: pick a charm (Flush +10%, Straight +10%, Three of a Kind +25%) that boosts that table only. The table resets to 1 deck, the charm stays for the run and stacks. This replaces the old "open a Casino" collapse.
+- Tables and charms reset on angel prestige. Old saves migrate: in-progress lines become Table 1 and each Casino becomes a charm on it.
+- Prices are first-pass placeholders in `src/game/tables.ts`.
+
+## Deferred for post-beta
+
+These were in the original `shuffle-game/` but removed from the beta scope to ship cleanly:
+
+- Multiplayer leaderboard / global unique-shuffles counter
+- User accounts (login / signup)
+- Challenge system (`speed_run`, `suit_filter`, `the_gauntlet`, etc.)
+- Hand history database (IndexedDB)
+- Audio / sound manager
+
+Design hooks still exist where possible so these can slot back in without major refactors.
+
+## Project structure
+
+```
+52Game/
+├── index.html              Entry HTML (Vite picks up /src/main.ts)
+├── vite.config.ts          Build config
+├── tsconfig.json           Strict TS
+├── package.json            Only devDeps (vite, typescript)
+├── netlify.toml            Netlify deploy config
+├── vercel.json             Vercel deploy config
+├── public/
+│   ├── manifest.webmanifest  PWA manifest
+│   ├── favicon.svg
+│   └── sw.js                 Service worker (offline shell)
+└── src/
+    ├── main.ts             Bootstraps: state, engine, save, app
+    ├── styles/             Design tokens + scoped stylesheets
+    │   ├── tokens.css        All design tokens (colors, fonts, sizing)
+    │   ├── reset.css
+    │   ├── layout.css        App shell, header, tabs, footer, sidebar
+    │   ├── cards.css         Card rendering, line rows, shuffle btn
+    │   └── panels.css        Shop, achievements, manage, modals, toasts
+    ├── core/               Pure domain (no DOM)
+    │   ├── Card.ts
+    │   ├── Deck.ts           Fisher-Yates + biased shuffles (RF Charm, 4-lead)
+    │   ├── HandDetector.ts   One-pass 48-window scan + small-run sweep
+    │   └── types.ts
+    ├── game/               Game systems
+    │   ├── state.ts          GameState (single source of truth)
+    │   ├── economy.ts        ECONOMY config, price formulas
+    │   ├── shuffle.ts        ShuffleEngine (scoring, auto-tick, offline catch-up)
+    │   ├── purchase.ts       Purchases (all shop transactions)
+    │   ├── achievements.ts   Achievement defs + progress fn
+    │   ├── achievementEngine.ts  Auto-claim + rewards
+    │   ├── angelPrestige.ts  Angel math
+    │   └── saveSystem.ts     LocalStorage + import/export codes
+    ├── ui/                 DOM rendering (no framework)
+    │   ├── App.ts            Root component
+    │   ├── Header.ts
+    │   ├── Tabs.ts
+    │   ├── TitleScreen.ts
+    │   ├── Ticker.ts
+    │   ├── Sidebar.ts
+    │   ├── CardView.ts
+    │   ├── Toast.ts
+    │   └── panels/
+    │       ├── GamePanel.ts
+    │       ├── ShopPanel.ts
+    │       ├── AchievementsPanel.ts
+    │       ├── StatsPanel.ts
+    │       └── ManagePanel.ts
+    ├── utils/
+    │   ├── dom.ts            h() helper, replaceChildren, clearNode
+    │   ├── events.ts         Typed pub/sub EventBus
+    │   └── format.ts         formatMoney, formatShort, formatTime
+    └── data/
+        └── news.ts           Scrolling ticker copy
+```
+
+## Economy tuning
+
+Balance constants live in **one place** — `src/game/economy.ts`. Edit `ECONOMY` to rebalance; prices, growth rates, caps, and the angel curve are all there.
+
+```ts
+export const ECONOMY = Object.freeze({
+  linePriceBase: 1000,
+  linePriceGrowth: 1.88,
+  lineMilestoneInterval: 5,
+  lineMilestoneMultiplier: 4.5,
+  // ...
+});
+```
+
+Achievement thresholds: `src/game/achievements.ts` (`ACHIEVEMENTS[id].tiers`).
+
+## Debugging
+
+In dev mode, the app exposes `window.__game` with:
+- `.state` — current game state
+- `.engine` — shuffle engine (`engine.shuffleAll()`)
+- `.purchases` — shop transactions
+- `.saveSystem` — `.save()`, `.load()`, `.clear()`, `.exportSave()`
+
+## Browser support
+
+- Chrome / Edge (latest)
+- Firefox (latest)
+- Safari (14+)
+- LocalStorage required. Service worker used for offline (optional; degrades gracefully).
+
+## License
+
+No license chosen yet — beta/private. Ask the author before redistributing.

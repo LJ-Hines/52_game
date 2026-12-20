@@ -1,0 +1,284 @@
+/**
+ * Angel Prestige — meta progression (house chips). Players cash out lifetime earnings
+ * for angels, which grant permanent % multipliers and let you buy prestige upgrades.
+ */
+import { COMBO_CONFIG } from './combo';
+
+export const ANGEL_CONFIG = Object.freeze({
+  /** Income bonus per platinum chip ever earned (spending never lowers it). */
+  BONUS_PER_CHIP: 0.05,
+  /** Minimum lifetime $ earned this run before cash-out is meaningful */
+  MIN_CASHOUT_LIFETIME: 10_000,
+} as const);
+
+export interface AngelUpgradeDef {
+  id: string;
+  name: string;
+  desc: string;
+  maxLevel: number;
+  baseCost: number;
+  costMult: number;
+  /** Exact price of each level (overrides baseCost × costMult^level). */
+  costs?: readonly number[];
+  /** Per-level income multiplier bump (0.10 = +10%/lvl) */
+  incomeMultPerLevel?: number;
+  /** Per-level auto-interval cut (0.035 = -3.5%/lvl) */
+  autoIntervalCutPerLevel?: number;
+  /**
+   * Per-level addition to the manual combo cap. The cap starts at 1.0
+   * (combo disabled), so an upgrade with `comboCapBonusPerLevel: 2` and
+   * level 1 unlocks combos at 3× cap. Sum across all upgrades.
+   */
+  comboCapBonusPerLevel?: number;
+  /** Optional gate — only buyable once the named upgrade reaches `level`. */
+  requires?: { id: string; level: number };
+  /** Optional gate — only buyable after this many cash-outs. */
+  cashOuts?: number;
+  /** Which Back Office shelf it sits on (default: boosts). */
+  shelf?: 'boost' | 'start' | 'perk';
+  /** What the upgrade does at a level (for "now → next" lines). */
+  describe?: (lvl: number) => string;
+  /** Glyph on its card. */
+  icon?: string;
+}
+
+// ── Run head starts and casino perks (bought with platinum) ──────────────
+/** Seed Money: cash each run starts with, by level. */
+export const SEED_MONEY = [0, 250e3, 5e6, 100e6, 2.5e9, 50e9] as const;
+/** Head Start: extra decks every new table opens with, by level (LV1 keeps Auto-Shuffle). */
+export const HEAD_START_DECKS = [0, 0, 10, 25, 51] as const;
+/** Jackpot Seed: share of last run's biggest jackpot the next run starts with, per level. */
+export const JACKPOT_SEED_PER_LEVEL = 0.15;
+/** Hot Streak: hot-table calls come this much sooner per level. */
+export const HOT_STREAK_PER_LEVEL = 0.20;
+
+const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(0)}K` : `$${n}`;
+
+export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.freeze({
+  marketing: {
+    id: 'marketing',
+    name: 'Comps & Draws',
+    desc: '+25% shuffle payouts per level (house promotes the action)',
+    maxLevel: 8,
+    baseCost: 1,
+    costMult: 1,
+    costs: [1, 1, 1, 1, 2, 2, 2, 2],
+    incomeMultPerLevel: 0.25,
+  },
+  operations: {
+    id: 'operations',
+    name: 'Pit Crew',
+    desc: '+25% all table income per level',
+    maxLevel: 4,
+    baseCost: 1,
+    costMult: 1,
+    costs: [1, 1, 2, 2],
+    incomeMultPerLevel: 0.25,
+  },
+  velocity: {
+    id: 'velocity',
+    name: 'Faster Deals',
+    desc: '-8% auto-shuffle wait per level',
+    maxLevel: 4,
+    baseCost: 1,
+    costMult: 1,
+    costs: [1, 1, 1, 2],
+    autoIntervalCutPerLevel: 0.08,
+  },
+  /**
+   * Manual combo system is OFF until this upgrade is bought.
+   * Buying it lifts the combo cap from 1× (no combo) to 3× and reveals
+   * the Combo Amplifier upgrade below.
+   */
+  combo_unlock: {
+    id: 'combo_unlock',
+    name: 'Combo Mastery',
+    desc: 'Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +5% per shuffle.',
+    maxLevel: 1,
+    baseCost: 1,
+    costMult: 1,
+    comboCapBonusPerLevel: 1,
+  },
+  /**
+   * Per-level +1 to the combo cap. Each level shifts the asymptote up
+   * by one, so a fully-maxed Amplifier turns 3× into 13×.
+   */
+  combo_amp: {
+    id: 'combo_amp',
+    name: 'Combo Amplifier',
+    desc: '+1 to manual combo cap per level. Stacks on top of Combo Mastery.',
+    maxLevel: 4,
+    baseCost: 1,
+    costMult: 1,
+    costs: [1, 1, 1, 2],
+    comboCapBonusPerLevel: 1,
+    requires: { id: 'combo_unlock', level: 1 },
+  },
+
+  // ── Run head starts: each opens after a number of cash-outs ──────────
+  seed_money: {
+    id: 'seed_money', name: 'Seed Money', icon: '$', shelf: 'start', cashOuts: 1,
+    desc: 'Every run starts with cash in the till, so the first tables come straight away.',
+    maxLevel: 5, baseCost: 1, costMult: 1,
+    describe: (l) => l ? `Start runs with ${money(SEED_MONEY[l]!)}` : 'Start runs with $0',
+  },
+  staff_contracts: {
+    id: 'staff_contracts', name: 'Staff Contracts', icon: '✎', shelf: 'start', cashOuts: 2,
+    desc: 'Your staff sign on again by themselves each run: no applicants to wait for. Higher levels bring the Floor Manager and Pit Boss in at fewer tables.',
+    maxLevel: 4, baseCost: 1, costMult: 1,
+    describe: (l) => l ? `Rehired automatically · Floor Manager at ${l >= 2 ? 1 : 2} table${l >= 2 ? '' : 's'} · Pit Boss at ${8 - Math.max(0, l - 1)} tables` : 'Staff apply for the job each run',
+  },
+  head_start: {
+    id: 'head_start', name: 'Head Start', icon: '▶', shelf: 'start', cashOuts: 3,
+    desc: 'LV1 keeps Auto-Shuffle through cash-outs. Each level after that opens every new table with more decks already on it.',
+    maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 1, 1, 2],
+    describe: (l) => l === 0 ? 'Auto-Shuffle resets each run' : l === 1 ? 'Auto-Shuffle kept' : `Auto-Shuffle kept · tables open with ${HEAD_START_DECKS[l]! + 1} decks`,
+  },
+  auto_tips: {
+    id: 'auto_tips', name: 'Automation: Tip Runs', icon: '⛁', shelf: 'start', cashOuts: 4,
+    desc: 'The Floor Manager empties every full tip jar into your cash. Switch it on or off under Automation.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Full tip jars empty themselves' : 'You empty tip jars by hand',
+  },
+  auto_decks: {
+    id: 'auto_decks', name: 'Automation: Deck Buyer', icon: '▤', shelf: 'start', cashOuts: 4,
+    desc: 'Buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Decks buy themselves' : 'You buy every deck',
+  },
+  auto_pit: {
+    id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎', shelf: 'start', cashOuts: 4,
+    desc: 'The Pit Boss starts a challenge as soon as his break ends, and opens your reward boxes for you.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Challenges start and boxes open by themselves' : 'You pick challenges and open boxes',
+  },
+  auto_tables: {
+    id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣', shelf: 'start', cashOuts: 4,
+    desc: 'Buys the next table on the floor as soon as you can afford it.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'New tables buy themselves' : 'You buy every table',
+  },
+  auto_shop: {
+    id: 'auto_shop', name: 'Automation: Shop Steward', icon: '✚', shelf: 'start', cashOuts: 4,
+    desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, Flush and Straight ×2, Lucky Slots) when one costs half your cash or less.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Shop upgrades buy themselves' : 'You buy shop upgrades',
+  },
+  auto_upgrades: {
+    id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆', shelf: 'start', cashOuts: 4,
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, choosing the charm for you (Three of a Kind +100%, which pays the most). The table restarts at 1 deck, as usual.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Full tables upgrade themselves' : 'You upgrade full tables',
+  },
+  table_deeds: {
+    id: 'table_deeds', name: 'Table Deeds', icon: '▦', shelf: 'start', cashOuts: 5,
+    desc: 'Start every run with more tables already open on the floor.',
+    maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 1, 1, 2],
+    describe: (l) => `Start runs with ${1 + l} table${l ? 's' : ''}`,
+  },
+  pay_keep: {
+    id: 'pay_keep', name: 'Pay Table Contracts', icon: '☰', shelf: 'start', cashOuts: 6,
+    desc: 'Your tables keep their pay tables when you cash out, so you set them up once. (Pay tables unlock when the whole Hands collection is found.)',
+    maxLevel: 1, baseCost: 2, costMult: 1,
+    describe: (l) => l ? 'Pay tables kept through cash-outs' : 'Pay tables reset on cash-out',
+  },
+
+  // ── Casino perks ──────────────────────────────────────────────────────
+  charm_forge: {
+    id: 'charm_forge', name: 'Charm Forge', icon: '⚒', shelf: 'perk',
+    desc: 'Melt three Lucky Charms of one rarity into one of the next rarity up. The forge sits with your charms in the Back Office.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Forge open' : 'Forge locked',
+  },
+  jackpot_seed: {
+    id: 'jackpot_seed', name: 'Jackpot Seed', icon: '♦', shelf: 'perk',
+    desc: "Each run's jackpot starts with a share of the biggest jackpot from the run before.",
+    maxLevel: 3, baseCost: 1, costMult: 1,
+    describe: (l) => `Jackpot starts at ${Math.round(l * JACKPOT_SEED_PER_LEVEL * 100)}% of last run's peak`,
+  },
+  hot_streak: {
+    id: 'hot_streak', name: 'Hot Streak', icon: '♨', shelf: 'perk',
+    desc: 'The Floor Manager calls hot tables more often.',
+    maxLevel: 3, baseCost: 1, costMult: 1,
+    describe: (l) => l ? `Hot tables called ${Math.round(l * HOT_STREAK_PER_LEVEL * 100)}% sooner` : 'Hot tables at the usual pace',
+  },
+});
+
+/** Level of a platinum upgrade. */
+export function perkLevel(levels: Record<string, number>, id: string): number {
+  return Math.max(0, levels[id] ?? 0);
+}
+
+/**
+ * Platinum for a run is set by how long the run has lasted (real time,
+ * including time away), once its Casino Manager is hired. Multipliers and
+ * head starts can't shortcut the clock, so a quick reset pays 1–2 and a
+ * run left overnight pays the most:
+ *   30 min → 1 · 1 h → 2 · 3 h → 3 · 6 h → 4 · 12 h → 5 (the cap)
+ */
+export const PLATINUM_LADDER_MIN = [30, 60, 180, 360, 720] as const;
+export const PLATINUM_MAX = PLATINUM_LADDER_MIN.length;
+/** Platinum a run of `runMs` has earned (needs the Casino Manager). */
+export function platinumForRunTime(runMs: number): number {
+  const min = Math.max(0, runMs) / 60_000;
+  let chips = 0;
+  for (const m of PLATINUM_LADDER_MIN) if (min >= m) chips++;
+  return chips;
+}
+/** Run length (ms) at which the next chip lands, or null at the cap. */
+export function nextPlatinumAtMs(chips: number): number | null {
+  const m = PLATINUM_LADDER_MIN[chips];
+  return m === undefined ? null : m * 60_000;
+}
+
+export function angelUpgradeCost(def: AngelUpgradeDef, currentLevel: number): number {
+  const fixed = def.costs?.[currentLevel];
+  if (fixed !== undefined) return fixed;
+  return Math.ceil(def.baseCost * Math.pow(def.costMult, currentLevel));
+}
+
+export interface AngelEffects {
+  /** All-line income multiplier */
+  incomeMult: number;
+  /** Per-auto-shuffle-interval multiplier (<=1) */
+  autoIntervalMult: number;
+  /** Bonus from platinum ever earned (+5% per chip; in incomeMult) */
+  bankedBonus: number;
+  /**
+   * Effective manual combo cap. 1.0 = combo locked (no bonus, ever).
+   * 3.0 = default unlocked. Each Combo Amplifier level adds +1.
+   */
+  comboCap: number;
+  /** True iff the player has unlocked the manual combo system. */
+  comboUnlocked: boolean;
+}
+
+export function computeAngelEffects(
+  levels: Record<string, number>,
+  platinumEarned: number,
+): AngelEffects {
+  let incomeMult = 1;
+  let autoIntervalMult = 1;
+  let comboBonus = 0;
+  for (const def of Object.values(ANGEL_UPGRADES)) {
+    const lvl = Math.max(0, levels[def.id] ?? 0);
+    if (def.incomeMultPerLevel) {
+      incomeMult *= 1 + def.incomeMultPerLevel * lvl;
+    }
+    if (def.autoIntervalCutPerLevel) {
+      autoIntervalMult *= Math.pow(1 - def.autoIntervalCutPerLevel, lvl);
+    }
+    if (def.comboCapBonusPerLevel) {
+      comboBonus += def.comboCapBonusPerLevel * lvl;
+    }
+  }
+  const bankedBonus = Math.max(0, platinumEarned) * ANGEL_CONFIG.BONUS_PER_CHIP;
+  const comboCap = COMBO_CONFIG.BASE_CAP + comboBonus;
+  return {
+    incomeMult: incomeMult * (1 + bankedBonus),
+    autoIntervalMult,
+    bankedBonus,
+    comboCap,
+    comboUnlocked: true,
+  };
+}

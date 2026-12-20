@@ -1,0 +1,183 @@
+/**
+ * Platinum perks that act during play: the Automation Desk (tip runs,
+ * deck buyer, Pit Boss runs) and the Charm Forge. DOM-free; main.ts ticks
+ * the desk once a second.
+ */
+import type { GameState } from './state';
+import type { Purchases } from './purchase';
+import { collectTips, tipsFull } from './floorManager';
+import { TABLE_DECK_COUNT } from './tables';
+import {
+  RARITIES, RARITY_ORDER, luckySlots, charmsOn, assignCharm, pitMode, currentOffer,
+  startChallenge, openBox, type LuckyCharm, type Rarity,
+} from './challenges';
+import { Deck } from '../core/Deck';
+import { formatMoney } from '../utils/format';
+
+export type AutoKind = 'tips' | 'decks' | 'pit' | 'tables' | 'shop' | 'upgrades';
+export const AUTO_KINDS: AutoKind[] = ['tables', 'shop', 'upgrades', 'decks', 'tips', 'pit'];
+const UPGRADE: Record<AutoKind, string> = {
+  tips: 'auto_tips', decks: 'auto_decks', pit: 'auto_pit',
+  tables: 'auto_tables', shop: 'auto_shop', upgrades: 'auto_upgrades',
+};
+
+/** Owned (bought with platinum). */
+export function autoOwned(s: GameState, kind: AutoKind): boolean {
+  return (s.angel.levels[UPGRADE[kind]] ?? 0) >= 1;
+}
+/** Owned and switched on. */
+export function autoOn(s: GameState, kind: AutoKind): boolean {
+  return autoOwned(s, kind) && s.autoDesk[kind];
+}
+
+/** The Deck Buyer only spends up to this share of your cash on one deck. */
+export const AUTO_DECK_CASH_SHARE = 0.25;
+/** Shop Steward and Renovations spend up to this share on one purchase. */
+export const AUTO_BIG_CASH_SHARE = 0.5;
+/** The charm Renovations picks (Three of a Kind +100% pays the most). */
+const RENOVATION_CHARM = 'three_kind_25' as const;
+const TOAST_GAP_MS = 30_000;
+let tipTally = { n: 0, amt: 0, at: 0 };
+
+/** Run the Automation Desk. Call about once a second. */
+export function tickAutomation(s: GameState, purchases: Purchases, now = Date.now()): void {
+  let changed = false;
+
+  // Tip runs: the Floor Manager empties full jars into your cash.
+  if (autoOn(s, 'tips') && s.staff.floor) {
+    for (const t of s.tables) {
+      if (!tipsFull(t, s)) continue;
+      const amt = collectTips(s, t.id);
+      if (amt > 0) { tipTally.n++; tipTally.amt += amt; changed = true; }
+    }
+    if (tipTally.n && now - tipTally.at >= TOAST_GAP_MS) {
+      s.events.emit('toast', { message: `⛁ FLOOR MANAGER EMPTIED ${tipTally.n} TIP JAR${tipTally.n === 1 ? '' : 'S'} · +${formatMoney(tipTally.amt)}`, variant: 'success' });
+      tipTally = { n: 0, amt: 0, at: now };
+    }
+  }
+
+  // Spending order: new tables first (the big goal), then shop upgrades and
+  // table upgrades (≤ half your cash each), then decks (≤ a quarter).
+  if (autoOn(s, 'tables')) {
+    for (let i = 0; i < 12 && purchases.canBuyTable().ok; i++) {
+      if (!purchases.buyTable()) break;
+      changed = true;
+    }
+  }
+  if (autoOn(s, 'shop')) {
+    const items: [() => { ok: boolean; cost: number }, () => boolean][] = [
+      [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
+      [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
+      [() => purchases.canBuyMultiHand(), () => purchases.buyMultiHand()],
+      [() => purchases.canBuyFlush(), () => purchases.buyFlush()],
+      [() => purchases.canBuyStraight(), () => purchases.buyStraight()],
+      [() => purchases.canBuyLuckySlot(), () => purchases.buyLuckySlot()],
+    ];
+    for (let i = 0; i < 20; i++) {
+      // Cheapest affordable item that fits the budget.
+      let best: { cost: number; buy: () => boolean } | null = null;
+      for (const [can, buy] of items) {
+        const c = can();
+        if (c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && (!best || c.cost < best.cost)) best = { cost: c.cost, buy };
+      }
+      if (!best || !best.buy()) break;
+      changed = true;
+    }
+  }
+  if (autoOn(s, 'upgrades')) {
+    for (const t of s.tables) {
+      if (t.lines.length < TABLE_DECK_COUNT) continue;
+      const prev = s.activeTableId;
+      s.activeTableId = t.id;
+      const c = purchases.canUpgradeTable();
+      const ok = c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && purchases.upgradeTable(RENOVATION_CHARM);
+      s.activeTableId = prev;
+      if (ok) { s.fillStartingDecks(t); changed = true; }
+    }
+  }
+
+  // Deck buyer: the cheapest deck on the floor, while it costs at most a
+  // quarter of your cash (several a tick when they're that cheap).
+  if (autoOn(s, 'decks')) {
+    for (let i = 0; i < 25; i++) {
+      let best: { t: GameState['tables'][number]; cost: number } | null = null;
+      for (const t of s.tables) {
+        if (t.lines.length > s.maxLines || t.lines.length >= TABLE_DECK_COUNT) continue;
+        const cost = purchases.deckCost(t.id);
+        if (!best || cost < best.cost) best = { t, cost };
+      }
+      if (!best || best.cost > s.cash * AUTO_DECK_CASH_SHARE) break;
+      s.cash -= best.cost;
+      s.stats.totalLinesBought += 1;
+      const deck = new Deck();
+      deck.shuffle();
+      best.t.lines.push({ id: best.t.lines.length, deck, highlighted: {}, lastScore: 0 });
+      changed = true;
+    }
+  }
+
+  // Pit Boss runs: start a challenge as soon as his break ends (on your
+  // busiest table), open boxes, and put new charms in empty slots.
+  if (autoOn(s, 'pit') && s.staff.pit) {
+    if (pitMode(s, now) === 'offer') {
+      const offer = currentOffer(s);
+      if (offer.length) {
+        const gain = (id: number): number => s.tableById(id)?.bestShuffleGain ?? 0;
+        let idx = 0;
+        offer.forEach((o, i) => { if (gain(o.tableId) > gain(offer[idx]!.tableId)) idx = i; });
+        if (startChallenge(s, idx, now)) changed = true;
+      }
+    }
+    while (s.pit.boxes > 0) {
+      const res = openBox(s);
+      if (!res) break;
+      changed = true;
+      if (res.kind === 'jackpot') {
+        s.events.emit('toast', { message: `💰 JACKPOT! +${formatMoney(res.amount)} (Pit Boss opened the box)`, variant: 'success' });
+      } else {
+        const placed = placeCharm(s, res.charm);
+        const d = RARITIES[res.charm.rarity];
+        s.events.emit('toast', { message: `${d.icon} ${d.label.toUpperCase()} CHARM · +${Math.round(d.bonus * 100)}%${placed ? ` · on Table ${placed}` : ''}`, variant: 'success' });
+      }
+    }
+  }
+
+  if (changed) s.markChanged();
+}
+
+/** Put a charm in an empty slot, busiest table first. Returns the table id. */
+function placeCharm(s: GameState, c: LuckyCharm): number | null {
+  const tables = s.tables.slice().sort((a, b) => b.bestShuffleGain - a.bestShuffleGain);
+  for (const t of tables) {
+    if (charmsOn(s, t.id).length < luckySlots(s) && assignCharm(s, c.id, t.id)) return t.id;
+  }
+  return null;
+}
+
+// ── Charm Forge ──────────────────────────────────────────────────────────
+export const FORGE_COST = 3;
+export function forgeOwned(s: GameState): boolean {
+  return (s.angel.levels['charm_forge'] ?? 0) >= 1;
+}
+/** The rarity a forge of `r` makes, or null for Legendary. */
+export function forgeResult(r: Rarity): Rarity | null {
+  return RARITY_ORDER[RARITY_ORDER.indexOf(r) + 1] ?? null;
+}
+/** Charms of a rarity that are free to forge (not on a table). */
+export function forgeable(s: GameState, r: Rarity): LuckyCharm[] {
+  return s.pit.charms.filter((c) => c.rarity === r && c.tableId === null).sort((a, b) => a.id - b.id);
+}
+/** Melt three free charms of one rarity into one of the next rarity up. */
+export function forgeCharms(s: GameState, r: Rarity): LuckyCharm | null {
+  const next = forgeResult(r);
+  if (!forgeOwned(s) || !next) return null;
+  const melt = forgeable(s, r).slice(0, FORGE_COST);
+  if (melt.length < FORGE_COST) return null;
+  const gone = new Set(melt.map((c) => c.id));
+  s.pit.charms = s.pit.charms.filter((c) => !gone.has(c.id));
+  const charm: LuckyCharm = { id: s.pit.nextCharmId++, rarity: next, tableId: null, at: Date.now() };
+  s.pit.charms.push(charm);
+  s.events.emit('purchase', { kind: 'forge', cost: 0 });
+  s.markChanged();
+  return charm;
+}

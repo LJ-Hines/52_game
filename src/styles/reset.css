@@ -1,0 +1,68 @@
+/* Lightweight modern reset */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  /* Fluid root: text scales with viewport (clamped for phones and ultrawide). */
+  font-size: clamp(15px, 0.55vw + 12.5px, 22px);
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--fs-base);
+  color: var(--text);
+  background: var(--bg-darker);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+img, svg {
+  display: block;
+  max-width: 100%;
+}
+
+::selection {
+  background: var(--accent-warm);
+  color: var(--text-dark);
+}
+
+[hidden] { display: none !important; }
+
+/* Custom scrollbars (retro) */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--bg-panel-deep);
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--bg-burgundy);
+  border-radius: 4px;
+  border: 2px solid var(--bg-panel-deep);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-warm);
+}

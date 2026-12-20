@@ -1,0 +1,134 @@
+/*
+  Design tokens — "Midnight Atelier" retro palette.
+  Pass 2: scaled up sizes ~15-20% across the board for a more gamified feel.
+*/
+:root {
+  /* === Surfaces === */
+  --bg-darkest: #0c0a09;
+  --bg-darker: #141210;
+  --bg-dark: #1c1917;
+  --bg: #252019;
+  --bg-panel: #2a2622;
+  --bg-panel-raised: #35302b;
+  --bg-panel-deep: #1f1c19;
+  --bg-burgundy: #3d3530;
+
+  /* === Felt (table) === */
+  --felt-deep:    #0e2a22;
+  --felt:         #16463a;
+  --felt-mid:     #1d5a4a;
+  --felt-bright:  #277a64;
+  --felt-rim:     #0a1f18;
+
+  /* === Leather (table edge) === */
+  --leather-dark:  #2c1810;
+  --leather:       #5a3a26;
+  --leather-mid:   #7a4d33;
+  --leather-light: #a2724f;
+
+  /* === Text === */
+  --text: #faf6f0;
+  --text-muted: #d6d3d1;
+  --text-dim: #a8a29e;
+  --text-faint: #78716c;
+  --text-dark: #0c0a09;
+
+  /* === Accents === */
+  --accent: #e8c4a0;
+  --accent-bright: #e8b08c;
+  --accent-warm: #d97757;
+  --accent-sage: #6b9f7e;
+  --accent-sage-bright: #8fbc9d;
+  --accent-plum: #9b7bb8;
+  --accent-crimson: #e85d5d;
+  --accent-red: #e85d75;
+  --accent-teal: #7eb8b8;
+  --accent-sky: #6a9ec4;
+  --accent-gold: #f0c674;
+
+  /* === Hand colors === */
+  --hand-one-pair: #a8a29e;
+  --hand-two-pair: #7eb8c9;
+  --hand-three: #6b9f7e;
+  --hand-straight: #c98f6a;
+  --hand-flush: #5a8f86;
+  --hand-full-house: #9b7bb8;
+  --hand-four: #d4a5d5;
+  --hand-straight-flush: #e85d75;
+  --hand-royal: #f0c674;
+
+  /* === Card face === */
+  --card-face: #fbf7ef;
+  --card-face-2: #f0e9dc;
+  --card-face-ink: #141210;
+  --card-red: #b8243a;
+  --card-black: #161210;
+  --card-border: rgba(20, 18, 16, 0.18);
+  --card-shadow: rgba(0, 0, 0, 0.55);
+  --card-back: #2a3d52;
+
+  /* === Fonts === */
+  --font-body: "VT323", "Courier New", monospace;
+  --font-title: "Press Start 2P", "VT323", monospace;
+  --font-card: "Georgia", "Times New Roman", serif;
+
+  /* Font sizes — rem scales with html (fluid clamp in reset.css). */
+  --fs-xs: 0.9rem;
+  --fs-sm: 1.03rem;
+  --fs-base: 1.15rem;
+  --fs-md: 1.3rem;
+  --fs-lg: 1.65rem;
+  --fs-xl: 2.1rem;
+  --fs-2xl: 2.72rem;
+  --fs-3xl: 3.45rem;
+  --fs-4xl: 4.65rem;
+  /* Pixel fonts: minimum legible size for Press Start 2P / dense HUD */
+  --fs-pixel-min: clamp(0.82rem, 0.74rem + 0.28vw, 0.98rem);
+
+  /* === Spacing === */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 22px;
+  --sp-6: 28px;
+  --sp-8: 36px;
+  --sp-10: 48px;
+  --sp-12: 56px;
+
+  /* === Radii === */
+  --r-sm: 5px;
+  --r-md: 9px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-2xl: 22px;
+  --r-card: 6px;
+
+  /* === Shadows === */
+  --sh-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh-md: 0 4px 14px rgba(0, 0, 0, 0.5);
+  --sh-lg: 0 14px 36px rgba(0, 0, 0, 0.6);
+  --sh-xl: 0 26px 64px rgba(0, 0, 0, 0.65);
+  --sh-glow-gold: 0 0 24px rgba(232, 176, 140, 0.4);
+  --sh-glow-warm: 0 0 28px rgba(217, 119, 87, 0.5);
+  --sh-glow-felt: 0 0 36px rgba(39, 122, 100, 0.4);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --sh-inset-deep: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+  --sh-card-rest: 0 2px 5px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --sh-card-lift: 0 10px 22px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.5);
+
+  /* === Card dims — bumped up */
+  --card-w: 60px;
+  --card-h: 86px;
+  --card-w-sm: 44px;
+  --card-h-sm: 62px;
+  --card-gap: 3px;
+
+  /* === Timings === */
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}

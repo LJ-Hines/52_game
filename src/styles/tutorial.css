@@ -1,0 +1,405 @@
+/* ============================================================================
+   tutorial.css — onboarding overlay
+   ----------------------------------------------------------------------------
+   Uses existing design tokens so the popup looks native in both the default
+   "Midnight Atelier" theme and the 8-bit theme. When `body.theme-8bit` is
+   active, --r-md collapses to 0 and the popup picks up the chunky look.
+   ============================================================================ */
+
+.tut-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: auto;
+  animation: tut-fade-in 200ms ease-out;
+}
+@keyframes tut-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* When there's no target the overlay itself dims the whole screen */
+.tut-overlay--full {
+  background: rgba(12, 10, 9, 0.82);
+}
+
+/* The spotlight cuts a "hole" through a 9999px box-shadow. It sits OVER the
+   real target — pointer-events: none lets clicks pass through to the
+   highlighted element if you want to interact with it during the tour. */
+.tut-spotlight {
+  position: fixed;
+  pointer-events: none;
+  border-radius: var(--r-md);
+  border: 3px solid var(--accent-warm);
+  /* Solid huge shadow dims everything around the rect */
+  box-shadow:
+    0 0 0 9999px rgba(12, 10, 9, 0.78),
+    /* Soft orange halo around the cutout */
+    0 0 0 6px rgba(232, 176, 140, 0.18);
+  transition:
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 9001;
+  animation: tut-spotlight-pulse 2.4s ease-in-out infinite;
+}
+@keyframes tut-spotlight-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 9999px rgba(12, 10, 9, 0.78),
+      0 0 0 6px rgba(232, 176, 140, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 0 0 9999px rgba(12, 10, 9, 0.78),
+      0 0 0 10px rgba(232, 176, 140, 0.32);
+  }
+}
+
+.tut-popup {
+  position: fixed;
+  z-index: 9002;
+  width: clamp(280px, 36ch, 440px);
+  background: var(--bg-panel);
+  border: 3px solid #000;
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    6px 6px 0 0 #000,
+    0 12px 24px rgba(0, 0, 0, 0.45);
+  padding: var(--sp-4) var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  font-family: var(--font-body);
+  color: var(--text);
+  transition:
+    left 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: tut-popup-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tut-popup-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.tut-popup--center {
+  /* Override left/top — anchor to viewport center */
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%);
+  animation: tut-popup-center-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes tut-popup-center-in {
+  from { opacity: 0; transform: translate(-50%, -45%); }
+  to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+.tut-popup__counter {
+  font-family: var(--font-title);
+  font-size: 9px;
+  color: var(--accent-warm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.tut-popup__title {
+  font-family: var(--font-title);
+  font-size: 14px;
+  color: var(--accent);
+  letter-spacing: 0.05em;
+  text-shadow: 2px 2px 0 #000;
+  line-height: 1.3;
+}
+
+.tut-popup__body {
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.tut-popup__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+.tut-popup__spacer { flex: 1 1 auto; }
+
+.tut-btn {
+  font-family: var(--font-title);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  padding: 9px 14px;
+  border: 2px solid #000;
+  border-radius: var(--r-md);
+  background: var(--bg-panel-raised);
+  color: var(--text);
+  box-shadow: 2px 2px 0 0 #000;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+  transition: transform 80ms steps(1, end), box-shadow 80ms steps(1, end);
+}
+.tut-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 #000;
+}
+.tut-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 #000;
+}
+.tut-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.tut-btn--next {
+  background: var(--accent-warm);
+  color: var(--text-dark);
+  text-shadow: none;
+}
+
+.tut-btn--skip {
+  background: transparent;
+  color: var(--text-faint);
+  box-shadow: none;
+  border-color: transparent;
+  text-shadow: none;
+}
+.tut-btn--skip:hover {
+  color: var(--text-muted);
+  transform: none;
+  box-shadow: none;
+}
+.tut-btn--skip:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.tut-btn--back[style*="hidden"] { pointer-events: none; }
+
+/* ------------------- 8-bit theme tweaks ------------------- */
+/* When the chunky pixel theme is on, swap the soft shadows for the hard
+   stepped ones so the popup matches the surrounding UI exactly. */
+body.theme-8bit .tut-popup {
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    6px 6px 0 0 #000 !important;
+}
+body.theme-8bit .tut-spotlight {
+  border-width: 3px;
+  /* Suppress the soft halo, keep the dim shadow */
+  animation: none;
+  box-shadow: 0 0 0 9999px rgba(12, 10, 9, 0.82);
+}
+body.theme-8bit .tut-btn {
+  border-radius: 0 !important;
+}
+body.theme-8bit .tut-popup {
+  border-radius: 0 !important;
+}
+
+/* ------------------- reduced motion ------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .tut-overlay,
+  .tut-spotlight,
+  .tut-popup { animation: none !important; transition: none !important; }
+}
+
+/* ------------------- small screens ------------------- */
+@media (max-width: 600px) {
+  .tut-popup {
+    width: calc(100vw - 32px);
+    left: 16px !important;
+    right: 16px;
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .tut-popup--center {
+    left: 50% !important;
+    width: calc(100vw - 32px);
+  }
+}
+
+/* ============================================================================
+   Header info + replay-tutorial buttons
+   Inserted inside .app-title; pushed to the right edge of the title column
+   with margin-left:auto so they sit between the title text and the cash
+   stats. The info button reveals a hover/focus popover with quick tips.
+   ============================================================================ */
+
+/* The popover would otherwise be clipped by .app-header's overflow:hidden */
+.app-header { overflow: visible !important; }
+
+.header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* Square pixel button — same press-style as other 8-bit chrome */
+.header-ctl-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-title);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--accent);
+  background: var(--bg-panel);
+  border: 2px solid #000;
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-warm),
+    2px 2px 0 0 #000;
+  cursor: pointer;
+  text-shadow: 1px 1px 0 #000;
+  transition: transform 80ms steps(1, end), box-shadow 80ms steps(1, end);
+  flex-shrink: 0;
+}
+.header-ctl-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-warm),
+    3px 3px 0 0 #000;
+  color: var(--accent-bright);
+}
+.header-ctl-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-warm),
+    1px 1px 0 0 #000;
+}
+.header-ctl-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+.header-ctl-btn--info {
+  /* Italic-ish lowercase 'i' wants a tiny optical bump */
+  font-size: 14px;
+  font-family: var(--font-title);
+}
+.header-ctl-btn--replay {
+  font-size: 18px;
+  /* Arrow glyph is geometric — drop the pixel-font text-shadow so it stays crisp */
+  text-shadow: none;
+}
+
+/* ----- Quick-Tips popover (info button hover) ----- */
+.header-controls__info-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.header-controls__popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  /* Anchor below + slightly left of the button. clamp width for small screens */
+  width: clamp(280px, 38ch, 420px);
+  max-width: calc(100vw - 32px);
+  background: var(--bg-panel);
+  color: var(--text);
+  border: 3px solid #000;
+  border-radius: var(--r-md);
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    6px 6px 0 0 #000,
+    0 12px 24px rgba(0, 0, 0, 0.45);
+  padding: var(--sp-4);
+  font-family: var(--font-body);
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  z-index: 80;
+  /* Hidden by default — visibility (not display) so we can transition */
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.header-controls__info-wrap:hover .header-controls__popover,
+.header-controls__info-wrap:focus-within .header-controls__popover {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.header-controls__popover-title {
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+  text-shadow: 2px 2px 0 #000;
+  margin-bottom: var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 2px solid var(--accent-warm);
+}
+
+.header-controls__popover-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  color: var(--text-muted);
+}
+.header-controls__popover-list li {
+  padding-left: var(--sp-3);
+  position: relative;
+}
+.header-controls__popover-list li::before {
+  content: '◆';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--accent-warm);
+  font-size: 0.8em;
+}
+.header-controls__popover-list strong {
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  text-shadow: 1px 1px 0 #000;
+  margin-right: 4px;
+}
+
+.header-controls__popover-hint {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed rgba(232, 196, 160, 0.25);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* ----- Theme-8bit tweaks ----- */
+body.theme-8bit .header-ctl-btn {
+  border-radius: 0 !important;
+}
+body.theme-8bit .header-controls__popover {
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    6px 6px 0 0 #000 !important;
+}
+
+/* ----- Small screens: fall back to a centered popover anchored to viewport */
+@media (max-width: 720px) {
+  .header-controls__popover {
+    left: 0;
+    right: auto;
+    /* If the button is near the right edge, the popover would overflow.
+       Letting it grow leftwards via translate keeps it on screen. */
+    transform: translateY(-4px) scale(0.98);
+  }
+  .header-controls__info-wrap:hover .header-controls__popover,
+  .header-controls__info-wrap:focus-within .header-controls__popover {
+    transform: translateY(0) scale(1);
+  }
+}

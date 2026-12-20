@@ -1,0 +1,496 @@
+/**
+ * Tutorial — a guided, step-by-step onboarding overlay.
+ *
+ * Spotlight technique: a fixed-position `<div>` is sized to the target's
+ * bounding rect and given a huge solid box-shadow (`0 0 0 9999px ...`) which
+ * dims everything OUTSIDE the rect while leaving the target bright. A second
+ * `<div>` is the popup card, positioned above / below / beside the spotlight.
+ *
+ * Triggered from main.ts only when there is no save *and* the localStorage
+ * "seen" flag isn't set. The flag is cleared on full reset so the tutorial
+ * re-runs after the player wipes their save.
+ */
+
+const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
+
+export interface TutorialStep {
+  id: string;
+  /** CSS selector of the element to highlight. Null = centered popup. */
+  target: string | null;
+  title: string;
+  body: string;
+  /** Where to place the popup relative to the target. Defaults to 'auto'. */
+  placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center';
+  /** Extra px of padding around the target rect when drawing the spotlight. */
+  padding?: number;
+  /** Which part of the Game tab must be showing: the casino floor, or
+   *  Table 1's card view. The Game panel switches (with the camera move)
+   *  when the step opens. */
+  scene?: 'floor' | 'table';
+  /** One-off action when the step opens: zoom to the back wall, fit the
+   *  floor, or press SHUFFLE. */
+  action?: 'wall' | 'fit' | 'shuffle';
+  /** Re-measure the spotlight after this many ms (camera moves, fades). */
+  settleMs?: number;
+}
+
+/** Event the tour uses to drive the Game tab (see GamePanel / App). */
+export interface TourEventDetail {
+  start?: boolean;
+  end?: boolean;
+  scene?: 'floor' | 'table';
+  action?: 'wall' | 'fit' | 'shuffle';
+}
+export const TOUR_EVENT = 'fx:tour';
+function tourEvent(detail: TourEventDetail): void {
+  document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail }));
+}
+
+/**
+ * The opening tour. Starts on the casino floor, walks the screen, then zooms into Table 1
+ * to show a deck, a real shuffle and how scoring works. Body text is
+ * plain text (no HTML).
+ */
+export const TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    id: 'welcome',
+    target: null,
+    placement: 'center',
+    scene: 'floor',
+    action: 'fit',
+    settleMs: 900,
+    title: 'Welcome to the 52 Club',
+    body:
+      'This is your casino floor. Quick tour of the screen first, then we\'ll ' +
+      'sit down at your first table and deal a hand. Use Next / Back or the ' +
+      'arrow keys; Esc skips at any time.',
+  },
+  {
+    id: 'floor',
+    target: '.fx-stage',
+    placement: 'top',
+    scene: 'floor',
+    action: 'fit',
+    settleMs: 600,
+    padding: 4,
+    title: 'The Casino Floor',
+    body:
+      'Every table you own lives here, showing its best hand from the last ' +
+      'shuffle and the cash it just paid. Drag or click the floor to look ' +
+      'around, scroll to zoom, click a table to sit at it. You start with ' +
+      'Table 1; the dashed spots are where new tables go.',
+  },
+  {
+    id: 'scoreboards',
+    target: '.fx-stage',
+    placement: 'bottom',
+    scene: 'floor',
+    action: 'wall',
+    settleMs: 900,
+    padding: 4,
+    title: 'The Scoreboards',
+    body:
+      'The boards on the back wall track your LIFETIME EARNINGS, every ' +
+      'UNIQUE SHUFFLE you have ever made and your HIGHEST SCORING HAND. A deck ' +
+      'can be ordered about 8×10^67 ways, so nearly every shuffle is one nobody ' +
+      'has ever seen. Click a board to open its tab.',
+  },
+  {
+    id: 'hud',
+    target: '.fx-hud',
+    placement: 'bottom',
+    scene: 'floor',
+    action: 'fit',
+    padding: 6,
+    title: 'The Top Bar',
+    body:
+      'The gold coin is your CASH. Beside it: what the last shuffle paid, ' +
+      'lifetime earnings and unique shuffles. The tags on the right show ' +
+      'where you are, auto-shuffle speed and when the game last saved.',
+  },
+  {
+    id: 'pinned',
+    target: '.fx-pinned',
+    placement: 'top',
+    scene: 'floor',
+    padding: 4,
+    title: 'Pinned Achievement',
+    body:
+      'One achievement is pinned here so you can watch its progress while you ' +
+      'play. Click it to open Achievements; press ☆ on any card to pin another.',
+  },
+  {
+    id: 'goal',
+    target: '.fx-goal',
+    placement: 'top',
+    scene: 'floor',
+    padding: 4,
+    title: 'Your Next Step',
+    body:
+      'This card always shows the next thing to aim for, with a progress bar: ' +
+      'Auto-Shuffle, then filling a table to 52 decks and ' +
+      'upgrading it.',
+  },
+  {
+    id: 'rail',
+    target: '.fx-rail',
+    placement: 'left',
+    scene: 'floor',
+    padding: 4,
+    title: 'The Side Panel',
+    body:
+      'Your latest rare hands (Four of a Kind and up) show here. Hire a Floor ' +
+      'Manager and your daily and weekly missions appear here too. ' +
+      'Decks and table upgrades are bought at each table, and new tables from ' +
+      'the empty spot on the floor.',
+  },
+  {
+    id: 'tabs',
+    target: '.fx-tabs',
+    placement: 'bottom',
+    scene: 'floor',
+    padding: 4,
+    title: 'The Tabs',
+    body:
+      'SHOP has everything for sale. ACHIEVEMENTS unlock shop items and more ' +
+      'decks. HANDS is your collection, UPGRADES boosts each hand type. ' +
+      'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
+      'Hire staff as the casino grows and more opens up.',
+  },
+  {
+    id: 'sit',
+    target: '.fx-stage',
+    placement: 'top',
+    scene: 'table',
+    settleMs: 900,
+    padding: 4,
+    title: 'Take a Seat at Table 1',
+    body:
+      'Clicking a table zooms in to its card view. Up close you see every deck ' +
+      'on the table, the hands each one scored and what they paid.',
+  },
+  {
+    id: 'deck',
+    target: '.fx-ln',
+    placement: 'bottom',
+    scene: 'table',
+    settleMs: 300,
+    padding: 6,
+    title: 'One Deck',
+    body:
+      'Each row is a full 52-card deck. After every shuffle the game slides a ' +
+      '5-card window along it and picks out the best poker hands. You start ' +
+      'scoring one hand per deck; Multi-Hand adds more.',
+  },
+  {
+    id: 'shuffle',
+    target: '.fx-shuffle',
+    placement: 'top',
+    scene: 'table',
+    action: 'shuffle',
+    settleMs: 400,
+    padding: 8,
+    title: 'Shuffle!',
+    body:
+      'We just pressed SHUFFLE for you. Every deck on every table reshuffles ' +
+      'at once and pays out. Press it yourself or hit SPACE. The AUTO button ' +
+      'beside it is bought once and then shuffles for you.',
+  },
+  {
+    id: 'scoring',
+    target: '.fx-ln',
+    placement: 'bottom',
+    scene: 'table',
+    padding: 6,
+    title: 'How Scoring Works',
+    body:
+      'Outlined cards are the hands that scored, coloured by hand type. The ' +
+      'tags name each hand and what it paid, and the deck total is on the ' +
+      'right. A Pair pays a little, Straights and Flushes more, a Royal Flush ' +
+      'a fortune.',
+  },
+  {
+    id: 'table-head',
+    target: '.fx-tv__head',
+    placement: 'bottom',
+    scene: 'table',
+    padding: 6,
+    title: 'Grow the Table',
+    body:
+      'The title shows the table and its level. BUY DECK adds decks here; at ' +
+      '52 it becomes UPGRADE: pick a charm, the table resets to 1 deck and keeps ' +
+      'its level and bonus for good. ◀ FLOOR takes you back to the casino floor.',
+  },
+  {
+    id: 'done',
+    target: null,
+    placement: 'center',
+    scene: 'table',
+    title: "You're Ready",
+    body:
+      'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
+      'every table for you and lets you buy more tables. The ? ' +
+      'button in the top bar replays this tour any time. Good luck!',
+  },
+];
+
+export class Tutorial {
+  private idx = 0;
+  private overlay: HTMLDivElement | null = null;
+  private spotlight: HTMLDivElement | null = null;
+  private popup: HTMLDivElement | null = null;
+  private active = false;
+  private timers: number[] = [];
+
+  private readonly resizeHandler = (): void => this.reposition();
+  private readonly keyHandler = (e: KeyboardEvent): void => {
+    if (!this.active) return;
+    if (e.key === 'Escape') { e.preventDefault(); this.finish(); }
+    else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); this.next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
+  };
+
+  constructor(private readonly steps: TutorialStep[]) {}
+
+  static hasSeen(): boolean {
+    try { return localStorage.getItem(TUTORIAL_FLAG_KEY) === '1'; }
+    catch { return false; }
+  }
+  static markSeen(): void {
+    try { localStorage.setItem(TUTORIAL_FLAG_KEY, '1'); } catch { /* ignore */ }
+  }
+  static clearSeen(): void {
+    try { localStorage.removeItem(TUTORIAL_FLAG_KEY); } catch { /* ignore */ }
+  }
+
+  /** Force-show even if previously seen. Used by a "Replay tutorial" button. */
+  forceStart(): void {
+    Tutorial.clearSeen();
+    this.start();
+  }
+
+  start(): void {
+    if (this.active) return;
+    if (Tutorial.hasSeen()) return;
+    if (this.steps.length === 0) return;
+    this.idx = 0;
+    tourEvent({ start: true });
+    this.mount();
+    this.active = true;
+    this.render();
+    window.addEventListener('resize', this.resizeHandler);
+    window.addEventListener('scroll', this.resizeHandler, true);
+    window.addEventListener('keydown', this.keyHandler);
+  }
+
+  next(): void {
+    if (!this.active) return;
+    this.idx += 1;
+    if (this.idx >= this.steps.length) { this.finish(); return; }
+    this.render();
+  }
+
+  back(): void {
+    if (!this.active || this.idx === 0) return;
+    this.idx -= 1;
+    this.render();
+  }
+
+  finish(): void {
+    if (!this.active) return;
+    Tutorial.markSeen();
+    for (const t of this.timers) window.clearTimeout(t);
+    this.timers = [];
+    this.unmount();
+    this.active = false;
+    tourEvent({ end: true });
+    window.removeEventListener('resize', this.resizeHandler);
+    window.removeEventListener('scroll', this.resizeHandler, true);
+    window.removeEventListener('keydown', this.keyHandler);
+  }
+
+  // ---------- internals ----------
+
+  private mount(): void {
+    this.overlay = document.createElement('div');
+    this.overlay.className = 'tut-overlay';
+
+    this.spotlight = document.createElement('div');
+    this.spotlight.className = 'tut-spotlight';
+
+    this.popup = document.createElement('div');
+    this.popup.className = 'tut-popup';
+    // Stop clicks inside the popup from bubbling to the overlay (which would
+    // otherwise be a tempting place to attach "click anywhere to advance").
+    this.popup.addEventListener('click', (e) => e.stopPropagation());
+
+    this.overlay.appendChild(this.spotlight);
+    this.overlay.appendChild(this.popup);
+    document.body.appendChild(this.overlay);
+  }
+
+  private unmount(): void {
+    this.overlay?.remove();
+    this.overlay = null;
+    this.spotlight = null;
+    this.popup = null;
+  }
+
+  private render(): void {
+    if (!this.popup) return;
+    const step = this.steps[this.idx];
+    if (!step) return;
+    const isLast = this.idx === this.steps.length - 1;
+    const isFirst = this.idx === 0;
+
+    // Drive the Game tab into the scene this step needs, then re-measure
+    // once the camera / fade has settled.
+    if (step.scene || step.action) {
+      tourEvent({ ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    }
+    for (const t of this.timers) window.clearTimeout(t);
+    this.timers = [];
+    const settle = step.settleMs ?? 0;
+    for (const ms of [60, settle, settle + 350]) {
+      if (ms > 0) this.timers.push(window.setTimeout(() => this.reposition(), ms));
+    }
+
+    // Build popup content
+    this.popup.innerHTML = '';
+
+    const counter = document.createElement('div');
+    counter.className = 'tut-popup__counter';
+    counter.textContent = `Step ${this.idx + 1} of ${this.steps.length}`;
+
+    const title = document.createElement('div');
+    title.className = 'tut-popup__title';
+    title.textContent = step.title;
+
+    const body = document.createElement('div');
+    body.className = 'tut-popup__body';
+    body.textContent = step.body;
+
+    const actions = document.createElement('div');
+    actions.className = 'tut-popup__actions';
+
+    const skipBtn = document.createElement('button');
+    skipBtn.className = 'tut-btn tut-btn--skip';
+    skipBtn.type = 'button';
+    skipBtn.textContent = 'Skip';
+    skipBtn.addEventListener('click', () => this.finish());
+
+    const spacer = document.createElement('div');
+    spacer.className = 'tut-popup__spacer';
+
+    const backBtn = document.createElement('button');
+    backBtn.className = 'tut-btn tut-btn--back';
+    backBtn.type = 'button';
+    backBtn.textContent = 'Back';
+    backBtn.addEventListener('click', () => this.back());
+    if (isFirst) backBtn.style.visibility = 'hidden';
+
+    const nextBtn = document.createElement('button');
+    nextBtn.className = 'tut-btn tut-btn--next';
+    nextBtn.type = 'button';
+    nextBtn.textContent = isLast ? 'Got it' : 'Next';
+    nextBtn.addEventListener('click', () => this.next());
+
+    actions.appendChild(skipBtn);
+    actions.appendChild(spacer);
+    actions.appendChild(backBtn);
+    actions.appendChild(nextBtn);
+
+    this.popup.appendChild(counter);
+    this.popup.appendChild(title);
+    this.popup.appendChild(body);
+    this.popup.appendChild(actions);
+
+    // Focus the Next button so Enter/Space work immediately
+    requestAnimationFrame(() => nextBtn.focus());
+
+    this.reposition();
+  }
+
+  private reposition(): void {
+    if (!this.popup || !this.spotlight || !this.overlay || !this.active) return;
+    const step = this.steps[this.idx];
+    if (!step) return;
+
+    const target = step.target ? document.querySelector(step.target) : null;
+    const padding = step.padding ?? 8;
+
+    // Centered (no spotlight) when target is missing or placement is 'center'
+    if (!target || step.placement === 'center') {
+      this.spotlight.style.display = 'none';
+      this.overlay.classList.add('tut-overlay--full');
+      this.popup.classList.add('tut-popup--center');
+      this.popup.style.left = '';
+      this.popup.style.top = '';
+      return;
+    }
+
+    this.overlay.classList.remove('tut-overlay--full');
+    this.popup.classList.remove('tut-popup--center');
+    this.spotlight.style.display = 'block';
+
+    const rect = (target as HTMLElement).getBoundingClientRect();
+    const sLeft = rect.left - padding;
+    const sTop = rect.top - padding;
+    const sWidth = rect.width + padding * 2;
+    const sHeight = rect.height + padding * 2;
+    this.spotlight.style.left = `${sLeft}px`;
+    this.spotlight.style.top = `${sTop}px`;
+    this.spotlight.style.width = `${sWidth}px`;
+    this.spotlight.style.height = `${sHeight}px`;
+
+    // Measure the popup so we can place it relative to the spotlight
+    const pRect = this.popup.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const margin = 16;
+
+    let placement = step.placement ?? 'auto';
+    if (placement === 'auto') {
+      const spaceBelow = viewportH - (sTop + sHeight);
+      const spaceAbove = sTop;
+      const spaceLeft = sLeft;
+      const spaceRight = viewportW - (sLeft + sWidth);
+      // Tall targets (e.g. sidebar) → prefer side placement
+      if (sHeight > viewportH * 0.5) {
+        if (spaceLeft >= pRect.width + margin) placement = 'left';
+        else if (spaceRight >= pRect.width + margin) placement = 'right';
+        else placement = spaceBelow >= spaceAbove ? 'bottom' : 'top';
+      } else {
+        placement =
+          spaceBelow >= pRect.height + margin ? 'bottom' :
+          spaceAbove >= pRect.height + margin ? 'top'    :
+          spaceRight >= pRect.width + margin  ? 'right'  :
+          spaceLeft  >= pRect.width + margin  ? 'left'   :
+          'bottom';
+      }
+    }
+
+    let popupLeft: number;
+    let popupTop: number;
+    if (placement === 'left') {
+      popupLeft = sLeft - pRect.width - margin;
+      popupTop  = sTop + sHeight / 2 - pRect.height / 2;
+    } else if (placement === 'right') {
+      popupLeft = sLeft + sWidth + margin;
+      popupTop  = sTop + sHeight / 2 - pRect.height / 2;
+    } else if (placement === 'top') {
+      popupLeft = sLeft + sWidth / 2 - pRect.width / 2;
+      popupTop  = sTop - pRect.height - margin;
+    } else { // 'bottom'
+      popupLeft = sLeft + sWidth / 2 - pRect.width / 2;
+      popupTop  = sTop + sHeight + margin;
+    }
+
+    // Clamp into viewport
+    popupLeft = Math.max(margin, Math.min(viewportW - pRect.width  - margin, popupLeft));
+    popupTop  = Math.max(margin, Math.min(viewportH - pRect.height - margin, popupTop));
+
+    this.popup.style.left = `${popupLeft}px`;
+    this.popup.style.top  = `${popupTop}px`;
+  }
+}

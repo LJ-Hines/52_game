@@ -1,0 +1,92 @@
+/**
+ * Shop unlock gates — central table mapping shop items to the achievement (or
+ * other state) prerequisite that must be met before the item is buyable.
+ *
+ * Why a separate module:
+ *  • `Purchases` reads these to decide whether a buy is legal.
+ *  • `ShopPanel` reads the SAME table to render a "LOCKED" badge with the
+ *    correct reason, instead of just dimming the button.
+ *  • Keeping the rules in one place means we never get a mismatch between
+ *    "the button looks unlocked" and "the engine rejects the purchase".
+ *
+ * Each unlock is described as `{ ok, reason }` against the current GameState.
+ * We avoid importing the achievement *engine* (it's responsible for awarding
+ * tiers, not for reading them) — we just look at `state.achievementTiers`.
+ */
+
+import type { GameState } from './state';
+
+export type ShopUnlockId =
+  | 'multi_hand'
+  | 'flush_2x'
+  | 'straight_2x'
+  | 'booster_one_pair'
+  | 'booster_two_pair'
+  | 'booster_three_kind'
+  | 'booster_straight'
+  | 'booster_flush'
+  | 'booster_full_house'
+  | 'booster_four_kind'
+  | 'booster_straight_flush';
+
+export interface UnlockState {
+  /** True when the gate is satisfied. */
+  ok: boolean;
+  /** Compact label for the lock badge, e.g. "PAIR MASTER T2". */
+  badge: string;
+  /** Long-form reason for tooltips / error toasts. */
+  reason: string;
+}
+
+/**
+ * Achievement tier required for each unlock id. The gate is satisfied when
+ * `state.achievementTiers[ach] >= tier`. For unlocks gated by multiple
+ * achievements (e.g. Flush ×2 needs *any* Flush Master), see the custom
+ * check in `shopUnlockState`.
+ */
+const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
+  multi_hand:            { ach: 'line_collector',         tier: 1, label: 'LINE COLLECTOR T1 (5 LINES)' },
+  straight_2x:           { ach: 'straight_shooter',       tier: 1, label: 'STRAIGHT SHOOTER T1 (50 STRAIGHTS)' },
+  booster_one_pair:      { ach: 'pair_master',            tier: 1, label: 'PAIR MASTER T1 (8 PAIRS)' },
+  booster_two_pair:      { ach: 'pair_master',            tier: 2, label: 'PAIR MASTER T2 (50 PAIRS)' },
+  booster_three_kind:    { ach: 'pair_master',            tier: 3, label: 'PAIR MASTER T3 (150 PAIRS)' },
+  booster_straight:      { ach: 'straight_shooter',       tier: 1, label: 'STRAIGHT SHOOTER T1 (50 STRAIGHTS)' },
+  booster_full_house:    { ach: 'full_house_hunter',      tier: 1, label: 'FULL HOUSE HUNTER T1 (10 FH)' },
+  booster_four_kind:     { ach: 'four_kind_hunter',       tier: 1, label: 'QUAD HUNTER T1 (3 4-OF-KIND)' },
+  booster_straight_flush:{ ach: 'straight_flush_hunter',  tier: 1, label: 'RAZOR EDGE T1 (1 STRAIGHT FLUSH)' },
+};
+
+/** Compute the unlock state for a given shop item against the current save. */
+export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
+  // ---- Two unlocks need custom multi-source checks ----
+
+  // Flush ×2 (cash) AND Flush ×2 chip booster: either upgrade unlocks once
+  // ANY one Flush Master achievement (per-suit) is complete.
+  if (id === 'flush_2x' || id === 'booster_flush') {
+    const anyFlushMaster =
+      state.flushMaster.Spades.completed ||
+      state.flushMaster.Hearts.completed ||
+      state.flushMaster.Diamonds.completed ||
+      state.flushMaster.Clubs.completed;
+    return anyFlushMaster
+      ? { ok: true, badge: '', reason: '' }
+      : {
+          ok: false,
+          badge: 'FLUSH MASTER (ANY SUIT)',
+          reason: 'Complete any one Flush Master (100 flushes of one suit) to unlock this.',
+        };
+  }
+
+  // ---- Default: simple "achievement tier ≥ N" gate ----
+  const gate = ACHIEVEMENT_GATE[id];
+  if (!gate) return { ok: true, badge: '', reason: '' };
+
+  const have = state.achievementTiers[gate.ach] ?? 0;
+  if (have >= gate.tier) return { ok: true, badge: '', reason: '' };
+
+  return {
+    ok: false,
+    badge: gate.label,
+    reason: `Reach ${gate.label} first to unlock.`,
+  };
+}

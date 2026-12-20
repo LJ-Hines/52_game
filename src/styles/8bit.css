@@ -1,0 +1,1504 @@
+/* ============================================================================
+   8-BIT THEME OVERLAY
+   ----------------------------------------------------------------------------
+   Loaded LAST. Activated by adding `theme-8bit` to <body>.
+   Converts the "Midnight Atelier" look to a chunky NES/GameBoy pixel-art feel:
+     • flat solid fills instead of gradients
+     • square corners (border-radius -> 0)
+     • hard stepped box-shadows (no blur)
+     • pixel fonts everywhere (VT323 + Press Start 2P), font smoothing disabled
+     • subtle CRT scanlines overlay
+     • backdrop blurs removed
+     • stepped easing on selected animations
+   ============================================================================ */
+
+/* ----- 1. Globals: pixel rendering + token resets -------------------------- */
+
+body.theme-8bit {
+  -webkit-font-smoothing: none !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  font-smooth: never !important;
+  text-rendering: geometricPrecision;
+
+  /* Token overrides — kill rounded corners, swap card serif for pixel font */
+  --r-sm: 0px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --r-xl: 0px;
+  --r-2xl: 0px;
+  --r-card: 0px;
+  --font-card: var(--font-body);
+
+  /* Hard pixel shadows replace the soft blur tokens */
+  --sh-sm: 2px 2px 0 0 #000;
+  --sh-md: 4px 4px 0 0 #000;
+  --sh-lg: 6px 6px 0 0 #000;
+  --sh-xl: 8px 8px 0 0 #000;
+  --sh-glow-gold: 0 0 0 2px var(--accent-gold);
+  --sh-glow-warm: 0 0 0 2px var(--accent-warm);
+  --sh-glow-felt: 0 0 0 2px var(--accent-sage);
+  --sh-inset: inset 0 0 0 0 transparent;
+  --sh-inset-deep: inset 2px 2px 0 0 rgba(0, 0, 0, 0.55);
+  --sh-card-rest: 2px 2px 0 0 rgba(0, 0, 0, 0.55);
+  --sh-card-lift: 4px 4px 0 0 rgba(0, 0, 0, 0.7);
+
+  /* Tighten transitions so they feel snappier — pixel games don't tween */
+  --dur-fast: 80ms;
+  --dur-base: 140ms;
+  --dur-slow: 260ms;
+}
+
+body.theme-8bit * {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+}
+
+/* Kill any backdrop blurs anywhere */
+body.theme-8bit *,
+body.theme-8bit *::before,
+body.theme-8bit *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* ----- 2. Page background: flat dark + CRT scanlines ----------------------- */
+
+body.theme-8bit {
+  background: #0c0a09 !important;
+  background-attachment: scroll !important;
+}
+
+/* Override the existing body::before / body::after atmosphere with sharp,
+   tileable scanlines (2px-period) and a subtle vignette. */
+body.theme-8bit::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    repeating-linear-gradient(0deg,
+      rgba(255, 255, 255, 0.045) 0,
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px,
+      transparent 2px) !important;
+  mix-blend-mode: normal !important;
+  opacity: 1 !important;
+}
+body.theme-8bit::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 120% 80% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%) !important;
+}
+
+/* ----- 3. Header: chunky pixel plaque ------------------------------------- */
+
+body.theme-8bit .app-header {
+  background: var(--bg-panel) !important;
+  border: 3px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    4px 4px 0 0 #000 !important;
+}
+body.theme-8bit .app-header::before { display: none !important; }
+body.theme-8bit .app-header::after {
+  display: none !important;
+}
+
+body.theme-8bit .app-title {
+  text-shadow: 2px 2px 0 #000 !important;
+}
+body.theme-8bit .app-title .mark {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px #000,
+    2px 2px 0 0 #000 !important;
+  text-shadow: none !important;
+}
+body.theme-8bit .app-title .mark::after { display: none !important; }
+body.theme-8bit .app-title .suit { text-shadow: 1px 1px 0 #000 !important; }
+
+body.theme-8bit .stat__label { text-shadow: 1px 1px 0 #000; }
+body.theme-8bit .stat__value,
+body.theme-8bit .stat__value--cash,
+body.theme-8bit .stat__value--sage,
+body.theme-8bit .stat__value--plum {
+  text-shadow: 2px 2px 0 #000 !important;
+}
+body.theme-8bit .stat + .stat::before {
+  background: rgba(232, 196, 160, 0.4) !important;
+  width: 2px !important;
+}
+
+/* ----- 4. Tabs: blocky buttons -------------------------------------------- */
+
+body.theme-8bit .tabs {
+  background: var(--bg-darkest) !important;
+  border: 3px solid #000 !important;
+  border-radius: 0 !important;
+  /* Orange inner ring matches the header plaque */
+  box-shadow:
+    inset 0 0 0 2px var(--accent-warm),
+    4px 4px 0 0 #000 !important;
+  padding: 6px !important;
+  gap: 4px;
+  /* Distribute tabs evenly across the full strip width */
+  justify-content: stretch;
+}
+body.theme-8bit .tab {
+  /* Each tab claims an equal share of the row */
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  justify-content: center !important;
+  text-align: center;
+  border-radius: 0 !important;
+  border: 2px solid transparent !important;
+  text-shadow: 1px 1px 0 #000;
+  transition: none !important;
+}
+body.theme-8bit .tab:hover {
+  background: var(--bg-panel) !important;
+  color: var(--accent) !important;
+}
+body.theme-8bit .tab:hover .tab__icon { transform: none !important; }
+body.theme-8bit .tab.is-active {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border-color: #000 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-gold),
+    2px 2px 0 0 #000 !important;
+  text-shadow: none !important;
+}
+body.theme-8bit .tab.is-active .tab__icon { color: var(--text-dark) !important; }
+body.theme-8bit .tab__badge {
+  background: var(--accent-crimson) !important;
+  color: #fff !important;
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 1px 1px 0 0 #000 !important;
+  padding: 1px 6px !important;
+  text-shadow: none;
+}
+
+/* ----- 5. Main view + sidebar: flat boxes --------------------------------- */
+
+body.theme-8bit .view,
+body.theme-8bit .sidebar {
+  background: var(--bg-panel) !important;
+  border: 3px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(232, 196, 160, 0.18),
+    4px 4px 0 0 #000 !important;
+}
+
+body.theme-8bit .panel {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+}
+body.theme-8bit .panel__title {
+  border-bottom: 2px solid var(--accent-warm) !important;
+  text-shadow: 1px 1px 0 #000;
+}
+
+body.theme-8bit .h-title {
+  text-shadow: 2px 2px 0 #000 !important;
+}
+body.theme-8bit .h-title::after {
+  height: 3px !important;
+  background: var(--accent-warm) !important;
+  border-radius: 0 !important;
+}
+
+/* ----- 6. Felt table: flat green with checkerboard, hard leather frame ---- */
+
+body.theme-8bit .table__felt {
+  background:
+    repeating-conic-gradient(
+      var(--felt) 0% 25%, var(--felt-mid) 25% 50%) 0 0 / 16px 16px,
+    var(--felt) !important;
+  border: 4px solid var(--leather-light) !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 4px var(--leather-dark),
+    inset 0 0 0 8px var(--leather),
+    6px 6px 0 0 #000 !important;
+}
+body.theme-8bit .table__felt::before {
+  /* Replace the diagonal weave with a single subtle dark vignette */
+  background:
+    radial-gradient(ellipse 100% 100% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.35) 100%) !important;
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
+}
+body.theme-8bit .table__title {
+  text-shadow: 3px 3px 0 #000 !important;
+}
+body.theme-8bit .table__subtitle { text-shadow: 1px 1px 0 #000; }
+
+/* ----- 7. Shuffle button: chunky pixel button ----------------------------- */
+
+body.theme-8bit .shuffle-btn {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border-radius: 0 !important;
+  border: 3px solid #000;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-gold),
+    6px 6px 0 0 #000 !important;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.3) !important;
+  transition: transform var(--dur-fast) steps(1, end),
+              box-shadow var(--dur-fast) steps(1, end) !important;
+  filter: none !important;
+}
+body.theme-8bit .shuffle-btn::after { display: none !important; }
+body.theme-8bit .shuffle-btn:hover {
+  transform: translate(-2px, -2px) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-gold),
+    8px 8px 0 0 #000 !important;
+  filter: none !important;
+}
+body.theme-8bit .shuffle-btn:active,
+body.theme-8bit .shuffle-btn.is-pressed {
+  transform: translate(3px, 3px) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-gold),
+    2px 2px 0 0 #000 !important;
+}
+body.theme-8bit .shuffle-btn[disabled] {
+  background: var(--bg-burgundy) !important;
+  color: var(--text-faint) !important;
+  filter: none !important;
+}
+
+/* ----- 8. Auto-shuffle toggle: 8-bit pill --------------------------------- */
+
+body.theme-8bit .auto-toggle {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  padding: 5px 12px 5px 6px !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  filter: none !important;
+}
+body.theme-8bit .auto-toggle::before { display: none !important; }
+body.theme-8bit .auto-toggle:hover { transform: none !important; }
+body.theme-8bit .auto-toggle__track {
+  background: var(--bg-darker) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  width: 40px !important;
+  height: 20px !important;
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.6) !important;
+}
+body.theme-8bit .auto-toggle__track::after { display: none !important; }
+body.theme-8bit .auto-toggle__thumb {
+  background: var(--text-muted) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  width: 14px !important;
+  height: 14px !important;
+  top: 1px !important;
+  left: 1px !important;
+  box-shadow: 1px 1px 0 #000 !important;
+  transition: left var(--dur-base) steps(4, end) !important;
+}
+body.theme-8bit .auto-toggle__thumb::before { display: none !important; }
+
+body.theme-8bit .auto-toggle.is-on {
+  background: var(--accent-warm) !important;
+  animation: none !important;
+}
+body.theme-8bit .auto-toggle.is-on .auto-toggle__track {
+  background: var(--accent-sage) !important;
+}
+body.theme-8bit .auto-toggle.is-on .auto-toggle__thumb {
+  left: 22px !important;
+  background: var(--accent-gold) !important;
+  animation: none !important;
+}
+body.theme-8bit .auto-toggle__title { text-shadow: 1px 1px 0 #000 !important; }
+body.theme-8bit .auto-toggle__sub { text-shadow: 1px 1px 0 #000 !important; }
+body.theme-8bit .auto-toggle.is-on .auto-toggle__title,
+body.theme-8bit .auto-toggle.is-on .auto-toggle__sub {
+  color: #fff !important;
+}
+
+body.theme-8bit .auto-shuffle-status {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid var(--accent-sage) !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  text-shadow: 1px 1px 0 #000 !important;
+}
+
+/* ----- 9. Lines (table rows) ---------------------------------------------- */
+
+body.theme-8bit .line {
+  background: var(--bg-darker) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 rgba(0, 0, 0, 0.55) !important;
+}
+body.theme-8bit .line::before {
+  width: 4px !important;
+  background: var(--accent-warm) !important;
+  border-radius: 0 !important;
+  opacity: 1 !important;
+}
+body.theme-8bit .line:hover { border-color: var(--accent-warm) !important; }
+
+body.theme-8bit .line__badge {
+  background: var(--bg-panel) !important;
+  color: var(--accent-gold) !important;
+  border: 2px solid var(--accent-gold) !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+  text-shadow: 1px 1px 0 #000 !important;
+}
+body.theme-8bit .line__score {
+  text-shadow: 2px 2px 0 #000 !important;
+}
+
+/* ----- 10. Cards: pixel face --------------------------------------------- */
+
+body.theme-8bit .card {
+  background: var(--card-face) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: var(--sh-card-rest) !important;
+  font-family: var(--font-body) !important;
+  font-weight: normal !important;
+}
+body.theme-8bit .card::before { display: none !important; }
+body.theme-8bit .card:hover {
+  transform: translate(-1px, -3px) !important;
+  box-shadow: var(--sh-card-lift) !important;
+}
+
+body.theme-8bit .card__rank,
+body.theme-8bit .card__corner {
+  font-family: var(--font-body) !important;
+  font-weight: normal !important;
+  letter-spacing: 0 !important;
+}
+body.theme-8bit .card__suit {
+  filter: none !important;
+}
+
+body.theme-8bit .card[data-hand] {
+  /* Hard pixel ring instead of blurred glow */
+  box-shadow:
+    0 0 0 2px var(--hand-color, var(--accent)),
+    0 0 0 4px #000,
+    var(--sh-card-rest) !important;
+  transform: translateY(-3px) !important;
+}
+body.theme-8bit .card[data-hand]:hover {
+  transform: translate(-1px, -5px) !important;
+}
+body.theme-8bit .card[data-hand="Royal Flush"] {
+  animation: royal-glow-8bit 700ms steps(2, end) infinite !important;
+}
+@keyframes royal-glow-8bit {
+  0%, 100% { filter: none; }
+  50%      { filter: brightness(1.35) contrast(1.1); }
+}
+
+body.theme-8bit .card__hand-label {
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  font-family: var(--font-title) !important;
+  text-shadow: none !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+}
+
+body.theme-8bit .score-pop {
+  font-family: var(--font-title) !important;
+  text-shadow: 2px 2px 0 #000 !important;
+}
+
+/* ----- 11. Shop ----------------------------------------------------------- */
+
+/* 8bit shop item — keep the chunky pixel border + drop shadow, but use a
+   tinted background that picks up the section's --shop-accent so each
+   card reads as a coloured tile (instead of blending into the panel).
+   The card sits LIGHTER than the page so it pops as a raised object. */
+body.theme-8bit .shop-item {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 28%, var(--bg-panel-raised)) 0%,
+      color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 14%, var(--bg-panel-raised)) 50%,
+      color-mix(in srgb, var(--shop-accent, var(--accent-warm))  6%, var(--bg-panel-raised)) 100%) !important;
+  border: 2px solid #000 !important;
+  border-left: 4px solid color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 85%, #000) !important;
+  border-radius: 0 !important;
+  box-shadow:
+    3px 3px 0 0 #000,
+    inset 0 2px 0 0 color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 32%, transparent),
+    inset 0 -2px 0 0 rgba(0, 0, 0, 0.5) !important;
+  transition: transform var(--dur-fast) steps(1, end),
+              box-shadow var(--dur-fast) steps(1, end) !important;
+  filter: none !important;
+}
+body.theme-8bit .shop-item::before { display: none !important; }
+body.theme-8bit .shop-item:hover:not(.is-locked):not(.is-unaffordable) {
+  transform: translate(-2px, -2px) !important;
+  border-color: var(--shop-accent, var(--accent-warm)) !important;
+  border-left-color: var(--shop-accent, var(--accent-warm)) !important;
+  box-shadow:
+    5px 5px 0 0 #000,
+    inset 0 2px 0 0 color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 50%, transparent),
+    inset 0 -2px 0 0 rgba(0, 0, 0, 0.5) !important;
+}
+body.theme-8bit .shop-item.is-locked {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent-crimson) 14%, var(--bg-panel-deep)) 0%,
+      var(--bg-panel-deep) 100%) !important;
+  border-left-color: var(--accent-crimson) !important;
+}
+body.theme-8bit .shop-item.is-purchased {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent-sage) 32%, var(--bg-panel-raised)) 0%,
+      color-mix(in srgb, var(--accent-sage) 12%, var(--bg-panel-raised)) 100%) !important;
+  border-color: var(--accent-sage) !important;
+  border-left-color: var(--accent-sage-bright, var(--accent-sage)) !important;
+}
+body.theme-8bit .shop-item.is-maxed {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--accent-gold) 30%, var(--bg-panel-raised)) 0%,
+      color-mix(in srgb, var(--accent-gold) 10%, var(--bg-panel-raised)) 100%) !important;
+  border-color: var(--accent-gold) !important;
+  border-left-color: var(--accent-gold) !important;
+}
+body.theme-8bit .shop-item.is-affordable:not(.is-purchased) {
+  animation: shop-pulse-8bit 1s steps(2, end) infinite !important;
+}
+@keyframes shop-pulse-8bit {
+  0%, 100% {
+    box-shadow:
+      3px 3px 0 0 #000,
+      inset 0 2px 0 0 color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 32%, transparent),
+      inset 0 -2px 0 0 rgba(0, 0, 0, 0.5);
+  }
+  50% {
+    box-shadow:
+      3px 3px 0 0 #000,
+      0 0 0 2px var(--shop-accent, var(--accent-warm)),
+      inset 0 2px 0 0 color-mix(in srgb, var(--shop-accent, var(--accent-warm)) 60%, transparent),
+      inset 0 -2px 0 0 rgba(0, 0, 0, 0.5);
+  }
+}
+
+body.theme-8bit .shop-item__icon {
+  background: var(--shop-accent, var(--accent-warm)) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    1px 1px 0 0 #000,
+    inset 0 2px 0 0 color-mix(in srgb, #fff 20%, transparent) !important;
+}
+body.theme-8bit .shop-item__title { text-shadow: 1px 1px 0 #000 !important; }
+body.theme-8bit .shop-item__price { text-shadow: 1px 1px 0 #000 !important; }
+
+body.theme-8bit .shop-item__buy {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  text-shadow: none !important;
+  transition: transform var(--dur-fast) steps(1, end),
+              box-shadow var(--dur-fast) steps(1, end) !important;
+}
+body.theme-8bit .shop-item__buy:hover:not(:disabled):not([disabled]) {
+  background: var(--accent-gold) !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 0 #000 !important;
+}
+body.theme-8bit .shop-item__buy:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 0 0 0 0 #000 !important;
+}
+body.theme-8bit .shop-item__buy:disabled,
+body.theme-8bit .shop-item__buy[disabled] {
+  background: var(--bg-burgundy) !important;
+  color: var(--text-faint) !important;
+}
+
+/* ----- 12. Achievements --------------------------------------------------- */
+
+body.theme-8bit .ach {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+}
+body.theme-8bit .ach.is-complete {
+  background: var(--bg-panel) !important;
+  border-color: var(--accent-gold) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent-gold),
+    3px 3px 0 0 #000 !important;
+}
+body.theme-8bit .ach__title { text-shadow: 1px 1px 0 #000 !important; }
+
+/* Chunky stepped progress bar */
+body.theme-8bit .ach__bar {
+  background: var(--bg-darkest) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 1px 1px 0 0 rgba(0, 0, 0, 0.7) !important;
+  height: 22px !important;
+}
+body.theme-8bit .ach__emblem,
+body.theme-8bit .ach__tier-badge,
+body.theme-8bit .ach__chip {
+  border-radius: 0 !important;
+  border-width: 2px !important;
+}
+body.theme-8bit .ach__pip {
+  border-radius: 0 !important;
+  border-width: 2px !important;
+  width: 12px !important;
+  height: 12px !important;
+}
+body.theme-8bit .ach__bar-fill {
+  background: var(--accent-warm) !important;
+  box-shadow: inset 0 -2px 0 0 rgba(0, 0, 0, 0.3) !important;
+  /* Snap the width changes to 5% increments for a chunky feel */
+  transition: width var(--dur-slow) steps(20, end) !important;
+}
+/* Disable the sweeping "shimmer line" on achievement progress bars. The bar
+   itself still animates its width when progress changes — only the moving
+   highlight is suppressed. */
+body.theme-8bit .ach__bar-fill::after {
+  display: none !important;
+  animation: none !important;
+  background: none !important;
+}
+body.theme-8bit .ach.is-complete .ach__bar-fill {
+  background: var(--accent-sage) !important;
+}
+
+/* ----- 13. Manage / cashout ---------------------------------------------- */
+
+body.theme-8bit .cashout-card {
+  background: var(--bg-panel) !important;
+  border: 3px solid var(--accent-plum) !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+}
+body.theme-8bit .cashout-card__big {
+  text-shadow: 3px 3px 0 #000 !important;
+}
+body.theme-8bit .cashout-btn {
+  background: var(--accent-plum) !important;
+  color: var(--text-dark) !important;
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 3px 3px 0 0 #000 !important;
+  text-shadow: none !important;
+  transition: transform var(--dur-fast) steps(1, end),
+              box-shadow var(--dur-fast) steps(1, end) !important;
+}
+body.theme-8bit .cashout-btn:hover {
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+}
+body.theme-8bit .cashout-btn:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+}
+body.theme-8bit .cashout-btn[disabled] {
+  background: var(--bg-burgundy) !important;
+  color: var(--text-faint) !important;
+}
+
+/* ----- 14. History list -------------------------------------------------- */
+
+body.theme-8bit .history-list li {
+  background: var(--bg-panel-deep) !important;
+  border-left: 4px solid var(--accent-warm) !important;
+  border-radius: 0 !important;
+}
+body.theme-8bit .history-list li:hover { background: var(--bg-panel) !important; }
+
+/* ----- 15. Title screen -------------------------------------------------- */
+
+body.theme-8bit .title-screen {
+  background: #0c0a09 !important;
+  backdrop-filter: none !important;
+}
+body.theme-8bit .title-screen::before {
+  /* Scanline overlay specifically for the title backdrop */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(0deg,
+    rgba(255, 255, 255, 0.04) 0,
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 2px);
+}
+body.theme-8bit .title-screen h1 {
+  text-shadow:
+    3px 3px 0 #000,
+    -1px -1px 0 var(--accent-warm) !important;
+}
+body.theme-8bit .title-screen h2 { text-shadow: 2px 2px 0 #000 !important; }
+
+body.theme-8bit .title-screen__fan .card {
+  background: var(--card-face) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+  font-family: var(--font-body) !important;
+  font-weight: normal !important;
+}
+
+body.theme-8bit .title-screen__actions button {
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 4px 4px 0 0 #000 !important;
+  transition: transform var(--dur-fast) steps(1, end),
+              box-shadow var(--dur-fast) steps(1, end) !important;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
+}
+body.theme-8bit .title-screen__play {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+}
+body.theme-8bit .title-screen__play:hover {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 6px 6px 0 0 #000 !important;
+}
+body.theme-8bit .title-screen__play:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+}
+body.theme-8bit .title-screen__secondary {
+  background: var(--bg-panel) !important;
+  color: var(--text-muted) !important;
+}
+body.theme-8bit .title-screen__secondary:hover {
+  background: var(--bg-burgundy) !important;
+  color: var(--accent) !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 5px 5px 0 0 #000 !important;
+}
+
+/* ----- 16. Toast + modal ------------------------------------------------- */
+
+body.theme-8bit .toast {
+  background: var(--bg-panel) !important;
+  border: 2px solid var(--accent) !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 0 #000 !important;
+  text-shadow: 1px 1px 0 #000;
+}
+
+body.theme-8bit .modal-backdrop {
+  background: rgba(12, 10, 9, 0.92) !important;
+  backdrop-filter: none !important;
+}
+body.theme-8bit .modal {
+  background: var(--bg-panel) !important;
+  border: 3px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    8px 8px 0 0 #000 !important;
+}
+body.theme-8bit .modal h3 { text-shadow: 2px 2px 0 #000 !important; }
+body.theme-8bit .modal button.primary,
+body.theme-8bit .modal button.secondary,
+body.theme-8bit .modal button.danger {
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  text-shadow: none !important;
+}
+body.theme-8bit .modal button.primary    { background: var(--accent-warm) !important; }
+body.theme-8bit .modal button.secondary  { background: var(--bg-panel-raised) !important; }
+body.theme-8bit .modal button.danger     { background: var(--accent-crimson) !important; }
+body.theme-8bit .modal button:hover  { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 #000 !important; }
+body.theme-8bit .modal button:active { transform: translate(1px, 1px);   box-shadow: 1px 1px 0 0 #000 !important; }
+
+/* ----- 17. Sidebar quick-buy / rail tabs / upgrades --------------------- */
+
+body.theme-8bit .qbuy {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+}
+body.theme-8bit .qbuy:hover {
+  border-color: var(--accent-warm) !important;
+  background: var(--bg-panel) !important;
+}
+body.theme-8bit .qbuy__label { text-shadow: 1px 1px 0 #000; }
+
+body.theme-8bit .sidebar__multiplier { text-shadow: 2px 2px 0 #000 !important; }
+body.theme-8bit .sidebar__badge {
+  border-radius: 0 !important;
+  border: 2px solid #000;
+  box-shadow: 1px 1px 0 0 #000;
+}
+
+body.theme-8bit .rail-tabs {
+  background: var(--bg-darkest) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 1px 1px 0 0 rgba(0, 0, 0, 0.6) !important;
+}
+body.theme-8bit .rail-tab {
+  border-radius: 0 !important;
+  border: 2px solid transparent !important;
+  text-shadow: 1px 1px 0 #000;
+}
+body.theme-8bit .rail-tab.is-active {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border-color: #000 !important;
+  text-shadow: none;
+}
+
+/* Heading-style shop tabs — chunky block buttons in 8bit, with the active
+   one filled in its accent and edged in hard black. */
+body.theme-8bit .shop-subtabs {
+  border-bottom: 3px solid #000 !important;
+  gap: 4px !important;
+}
+body.theme-8bit .shop-subtab {
+  border-radius: 0 !important;
+  border: 2px solid #000 !important;
+  border-bottom: none !important;
+  background: var(--bg-panel) !important;
+  text-shadow: 1px 1px 0 #000;
+  box-shadow: 2px 0 0 0 #000 !important;
+  margin-bottom: 0 !important;
+}
+body.theme-8bit .shop-subtab::before,
+body.theme-8bit .shop-subtab::after {
+  display: none !important;
+}
+body.theme-8bit .shop-subtab.is-active {
+  background: var(--tab-accent, var(--accent-warm)) !important;
+  color: var(--text-dark) !important;
+  text-shadow: none;
+}
+body.theme-8bit .shop-subtab.is-active .shop-subtab__glyph {
+  color: var(--text-dark) !important;
+  text-shadow: none;
+}
+
+body.theme-8bit .upgrade {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-left-width: 5px !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+}
+
+body.theme-8bit .sidebar__pending {
+  background: var(--bg-panel) !important;
+  border: 2px solid var(--accent-plum) !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  animation: pending-pulse-8bit 1s steps(2, end) infinite !important;
+}
+@keyframes pending-pulse-8bit {
+  0%, 100% { box-shadow: 2px 2px 0 0 #000; }
+  50%      { box-shadow: 2px 2px 0 0 #000, 0 0 0 2px var(--accent-plum); }
+}
+
+/* ----- 18. Footer / ticker ----------------------------------------------- */
+
+body.theme-8bit .app-footer {
+  background: var(--bg-darkest) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 3px 3px 0 0 #000 !important;
+}
+body.theme-8bit .app-footer .label {
+  background: var(--accent-warm) !important;
+  color: var(--text-dark) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 1px 0 0 #000;
+  text-shadow: none;
+}
+body.theme-8bit .ticker__track span + span::before {
+  text-shadow: none !important;
+}
+
+/* ----- 19. Scrollbars ---------------------------------------------------- */
+
+body.theme-8bit *::-webkit-scrollbar { width: 14px; height: 14px; }
+body.theme-8bit *::-webkit-scrollbar-track {
+  background: var(--bg-darkest);
+  border: 2px solid #000;
+}
+body.theme-8bit *::-webkit-scrollbar-thumb {
+  background: var(--accent-warm);
+  border: 2px solid #000;
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.25);
+}
+body.theme-8bit *::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-gold);
+}
+
+/* ----- 20. Tame remaining glow text-shadows app-wide -------------------- */
+/* Many tokens use a "glow" text-shadow with blur. Snap those down via blanket
+   selectors so nothing slips through with a fuzzy halo. */
+
+body.theme-8bit .ticker__track,
+body.theme-8bit .qbuy__value,
+body.theme-8bit .qbuy__hint,
+body.theme-8bit .shop-item__desc,
+body.theme-8bit .ach__goal,
+body.theme-8bit .ach__chip-value {
+  text-shadow: none !important;
+}
+
+/* ============================================================================
+   21. TEXT SIZING — fit pass
+   ----------------------------------------------------------------------------
+   Press Start 2P is a wide, square pixel font. With the base theme's letter-
+   spacing of 0.12-0.20em, long labels (ACHIEVEMENTS, UPGRADES, LEADERBOARD)
+   overflow their rows and force a scrollbar. Tighten the pixel font globally
+   and shrink the worst offenders so every label fits at one glance.
+   ============================================================================ */
+
+/* Tighten ALL Press Start 2P labels. Real 8-bit UI packs glyphs tight. */
+body.theme-8bit .app-title,
+body.theme-8bit .stat__label,
+body.theme-8bit .tab,
+body.theme-8bit .rail-tab,
+body.theme-8bit .panel__title,
+body.theme-8bit .shop-item__title,
+body.theme-8bit .shop-group__title,
+body.theme-8bit .ach__title,
+body.theme-8bit .sidebar__title,
+body.theme-8bit .qbuy__label,
+body.theme-8bit .h-sub,
+body.theme-8bit .h-title,
+body.theme-8bit .auto-toggle__title,
+body.theme-8bit .auto-shuffle-status,
+body.theme-8bit .shuffle-btn,
+body.theme-8bit .table__title,
+body.theme-8bit .line__badge,
+body.theme-8bit .modal h3,
+body.theme-8bit .toast,
+body.theme-8bit .app-footer .label,
+body.theme-8bit .title-screen__actions button,
+body.theme-8bit .shop-item__buy,
+body.theme-8bit .cashout-btn,
+body.theme-8bit .modal button.primary,
+body.theme-8bit .modal button.secondary,
+body.theme-8bit .modal button.danger {
+  letter-spacing: 0.04em !important;
+}
+
+/* Top tab strip — drop a couple px so ACHIEVEMENTS fits at all widths. */
+body.theme-8bit .tab {
+  font-size: 11px !important;
+  padding: var(--sp-2) var(--sp-3) !important;
+  gap: 5px !important;
+}
+body.theme-8bit .tab__icon {
+  font-size: 13px !important;
+}
+body.theme-8bit .tab__badge {
+  font-size: 10px !important;
+  padding: 1px 4px !important;
+}
+
+/* Sidebar rail tabs (SHOP / UPGRADES / etc.) */
+body.theme-8bit .rail-tab {
+  font-size: 10px !important;
+  padding: 7px 6px !important;
+  gap: 4px !important;
+}
+body.theme-8bit .rail-tab__icon {
+  font-size: 11px !important;
+}
+
+/* Header — title + stat labels */
+body.theme-8bit .app-title {
+  font-size: var(--fs-base) !important;
+}
+body.theme-8bit .stat__label {
+  font-size: 10px !important;
+}
+body.theme-8bit .stat__value {
+  font-size: var(--fs-xl) !important;
+}
+
+/* Auto-shuffle button — pin to compact sizing */
+body.theme-8bit .auto-toggle__title { font-size: 10px !important; }
+body.theme-8bit .auto-toggle__sub   { font-size: 12px !important; }
+body.theme-8bit .auto-shuffle-status { font-size: 10px !important; }
+
+/* Felt header */
+body.theme-8bit .table__title    { font-size: var(--fs-lg) !important; }
+body.theme-8bit .table__subtitle { font-size: var(--fs-base) !important; }
+
+/* Shuffle hero */
+body.theme-8bit .shuffle-btn {
+  font-size: var(--fs-base) !important;
+  padding: var(--sp-3) var(--sp-6) !important;
+}
+body.theme-8bit .shuffle-btn__icon { font-size: var(--fs-md) !important; }
+
+/* Line badge ("MAIN", "#1", etc.) */
+body.theme-8bit .line__badge {
+  font-size: 10px !important;
+}
+body.theme-8bit .line__badge small {
+  font-size: 10px !important;
+  margin-top: 3px !important;
+}
+
+/* Panel titles, sidebar headings */
+body.theme-8bit .panel__title    { font-size: 11px !important; }
+body.theme-8bit .sidebar__title  { font-size: 9px !important; }
+body.theme-8bit .h-sub           { font-size: 10px !important; }
+body.theme-8bit .h-title         { font-size: var(--fs-lg) !important; }
+
+/* Shop / achievements card titles */
+body.theme-8bit .shop-item__title  { font-size: 11px !important; }
+body.theme-8bit .shop-group__title { font-size: 11px !important; }
+body.theme-8bit .ach__title        { font-size: 11px !important; }
+body.theme-8bit .shop-item__buy    { font-size: 10px !important; }
+body.theme-8bit .shop-item__lock,
+body.theme-8bit .shop-item__level  { font-size: 9px !important; }
+
+/* Quick-buy labels */
+body.theme-8bit .qbuy__label { font-size: 10px !important; }
+
+/* Sidebar badges (flush / straight) */
+body.theme-8bit .sidebar__badge { font-size: 8px !important; }
+
+/* Modal + toast + footer label */
+body.theme-8bit .modal h3          { font-size: 14px !important; }
+body.theme-8bit .modal button.primary,
+body.theme-8bit .modal button.secondary,
+body.theme-8bit .modal button.danger { font-size: 10px !important; }
+body.theme-8bit .toast             { font-size: 10px !important; }
+body.theme-8bit .app-footer .label { font-size: 10px !important; }
+
+/* Title screen — keep the big headline but tighten secondary text */
+body.theme-8bit .title-screen h1 { font-size: var(--fs-2xl) !important; }
+body.theme-8bit .title-screen h2 { font-size: var(--fs-lg) !important; }
+body.theme-8bit .title-screen__actions button { font-size: 12px !important; }
+
+/* Cashout */
+body.theme-8bit .cashout-btn { font-size: 11px !important; }
+
+/* History hand label (in the recent-hands rail) */
+body.theme-8bit .history-list li .hand { font-size: 9px !important; letter-spacing: 0.04em; }
+
+/* Combo chip on the shuffle button — keep it tucked in the corner, not
+   bigger than the SHUFFLE label itself. */
+body.theme-8bit .combo-chip {
+  font-size: 9px !important;
+  letter-spacing: 0.03em !important;
+  padding: 2px 5px !important;
+  line-height: 1.1 !important;
+}
+
+/* Pinned achievement HUD in the header — current size truncates long names
+   ("SHUFFLE MASTER" -> "SHUFFLE M..."). Smaller pixel-text + tighter
+   letter-spacing makes the full name fit. */
+body.theme-8bit .header-pinned__name {
+  font-size: 9px !important;
+  letter-spacing: 0.04em !important;
+}
+body.theme-8bit .header-pinned__meta {
+  font-size: 11px !important;
+  letter-spacing: 0.02em !important;
+}
+body.theme-8bit .header-pinned__desc {
+  font-size: 11px !important;
+}
+
+/* In-game "NEW HAND" toast — was 10px, ease it to 9px so it doesn't
+   dominate the screen. */
+body.theme-8bit .toast { font-size: 9px !important; }
+
+/* ============================================================================
+   22. Archive cards — per-hand colours
+   ----------------------------------------------------------------------------
+   Each card gets `data-hand="..."` from ArchivePanel.ts. We map that to the
+   same --hand-* palette the in-play table uses (cards.css) so the archive
+   reads at a glance: gray for One Pair, purple for Full House, etc.
+   ============================================================================ */
+
+body.theme-8bit .archive-card[data-hand="One Pair"]         { --hand-color: var(--hand-one-pair); }
+body.theme-8bit .archive-card[data-hand="Two Pair"]         { --hand-color: var(--hand-two-pair); }
+body.theme-8bit .archive-card[data-hand="Three of a Kind"]  { --hand-color: var(--hand-three); }
+body.theme-8bit .archive-card[data-hand="Straight"]         { --hand-color: var(--hand-straight); }
+body.theme-8bit .archive-card[data-hand="Flush"]            { --hand-color: var(--hand-flush); }
+body.theme-8bit .archive-card[data-hand="Full House"]       { --hand-color: var(--hand-full-house); }
+body.theme-8bit .archive-card[data-hand="Four of a Kind"]   { --hand-color: var(--hand-four); }
+body.theme-8bit .archive-card[data-hand="Straight Flush"]   { --hand-color: var(--hand-straight-flush); }
+body.theme-8bit .archive-card[data-hand="Royal Flush"]      { --hand-color: var(--hand-royal); }
+body.theme-8bit .archive-card[data-hand="High Card"]        { --hand-color: var(--text-faint); }
+
+/* Card body: flat panel + a hand-coloured left stripe */
+body.theme-8bit .archive-card {
+  background: var(--bg-panel) !important;
+  border: 2px solid #000 !important;
+  border-left: 5px solid var(--hand-color, var(--accent-warm)) !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 0 #000 !important;
+  transition: transform 80ms steps(1, end), box-shadow 80ms steps(1, end);
+}
+body.theme-8bit .archive-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 #000 !important;
+  border-color: #000 !important;
+  /* Keep the coloured stripe */
+  border-left-color: var(--hand-color, var(--accent-warm)) !important;
+}
+body.theme-8bit .archive-card.is-bookmarked {
+  /* Override top/right/bottom with gold but keep the hand stripe on the left */
+  border-top-color: var(--accent-gold) !important;
+  border-right-color: var(--accent-gold) !important;
+  border-bottom-color: var(--accent-gold) !important;
+}
+body.theme-8bit .archive-card.is-moment {
+  background: var(--bg-panel-raised) !important;
+}
+
+/* Emblem block — flat hand-coloured square with a hard pixel border */
+body.theme-8bit .archive-card__hand {
+  background: var(--hand-color, var(--accent-warm)) !important;
+  color: var(--text-dark) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    2px 2px 0 0 #000 !important;
+  font-family: var(--font-title) !important;
+  font-size: 18px !important;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* Title text picks up the hand colour, with the hard black drop-shadow */
+body.theme-8bit .archive-card__title {
+  color: var(--hand-color, var(--accent)) !important;
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* View / pin buttons stay neutral so the colour belongs to the hand */
+body.theme-8bit .archive-card__btn {
+  background: var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+  text-shadow: 1px 1px 0 #000;
+}
+body.theme-8bit .archive-card__btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 0 #000 !important;
+  color: var(--hand-color, var(--accent)) !important;
+  border-color: #000 !important;
+}
+body.theme-8bit .archive-card__btn--pin.is-on {
+  background: var(--accent-gold) !important;
+  color: var(--text-dark) !important;
+  text-shadow: none !important;
+}
+
+/* ============================================================================
+   23. HAND UPGRADES — refreshed 8-bit cards
+   ----------------------------------------------------------------------------
+   The default cards were a flat row with a tiny meta footer. This pass:
+     • Promotes the emblem to a flat hand-coloured pixel block with a corner
+       tier stamp ("T5") so progression reads at a glance.
+     • Stacks the per-hit value with a dimmer "next tier" preview so players
+       can see the carrot for their next tier-up.
+     • Replaces the meta footer with an in-bar progress overlay — fewer rows,
+       cleaner card.
+     • Buckets tier 0/1/2/3/4 visually via thicker left bar + corner glow,
+       with a subtle pixel-pulse on legendary (tier 10+).
+   ============================================================================ */
+
+body.theme-8bit .upgrade-grid {
+  gap: 16px !important;
+  /* Wider min-width gives each card more room to breathe — paired with
+     the bigger emblem + value text below, the whole panel reads as a
+     proper readable grid instead of a dense table. */
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)) !important;
+}
+
+body.theme-8bit .upgrade {
+  display: grid !important;
+  grid-template-rows: auto auto !important;
+  gap: 14px !important;
+  padding: 16px !important;
+  background:
+    radial-gradient(circle at 100% 0%,
+      color-mix(in srgb, var(--row-color) 16%, transparent) 0%,
+      transparent 55%),
+    var(--bg-panel-deep) !important;
+  border: 2px solid #000 !important;
+  border-left: 7px solid var(--row-color) !important;
+  border-radius: 0 !important;
+  box-shadow: 3px 3px 0 0 #000 !important;
+  position: relative !important;
+  overflow: hidden !important;
+  transition: transform 80ms steps(1, end), box-shadow 80ms steps(1, end);
+}
+body.theme-8bit .upgrade:hover {
+  transform: translate(-2px, -2px) !important;
+  box-shadow: 5px 5px 0 0 #000 !important;
+}
+
+/* Tier buckets — thicker left bar + richer corner tint as the row matures */
+body.theme-8bit .upgrade--tier-1 { border-left-width: 7px !important; }
+body.theme-8bit .upgrade--tier-2 { border-left-width: 8px !important; }
+body.theme-8bit .upgrade--tier-3 {
+  border-left-width: 10px !important;
+  background:
+    radial-gradient(circle at 100% 0%,
+      color-mix(in srgb, var(--row-color) 24%, transparent) 0%,
+      transparent 60%),
+    var(--bg-panel-deep) !important;
+}
+body.theme-8bit .upgrade--tier-4 {
+  border-left-width: 12px !important;
+  background:
+    radial-gradient(circle at 100% 0%,
+      color-mix(in srgb, var(--row-color) 34%, transparent) 0%,
+      transparent 70%),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--row-color) 10%, transparent),
+      transparent 60%),
+    var(--bg-panel-deep) !important;
+  animation: upgrade-legendary 1400ms steps(2, end) infinite;
+}
+@keyframes upgrade-legendary {
+  0%, 100% { box-shadow: 2px 2px 0 0 #000; }
+  50%      { box-shadow: 2px 2px 0 0 #000,
+                         0 0 0 2px color-mix(in srgb, var(--row-color) 60%, transparent); }
+}
+
+/* HEAD: emblem | title-block | value-block */
+body.theme-8bit .upgrade__head {
+  display: grid !important;
+  grid-template-columns: auto 1fr auto !important;
+  gap: 14px !important;
+  align-items: center !important;
+}
+
+/* Emblem frame — relative container for the tier-badge corner stamp */
+body.theme-8bit .upgrade__emblem-frame {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+body.theme-8bit .upgrade__emblem {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 52px !important;
+  height: 52px !important;
+  background: var(--row-color) !important;
+  color: var(--text-dark) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    inset 0 -3px 0 0 rgba(0, 0, 0, 0.18),
+    2px 2px 0 0 #000 !important;
+  font-family: var(--font-title) !important;
+  font-size: 24px !important;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.30) !important;
+}
+
+/* Tier-N stamp — gold chip in the emblem's top-right corner */
+body.theme-8bit .upgrade__tier-badge {
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  padding: 3px 6px !important;
+  background: var(--accent-gold) !important;
+  color: var(--text-dark) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+  font-family: var(--font-title) !important;
+  font-size: 10px !important;
+  letter-spacing: 0.04em !important;
+  line-height: 1 !important;
+  text-shadow: none !important;
+  z-index: 2 !important;
+}
+
+/* Title + multiplier chip stacked */
+body.theme-8bit .upgrade__title-block {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+body.theme-8bit .upgrade__label {
+  font-family: var(--font-title) !important;
+  font-size: 14px !important;
+  letter-spacing: 0.05em !important;
+  color: var(--accent) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+body.theme-8bit .upgrade__mult {
+  font-family: var(--font-title) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em !important;
+  padding: 4px 9px !important;
+  background: color-mix(in srgb, var(--row-color) 20%, transparent) !important;
+  border: 2px solid color-mix(in srgb, var(--row-color) 55%, #000) !important;
+  border-radius: 0 !important;
+  color: var(--row-color) !important;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.55) !important;
+  align-self: flex-start;
+  line-height: 1.4;
+  box-shadow: 1px 1px 0 0 #000;
+}
+
+/* Value + next-tier preview, right-aligned column */
+body.theme-8bit .upgrade__value-block {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+}
+body.theme-8bit .upgrade__value {
+  font-family: var(--font-body) !important;
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  color: var(--row-color) !important;
+  text-shadow: 2px 2px 0 #000 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+}
+body.theme-8bit .upgrade__next {
+  display: flex !important;
+  gap: 4px !important;
+  align-items: center !important;
+  font-family: var(--font-body) !important;
+  font-size: 14px !important;
+  color: color-mix(in srgb, var(--row-color) 70%, var(--text-dim)) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+  letter-spacing: 0 !important;
+  line-height: 1 !important;
+  opacity: 0.9;
+}
+body.theme-8bit .upgrade__next-arrow {
+  opacity: 0.7;
+}
+
+/* BASE × BOOST = PAYOUT equation row — chunky 8-bit version with
+   labeled cells and explicit × / = operators between them. */
+body.theme-8bit .upgrade__eq {
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  padding: 8px 10px !important;
+  margin: 4px 0 !important;
+  background: color-mix(in srgb, var(--row-color) 10%, rgba(0, 0, 0, 0.45)) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+}
+body.theme-8bit .upgrade__eq.has-boost {
+  grid-template-columns: 1fr auto 1fr auto 1fr !important;
+}
+body.theme-8bit .upgrade__eq-cell {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  padding: 7px 10px !important;
+  background: rgba(0, 0, 0, 0.42) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  min-width: 0 !important;
+  box-shadow: 1px 1px 0 0 #000 !important;
+}
+body.theme-8bit .upgrade__eq-cell--boost {
+  background: color-mix(in srgb, var(--accent-gold) 18%, rgba(0, 0, 0, 0.42)) !important;
+}
+body.theme-8bit .upgrade__eq-cell--payout {
+  background: color-mix(in srgb, var(--row-color) 22%, rgba(0, 0, 0, 0.42)) !important;
+}
+body.theme-8bit .upgrade__eq-label {
+  font-family: var(--font-title) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.08em !important;
+  color: var(--text-dim) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+}
+body.theme-8bit .upgrade__eq-cell--boost  .upgrade__eq-label { color: var(--accent-gold) !important; }
+body.theme-8bit .upgrade__eq-cell--payout .upgrade__eq-label { color: var(--row-color) !important; }
+
+body.theme-8bit .upgrade__eq-value {
+  font-family: var(--font-body) !important;
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  color: var(--text-muted) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1 !important;
+}
+body.theme-8bit .upgrade__eq-cell--boost .upgrade__eq-value {
+  color: var(--accent-gold) !important;
+}
+body.theme-8bit .upgrade__eq-cell--payout .upgrade__eq-value--payout {
+  color: var(--row-color) !important;
+  font-size: 26px !important;
+  text-shadow: 2px 2px 0 #000 !important;
+}
+body.theme-8bit .upgrade__eq-sub {
+  font-family: var(--font-body) !important;
+  font-size: 13px !important;
+  color: var(--text-dim) !important;
+  text-shadow: 1px 1px 0 #000 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+body.theme-8bit .upgrade__eq-cell--boost .upgrade__eq-sub {
+  color: color-mix(in srgb, var(--accent-gold) 75%, var(--text-dim) 25%) !important;
+}
+body.theme-8bit .upgrade__eq-sub-arrow {
+  color: var(--row-color) !important;
+  opacity: 0.8;
+}
+
+body.theme-8bit .upgrade__eq-op {
+  font-family: var(--font-title) !important;
+  font-size: 26px !important;
+  color: var(--text-muted) !important;
+  text-shadow: 2px 2px 0 #000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 4px !important;
+}
+
+/* Progress bar — taller, segmented stripes, overlay text */
+body.theme-8bit .upgrade__bar {
+  position: relative !important;
+  height: 26px !important;
+  background: var(--bg-darkest) !important;
+  border: 2px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: inset 1px 1px 0 0 rgba(0, 0, 0, 0.4) !important;
+  overflow: hidden !important;
+}
+body.theme-8bit .upgrade__bar-fill {
+  height: 100% !important;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--row-color) 0px,
+      var(--row-color) 7px,
+      color-mix(in srgb, var(--row-color) 70%, #000) 7px,
+      color-mix(in srgb, var(--row-color) 70%, #000) 8px) !important;
+  transition: width 250ms steps(8, end) !important;
+  box-shadow: none !important;
+}
+body.theme-8bit .upgrade__bar-text {
+  position: absolute !important;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-title) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.85) !important;
+  line-height: 1 !important;
+  pointer-events: none;
+}
+
+/* Tier-up celebration — replace the smooth glow with a hard pixel pulse */
+body.theme-8bit .upgrade.is-tiered {
+  animation: upgrade-tier-8bit 700ms steps(2, end) !important;
+}
+@keyframes upgrade-tier-8bit {
+  0%, 100% {
+    transform: translate(0, 0);
+    box-shadow: 2px 2px 0 0 #000;
+  }
+  25% {
+    transform: translate(-2px, -2px);
+    box-shadow: 4px 4px 0 0 #000, 0 0 0 2px var(--row-color);
+  }
+  50% {
+    transform: translate(0, 0);
+    box-shadow: 2px 2px 0 0 #000, 0 0 0 3px var(--row-color);
+  }
+  75% {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0 0 #000, 0 0 0 1px var(--row-color);
+  }
+}
+
+/* Compact (rail) variant — tighten everything for the narrow sidebar */
+body.theme-8bit .upgrade--compact {
+  padding: 6px 8px !important;
+  gap: 6px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__emblem-frame,
+body.theme-8bit .upgrade--compact .upgrade__emblem {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 13px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__tier-badge {
+  font-size: 7px !important;
+  padding: 1px 3px !important;
+  top: -4px;
+  right: -6px;
+}
+body.theme-8bit .upgrade--compact .upgrade__label {
+  font-size: 9px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__mult {
+  font-size: 7px !important;
+  padding: 1px 3px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__value {
+  font-size: 13px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__bar {
+  height: 14px !important;
+}
+body.theme-8bit .upgrade--compact .upgrade__bar-text {
+  font-size: 7px !important;
+}

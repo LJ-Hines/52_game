@@ -1,0 +1,194 @@
+/**
+ * paneKit — shared building blocks for the non-game tabs, so they all
+ * look like rooms of the same casino (same as the Pro Shop):
+ *
+ *   PaneFront   striped awning, lit sign, "purses" (headline numbers),
+ *               and a toolbar row for tabs / filters.
+ *   shelf       a section: coloured sign, contents, wooden plank.
+ *   segmented   a row of toggle buttons (filters, board pickers).
+ *   liveRender  rebuilds a host only when its content key changes, and
+ *               never while the player is pressing a button or typing in
+ *               it (so clicks land and inputs keep focus).
+ *
+ * Each tab picks a theme (`fx-front--<theme>`), which sets the awning
+ * stripes and sign colour in floor-theme.css.
+ */
+import type { GameState } from '../game/state';
+import { h } from '../utils/dom';
+
+export interface PurseSpec {
+  label: string;
+  /** Glyph in the round token. */
+  icon: string;
+  tone?: 'gold' | 'chip' | 'mint' | 'red' | 'blue' | 'silver';
+}
+
+export interface PaneFrontHandle {
+  el: HTMLElement;
+  /** Update purse `i` (text only changes when it differs). */
+  setPurse(i: number, value: string, title?: string): void;
+  setSub(text: string): void;
+  setTitle(text: string): void;
+}
+
+export function PaneFront(o: {
+  theme: string;
+  title: string;
+  sub: string;
+  purses?: PurseSpec[];
+  tools?: (HTMLElement | null)[];
+}): PaneFrontHandle {
+  const title = h('h2', { class: 'fx-front__title' }, o.title);
+  const sub = h('p', { class: 'fx-front__sub' }, o.sub);
+  const values: HTMLElement[] = [];
+  const purses = (o.purses ?? []).map((p) => {
+    const v = h('b', {}, '—');
+    values.push(v);
+    return h('div', { class: `fx-front__purse fx-front__purse--${p.tone ?? 'gold'}` },
+      h('span', { class: 'fx-front__coin', aria: { hidden: 'true' } }, p.icon),
+      h('span', {}, h('small', {}, p.label), v));
+  });
+  const tools = (o.tools ?? []).filter(Boolean) as HTMLElement[];
+  const el = h('header', { class: `fx-front fx-front--${o.theme}` },
+    h('div', { class: 'fx-front__awning', aria: { hidden: 'true' } }),
+    h('div', { class: 'fx-front__row' },
+      h('div', { class: 'fx-front__sign' }, title, sub),
+      purses.length ? h('div', { class: 'fx-front__purses' }, ...purses) : null,
+    ),
+    tools.length ? h('div', { class: 'fx-front__bar' }, ...tools) : null,
+  );
+  return {
+    el,
+    setPurse(i, value, t) {
+      const v = values[i];
+      if (!v) return;
+      if (v.textContent !== value) v.textContent = value;
+      if (t !== undefined && v.title !== t) v.title = t;
+    },
+    setSub(text) { if (sub.textContent !== text) sub.textContent = text; },
+    setTitle(text) { if (title.textContent !== text) title.textContent = text; },
+  };
+}
+
+/** A shelf: coloured sign (+ optional badge and blurb), body, plank. */
+export function shelf(o: {
+  slug: string;
+  title: string;
+  blurb?: string;
+  badge?: string | null;
+  body: Node | Node[];
+  /** 'grid' wraps the body in the product grid; 'free' leaves it as-is. */
+  layout?: 'grid' | 'free';
+  accent?: string;
+}): HTMLElement {
+  const body = Array.isArray(o.body) ? o.body : [o.body];
+  return h('section', {
+    class: `fx-shelf fx-shelf--${o.slug}`,
+    style: o.accent ? { '--acc': o.accent } : {},
+  },
+    h('div', { class: 'fx-shelf__sign' },
+      h('h3', {}, o.title.toUpperCase()),
+      o.badge ? h('span', { class: 'fx-shelf__count' }, o.badge) : null,
+      o.blurb ? h('p', {}, o.blurb) : null,
+    ),
+    o.layout === 'free'
+      ? h('div', { class: 'fx-shelf__free' }, ...body)
+      : h('div', { class: 'fx-shelf__items' }, ...body),
+    h('div', { class: 'fx-shelf__plank', aria: { hidden: 'true' } }),
+  );
+}
+
+/** Toggle-button group. Returns the group and a sync(active) to restyle. */
+export function segmented<T extends string>(
+  label: string,
+  options: { id: T; label: string }[],
+  onPick: (id: T) => void,
+): { el: HTMLElement; sync(active: T, labels?: Partial<Record<T, string>>): void } {
+  const btns = options.map((opt) => h('button', {
+    class: 'fx-front__filter', type: 'button', dataset: { id: opt.id },
+    onClick: () => onPick(opt.id),
+  }, opt.label) as HTMLButtonElement);
+  return {
+    el: h('div', { class: 'fx-front__filters', role: 'group', aria: { label } }, ...btns),
+    sync(active, labels) {
+      btns.forEach((b, i) => {
+        const id = options[i]!.id;
+        const on = id === active;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+        const text = labels?.[id] ?? options[i]!.label;
+        if (b.textContent !== text) b.textContent = text;
+      });
+    },
+  };
+}
+
+/**
+ * Rebuild `host` from `render()` whenever `key()` changes. Rebuilds wait
+ * while a pointer is held down inside `root` or an input/textarea/select
+ * in it has focus, then run once that ends. Scroll position is kept.
+ * `live()` (optional) runs on every change for cheap in-place updates.
+ * Returns an unsubscribe function.
+ */
+export function liveRender(o: {
+  state: GameState;
+  root: HTMLElement;
+  host: HTMLElement;
+  key: () => string;
+  render: () => Node[];
+  live?: () => void;
+  /** Extra bus events that should trigger a check. */
+  also?: (keyof import('../game/state').GameEvents)[];
+}): { off: () => void; refresh: (force?: boolean) => void } {
+  let last = '';
+  let pending = false;
+  let held = false;
+
+  const busy = (): boolean => {
+    if (held) return true;
+    const a = document.activeElement as HTMLElement | null;
+    return !!a && o.root.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+  };
+
+  function refresh(force = false): void {
+    const k = o.key();
+    if (force || k !== last) {
+      if (!force && busy()) { pending = true; }
+      else {
+        last = k;
+        pending = false;
+        const prev = o.root.scrollTop;
+        o.host.replaceChildren(...o.render());
+        if (prev > 0) o.root.scrollTop = prev;
+      }
+    }
+    o.live?.();
+  }
+
+  const onDown = (): void => { held = true; };
+  const onUp = (): void => {
+    held = false;
+    // Let the click fire on the element that was pressed, then catch up.
+    if (pending) window.setTimeout(() => refresh(), 0);
+  };
+  const onFocusOut = (): void => { if (pending) window.setTimeout(() => refresh(), 0); };
+  o.root.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  o.root.addEventListener('focusout', onFocusOut);
+
+  const offs = [o.state.events.on('change', () => refresh())];
+  for (const ev of o.also ?? []) offs.push(o.state.events.on(ev, () => refresh()));
+  refresh(true);
+
+  return {
+    refresh,
+    off: () => {
+      for (const f of offs) f();
+      o.root.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      o.root.removeEventListener('focusout', onFocusOut);
+    },
+  };
+}

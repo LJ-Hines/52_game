@@ -1,0 +1,593 @@
+/**
+ * Purchase handlers — centralize all shop transactions so UI just calls
+ * `purchase.buyLine()` etc. Each returns true on success.
+ */
+import { LUCKY_SLOT_UPGRADES, luckySlotCost, luckySlots } from './challenges';
+import { claimHot } from './floorManager';
+import { GameState } from './state';
+import {
+  ECONOMY,
+  lineCost,
+  multiHandCost,
+  speedUpgradeCost,
+} from './economy';
+import {
+  ANGEL_UPGRADES,
+  angelUpgradeCost,
+} from './angelPrestige';
+import {
+  CONSUMABLES,
+  type ConsumableId,
+  costFor,
+} from './consumables';
+import {
+  HAND_BOOSTERS,
+  type HandBoosterId,
+  ROW_REBIRTH_COST,
+  COMBO_INSURANCE_COST,
+  ARCHIVE_CAP_BONUS_COST,
+  ARCHIVE_CAP_BONUS_PER_PURCHASE,
+  PREMIUM_THEME_COST,
+} from './chipShop';
+import { rebirthRow as doRebirthRow, getRowDef } from './handUpgrades';
+import {
+  shopUnlockState,
+  type ShopUnlockId,
+} from './shopUnlocks';
+import { CASINO_BONUSES, type CasinoBonusType } from './casinos';
+import {
+  TABLE_DECK_COUNT,
+  TABLE_SLOT_COUNT,
+  tableUpgradeCost,
+  newTableCost,
+  tableDeckPriceMult,
+} from './tables';
+import { Deck } from '../core/Deck';
+import { makeTable } from './state';
+
+export class Purchases {
+  constructor(private readonly state: GameState) {}
+
+  canBuyLine(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    // Each table has its own price ladder, scaled up for every table
+    // opened before it and for every charm it holds (see TABLE_TUNING).
+    const cost = this.deckCost();
+    if (st.lines.length > st.maxLines) {
+      const smTier = st.achievementTiers['shuffle_master'] ?? 0;
+      const reason = smTier === 0
+        ? 'Earn Shuffle Master tier 1 (100 shuffles) to unlock more decks'
+        : 'Deck cap reached — raise Shuffle Master tier';
+      return { ok: false, cost, reason };
+    }
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+
+  /** Price of the next deck on the selected table. */
+  deckCost(tableId = this.state.activeTableId): number {
+    const st = this.state;
+    const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
+    const t = st.tables[ordinal] ?? st.activeTable;
+    return Math.ceil(lineCost(t.lines.length - 1) * tableDeckPriceMult(ordinal, t.charms.length));
+  }
+
+  buyLine(): boolean {
+    const check = this.canBuyLine();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    st.stats.totalLinesBought += 1;
+    st.addLine();
+    st.events.emit('purchase', { kind: 'line', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyMultiHand(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const st = this.state;
+    const tier = st.shop.handsPerLineTier;
+    if (tier >= ECONOMY.handsPerLineUpgradeMaxTier) {
+      return { ok: false, cost: 0, reason: 'Max tier reached' };
+    }
+    const unlock = shopUnlockState(st, 'multi_hand');
+    if (!unlock.ok) return { ok: false, cost: multiHandCost(tier), reason: unlock.reason, locked: true };
+    const cost = multiHandCost(tier);
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyMultiHand(): boolean {
+    const check = this.canBuyMultiHand();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    st.shop.handsPerLineTier += 1;
+    st.events.emit('purchase', { kind: 'multi_hand', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyAutoShuffle(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    if (st.shop.autoShuffleUnlocked) return { ok: false, cost: 0, reason: 'Already unlocked' };
+    const cost = ECONOMY.autoShuffleUnlockPrice;
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyAutoShuffle(): boolean {
+    const check = this.canBuyAutoShuffle();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    st.shop.autoShuffleUnlocked = true;
+    st.shop.autoShuffleEnabled = true;
+    st.events.emit('purchase', { kind: 'auto_shuffle', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  toggleAutoShuffle(): void {
+    if (!this.state.shop.autoShuffleUnlocked) return;
+    this.state.shop.autoShuffleEnabled = !this.state.shop.autoShuffleEnabled;
+    this.state.markChanged();
+  }
+
+  canBuySpeed(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    if (!st.shop.autoShuffleUnlocked) {
+      return { ok: false, cost: 0, reason: 'Unlock Auto-Shuffle first' };
+    }
+    const t = st.shop.autoShuffleSpeedTier;
+    if (t >= ECONOMY.autoShuffleSpeedMaxTier) return { ok: false, cost: 0, reason: 'Max speed' };
+    const cost = speedUpgradeCost(t);
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buySpeed(): boolean {
+    const check = this.canBuySpeed();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    st.shop.autoShuffleSpeedTier += 1;
+    st.events.emit('purchase', { kind: 'speed', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyFlush(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const st = this.state;
+    if (st.shop.flushUpgradeBought) return { ok: false, cost: 0, reason: 'Already owned' };
+    const unlock = shopUnlockState(st, 'flush_2x');
+    if (!unlock.ok) return { ok: false, cost: ECONOMY.flushStraightUpgradePrice, reason: unlock.reason, locked: true };
+    const cost = ECONOMY.flushStraightUpgradePrice;
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyFlush(): boolean {
+    const c = this.canBuyFlush();
+    if (!c.ok) return false;
+    this.state.cash -= c.cost;
+    this.state.shop.flushUpgradeBought = true;
+    this.state.events.emit('purchase', { kind: 'flush_2x', cost: c.cost });
+    this.state.markChanged();
+    return true;
+  }
+
+  /** Lucky Slot: every table holds one more Lucky Charm (up to +5). Kept for good. */
+  canBuyLuckySlot(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const st = this.state;
+    const n = st.pit.slotsBought;
+    if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
+    const cost = luckySlotCost(n);
+    if (!st.staff.pit && n === 0) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyLuckySlot(): boolean {
+    const c = this.canBuyLuckySlot();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.pit.slotsBought += 1;
+    st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost });
+    st.events.emit('toast', { message: `♣ LUCKY SLOT · every table now holds ${luckySlots(st)} Lucky Charms`, variant: 'success' });
+    st.markChanged();
+    return true;
+  }
+
+  /** Shuffle Chain: the manual combo (+5% per shuffle in a row). */
+  canBuyCombo(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    const cost = ECONOMY.comboUnlockPrice;
+    if (st.shop.comboUnlocked) return { ok: false, cost: 0, reason: 'Already owned' };
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyCombo(): boolean {
+    const c = this.canBuyCombo();
+    if (!c.ok) return false;
+    this.state.cash -= c.cost;
+    this.state.shop.comboUnlocked = true;
+    this.state.events.emit('purchase', { kind: 'combo_unlock', cost: c.cost });
+    this.state.events.emit('toast', { message: '⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +5% a shuffle', variant: 'success' });
+    this.state.markChanged();
+    return true;
+  }
+
+  canBuyStraight(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const st = this.state;
+    if (st.shop.straightUpgradeBought) return { ok: false, cost: 0, reason: 'Already owned' };
+    const unlock = shopUnlockState(st, 'straight_2x');
+    if (!unlock.ok) return { ok: false, cost: ECONOMY.flushStraightUpgradePrice, reason: unlock.reason, locked: true };
+    const cost = ECONOMY.flushStraightUpgradePrice;
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyStraight(): boolean {
+    const c = this.canBuyStraight();
+    if (!c.ok) return false;
+    this.state.cash -= c.cost;
+    this.state.shop.straightUpgradeBought = true;
+    this.state.events.emit('purchase', { kind: 'straight_2x', cost: c.cost });
+    this.state.markChanged();
+    return true;
+  }
+
+  /** ================= Tables (casino floor) ================= */
+
+  /** Buy the next table. Needs Auto-Shuffle (the floor itself is always open). */
+  canBuyTable(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    const cost = newTableCost(st.tables.length);
+    if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
+    if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyTable(): boolean {
+    const check = this.canBuyTable();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    const used = new Set(st.tables.map((t) => t.slot));
+    let slot = 0;
+    while (used.has(slot)) slot++;
+    const id = Math.max(...st.tables.map((t) => t.id)) + 1;
+    const table = makeTable(id, slot);
+    st.fillStartingDecks(table);
+    st.tables.push(table);
+    st.activeTableId = id;
+    st.events.emit('purchase', { kind: 'table', cost: check.cost });
+    st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });
+    st.markChanged();
+    return true;
+  }
+
+  /** Upgrade price for any table (its next level), without selecting it. */
+  tableUpgradeCostFor(tableId: number): number {
+    const t = this.state.tableById(tableId);
+    return t ? tableUpgradeCost(t.charms.length) : 0;
+  }
+
+  /** Upgrade the selected table: needs 52 decks + cash. */
+  canUpgradeTable(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    const t = st.activeTable;
+    const cost = tableUpgradeCost(t.charms.length);
+    if (t.lines.length < TABLE_DECK_COUNT) {
+      return { ok: false, cost, reason: `Table ${t.id} needs ${TABLE_DECK_COUNT} decks (has ${t.lines.length})` };
+    }
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  /** Add a charm to the selected table and reset it to a single deck. */
+  upgradeTable(bonus: CasinoBonusType): boolean {
+    const def = CASINO_BONUSES[bonus];
+    if (!def) return false;
+    const check = this.canUpgradeTable();
+    if (!check.ok) return false;
+    const st = this.state;
+    const t = st.activeTable;
+    st.cash -= check.cost;
+    t.charms.push(bonus);
+    const fresh = new Deck();
+    fresh.shuffle();
+    t.lines = [{ id: 0, deck: fresh, highlighted: {}, lastScore: 0 }];
+    t.lastBestHand = null;
+    t.lastBestCards = [];
+    st.events.emit('purchase', { kind: `table_upgrade_${bonus}`, cost: check.cost });
+    st.events.emit('toast', {
+      message: `TABLE ${t.id} → LEVEL ${t.charms.length + 1} · ${def.label} charm · back to 1 deck`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  /** Select which table New Deck / Upgrade act on. */
+  selectTable(id: number): void {
+    const st = this.state;
+    if (!st.tableById(id) || st.activeTableId === id) return;
+    st.activeTableId = id;
+    st.markChanged();
+  }
+
+  /** Open a table's card view from the floor (null = back to the floor). */
+  openTable(id: number | null): void {
+    const st = this.state;
+    if (id !== null) {
+      if (!st.tableById(id)) return;
+      st.activeTableId = id;
+    }
+    st.floorOpenTableId = id;
+    // Sitting down at the Floor Manager's hot table claims its bonus.
+    if (id !== null) claimHot(st, id);
+    st.markChanged();
+  }
+
+  /** ================= Consumables ================= */
+  canBuyConsumable(id: ConsumableId): { ok: boolean; cost: number; reason?: string } {
+    const def = CONSUMABLES[id];
+    if (!def) return { ok: false, cost: 0, reason: 'Unknown item' };
+    const st = this.state;
+    const cost = costFor(id, st.consumables.bought[id] ?? 0);
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+
+  buyConsumable(id: ConsumableId): boolean {
+    const c = this.canBuyConsumable(id);
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.consumables.bought[id] = (st.consumables.bought[id] ?? 0) + 1;
+    st.consumables.inventory[id] = (st.consumables.inventory[id] ?? 0) + 1;
+    st.events.emit('purchase', { kind: `consumable_${id}`, cost: c.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /**
+   * Activate a 'timed' or 'instant' consumable. Returns true on success.
+   * Queued consumables (Lucky Cut, Wild Pip) are never activated through
+   * this — they consume themselves on the next manual shuffle.
+   *
+   * Re-Cut needs the ShuffleEngine to reshuffle Line 1; we expose a callback
+   * to avoid a hard dep cycle between Purchases and ShuffleEngine.
+   */
+  activateConsumable(
+    id: ConsumableId,
+    helpers: { reCutLine1?: () => void } = {},
+  ): boolean {
+    const def = CONSUMABLES[id];
+    if (!def) return false;
+    if (def.activation === 'queued') return false;
+    const st = this.state;
+    const owned = st.consumables.inventory[id] ?? 0;
+    if (owned <= 0) return false;
+
+    const now = Date.now();
+    switch (id) {
+      case 're_cut': {
+        if (!helpers.reCutLine1) return false;
+        helpers.reCutLine1();
+        break;
+      }
+      case 'speed_run_token': {
+        const dur = def.durationMs ?? 60_000;
+        // Stack by extending — if a buff is already up, add to it.
+        const base = Math.max(now, st.consumables.speedRunUntil);
+        st.consumables.speedRunUntil = base + dur;
+        break;
+      }
+      case 'hot_streak_token': {
+        const dur = def.durationMs ?? 30_000;
+        const base = Math.max(now, st.consumables.hotStreakUntil);
+        st.consumables.hotStreakUntil = base + dur;
+        break;
+      }
+      default:
+        return false;
+    }
+
+    st.consumables.inventory[id] = owned - 1;
+    st.events.emit('toast', {
+      message: `${def.icon}  ${def.name.toUpperCase()} ACTIVATED`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  /** ================= Chip Shop ================= */
+
+  canBuyHandBooster(id: HandBoosterId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const def = HAND_BOOSTERS[id];
+    if (!def) return { ok: false, cost: 0, reason: 'Unknown booster' };
+    const st = this.state;
+    if (st.chipShop.handBoosters[id]) return { ok: false, cost: def.cost, reason: 'Already owned' };
+    const unlock = shopUnlockState(st, id as ShopUnlockId);
+    if (!unlock.ok) return { ok: false, cost: def.cost, reason: unlock.reason, locked: true };
+    if (st.chipShop.chips < def.cost) return { ok: false, cost: def.cost, reason: 'Not enough chips' };
+    return { ok: true, cost: def.cost };
+  }
+
+  buyHandBooster(id: HandBoosterId): boolean {
+    const c = this.canBuyHandBooster(id);
+    if (!c.ok) return false;
+    const st = this.state;
+    st.chipShop.chips -= c.cost;
+    st.chipShop.handBoosters[id] = true;
+    st.events.emit('purchase', { kind: `booster_${id}`, cost: c.cost });
+    st.events.emit('toast', {
+      message: `${HAND_BOOSTERS[id].icon}  ${HAND_BOOSTERS[id].name.toUpperCase()} — UNLOCKED`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  canRebirthRow(rowId: string): { ok: boolean; cost: number; reason?: string } {
+    const def = getRowDef(rowId);
+    if (!def) return { ok: false, cost: 0, reason: 'Unknown row' };
+    const st = this.state;
+    if (st.chipShop.chips < ROW_REBIRTH_COST) {
+      return { ok: false, cost: ROW_REBIRTH_COST, reason: 'Not enough chips' };
+    }
+    return { ok: true, cost: ROW_REBIRTH_COST };
+  }
+
+  /**
+   * Rebirth a Hand Upgrade row — pays chips, resets tier/progress/valueMult
+   * on that row, and increments its `rebirthCount` for a permanent +25%
+   * multiplier on top of the tier mult.
+   */
+  rebirthRow(rowId: string): boolean {
+    const c = this.canRebirthRow(rowId);
+    if (!c.ok) return false;
+    const def = getRowDef(rowId);
+    if (!def) return false;
+    const st = this.state;
+    st.chipShop.chips -= c.cost;
+    const newRebirth = doRebirthRow(st.handUpgrades, rowId);
+    st.events.emit('purchase', { kind: `rebirth_${rowId}`, cost: c.cost });
+    st.events.emit('toast', {
+      message: `${def.emblem}  ${def.label.toUpperCase()} — REBIRTH ×${newRebirth} (+${Math.round((Math.pow(1.25, newRebirth) - 1) * 100)}%)`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyComboInsurance(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    if (st.chipShop.chips < COMBO_INSURANCE_COST) {
+      return { ok: false, cost: COMBO_INSURANCE_COST, reason: 'Not enough chips' };
+    }
+    return { ok: true, cost: COMBO_INSURANCE_COST };
+  }
+
+  buyComboInsurance(): boolean {
+    const c = this.canBuyComboInsurance();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.chipShop.chips -= c.cost;
+    st.chipShop.comboInsurance += 1;
+    st.events.emit('purchase', { kind: 'combo_insurance', cost: c.cost });
+    st.events.emit('toast', {
+      message: `🛡  COMBO INSURANCE — Charges: ${st.chipShop.comboInsurance}`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyArchiveCap(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    if (st.chipShop.chips < ARCHIVE_CAP_BONUS_COST) {
+      return { ok: false, cost: ARCHIVE_CAP_BONUS_COST, reason: 'Not enough chips' };
+    }
+    return { ok: true, cost: ARCHIVE_CAP_BONUS_COST };
+  }
+
+  buyArchiveCap(): boolean {
+    const c = this.canBuyArchiveCap();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.chipShop.chips -= c.cost;
+    st.chipShop.archiveCapBonus += ARCHIVE_CAP_BONUS_PER_PURCHASE;
+    st.events.emit('purchase', { kind: 'archive_cap', cost: c.cost });
+    st.events.emit('toast', {
+      message: `📜  ARCHIVE +${ARCHIVE_CAP_BONUS_PER_PURCHASE} SLOTS — Total bonus: +${st.chipShop.archiveCapBonus}`,
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyPremiumTheme(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    if (st.chipShop.premiumThemeUnlocked) return { ok: false, cost: 0, reason: 'Already owned' };
+    if (st.chipShop.chips < PREMIUM_THEME_COST) {
+      return { ok: false, cost: PREMIUM_THEME_COST, reason: 'Not enough chips' };
+    }
+    return { ok: true, cost: PREMIUM_THEME_COST };
+  }
+
+  buyPremiumTheme(): boolean {
+    const c = this.canBuyPremiumTheme();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.chipShop.chips -= c.cost;
+    st.chipShop.premiumThemeUnlocked = true;
+    st.events.emit('purchase', { kind: 'premium_theme', cost: c.cost });
+    st.events.emit('toast', {
+      message: '✨  PREMIUM THEME — Card backs upgraded',
+      variant: 'success',
+    });
+    st.markChanged();
+    return true;
+  }
+
+  /** ================= Angel Prestige ================= */
+  canCashOut(): { ok: boolean; angels: number; reason?: string } {
+    const st = this.state;
+    const pending = st.platinumPending;
+    if (pending <= 0) {
+      return { ok: false, angels: 0, reason: 'No new platinum chips yet — earn more $' };
+    }
+    return { ok: true, angels: pending };
+  }
+  cashOut(): boolean {
+    const c = this.canCashOut();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.angel.angelsBanked += c.angels;
+    st.angel.angelsLifetime += c.angels;
+    st.angel.cashOuts = (st.angel.cashOuts ?? 0) + 1;
+    // Jackpot Seed starts the next run from a share of this run's best.
+    st.angel.lastJackpotPeak = st.pit.runPeak;
+    st.resetRun();
+    st.events.emit('cashout', { angelsGained: c.angels });
+    st.markChanged();
+    return true;
+  }
+
+  canBuyAngelUpgrade(id: string): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+    const def = ANGEL_UPGRADES[id];
+    if (!def) return { ok: false, cost: 0, reason: 'Unknown upgrade' };
+    const st = this.state;
+    const lvl = st.angel.levels[id] ?? 0;
+    if (lvl >= def.maxLevel) return { ok: false, cost: 0, reason: 'Maxed' };
+    if (def.cashOuts && (st.angel.cashOuts ?? 0) < def.cashOuts) {
+      const have = st.angel.cashOuts ?? 0;
+      return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Unlocks after ${def.cashOuts} cash-out${def.cashOuts === 1 ? '' : 's'} (${have}/${def.cashOuts})`, locked: true };
+    }
+    if (def.requires) {
+      const have = st.angel.levels[def.requires.id] ?? 0;
+      if (have < def.requires.level) {
+        const reqDef = ANGEL_UPGRADES[def.requires.id];
+        const reqName = reqDef?.name ?? def.requires.id;
+        return {
+          ok: false,
+          cost: angelUpgradeCost(def, lvl),
+          reason: `Requires ${reqName} (Lv ${def.requires.level})`,
+          locked: true,
+        };
+      }
+    }
+    const cost = angelUpgradeCost(def, lvl);
+    if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };
+    return { ok: true, cost };
+  }
+  buyAngelUpgrade(id: string): boolean {
+    const c = this.canBuyAngelUpgrade(id);
+    if (!c.ok) return false;
+    const st = this.state;
+    st.angel.angelsBanked -= c.cost;
+    st.angel.levels[id] = (st.angel.levels[id] ?? 0) + 1;
+    st.events.emit('purchase', { kind: `angel_${id}`, cost: c.cost });
+    st.markChanged();
+    return true;
+  }
+}

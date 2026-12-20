@@ -1,0 +1,275 @@
+/* =========================================================================
+   DEPTH PASS  ·  Hearthstone-inspired visual richness
+   -------------------------------------------------------------------------
+   Loaded LAST so we can layer relief, brass trim, and torchlit vignettes on
+   top of the base styles without touching any existing rules. Pure-CSS,
+   no DOM changes.
+   ========================================================================= */
+
+/* ── 1.  Page atmosphere — warmer torchlit vignette ─────────────────────── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255, 200, 130, 0.06) 0%, transparent 55%),
+    radial-gradient(ellipse 95% 55% at 50% 110%, rgba(0, 0, 0, 0.55) 0%, transparent 55%),
+    radial-gradient(ellipse 70% 70% at 50% -10%, rgba(0, 0, 0, 0.45) 0%, transparent 50%);
+}
+
+/* ── 2.  Reusable "brass corner stud" via custom property pattern ───────── */
+:root {
+  --stud:
+    radial-gradient(circle at 30% 30%, #fff5d6 0%, #f0c674 28%, #b8893f 60%, #5a3a14 100%);
+  --stud-shadow:
+    0 1px 0 rgba(255, 235, 180, 0.6) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.5) inset,
+    0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+/* ── 3.  Header — carved brass plaque with corner rivets ────────────────── */
+.app-header {
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 0%, rgba(255, 220, 150, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(232, 196, 160, 0.06) 0%, transparent 60%),
+    linear-gradient(180deg, var(--bg-panel-raised) 0%, var(--bg-panel) 100%) !important;
+  border: 1px solid rgba(232, 196, 160, 0.32) !important;
+  box-shadow:
+    /* outer drop */
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    /* inner top highlight */
+    inset 0 1px 0 rgba(255, 220, 160, 0.18),
+    /* inner bottom carve */
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    /* subtle warm rim glow */
+    inset 0 0 24px rgba(255, 200, 140, 0.17) !important;
+}
+.app-header::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: calc(var(--r-xl) - 4px);
+  pointer-events: none;
+  /* 4 corner rivets via radial-gradients on a single bg layer */
+  background:
+    radial-gradient(circle 5px at 0 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 100% 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 0 100%, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 100% 100%, var(--stud), transparent 70%) no-repeat;
+}
+
+/* App title mark — heavier coin/seal feel */
+.app-title .mark {
+  box-shadow:
+    0 8px 20px rgba(217, 119, 87, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.42),
+    inset 0 0 0 6px rgba(0, 0, 0, 0.18),
+    0 0 0 6px rgba(120, 60, 30, 0.35) !important;
+}
+
+/* ── 4.  Tabs — carved stone bar; active tab is pressed-in ──────────────── */
+.tabs {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.55)),
+    var(--bg-panel-deep) !important;
+  border: 1px solid rgba(0, 0, 0, 0.6) !important;
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.7),
+    inset 0 -1px 0 rgba(255, 220, 160, 0.06),
+    0 4px 10px rgba(0, 0, 0, 0.4) !important;
+}
+.tab.is-active {
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(255, 200, 130, 0.18), transparent 70%),
+    linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-panel-deep) 100%) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 6px rgba(232, 196, 160, 0.22),
+    inset 0 -3px 0 0 var(--accent-warm),
+    0 0 14px -2px rgba(217, 119, 87, 0.32) !important;
+}
+
+/* ── 5.  View panel — wood-plank with brass corners ─────────────────────── */
+.view {
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(255, 220, 160, 0.04), transparent 60%),
+    linear-gradient(180deg, rgba(232, 196, 160, 0.025) 0%, transparent 25%),
+    var(--bg-panel) !important;
+  border: 1px solid rgba(232, 196, 160, 0.22) !important;
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 220, 160, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 62px rgba(0, 0, 0, 0.17) !important;
+}
+.view::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: calc(var(--r-xl) - 6px);
+  pointer-events: none;
+  background:
+    radial-gradient(circle 5px at 0 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 100% 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 0 100%, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 5px at 100% 100%, var(--stud), transparent 70%) no-repeat;
+  z-index: 0;
+}
+.view > * { position: relative; z-index: 1; }
+
+/* ── 6.  Sidebar — same carved treatment ────────────────────────────────── */
+.sidebar {
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(255, 220, 160, 0.04), transparent 60%),
+    linear-gradient(180deg, rgba(232, 196, 160, 0.025) 0%, transparent 25%),
+    var(--bg-panel) !important;
+  border: 1px solid rgba(232, 196, 160, 0.22) !important;
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 220, 160, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    inset 0 0 46px rgba(0, 0, 0, 0.17) !important;
+  position: relative;
+}
+.sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: calc(var(--r-xl) - 6px);
+  pointer-events: none;
+  background:
+    radial-gradient(circle 4px at 0 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 4px at 100% 0, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 4px at 0 100%, var(--stud), transparent 70%) no-repeat,
+    radial-gradient(circle 4px at 100% 100%, var(--stud), transparent 70%) no-repeat;
+}
+
+/* ── 7.  Table felt — torchlit centre, heavier rim, wood-grain band ─────── */
+.table__felt {
+  background:
+    /* warm torch pool */
+    radial-gradient(ellipse 55% 45% at 50% 28%, rgba(255, 220, 160, 0.13) 0%, transparent 65%),
+    /* original highlight */
+    radial-gradient(ellipse 60% 70% at 50% 35%, rgba(255, 255, 255, 0.05), transparent 60%),
+    /* base felt */
+    linear-gradient(180deg, var(--felt-mid) 0%, var(--felt) 50%, var(--felt-deep) 100%) !important;
+  box-shadow:
+    /* multi-layer leather/brass frame */
+    0 0 0 6px var(--leather-dark),
+    0 0 0 8px var(--leather),
+    0 0 0 7px rgba(240, 198, 116, 0.18),
+    0 0 0 11px var(--leather-dark),
+    0 0 0 13px var(--leather-light),
+    /* big drop */
+    0 28px 60px rgba(0, 0, 0, 0.7),
+    /* deeper inner vignette */
+    inset 0 0 77px rgba(0, 0, 0, 0.46),
+    inset 0 60px 80px -40px rgba(0, 0, 0, 0.55),
+    inset 0 -60px 80px -40px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.06) !important;
+}
+/* Brass corner ornaments overlaying the leather frame */
+.table__felt::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: calc(var(--r-2xl) + 6px);
+  pointer-events: none;
+  z-index: 2;
+  background:
+    /* corner rosettes */
+    radial-gradient(circle 14px at 0 0,    var(--stud), transparent 72%) no-repeat,
+    radial-gradient(circle 14px at 100% 0, var(--stud), transparent 72%) no-repeat,
+    radial-gradient(circle 14px at 0 100%, var(--stud), transparent 72%) no-repeat,
+    radial-gradient(circle 14px at 100% 100%, var(--stud), transparent 72%) no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
+}
+
+/* Title bar above the felt — ornamental flair */
+.table__title {
+  position: relative;
+  display: inline-block;
+  padding: 2px 14px 2px 0;
+}
+.table__title::before {
+  content: '◆';
+  margin-right: 10px;
+  font-size: var(--fs-sm);
+  color: rgba(240, 198, 116, 0.7);
+  text-shadow: 0 0 6px rgba(240, 198, 116, 0.42);
+  vertical-align: middle;
+}
+
+/* ── 8.  Lines — soft warm edge so they "lift" off the felt ─────────────── */
+.line {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    0 0 0 6px rgba(0, 0, 0, 0.28) !important;
+}
+.line:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.1),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.6),
+    0 0 0 6px rgba(240, 198, 116, 0.18),
+    0 0 17px -4px rgba(240, 198, 116, 0.17) !important;
+}
+
+/* Line badge — carved wooden plaque */
+.line__badge {
+  background:
+    linear-gradient(180deg, var(--leather-mid) 0%, var(--leather) 60%, var(--leather-dark) 100%) !important;
+  border: 1px solid var(--leather-dark) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.55) !important;
+  color: var(--accent-gold) !important;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Line score chip — embossed gold plaque */
+.line__score {
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 0 10px rgba(143, 188, 157, 0.28);
+}
+
+/* ── 9.  Sidebar inner panels — slight depth ────────────────────────────── */
+.shop-item,
+.qbuy,
+.upgrade,
+.daily-card,
+.ach {
+  box-shadow:
+    var(--sh-md, 0 4px 10px rgba(0, 0, 0, 0.4)),
+    inset 0 1px 0 rgba(255, 220, 160, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+/* ── 10.  News ticker — looks like a brass marquee strip now ────────────── */
+.app-footer,
+.app-ticker,
+.ticker {
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(0, 0, 0, 0.0) 0,
+      rgba(0, 0, 0, 0.0) 28px,
+      rgba(0, 0, 0, 0.18) 28px,
+      rgba(0, 0, 0, 0.18) 30px),
+    linear-gradient(180deg, rgba(120, 80, 35, 0.18), rgba(60, 40, 20, 0.35));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 160, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+/* ── 11.  Reduced motion — keep it but no shimmer ───────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  body::after { display: none; }
+}

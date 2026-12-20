@@ -1,0 +1,161 @@
+import { ACHIEVEMENTS, progressFor, ProgressInputs, staffInputs } from './achievements';
+import { GameState } from './state';
+
+/**
+ * AchievementEngine — scans achievement progress after events,
+ * auto-claims completed tiers, and applies their rewards.
+ */
+export class AchievementEngine {
+  /**
+   * When true, tier-up toasts are suppressed. The state mutation and
+   * `achievement` event still fire so external listeners (offline catch-up,
+   * UI animations) can react — but the in-engine toast is silenced.
+   * Used during offline catch-up so the WelcomeBackModal can aggregate
+   * earned tiers instead of unleashing a toast-storm.
+   */
+  silent = false;
+
+  constructor(private readonly state: GameState) {}
+
+  /** Call after any action that could change achievement progress. */
+  checkAll(): void {
+    const inputs = this._inputs();
+    for (const def of Object.values(ACHIEVEMENTS)) {
+      const prog = progressFor(def, inputs);
+      const claimed = this.state.achievementTiers[def.id] ?? 0;
+      if (prog.tier > claimed) {
+        // Claim all newly-unlocked tiers in one go
+        for (let t = claimed + 1; t <= prog.tier; t++) {
+          this._applyTier(def.id, t);
+          this.state.events.emit('achievement', { id: def.id, tier: t });
+        }
+        this.state.achievementTiers[def.id] = prog.tier;
+      }
+    }
+  }
+
+  private _inputs(): ProgressInputs {
+    const s = this.state;
+    return {
+      totalShuffles: s.stats.totalShuffles,
+      totalLinesBought: s.stats.totalLinesBought,
+      totalPairs: s.stats.totalPairs,
+      flushesBySuit: s.stats.flushesBySuit,
+      royalFlushesFound: s.stats.royalFlushesFound,
+      straightFlushesFound: s.stats.straightFlushesFound,
+      fourOfAKindsFound: s.stats.fourOfAKindsFound,
+      fullHousesFound: s.stats.fullHousesFound,
+      straightsFound: s.stats.straightsFound,
+      lifetimeMoney: s.stats.lifetimeMoney,
+      uniqueShuffles: s.shuffleArchive.uniqueCount,
+      bestCombo: s.combo.bestChain,
+      momentCounts: s.momentCounts,
+      autoShuffleUnlocked: s.shop.autoShuffleUnlocked,
+      casinosOwned: s.totalCharms(),
+      ...staffInputs(s),
+    };
+  }
+
+  /** Emit a success toast only if not in silent (offline-catchup) mode. */
+  private _toast(message: string): void {
+    if (this.silent) return;
+    this.state.events.emit('toast', { message, variant: 'success' });
+  }
+
+  /** Apply the reward for hitting a given tier. */
+  private _applyTier(id: string, tier: number): void {
+    const s = this.state;
+    switch (id) {
+      case 'shuffle_master':
+        // maxLines is derived from achievementTiers (see GameState.maxLines
+        // getter) — no field mutation needed here.
+        this._toast(tier === 10
+          ? `SHUFFLE MASTER TIER 10 — tables can now reach 52 decks and be upgraded`
+          : `SHUFFLE MASTER TIER ${tier} — max decks +5`);
+        break;
+      case 'line_collector':
+        // Tier 1 unlocks Multi-Hand in the shop (the first upgrade is bought,
+        // not given). Tiers 2–4 add a bonus hand per deck (handsPerLineLimit).
+        this._toast(tier === 1
+          ? 'LINE COLLECTOR TIER 1 — Multi-Hand unlocked (beside BUY DECK and in the Shop)'
+          : `LINE COLLECTOR TIER ${tier} — +1 bonus hand per deck`);
+        break;
+      case 'pair_master':
+        this._toast(`PAIR MASTER TIER ${tier}`);
+        break;
+      case 'flush_master_spades':
+        s.flushMaster.Spades.completed = true;
+        this._toast(`FLUSH MASTER ♠ — +$100 per spade flush`);
+        break;
+      case 'flush_master_hearts':
+        s.flushMaster.Hearts.completed = true;
+        this._toast(`FLUSH MASTER ♥ — +$100 per heart flush`);
+        break;
+      case 'flush_master_diamonds':
+        s.flushMaster.Diamonds.completed = true;
+        this._toast(`FLUSH MASTER ♦ — +$100 per diamond flush`);
+        break;
+      case 'flush_master_clubs':
+        s.flushMaster.Clubs.completed = true;
+        this._toast(`FLUSH MASTER ♣ — +$100 per club flush`);
+        break;
+      case 'royal_flush':
+        if (!s.royalFlushRewardClaimed) {
+          s.royalFlushRewardClaimed = true;
+          s.cash += 1_000_000;
+          s.stats.runMoney += 1_000_000;
+          s.stats.lifetimeMoney += 1_000_000;
+          this._toast(`ROYAL FLUSH! +$1,000,000 bounty`);
+        }
+        break;
+      case 'money_bags':
+        this._toast(`MONEY BAGS — $10M lifetime`);
+        break;
+      case 'daily_grind':
+        this._toast(`DAILY GRIND — Daily Hands unlocked! Check your sidebar.`);
+        break;
+      case 'casino_owner':
+        this._toast(tier === 1
+          ? `CASINO OWNER — your first table upgrade!`
+          : `CASINO OWNER TIER ${tier} — charm stacking efficiency boosted`);
+        break;
+      case 'straight_shooter':
+        this._toast(tier === 1
+          ? `STRAIGHT SHOOTER — unlocks Straight ×2`
+          : `STRAIGHT SHOOTER TIER ${tier}`);
+        break;
+      case 'full_house_hunter':
+        this._toast(tier === 1
+          ? `FULL HOUSE HUNTER — unlocks Full House ×2 chip booster`
+          : `FULL HOUSE HUNTER TIER ${tier}`);
+        break;
+      case 'four_kind_hunter':
+        this._toast(tier === 1
+          ? `QUAD HUNTER — unlocks 4-of-a-Kind ×2 chip booster`
+          : `QUAD HUNTER TIER ${tier}`);
+        break;
+      case 'straight_flush_hunter':
+        this._toast(tier === 1
+          ? `RAZOR EDGE — unlocks Straight Flush ×2 chip booster`
+          : `RAZOR EDGE TIER ${tier}`);
+        break;
+      case 'rich_player':
+        this._toast(`RICH PLAYER TIER ${tier}`);
+        break;
+      case 'challenge_champion':
+        this._toast(`CHALLENGE CHAMPION TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
+        break;
+      case 'jackpot_baron':
+        this._toast('JACKPOT BARON — tables now put 3% of every shuffle into the jackpot');
+        break;
+      case 'tip_collector':
+        this._toast(`TIP COLLECTOR TIER ${tier} — tip jars hold +${25 * tier}%`);
+        break;
+      case 'hot_hands':
+        this._toast(`HOT HANDS TIER ${tier} — hot tables pay ×2 for ${30 + 10 * tier}s`);
+        break;
+      default:
+        break;
+    }
+  }
+}

@@ -1,0 +1,1442 @@
+/**
+ * CasinoFloor — the 3/4 top-down pixel casino floor shown in the Game tab
+ * (always available; buying extra tables needs Auto-Shuffle).
+ *
+ *   • The whole room is drawn at 1 art-pixel = 1 world-pixel into an
+ *     offscreen canvas, then blitted with nearest-neighbour scaling, so
+ *     everything stays crisp at any zoom.
+ *   • Each table shows its best hand from the last shuffle (5 tiny cards
+ *     that flip), a 52-deck meter, its level (rim colour + charm pips)
+ *     and cash popping up after every shuffle.
+ *   • Drag / click empty floor to scroll, wheel or +/- to zoom, click a
+ *     table to sit at it (opens the existing card view), click the
+ *     "TABLE FOR SALE" spot to buy the next table.
+ *   • Visitors (the High Roller) walk in through the entrance, up the red
+ *     aisle, and wait to be clicked.
+ *
+ * No DOM work per frame except one drawImage; the RAF loop only runs
+ * while the floor is visible.
+ */
+import { tipCap, tipsFull, HOT } from '../game/floorManager';
+import type { GameState, TableState } from '../game/state';
+import type { Purchases } from '../game/purchase';
+import type { HandType, Suit } from '../core/types';
+import type { Card } from '../core/Card';
+import { CASINO_BONUSES, type CasinoBonusType } from '../game/casinos';
+import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from '../game/tables';
+import { formatShort } from '../utils/format';
+import { NEWS_LINES } from '../data/news';
+import {
+  VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
+} from '../game/visitors';
+import { pitMode, fmtGoal } from '../game/challenges';
+import { h } from '../utils/dom';
+
+// ---------- World layout ----------
+const W = 640, H = 416;
+const TW = 88, TH = 44, FH = 8;
+const COLS = [40, 160, 392, 512];
+const ROWS = [84, 182, 280];
+/** Spots fill middle row first, centre outwards. */
+const SLOT_ORDER: [number, number][] = [
+  [1, 1], [1, 2], [0, 1], [0, 2], [2, 1], [2, 2], [1, 0], [1, 3], [0, 0], [0, 3], [2, 0], [2, 3],
+];
+const SLOTS = SLOT_ORDER.slice(0, TABLE_SLOT_COUNT).map(([r, c]) => ({ x: COLS[c]!, y: ROWS[r]! }));
+
+export const HAND_COLOR: Partial<Record<HandType, string>> = {
+  'One Pair': '#c8c2bc', 'Two Pair': '#7eb8c9', 'Three of a Kind': '#8fbc9d',
+  'Straight': '#c98f6a', 'Flush': '#6fb0a6', 'Full House': '#b89ad3',
+  'Four of a Kind': '#d4a5d5', 'Straight Flush': '#e85d75', 'Royal Flush': '#f0c674',
+};
+const CHARM_FELT: Record<CasinoBonusType, [string, string, string]> = {
+  flush_10:      ['#1f4c70', '#173a57', '#0f2a40'],
+  straight_10:   ['#6e2535', '#561c29', '#3c121c'],
+  three_kind_25: ['#4d2e6b', '#3b2353', '#28173a'],
+};
+const BASE_FELT: [string, string, string] = ['#1d5a4a', '#16463a', '#0e2a22'];
+/** Rim by level: wood → bronze → silver → gold. */
+const RIMS: [string, string, string][] = [
+  ['#a2724f', '#7a4d33', '#4a2c1c'],
+  ['#e0a86a', '#b0763c', '#5e3a18'],
+  ['#e8eef2', '#a9b4bc', '#56606a'],
+  ['#f0c674', '#c9a14a', '#7a5a1e'],
+];
+
+// ---------- 3x5 bitmap font (bit 4 = left column) ----------
+const FONT: Record<string, number[]> = {
+  A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6], E: [7, 4, 6, 4, 7], F: [7, 4, 6, 4, 4],
+  G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2], K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7],
+  M: [5, 7, 7, 5, 5], N: [6, 5, 5, 5, 5], O: [2, 5, 5, 5, 2], P: [6, 5, 6, 4, 4], Q: [2, 5, 5, 6, 3], R: [6, 5, 6, 5, 5],
+  S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2], U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5],
+  Y: [5, 5, 2, 2, 2], Z: [7, 1, 2, 4, 7], '0': [7, 5, 5, 5, 7], '1': [2, 6, 2, 2, 7], '2': [6, 1, 2, 4, 7], '3': [6, 1, 2, 1, 6],
+  '4': [5, 5, 7, 1, 1], '5': [7, 4, 6, 1, 6], '6': [3, 4, 7, 5, 7], '7': [7, 1, 2, 2, 2], '8': [7, 5, 7, 5, 7], '9': [7, 5, 7, 1, 6],
+  $: [2, 3, 2, 6, 2], '.': [0, 0, 0, 0, 2], '/': [1, 1, 2, 4, 4], '+': [0, 2, 7, 2, 0], '-': [0, 0, 7, 0, 0], '#': [5, 7, 5, 7, 5],
+  ':': [0, 2, 0, 2, 0], '%': [5, 1, 2, 4, 5], '!': [2, 2, 2, 0, 2], ' ': [0, 0, 0, 0, 0],
+  ',': [0, 0, 0, 2, 4], "'": [2, 2, 0, 0, 0], '"': [5, 5, 0, 0, 0], '?': [6, 1, 2, 0, 2],
+  '(': [1, 2, 2, 2, 1], ')': [4, 2, 2, 2, 4], '*': [0, 5, 2, 5, 0], '&': [2, 5, 2, 5, 3],
+};
+
+/** Paint 3x5 text into any 2D context (used for the pre-rendered ticker). */
+function paintText(g: CanvasRenderingContext2D, s: string, x: number, y: number, col: string): void {
+  g.fillStyle = col;
+  let cx = Math.round(x);
+  for (const ch of s.toUpperCase()) {
+    const gl = FONT[ch];
+    if (gl) {
+      for (let r = 0; r < 5; r++) {
+        for (let b = 0; b < 3; b++) if ((gl[r]! >> (2 - b)) & 1) g.fillRect(cx + b, y + r, 1, 1);
+      }
+    }
+    cx += 4;
+  }
+}
+
+// ---------- News ticker on the back wall ----------
+const TICKER_X0 = 14, TICKER_X1 = W - 14, TICKER_Y = 2, TICKER_H = 8;
+/** World pixels per second. */
+const TICKER_SPEED = 22;
+
+/** All the news lines on one strip, pre-rendered once. */
+function makeTickerStrip(): HTMLCanvasElement {
+  const clean = (s: string): string => s
+    .replace(/[\u2014\u2013]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"');
+  const text = NEWS_LINES.map(clean).join('   *   ') + '   *   ';
+  const c = document.createElement('canvas');
+  c.width = text.length * 4;
+  c.height = 5;
+  paintText(c.getContext('2d')!, text, 0, 0, '#ffb347');
+  return c;
+}
+const SUIT_BMP: Record<Suit, number[]> = {
+  Spades:   [0b00100, 0b01110, 0b11111, 0b00100, 0b01110],
+  Hearts:   [0b01010, 0b11111, 0b11111, 0b01110, 0b00100],
+  Diamonds: [0b00100, 0b01110, 0b11111, 0b01110, 0b00100],
+  Clubs:    [0b01110, 0b01110, 0b11111, 0b00100, 0b01110],
+};
+const txtW = (s: string, sc = 1): number => (s.length * 4 - 1) * sc;
+
+interface Deps {
+  state: GameState;
+  purchases: Purchases;
+  /** The player clicked the visitor standing on the floor. */
+  onVisitor?: () => void;
+  /** The player clicked a hired manager (they go over their duties again). */
+  onStaff?: (role: StaffRole) => void;
+  /** The player clicked a full table's UPGRADE tag. */
+  onUpgradeTable?: (tableId: number) => void;
+  /** The player clicked a back-wall scoreboard. */
+  onOpenView?: (view: 'archive' | 'leaderboard' | 'hands') => void;
+}
+
+type BoardKey = 'lifetime' | 'unique' | 'best' | 'spare';
+
+/** UPGRADE tag on a full table: top-right corner, above the rim. */
+const TAG_TEXT = 'UPGRADE';
+const TAG_W = 7 * 4 - 1 + 6, TAG_H = 9;
+const tagRect = (x: number, y: number): { x: number; y: number } => ({ x: x + TW - TAG_W, y: y - TAG_H - 2 });
+
+/** Back-wall scoreboards, left to right: x of each board and the tab a
+ *  click opens. The far-left and far-right boards sit between the lamps. */
+const BOARD_W = 9 * 8 + 10, BOARD_Y = 13, BOARD_H = 26;
+const BOARD_X: Record<BoardKey, number> = { spare: 79, lifetime: 186, unique: 372, best: 479 };
+const BOARDS: { key: BoardKey; x: number; view: 'archive' | 'leaderboard' | 'hands'; tip: string }[] = [
+  { key: 'lifetime', x: BOARD_X.lifetime, view: 'leaderboard', tip: 'LEADERBOARD' },
+  { key: 'unique', x: BOARD_X.unique, view: 'hands', tip: 'HANDS' },
+  { key: 'best', x: BOARD_X.best, view: 'archive', tip: 'ARCHIVE' },
+];
+
+/** Pixel-person outfits (gambler, job applicant, the two managers). */
+interface Outfit {
+  suit: string; suitDk: string; arm: string; hand?: string;
+  shirt: string; tie: string; tieStyle: 'bow' | 'long';
+  hair?: string; hat?: 'visor'; tash?: boolean;
+  prop?: 'briefcase' | 'clipboard'; pin?: string; headset?: boolean;
+}
+const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'applicant' | 'floor' | 'pit' | 'casino', Outfit> = {
+  gambler:   { suit: '#5b2a6e', suitDk: '#3d1b4b', arm: '#4a2259', shirt: '#f4ead8', tie: '#e85d75', tieStyle: 'bow', hat: 'visor', tash: true, pin: '#f0c674' },
+  // The Shuffler: dealer's green visor, black waistcoat, white sleeves.
+  shuffler:  { suit: '#141218', suitDk: '#000000', arm: '#f4ead8', shirt: '#f4ead8', tie: '#c0392b', tieStyle: 'bow', hat: 'visor', hair: '#2a1a10' },
+  // Cash Prize: gold sequin game-show jacket.
+  prize:     { suit: '#d4a83a', suitDk: '#8a6a2a', arm: '#c9a14a', shirt: '#ffffff', tie: '#e85d75', tieStyle: 'bow', hair: '#1c1410', pin: '#ffffff' },
+  applicant: { suit: '#6d7884', suitDk: '#4a525c', arm: '#5a636d', shirt: '#f4ead8', tie: '#243a5e', tieStyle: 'long', hair: '#5a3416', prop: 'briefcase' },
+  floor:     { suit: '#8a1c2c', suitDk: '#5a1019', arm: '#f4ead8', shirt: '#f4ead8', tie: '#1c1a24', tieStyle: 'long', hair: '#1c1410', prop: 'clipboard', headset: true },
+  // Pit Boss: racing-green suit, gold tie, a moustache and a red lapel pin.
+  pit:       { suit: '#1f4a33', suitDk: '#12301f', arm: '#1a3d2a', shirt: '#f4ead8', tie: '#f0c674', tieStyle: 'long', hair: '#2a1a10', tash: true, pin: '#e85d75' },
+  casino:    { suit: '#1c1a24', suitDk: '#000000', arm: '#141218', shirt: '#ffffff', tie: '#f0c674', tieStyle: 'bow', hair: '#c8d0d8', pin: '#f0c674' },
+};
+
+/** Where hired managers stand (feet), either side of the top row of tables. */
+const STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
+  floor: { x: 26, y: 78 },
+  // Top middle, under the 52 CLUB sign at the head of the aisle.
+  pit: { x: 320, y: 78 },
+  casino: { x: W - 26, y: 78 },
+};
+/** Walk speed for a new hire heading to their post (world px / s). */
+const STAFF_WALK = 110;
+
+/** Visitor path: in through the entrance, up the aisle to his spot. */
+const VISITOR_X = 320;
+const VISITOR_START_Y = H - 4;
+const VISITOR_STOP_Y = 306;
+
+interface Pop {
+  tableId: number;
+  text: string;
+  t0: number;
+  /** Text colour: the table's best hand that shuffle (gold otherwise). */
+  col: string;
+  /** Pixel scale 1–3: how big this payout is next to recent ones. */
+  sc: number;
+}
+
+/** Pops this many times the recent average get the bigger sizes. */
+const POP_BIG = 1.6, POP_HUGE = 3.5;
+
+export class CasinoFloor {
+  readonly el: HTMLElement;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly world: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly carpet: CanvasPattern | null;
+  private readonly ro: ResizeObserver;
+  private readonly offs: (() => void)[] = [];
+  private readonly reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  private cam = { x: W / 2, y: H / 2 + 20, z: 2, tx: W / 2, ty: H / 2 + 20, tz: 2, rate: 9 };
+  private cssW = 0;
+  private cssH = 0;
+  private dpr = 1;
+  private savedZoom = 0;
+  private raf: number | null = null;
+  private last = 0;
+  private pops: Pop[] = [];
+  /** Running average of per-table payouts, for sizing the cash pops. */
+  private popAvg = 0;
+  private hover: number | null = null;
+  private hoverSpot = false;
+  private hoverVisitor = false;
+  private hoverBoard: BoardKey | null = null;
+  private hoverTag: number | null = null;
+  private hoverStaff: StaffRole | null = null;
+  /** performance.now() when each manager was hired (walk-to-post animation). */
+  private readonly staffArrive: Partial<Record<StaffRole, number>> = {};
+  private readonly ticker = makeTickerStrip();
+  private drag: { x: number; y: number; moved: boolean } | null = null;
+  private entering = false;
+  /** Set by reveal() when the floor isn't laid out yet; run on show(). */
+  private pendingReveal = false;
+  /** Back-wall scoreboards: last value shown + when to stop flashing. */
+  private boards: Record<BoardKey, { value: number; flashUntil: number }> = {
+    unique: { value: -1, flashUntil: 0 },
+    lifetime: { value: -1, flashUntil: 0 },
+    best: { value: -1, flashUntil: 0 },
+    spare: { value: -1, flashUntil: 0 },
+  };
+
+  constructor(private readonly deps: Deps) {
+    const { state } = deps;
+    this.canvas = h('canvas', {
+      class: 'casino-floor__canvas',
+      aria: { label: 'Casino floor. Drag to scroll, click a table to sit down.' },
+    }) as HTMLCanvasElement;
+    this.ctx = this.canvas.getContext('2d')!;
+    this.world = document.createElement('canvas');
+    this.world.width = W;
+    this.world.height = H;
+    this.g = this.world.getContext('2d')!;
+    this.carpet = this.g.createPattern(makeCarpetTile(), 'repeat');
+
+    const zoomBtn = (label: string, aria: string, fn: () => void): HTMLElement =>
+      h('button', { class: 'casino-floor__btn', onClick: fn, aria: { label: aria } }, label);
+
+    this.el = h('div', { class: 'casino-floor' },
+      this.canvas,
+      h('div', { class: 'casino-floor__hint' }, 'DRAG OR CLICK THE FLOOR TO SCROLL · CLICK A TABLE TO SIT'),
+      h('div', { class: 'casino-floor__zoom' },
+        zoomBtn('−', 'Zoom out', () => this.zoomStep(-1)),
+        zoomBtn('FIT', 'Fit the floor', () => this.fit()),
+        zoomBtn('+', 'Zoom in', () => this.zoomStep(1)),
+      ),
+    );
+
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(this.el);
+    this.bindPointer();
+
+    // Cash pops after every shuffle batch.
+    this.offs.push(state.events.on('shuffleBatch', () => {
+      if (this.raf === null) return;
+      const now = performance.now();
+      state.tables.forEach((t, i) => {
+        const gain = t.lastShuffleGain;
+        if (gain <= 0) return;
+        // Size against the running average *before* this payout joins it,
+        // so a big hit stands out even with a single table.
+        const ratio = this.popAvg > 0 ? gain / this.popAvg : 1;
+        this.popAvg = this.popAvg > 0 ? this.popAvg * 0.9 + gain * 0.1 : gain;
+        this.pops.push({
+          tableId: t.id,
+          text: '+$' + formatShort(gain),
+          t0: now + i * 45 + 220,
+          col: (t.lastBestHand && HAND_COLOR[t.lastBestHand]) || '#f0c674',
+          sc: ratio >= POP_HUGE ? 3 : ratio >= POP_BIG ? 2 : 1,
+        });
+      });
+      if (this.pops.length > 120) this.pops.splice(0, this.pops.length - 120);
+    }));
+    this.offs.push(state.events.on('purchase', (p) => {
+      const now = performance.now();
+      if (p.kind === 'table') {
+        const t = state.activeTable;
+        this.pops.push({ tableId: t.id, text: 'NEW TABLE!', t0: now, col: '#f0c674', sc: 2 });
+        this.focus(t, 4);
+        this.clamp();
+      } else if (p.kind.startsWith('staff_')) {
+        this.staffArrive[p.kind.slice(6) as StaffRole] = now;
+      } else if (p.kind.startsWith('table_upgrade_')) {
+        const t = state.activeTable;
+        this.pops.push({ tableId: t.id, text: `LEVEL ${t.charms.length + 1}!`, t0: now, col: '#f0c674', sc: 2 });
+      }
+    }));
+  }
+
+  // ---------- Public API ----------
+
+  show(): void {
+    if (this.raf !== null) return;
+    this.resize();
+    this.initHome();
+    this.entering = false;
+    if (this.pendingReveal) this.startReveal();
+    this.last = performance.now();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  hide(): void {
+    if (this.raf !== null) cancelAnimationFrame(this.raf);
+    this.raf = null;
+    this.hover = null;
+    this.hoverSpot = false;
+    this.drag = null;
+  }
+
+  /** First unlock: start zoomed in on Table 1, pull back to the whole floor. */
+  reveal(): void {
+    this.resize();
+    // Called from the purchase event, usually before the floor is shown
+    // and has a size — defer until show() so the fit zoom is right.
+    if (!this.cssW || this.raf === null) { this.pendingReveal = true; return; }
+    this.startReveal();
+  }
+  private startReveal(): void {
+    this.pendingReveal = false;
+    const t = this.deps.state.tables[0];
+    const c = t ? center(t) : { x: W / 2, y: H / 2 };
+    const fit = this.fitZoom();
+    this.savedZoom = fit;
+    this.cam.x = c.x; this.cam.y = c.y; this.cam.z = 10;
+    const home = this.homeCentre(fit);
+    this.cam.tx = home.x; this.cam.ty = home.y; this.cam.tz = fit;
+    this.cam.rate = this.reduced ? 40 : 1.6;
+  }
+
+  /** Coming back from a table's card view: start on that table, ease out. */
+  returnFrom(tableId: number): void {
+    const t = this.deps.state.tableById(tableId);
+    if (!t) return;
+    const c = center(t);
+    this.cam.x = this.cam.tx = c.x;
+    this.cam.y = this.cam.ty = c.y;
+    this.cam.z = 8;
+    this.cam.tz = this.savedZoom || this.fitZoom();
+    this.cam.rate = this.reduced ? 40 : 5;
+    this.clamp();
+  }
+
+  /** Zoom into a table and open its card view (tour + clicks). */
+  enterTable(id: number): void {
+    const t = this.deps.state.tableById(id);
+    if (t) this.enter(t);
+  }
+
+  /** Point the camera at the back-wall scoreboards (tour). */
+  focusWall(): void {
+    this.cam.tx = W / 2; this.cam.ty = 40; this.cam.tz = Math.max(3, this.fitZoom() + 1);
+    this.cam.rate = this.reduced ? 40 : 4;
+    this.clamp();
+  }
+
+  /** Back to the whole-floor view (tour). */
+  fitView(): void {
+    this.fit();
+  }
+
+  destroy(): void {
+    this.hide();
+    this.ro.disconnect();
+    for (const off of this.offs) off();
+  }
+
+  // ---------- Camera ----------
+
+  private fitZoom(): number {
+    if (!this.cssW || !this.cssH) return 2;
+    const z = Math.round(Math.min(this.cssW / W, this.cssH / H) * 1.15);
+    // Keep the pixel text readable on desktop even when the floor box is
+    // short; the player scrolls to see the rest of the room.
+    const min = this.cssW >= 900 ? 2 : 1;
+    return Math.max(min, Math.min(5, z));
+  }
+  /** First time the floor has a size: fit zoom + home view (top of the
+   *  room, i.e. the ticker, at the top). Waits until it's laid out. */
+  private initHome(): void {
+    if (this.savedZoom || !this.cssW || !this.cssH) return;
+    this.savedZoom = this.fitZoom();
+    this.cam.z = this.cam.tz = this.savedZoom;
+    const home = this.homeCentre(this.savedZoom);
+    this.cam.x = this.cam.tx = home.x;
+    this.cam.y = this.cam.ty = home.y;
+  }
+
+  /** Camera centre for the home view at zoom `z`: centred left-right,
+   *  with the top of the room (the news ticker) at the top of the view.
+   *  If the whole room fits, it's simply centred. */
+  private homeCentre(z: number): { x: number; y: number } {
+    const hh = this.cssH ? this.cssH / (2 * z) : H / 2;
+    return { x: W / 2, y: hh * 2 >= H ? H / 2 : hh };
+  }
+  private fit(): void {
+    this.cam.tz = this.fitZoom();
+    const home = this.homeCentre(this.cam.tz);
+    this.cam.tx = home.x; this.cam.ty = home.y; this.cam.rate = 6;
+    this.savedZoom = this.cam.tz;
+  }
+  private zoomStep(dir: number): void {
+    this.cam.tz = Math.max(1, Math.min(6, Math.round(this.cam.tz) + dir));
+    this.cam.rate = 9;
+    this.savedZoom = this.cam.tz;
+    this.clamp();
+  }
+  private focus(t: TableState, rate: number): void {
+    const c = center(t);
+    this.cam.tx = c.x; this.cam.ty = c.y; this.cam.rate = rate;
+  }
+  /** Keep the camera over the room: no scrolling off into the void past
+   *  the walls (the room is centred when it's smaller than the view). */
+  private clamp(): void {
+    const z = this.cam.tz || 1;
+    const hw = this.cssW ? this.cssW / (2 * z) : 0;
+    const hh = this.cssH ? this.cssH / (2 * z) : 0;
+    const pad = 4;
+    const fitAxis = (v: number, half: number, size: number): number =>
+      half * 2 >= size + pad * 2 ? size / 2 : Math.max(half - pad, Math.min(size - half + pad, v));
+    this.cam.tx = fitAxis(this.cam.tx, hw, W);
+    this.cam.ty = fitAxis(this.cam.ty, hh, H);
+  }
+  private resize(): void {
+    const r = this.el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    this.cssW = r.width; this.cssH = r.height;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.canvas.width = Math.max(1, Math.round(this.cssW * this.dpr));
+    this.canvas.height = Math.max(1, Math.round(this.cssH * this.dpr));
+  }
+  private toWorld(sx: number, sy: number): { x: number; y: number } {
+    const s = this.cam.z * this.dpr;
+    const ox = Math.round(this.canvas.width / 2 - this.cam.x * s);
+    const oy = Math.round(this.canvas.height / 2 - this.cam.y * s);
+    return { x: (sx * this.dpr - ox) / s, y: (sy * this.dpr - oy) / s };
+  }
+  private tableAt(wx: number, wy: number): TableState | null {
+    for (const t of this.deps.state.tables) {
+      const p = SLOTS[t.slot];
+      if (!p) continue;
+      if (wx >= p.x - 2 && wx <= p.x + TW + 2 && wy >= p.y - 12 && wy <= p.y + TH + FH + 2) return t;
+    }
+    return null;
+  }
+  private nextSpot(): number | null {
+    const st = this.deps.state;
+    if (st.tables.length >= SLOTS.length) return null;
+    const used = new Set(st.tables.map((t) => t.slot));
+    for (let i = 0; i < SLOTS.length; i++) if (!used.has(i)) return i;
+    return null;
+  }
+  /** Where the visitor's feet are right now (and whether he's walking). */
+  private visitorPos(v: Visitor, now = Date.now()): { x: number; y: number; walking: boolean } {
+    const p = Math.min(1, Math.max(0, (now - v.phaseAt) / VISITOR_TUNING.walkMs));
+    const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    if (v.phase === 'arriving') {
+      return { x: VISITOR_X, y: VISITOR_START_Y + (VISITOR_STOP_Y - VISITOR_START_Y) * ease, walking: p < 1 };
+    }
+    if (v.phase === 'leaving') {
+      return { x: VISITOR_X, y: VISITOR_STOP_Y + (VISITOR_START_Y - VISITOR_STOP_Y) * ease, walking: p < 1 };
+    }
+    return { x: VISITOR_X, y: VISITOR_STOP_Y, walking: false };
+  }
+  private visitorAt(wx: number, wy: number): boolean {
+    const st = this.deps.state;
+    const v = st.visitor;
+    if (!v || !visitorAvailable(st)) return false;
+    const p = this.visitorPos(v);
+    return Math.abs(wx - p.x) <= 8 && wy >= p.y - 34 && wy <= p.y + 3;
+  }
+
+  /** The table whose UPGRADE tag is under the pointer, if any. */
+  private tagAt(wx: number, wy: number): number | null {
+    if (!this.deps.onUpgradeTable) return null;
+    for (const t of this.deps.state.tables) {
+      const p = SLOTS[t.slot];
+      if (!p || t.lines.length < TABLE_DECK_COUNT) continue;
+      const r = tagRect(p.x, p.y);
+      if (wx >= r.x - 2 && wx <= r.x + TAG_W + 2 && wy >= r.y - 2 && wy <= r.y + TAG_H + 2) return t.id;
+    }
+    return null;
+  }
+
+  private boardAt(wx: number, wy: number): (typeof BOARDS)[number] | null {
+    if (!this.deps.onOpenView) return null;
+    for (const b of BOARDS) {
+      if (wx >= b.x - 2 && wx <= b.x + BOARD_W + 2 && wy >= BOARD_Y - 2 && wy <= BOARD_Y + BOARD_H + 2) return b;
+    }
+    return null;
+  }
+
+  private spotAt(wx: number, wy: number): boolean {
+    const slot = this.nextSpot();
+    if (slot === null) return false;
+    const p = SLOTS[slot]!;
+    return wx >= p.x && wx <= p.x + TW && wy >= p.y && wy <= p.y + TH + FH;
+  }
+
+  // ---------- Input ----------
+
+  private bindPointer(): void {
+    const c = this.canvas;
+    c.addEventListener('pointerdown', (e) => {
+      if (this.entering) return;
+      c.setPointerCapture(e.pointerId);
+      this.drag = { x: e.clientX, y: e.clientY, moved: false };
+    });
+    c.addEventListener('pointermove', (e) => {
+      const r = c.getBoundingClientRect();
+      if (this.drag) {
+        const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
+        if (!this.drag.moved && Math.hypot(dx, dy) > 4) { this.drag.moved = true; c.classList.add('is-dragging'); }
+        if (this.drag.moved) {
+          this.cam.tx -= dx / this.cam.z; this.cam.ty -= dy / this.cam.z; this.clamp();
+          this.cam.x = this.cam.tx; this.cam.y = this.cam.ty;
+          this.drag.x = e.clientX; this.drag.y = e.clientY;
+        }
+        return;
+      }
+      const w = this.toWorld(e.clientX - r.left, e.clientY - r.top);
+      this.hoverStaff = this.staffAt(w.x, w.y);
+      this.hoverVisitor = this.visitorAt(w.x, w.y);
+      this.hoverTag = this.hoverVisitor ? null : this.tagAt(w.x, w.y);
+      this.hoverBoard = this.hoverVisitor || this.hoverTag !== null ? null : (this.boardAt(w.x, w.y)?.key ?? null);
+      const t = this.hoverVisitor || this.hoverBoard || this.hoverTag !== null ? null : this.tableAt(w.x, w.y);
+      this.hover = t ? t.id : null;
+      this.hoverSpot = !t && !this.hoverVisitor && !this.hoverBoard && this.hoverTag === null && this.spotAt(w.x, w.y);
+      c.classList.toggle('is-hover', !!t || this.hoverSpot || this.hoverVisitor || !!this.hoverBoard || this.hoverTag !== null || this.hoverStaff !== null);
+    });
+    c.addEventListener('pointerup', (e) => {
+      if (!this.drag) return;
+      const wasDrag = this.drag.moved;
+      this.drag = null;
+      c.classList.remove('is-dragging');
+      if (wasDrag) return;
+      const r = c.getBoundingClientRect();
+      const w = this.toWorld(e.clientX - r.left, e.clientY - r.top);
+      if (this.visitorAt(w.x, w.y)) { this.deps.onVisitor?.(); return; }
+      const staff = this.staffAt(w.x, w.y);
+      if (staff) {
+        if (this.deps.onStaff) { this.deps.onStaff(staff); return; }
+        if (staff === 'floor' && this.fm?.at != null) {
+          const ft = this.deps.state.tableById(this.fm.at);
+          if (ft) { this.enter(ft); return; }
+        }
+      }
+      const tag = this.tagAt(w.x, w.y);
+      if (tag !== null) { this.deps.onUpgradeTable?.(tag); return; }
+      const board = this.boardAt(w.x, w.y);
+      if (board) { this.deps.onOpenView?.(board.view); return; }
+      const t = this.tableAt(w.x, w.y);
+      if (t) this.enter(t);
+      else if (this.spotAt(w.x, w.y)) {
+        if (!this.deps.purchases.buyTable()) {
+          const check = this.deps.purchases.canBuyTable();
+          this.deps.state.events.emit('toast', {
+            message: `${check.reason ?? 'Cannot buy a table'} — next table costs $${formatShort(check.cost)}`,
+            variant: 'warn',
+          });
+        }
+      } else {
+        this.cam.tx = w.x; this.cam.ty = w.y; this.cam.rate = 5; this.clamp();
+      }
+    });
+    c.addEventListener('pointerleave', () => {
+      if (!this.drag) { this.hover = null; this.hoverSpot = false; this.hoverVisitor = false; this.hoverBoard = null; this.hoverTag = null; this.hoverStaff = null; c.classList.remove('is-hover'); }
+    });
+    c.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      const sx = e.clientX - r.left, sy = e.clientY - r.top;
+      const w = this.toWorld(sx, sy);
+      const nz = Math.max(1, Math.min(6, Math.round(this.cam.tz) + (e.deltaY < 0 ? 1 : -1)));
+      this.cam.tz = nz;
+      this.cam.tx = w.x - (sx - this.cssW / 2) / nz;
+      this.cam.ty = w.y - (sy - this.cssH / 2) / nz;
+      this.cam.rate = 10; this.clamp();
+      this.savedZoom = nz;
+    }, { passive: false });
+  }
+
+  /** Zoom into a table, then open its card view. */
+  private enter(t: TableState): void {
+    this.entering = true;
+    this.hover = null;
+    this.savedZoom = this.cam.tz;
+    this.focus(t, this.reduced ? 40 : 7);
+    this.cam.tz = 8;
+    window.setTimeout(() => {
+      this.entering = false;
+      this.deps.purchases.openTable(t.id);
+    }, this.reduced ? 0 : 360);
+  }
+
+  // ---------- Loop ----------
+
+  private frame(now: number): void {
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    const dt = Math.min(100, now - this.last);
+    this.last = now;
+    const k = 1 - Math.exp((-dt / 1000) * this.cam.rate);
+    this.cam.x += (this.cam.tx - this.cam.x) * k;
+    this.cam.y += (this.cam.ty - this.cam.y) * k;
+    const lz = Math.log(this.cam.z);
+    this.cam.z = Math.exp(lz + (Math.log(this.cam.tz) - lz) * k);
+    if (Math.abs(this.cam.z - this.cam.tz) < 0.003) this.cam.z = this.cam.tz;
+    if (!this.cssW) this.resize();
+    if (!this.savedZoom) this.initHome();
+    // While the camera is still, the floor's pixel-art motion (ticker,
+    // walkers, pops, bulbs) looks the same at 30 fps, so draw every other
+    // frame: halves the floor's CPU cost. Camera moves stay at full rate.
+    const moving = !!this.drag || this.entering
+      || Math.abs(this.cam.tx - this.cam.x) > 0.05 || Math.abs(this.cam.ty - this.cam.y) > 0.05 || this.cam.z !== this.cam.tz;
+    if (!moving && now - this.lastDraw < 30) return;
+    this.lastDraw = now;
+    this.drawWorld(now);
+    this.blit();
+  }
+  private lastDraw = 0;
+
+  private blit(): void {
+    const { ctx, canvas } = this;
+    const s = this.cam.z * this.dpr;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#07060a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = false;
+    const ox = Math.round(canvas.width / 2 - this.cam.x * s);
+    const oy = Math.round(canvas.height / 2 - this.cam.y * s);
+    ctx.setTransform(s, 0, 0, s, ox, oy);
+    ctx.drawImage(this.world, 0, 0);
+  }
+
+  // ---------- Drawing ----------
+
+  private txt(s: string, x: number, y: number, col: string, sc = 1): void {
+    const g = this.g;
+    g.fillStyle = col;
+    let cx = Math.round(x);
+    const yy = Math.round(y);
+    for (const ch of s.toUpperCase()) {
+      const gl = FONT[ch];
+      if (gl) {
+        for (let r = 0; r < 5; r++) {
+          for (let b = 0; b < 3; b++) {
+            if ((gl[r]! >> (2 - b)) & 1) g.fillRect(cx + b * sc, yy + r * sc, sc, sc);
+          }
+        }
+      }
+      cx += 4 * sc;
+    }
+  }
+  private txtOut(s: string, x: number, y: number, col: string, out: string, sc = 1): void {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const) this.txt(s, x + dx, y + dy, out, sc);
+    this.txt(s, x, y, col, sc);
+  }
+  private cut(x: number, y: number, w: number, hh: number, col: string): void {
+    const g = this.g;
+    g.fillStyle = col;
+    g.fillRect(x + 2, y, w - 4, hh);
+    g.fillRect(x + 1, y + 1, w - 2, hh - 2);
+    g.fillRect(x, y + 2, w, hh - 4);
+  }
+
+  private drawWorld(now: number): void {
+    const g = this.g;
+    const st = this.deps.state;
+    g.clearRect(0, 0, W, H);
+    this.drawRoom(now);
+    const used = new Set(st.tables.map((t) => t.slot));
+    const next = this.nextSpot();
+    for (let s = 0; s < SLOTS.length; s++) if (!used.has(s)) this.drawSpot(s, s === next);
+    const order = st.tables.slice().sort((a, b) => (SLOTS[a.slot]?.y ?? 0) - (SLOTS[b.slot]?.y ?? 0));
+    for (const t of order) this.drawTable(t, now);
+    for (const role of STAFF_ORDER) if (st.staff[role]) this.drawStaff(role, now);
+    if (st.visitor) this.drawVisitor(st.visitor, now);
+    this.drawPops(now);
+  }
+
+  private drawRoom(now: number): void {
+    const g = this.g;
+    if (this.carpet) { g.fillStyle = this.carpet; g.fillRect(12, 52, W - 24, H - 64); }
+    // Red runner from the entrance up the centre aisle
+    g.fillStyle = '#6e1b26'; g.fillRect(300, 52, 40, H - 52);
+    g.fillStyle = '#8a2533';
+    for (let y = 58; y < H; y += 8) { g.fillRect(316, y, 8, 2); g.fillRect(318, y + 2, 4, 2); }
+    g.fillStyle = '#c9a14a'; g.fillRect(300, 52, 2, H - 52); g.fillRect(338, 52, 2, H - 52);
+
+    // Back wall: cap + visible face
+    g.fillStyle = '#120d0b'; g.fillRect(0, 0, W, 11);
+    g.fillStyle = '#3a2a22'; g.fillRect(0, 10, W, 1);
+    this.drawTicker(now);
+    g.fillStyle = '#3a1d2b'; g.fillRect(12, 11, W - 24, 30);
+    g.fillStyle = '#4a2638';
+    for (let x = 14; x < W - 12; x += 8) g.fillRect(x, 11, 2, 30);
+    g.fillStyle = '#2c1810'; g.fillRect(12, 40, W - 24, 11);
+    g.fillStyle = '#7a4d33'; g.fillRect(12, 40, W - 24, 1);
+    g.fillStyle = '#4a2c1c'; for (let x = 20; x < W - 12; x += 24) g.fillRect(x, 43, 16, 6);
+    g.fillStyle = '#0c0806'; g.fillRect(12, 51, W - 24, 1);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(12, 52, W - 24, 4);
+
+    // Sconces
+    for (const sx of [64, 176, 464, 576]) {
+      const f = this.reduced ? 0.16 : 0.16 + 0.05 * Math.sin(now / 300 + sx);
+      g.fillStyle = `rgba(240,198,116,${f})`;
+      g.fillRect(sx - 8, 16, 16, 16); g.fillRect(sx - 5, 13, 10, 22);
+      g.fillStyle = '#7a5a1e'; g.fillRect(sx - 2, 26, 4, 6);
+      g.fillStyle = '#f0c674'; g.fillRect(sx - 1, 21, 2, 5);
+    }
+
+    // Marquee sign
+    const label = '52 CLUB';
+    const sw = txtW(label, 2) + 20;
+    const sx0 = Math.round(W / 2 - sw / 2);
+    g.fillStyle = '#000'; g.fillRect(sx0 - 2, 13, sw + 4, 24);
+    g.fillStyle = '#140d0a'; g.fillRect(sx0, 15, sw, 20);
+    this.txt(label, sx0 + 10, 20, '#f0c674', 2);
+    const phase = this.reduced ? 0 : Math.floor(now / 260) % 2;
+    for (let i = 0; i <= sw; i += 6) {
+      g.fillStyle = (i / 6) % 2 === phase ? '#fff1c4' : '#7a5a1e';
+      g.fillRect(sx0 + i - 1, 13, 2, 2); g.fillRect(sx0 + i - 1, 35, 2, 2);
+    }
+
+    // Scoreboards either side of the sign: lifetime $ left, unique shuffles right.
+    const st = this.deps.state;
+    const money = Math.floor(st.stats.lifetimeMoney);
+    this.drawScoreboard(now, 'lifetime', BOARD_X.lifetime, 'LIFETIME EARNINGS',
+      money, money < 100_000_000 ? '$' + money : '$' + formatShort(money));
+    const uniq = st.shuffleArchive.uniqueCount;
+    this.drawScoreboard(now, 'unique', BOARD_X.unique, 'UNIQUE SHUFFLES',
+      uniq, uniq < 1_000_000_000 ? String(uniq) : formatShort(uniq));
+    // Best single deck shuffle ever recorded (the Archive's top entry).
+    const best = Math.floor(st.shuffleArchive.bestScore || 0);
+    this.drawScoreboard(now, 'best', BOARD_X.best, 'HIGHEST SCORING HAND',
+      best, best < 100_000_000 ? '$' + best : '$' + formatShort(best));
+    // Top-left: the Pit Boss's jackpot (builds once he's hired).
+    if (st.staff.pit) {
+      const jp = Math.floor(st.pit.jackpot);
+      this.drawScoreboard(now, 'spare', BOARD_X.spare, 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
+    } else {
+      this.drawScoreboard(now, 'spare', BOARD_X.spare, 'JACKPOT AT 8 TABLES', 0, '');
+    }
+
+    // Side walls (caps only)
+    g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
+    g.fillStyle = '#3a2a22'; g.fillRect(11, 11, 1, H - 11); g.fillRect(W - 12, 11, 1, H - 11);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(12, 52, 3, H - 64); g.fillRect(W - 15, 52, 3, H - 64);
+
+    // Front wall cap with entrance
+    g.fillStyle = '#120d0b'; g.fillRect(0, H - 12, 296, 12); g.fillRect(344, H - 12, W - 344, 12);
+    g.fillStyle = '#3a2a22'; g.fillRect(12, H - 12, 284, 1); g.fillRect(344, H - 12, W - 356, 1);
+    g.fillStyle = '#c9a14a'; g.fillRect(296, H - 12, 48, 1);
+    this.txt('ENTRANCE', 320 - txtW('ENTRANCE') / 2, H - 9, '#e8c4a0');
+  }
+
+  /**
+   * LED scoreboard on the back wall: amber digits over dim "8" ghost
+   * segments, right-aligned in 9 slots, with a short flash whenever the
+   * number goes up. Plain digits like a real board; callers switch to
+   * the short form once a value outgrows the slots.
+   */
+  private drawScoreboard(
+    now: number,
+    key: BoardKey,
+    bx: number,
+    label: string,
+    value: number,
+    text: string,
+    /** Jackpot board: gold digits that glow, flashing on a big jump only. */
+    jackpot = false,
+  ): void {
+    const g = this.g;
+    const b = this.boards[key];
+    // (The jackpot rises every shuffle; only flash when it jumps by 2%+.)
+    if (b.value >= 0 && value > b.value && !this.reduced && (!jackpot || value > b.value * 1.02 + 1)) b.flashUntil = now + 220;
+    b.value = value;
+
+    const DIGITS = 9;
+    const bw = DIGITS * 8 + 10;             // 82px board
+    const by = 13, bh = 26;
+    // Frame: dark outline, brass rim, black glass
+    g.fillStyle = '#000'; g.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+    const hot = this.hoverBoard === key;
+    g.fillStyle = hot ? '#fff1c4' : '#c9a14a'; g.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    g.fillStyle = '#7a5a1e'; g.fillRect(bx - 1, by + bh, bw + 2, 1);
+    g.fillStyle = '#0a0806'; g.fillRect(bx, by, bw, bh);
+    // Mounting bolts
+    g.fillStyle = '#fff1c4';
+    g.fillRect(bx + 1, by + 1, 1, 1); g.fillRect(bx + bw - 2, by + 1, 1, 1);
+    g.fillRect(bx + 1, by + bh - 2, 1, 1); g.fillRect(bx + bw - 2, by + bh - 2, 1, 1);
+
+    this.txt(label, bx + bw / 2 - txtW(label) / 2, by + 3, jackpot ? '#ffd23a' : '#a8742a');
+
+    const dy = by + 11;
+    const right = bx + bw - 5;
+    for (let i = 0; i < DIGITS; i++) this.txt('8', right - (i + 1) * 8 + 1, dy, '#2a1a08', 2);
+    const shown = text.slice(-DIGITS);
+    const flash = now < b.flashUntil;
+    g.fillStyle = flash ? 'rgba(255, 241, 196, 0.16)' : 'rgba(255, 179, 71, 0.08)';
+    if (shown.length) g.fillRect(right - shown.length * 8 - 1, dy - 1, shown.length * 8 + 2, 12);
+    const glow = jackpot && !this.reduced ? 0.5 + 0.5 * Math.sin(now / 400) : 0;
+    if (jackpot) {
+      // Pulsing gold rim + a little "$" lamp each side.
+      g.fillStyle = `rgba(255, 210, 90, ${0.25 + glow * 0.35})`;
+      g.fillRect(bx - 2, by - 2, bw + 4, 1); g.fillRect(bx - 2, by + bh + 1, bw + 4, 1);
+    }
+    const lit = flash ? '#fff1c4' : jackpot ? (glow > 0.6 ? '#fff1a0' : '#ffd23a') : '#ffb347';
+    for (let i = 0; i < shown.length; i++) {
+      this.txt(shown[shown.length - 1 - i]!, right - (i + 1) * 8 + 1, dy, lit, 2);
+    }
+    if (hot) {
+      const tip = 'OPEN ' + (BOARDS.find((x) => x.key === key)?.tip ?? '');
+      const tw = txtW(tip) + 6;
+      const tx = Math.round(bx + bw / 2 - tw / 2), ty = by + bh + 4;
+      g.fillStyle = '#000'; g.fillRect(tx - 1, ty - 1, tw + 2, 11);
+      g.fillStyle = '#c95a26'; g.fillRect(tx, ty, tw, 9);
+      this.txt(tip, tx + 3, ty + 2, '#fff3e0');
+    }
+  }
+
+  /** LED news ticker across the top of the back wall. */
+  private drawTicker(now: number): void {
+    const g = this.g;
+    const x0 = TICKER_X0, x1 = TICKER_X1, y = TICKER_Y;
+    g.fillStyle = '#000'; g.fillRect(x0 - 1, y - 1, x1 - x0 + 2, TICKER_H + 2);
+    g.fillStyle = '#0a0806'; g.fillRect(x0, y, x1 - x0, TICKER_H);
+    const strip = this.ticker;
+    const len = strip.width;
+    const span = x1 - x0 - 4;
+    // Reduced motion: hold still on the first headline.
+    const off = this.reduced ? 0 : Math.floor((now / 1000) * TICKER_SPEED) % len;
+    const ty = y + Math.floor((TICKER_H - 5) / 2);
+    // Copy the visible slice (wrapping around the end of the strip).
+    let drawn = 0;
+    let src = off;
+    while (drawn < span) {
+      const w = Math.min(span - drawn, len - src);
+      g.drawImage(strip, src, 0, w, 5, x0 + 2 + drawn, ty, w, 5);
+      drawn += w;
+      src = 0;
+    }
+    // Brass end caps
+    g.fillStyle = '#c9a14a'; g.fillRect(x0 - 1, y - 1, 2, TICKER_H + 2); g.fillRect(x1 - 1, y - 1, 2, TICKER_H + 2);
+  }
+
+  private drawCard(x: number, y: number, card: Card | undefined, p: number): void {
+    const g = this.g;
+    const wf = Math.abs(Math.cos(p * Math.PI));
+    const w = Math.max(1, Math.round(9 * wf));
+    const dx = x + ((9 - w) >> 1);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(dx + 1, y + 1, w, 12);
+    g.fillStyle = '#0c0a09'; g.fillRect(dx, y, w, 12);
+    if (w <= 2) return;
+    if (p < 0.5 || !card) {
+      g.fillStyle = '#2a3d52'; g.fillRect(dx + 1, y + 1, w - 2, 10);
+      g.fillStyle = '#3b5673';
+      for (let yy = 2; yy < 11; yy += 2) {
+        for (let xx = 1 + (yy % 4 ? 1 : 0); xx < w - 1; xx += 2) g.fillRect(dx + xx, y + yy, 1, 1);
+      }
+      return;
+    }
+    g.fillStyle = '#fbf7ef'; g.fillRect(dx + 1, y + 1, w - 2, 10);
+    if (w < 7) return;
+    const red = card.suit === 'Hearts' || card.suit === 'Diamonds';
+    const col = red ? '#b8243a' : '#161210';
+    this.txt(card.rank === '10' ? 'T' : card.rank, dx + 3, y + 1, col);
+    g.fillStyle = col;
+    const bmp = SUIT_BMP[card.suit];
+    for (let yy = 0; yy < 5; yy++) {
+      for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(dx + 2 + xx, y + 6 + yy, 1, 1);
+    }
+  }
+
+  private drawTable(t: TableState, now: number): void {
+    const g = this.g;
+    const st = this.deps.state;
+    const pos = SLOTS[t.slot];
+    if (!pos) return;
+    const { x, y } = pos;
+    const lv = t.charms.length;
+    // Hot table: flames first, so the table, its plate and labels sit on top.
+    {
+      const wall = Date.now();
+      const called = !!st.hotCall && st.hotCall.tableId === t.id && wall < st.hotCall.until;
+      if (called || t.boostUntil > wall) this.drawTableFire(x, y, now, called ? 1 : 0.7, t.id);
+    }
+    const lastCharm = t.charms[lv - 1];
+    const felt = lastCharm ? CHARM_FELT[lastCharm] : BASE_FELT;
+    const rim = RIMS[Math.min(lv, RIMS.length - 1)]!;
+
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillRect(x + 4, y + 6, TW, TH + FH - 2);
+    this.cut(x, y + TH - 4, TW, FH + 4, '#2c1810');
+    g.fillStyle = '#140b07'; g.fillRect(x + 2, y + TH + FH - 1, TW - 4, 1);
+    this.cut(x, y, TW, TH, rim[1]);
+    g.fillStyle = rim[0]; g.fillRect(x + 2, y, TW - 4, 1);
+    g.fillStyle = rim[2]; g.fillRect(x + 2, y + TH - 1, TW - 4, 1);
+    this.cut(x + 4, y + 4, TW - 8, TH - 8, felt[1]);
+    g.fillStyle = felt[2]; g.fillRect(x + 6, y + 4, TW - 12, 2);
+    g.fillStyle = felt[0]; g.fillRect(x + 7, y + 7, TW - 14, 1); g.fillRect(x + 7, y + TH - 7, TW - 14, 1);
+
+    // Best hand from the last shuffle
+    const dealt = t.lastBestCards.length === 5;
+    const p = dealt && t.lastShuffleAt && !this.reduced
+      ? Math.max(0, Math.min(1, (now - t.lastShuffleAt) / 280))
+      : (dealt ? 1 : 0);
+    for (let i = 0; i < 5; i++) this.drawCard(x + 18 + i * 11, y + 9, t.lastBestCards[i], p);
+    const hand = t.lastBestHand;
+    const label = hand ? hand.toUpperCase() : 'SHUFFLE TO DEAL';
+    this.txt(label, x + TW / 2 - txtW(label) / 2, y + 25, (hand && HAND_COLOR[hand]) || '#8fbc9d');
+
+    // 52-deck meter
+    g.fillStyle = '#081812'; g.fillRect(x + 17, y + 33, 54, 4);
+    g.fillStyle = t.lines.length >= TABLE_DECK_COUNT ? '#f0c674' : '#c9a14a';
+    g.fillRect(x + 18, y + 34, Math.min(52, t.lines.length), 2);
+
+    // Charm pips
+    for (let i = 0; i < Math.min(lv, 8); i++) {
+      const charm = t.charms[i]!;
+      const px = x + 75 + (i % 2) * 4, py = y + 9 + Math.floor(i / 2) * 4;
+      g.fillStyle = '#000'; g.fillRect(px - 1, py - 1, 5, 5);
+      g.fillStyle = HAND_COLOR[CASINO_BONUSES[charm].appliesTo] ?? '#fff'; g.fillRect(px, py, 3, 3);
+    }
+
+    // Tip jar on the felt, left of the cards: fills with gold, sparkles when full.
+    // Jars come with the Floor Manager.
+    if (st.staff.floor) {
+      const cap = tipCap(t, st);
+      const frac = Math.max(0, Math.min(1, t.tips / cap));
+      const full = tipsFull(t, st);
+      const jx = x + 5, jy = y + 9;
+      g.fillStyle = '#000'; g.fillRect(jx - 1, jy - 1, 11, 14);
+      g.fillStyle = '#29424a'; g.fillRect(jx, jy + 2, 9, 10);
+      g.fillStyle = '#7fa8b0'; g.fillRect(jx, jy + 2, 1, 10); g.fillRect(jx + 8, jy + 2, 1, 10);
+      const fh = Math.round(frac * 9);
+      if (fh > 0) {
+        g.fillStyle = full ? '#ffd86a' : '#c9a14a'; g.fillRect(jx + 1, jy + 11 - fh, 7, fh);
+        g.fillStyle = full ? '#fff1c4' : '#f0c674';
+        for (let k = jy + 11 - fh; k < jy + 11; k += 3) g.fillRect(jx + 2 + ((k >> 1) % 3), k, 2, 1);
+      }
+      g.fillStyle = '#c9a14a'; g.fillRect(jx - 1, jy, 11, 2);
+      g.fillStyle = '#7a5a1e'; g.fillRect(jx - 1, jy + 1, 11, 1);
+      if (full && !this.reduced) {
+        const on = Math.floor(now / 300) % 2 === 0;
+        g.fillStyle = '#fff'; g.fillRect(on ? jx + 1 : jx + 7, jy - 3, 1, 1); g.fillRect(on ? jx + 7 : jx + 2, jy - 5, 1, 1);
+      }
+    }
+
+    // Brass plate
+    const left = 'TABLE ' + t.id + (lv ? ' LV' + (lv + 1) : '');
+    const right = t.lines.length + '/52';
+    this.txt(left, x + 5, y + TH + 1, lv ? rim[0] : '#e8c4a0');
+    this.txt(right, x + TW - 5 - txtW(right), y + TH + 1, '#e8c4a0');
+
+    // Table earnings tracker: a small LED plate above the table's left edge.
+    {
+      const txt = '$' + formatShort(t.earned);
+      const pw = txtW(txt) + 6, py = y - TAG_H - 2;
+      const lit = t.lastShuffleAt > 0 && !this.reduced && now - t.lastShuffleAt < 260;
+      g.fillStyle = '#000'; g.fillRect(x - 1, py - 1, pw + 2, TAG_H + 2);
+      g.fillStyle = '#1a0f08'; g.fillRect(x, py, pw, TAG_H);
+      g.fillStyle = '#3a2412'; g.fillRect(x, py + TAG_H - 1, pw, 1);
+      this.txt(txt, x + 3, py + 2, lit ? '#fff1c4' : '#f0c674');
+    }
+
+    // Selected-table marker
+    if (t.id === st.activeTableId && st.tables.length > 1) {
+      const bob = this.reduced ? 0 : Math.round(Math.sin(now / 220) * 1.5);
+      const mx = x + TW / 2;
+      g.fillStyle = '#000'; g.fillRect(mx - 4, y - 8 + bob, 9, 4); g.fillRect(mx - 2, y - 4 + bob, 5, 2);
+      g.fillStyle = '#f0c674'; g.fillRect(mx - 3, y - 8 + bob, 7, 2); g.fillRect(mx - 2, y - 6 + bob, 5, 1); g.fillRect(mx - 1, y - 5 + bob, 3, 1);
+    }
+
+    // Hot table: the Floor Manager's call (blinking), or a claimed ×2 bonus.
+    {
+      const wall = Date.now();
+      const called = st.hotCall && st.hotCall.tableId === t.id && wall < st.hotCall.until;
+      const boosted = t.boostUntil > wall;
+      if (called || boosted) {
+        const blink = !this.reduced && Math.floor(now / 220) % 2 === 0;
+        // A ring of pixel flames licks around the table (bigger while it's
+        // being called out, smaller once the ×2 is running), with embers.
+        const label = called ? 'HOT TABLE!' : `HOT X${HOT.mult} ${Math.ceil((t.boostUntil - wall) / 1000)}S`;
+        this.txtOut(label, Math.round(x + TW / 2 - txtW(label) / 2), y - 22, called ? (blink ? '#ffd23a' : '#ff8a3c') : '#ffb347', '#000');
+      }
+    }
+
+    // Pit Boss challenge on this table: a target + bar + count above it.
+    {
+      const a = st.pit.active;
+      if (a && a.tableId === t.id) {
+        const full = t.lines.length >= TABLE_DECK_COUNT;
+        const bw = 58, bx = x + TW - bw, by = y - (full ? 24 : 12);
+        const frac = Math.max(0, Math.min(1, a.progress / a.target));
+        g.fillStyle = '#000'; g.fillRect(bx - 1, by - 1, bw + 2, 10);
+        g.fillStyle = '#12301f'; g.fillRect(bx, by, bw, 8);
+        g.fillStyle = '#3fae73'; g.fillRect(bx + 9, by + 2, Math.round((bw - 11) * frac), 4);
+        g.fillStyle = '#c0392b'; g.fillRect(bx + 1, by + 1, 6, 6);
+        g.fillStyle = '#fff6e0'; g.fillRect(bx + 2, by + 2, 4, 4);
+        g.fillStyle = '#c0392b'; g.fillRect(bx + 3, by + 3, 2, 2);
+      }
+    }
+
+    // UPGRADE tag once the table holds 52 decks.
+    if (t.lines.length >= TABLE_DECK_COUNT) {
+      const r = tagRect(x, y);
+      const cost = this.deps.purchases.tableUpgradeCostFor(t.id);
+      const can = st.cash >= cost;
+      const hot = this.hoverTag === t.id;
+      const bob = can && !this.reduced && !hot ? Math.round(Math.sin(now / 260 + t.id) * 1) : 0;
+      const ty = r.y + bob;
+      g.fillStyle = '#000'; g.fillRect(r.x - 1, ty - 1, TAG_W + 2, TAG_H + 2);
+      g.fillStyle = hot ? '#fff1c4' : can ? '#f0c674' : '#5a4a3a';
+      g.fillRect(r.x, ty, TAG_W, TAG_H);
+      g.fillStyle = can ? '#a8742a' : '#3d3530'; g.fillRect(r.x, ty + TAG_H - 1, TAG_W, 1);
+      this.txt(TAG_TEXT, r.x + 3, ty + 2, can ? '#4a2a06' : '#c9b8a0');
+      if (hot) {
+        const tip = can ? 'PICK A CHARM' : 'NEED $' + formatShort(cost);
+        const tw = txtW(tip) + 6;
+        const tx = Math.round(r.x + TAG_W - tw), tyy = ty - TAG_H - 3;
+        g.fillStyle = '#000'; g.fillRect(tx - 1, tyy - 1, tw + 2, TAG_H + 2);
+        g.fillStyle = can ? '#1f7a4f' : '#7e3212'; g.fillRect(tx, tyy, tw, TAG_H);
+        this.txt(tip, tx + 3, tyy + 2, '#fff3e0');
+      }
+    }
+
+    if (this.hover === t.id) {
+      const on = Math.floor(now / 200) % 2 === 0;
+      g.fillStyle = on ? '#f0c674' : '#fff1c4';
+      g.fillRect(x - 2, y - 2, TW + 4, 1); g.fillRect(x - 2, y + TH + FH + 1, TW + 4, 1);
+      g.fillRect(x - 2, y - 2, 1, TH + FH + 4); g.fillRect(x + TW + 1, y - 2, 1, TH + FH + 4);
+      const tip = 'CLICK TO SIT';
+      const tw = txtW(tip) + 6;
+      const ty = y + TH + FH + 4;
+      g.fillStyle = '#000'; g.fillRect(x + TW / 2 - tw / 2 - 1, ty, tw + 2, 11);
+      g.fillStyle = '#1c1917'; g.fillRect(x + TW / 2 - tw / 2, ty + 1, tw, 9);
+      this.txt(tip, x + TW / 2 - txtW(tip) / 2, ty + 3, '#f0c674');
+    }
+  }
+
+  private drawSpot(slot: number, next: boolean): void {
+    const g = this.g;
+    const { x, y } = SLOTS[slot]!;
+    g.fillStyle = next ? 'rgba(240,198,116,0.55)' : 'rgba(255,255,255,0.10)';
+    for (let i = 0; i < TW; i += 4) { g.fillRect(x + i, y, 2, 1); g.fillRect(x + i, y + TH + FH - 1, 2, 1); }
+    for (let i = 0; i < TH + FH; i += 4) { g.fillRect(x, y + i, 1, 2); g.fillRect(x + TW - 1, y + i, 1, 2); }
+    if (!next) return;
+    const check = this.deps.purchases.canBuyTable();
+    const can = check.ok;
+    const price = '$' + formatShort(check.cost);
+    this.txt('TABLE FOR SALE', x + TW / 2 - txtW('TABLE FOR SALE') / 2, y + 16, can ? '#f0c674' : 'rgba(240,198,116,0.7)');
+    this.txt(price, x + TW / 2 - txtW(price) / 2, y + 25, can ? '#fff1c4' : 'rgba(232,196,160,0.6)');
+    if (this.hoverSpot) {
+      g.fillStyle = '#f0c674';
+      g.fillRect(x - 2, y - 2, TW + 4, 1); g.fillRect(x - 2, y + TH + FH + 1, TW + 4, 1);
+      g.fillRect(x - 2, y - 2, 1, TH + FH + 4); g.fillRect(x + TW + 1, y - 2, 1, TH + FH + 4);
+      const tip = can ? 'CLICK TO BUY'
+        : !this.deps.state.shop.autoShuffleUnlocked ? 'NEEDS AUTO-SHUFFLE' : 'NOT ENOUGH CASH';
+      this.txt(tip, x + TW / 2 - txtW(tip) / 2, y + 36, can ? '#8fbc9d' : '#e85d75');
+    }
+  }
+
+  /** A visitor: High Roller, The Shuffler, Cash Prize or a job applicant. */
+  private drawVisitor(v: Visitor, now: number): void {
+    const g = this.g;
+    const { x: fx, y: fy, walking } = this.visitorPos(v);
+    const x = Math.round(fx), y = Math.round(fy);
+    // Fade in/out through the entrance gap.
+    const edge = Math.min(1, Math.max(0, (VISITOR_START_Y - y) / 10));
+    g.globalAlpha = edge;
+    const step = walking && !this.reduced ? Math.floor(now / 140) % 2 : 0;
+    const bob = walking && !this.reduced ? step : 0;
+
+    this.drawPerson(x, y, OUTFITS[v.kind === 'gambler' || v.kind === 'shuffler' || v.kind === 'prize' ? v.kind : 'applicant'], step);
+    const by = y - bob;
+    g.globalAlpha = 1;
+
+    // Speech bubble while he's waiting for you ("!") or playing ("$").
+    if (v.phase === 'waiting' || v.phase === 'busy') {
+      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
+      const top = by - 33 + bb;
+      g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
+      g.fillStyle = '#fff3e0'; g.fillRect(x - 4, top, 9, 8);
+      g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
+      this.txt(v.phase === 'busy' ? '$' : '!', x - 1, top + 2, v.phase === 'busy' ? '#1f7a4f' : '#c95a26');
+    }
+    if (this.hoverVisitor || v.phase === 'arriving') {
+      const label = VISITOR_NAMES[v.kind].toUpperCase();
+      this.txtOut(label, x - Math.floor(txtW(label) / 2), by - 43, '#f0c674', '#000');
+    }
+  }
+
+  /** One pixel person, feet at (x, y). `step` alternates legs/arms when walking. */
+  private drawPerson(x: number, y: number, o: Outfit, step: number): void {
+    const g = this.g;
+    const skin = '#e8b48a';
+    const by = y - (step ? 1 : 0) * (step % 2);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x - 5, y - 1, 11, 2); g.fillRect(x - 4, y, 9, 1);
+    // Legs + shoes
+    g.fillStyle = '#1c1a24';
+    g.fillRect(x - 3, y - 7 - (step ? 1 : 0), 2, 6); g.fillRect(x + 1, y - 7 - (step ? 0 : 1), 2, 6);
+    g.fillStyle = '#0c0a0a';
+    g.fillRect(x - 3, y - 1 - (step ? 1 : 0), 3, 1); g.fillRect(x + 1, y - 1 - (step ? 0 : 1), 3, 1);
+    // Jacket / vest, shirt, tie
+    g.fillStyle = o.suit; g.fillRect(x - 4, by - 14, 9, 8);
+    g.fillStyle = o.suitDk; g.fillRect(x - 4, by - 7, 9, 1);
+    g.fillStyle = o.shirt; g.fillRect(x - 1, by - 14, 3, 6);
+    g.fillStyle = o.tie;
+    if (o.tieStyle === 'bow') { g.fillRect(x - 1, by - 14, 3, 1); g.fillRect(x, by - 13, 1, 1); }
+    else { g.fillRect(x, by - 14, 1, 5); }
+    if (o.pin) { g.fillStyle = o.pin; g.fillRect(x + 3, by - 12, 1, 1); }
+    // Arms + hands
+    g.fillStyle = o.arm;
+    g.fillRect(x - 5, by - 13 + (step ? 1 : 0), 1, 5); g.fillRect(x + 5, by - 13 + (step ? 0 : 1), 1, 5);
+    g.fillStyle = skin;
+    g.fillRect(x - 5, by - 8 + (step ? 1 : 0), 1, 1); g.fillRect(x + 5, by - 8 + (step ? 0 : 1), 1, 1);
+    // Props
+    if (o.prop === 'briefcase') {
+      g.fillStyle = '#000'; g.fillRect(x + 4, by - 8, 5, 5);
+      g.fillStyle = '#7a4d33'; g.fillRect(x + 5, by - 7, 3, 3);
+      g.fillStyle = '#c9a14a'; g.fillRect(x + 6, by - 9, 1, 1);
+    } else if (o.prop === 'clipboard') {
+      g.fillStyle = '#000'; g.fillRect(x - 9, by - 13, 5, 7);
+      g.fillStyle = '#a2724f'; g.fillRect(x - 8, by - 12, 3, 5);
+      g.fillStyle = '#fff3e0'; g.fillRect(x - 8, by - 11, 3, 3);
+    }
+    // Head
+    g.fillStyle = skin; g.fillRect(x - 3, by - 20, 7, 6);
+    g.fillStyle = '#1c1410'; g.fillRect(x - 2, by - 18, 1, 1); g.fillRect(x + 2, by - 18, 1, 1);
+    if (o.tash) { g.fillStyle = '#5a3416'; g.fillRect(x - 1, by - 16, 3, 1); }
+    if (o.hair) { g.fillStyle = o.hair; g.fillRect(x - 3, by - 21, 7, 2); g.fillRect(x - 4, by - 20, 1, 3); g.fillRect(x + 4, by - 20, 1, 2); }
+    if (o.hat === 'visor') {
+      g.fillStyle = '#1f7a4f'; g.fillRect(x - 3, by - 22, 7, 2);
+      g.fillStyle = '#2fa36b'; g.fillRect(x - 5, by - 20, 11, 1);
+    }
+    if (o.headset) {
+      g.fillStyle = '#000'; g.fillRect(x - 4, by - 19, 1, 3); g.fillRect(x - 3, by - 16, 2, 1);
+    }
+  }
+
+  /** Floor Manager's spot: his post, or beside the first table with a full tip jar. */
+  private fm: { x: number; y: number; t: number; at: number | null } | null = null;
+  private fmTarget(): { x: number; y: number; tableId: number | null } {
+    const st = this.deps.state;
+    const post = STAFF_POST.floor;
+    const full = st.tables.filter((t) => SLOTS[t.slot] && tipsFull(t, st)).sort((a, b) => a.slot - b.slot)[0];
+    if (!full) return { ...post, tableId: null };
+    const p = SLOTS[full.slot]!;
+    return { x: p.x - 10, y: p.y + TH + FH - 2, tableId: full.id };
+  }
+  /** Walk the Floor Manager toward his target: along the top corridor, then down the gap beside the table. */
+  private stepFloorManager(now: number): { x: number; y: number; walking: boolean } {
+    const post = STAFF_POST.floor;
+    if (!this.fm) this.fm = { x: post.x, y: post.y, t: now, at: null };
+    const f = this.fm;
+    const dt = Math.min(0.1, Math.max(0, (now - f.t) / 1000));
+    f.t = now;
+    const tgt = this.fmTarget();
+    if (this.reduced) { f.x = tgt.x; f.y = tgt.y; }
+    let budget = STAFF_WALK * dt;
+    for (let i = 0; i < 4 && budget > 0; i++) {
+      let wx: number, wy: number;
+      if (Math.abs(f.x - tgt.x) > 0.01) { wx = Math.abs(f.y - post.y) > 0.01 ? f.x : tgt.x; wy = post.y; }
+      else { wx = tgt.x; wy = tgt.y; }
+      const d = Math.hypot(wx - f.x, wy - f.y);
+      if (d < 0.01) { f.x = wx; f.y = wy; if (wx === tgt.x && wy === tgt.y) break; continue; }
+      const m = Math.min(d, budget);
+      f.x += ((wx - f.x) / d) * m; f.y += ((wy - f.y) / d) * m;
+      budget -= m;
+    }
+    const arrived = Math.abs(f.x - tgt.x) < 0.05 && Math.abs(f.y - tgt.y) < 0.05;
+    f.at = arrived ? tgt.tableId : null;
+    return { x: f.x, y: f.y, walking: !arrived };
+  }
+
+  /** Where a manager is right now: walking to their post after being hired, or at it. */
+  private staffPos(role: StaffRole, now: number): { x: number; y: number; walking: boolean } {
+    const post = STAFF_POST[role];
+    const t0 = this.staffArrive[role];
+    if (role === 'pit') return this.stepPitBoss(now);
+    if (t0 === undefined || this.reduced) return role === 'floor' ? this.stepFloorManager(now) : { ...post, walking: false };
+    // Up the aisle from the applicant's spot, then along the top of the room.
+    const legA = VISITOR_STOP_Y - post.y;
+    const legB = Math.abs(VISITOR_X - post.x);
+    const d = ((now - t0) / 1000) * STAFF_WALK;
+    if (d >= legA + legB) { delete this.staffArrive[role]; this.fm = null; return { ...post, walking: false }; }
+    if (d < legA) return { x: VISITOR_X, y: VISITOR_STOP_Y - d, walking: true };
+    const dir = Math.sign(post.x - VISITOR_X);
+    return { x: VISITOR_X + dir * (d - legA), y: post.y, walking: true };
+  }
+
+  private staffAt(wx: number, wy: number): StaffRole | null {
+    const st = this.deps.state;
+    for (const role of STAFF_ORDER) {
+      if (!st.staff[role]) continue;
+      const p = this.staffPos(role, performance.now());
+      if (Math.abs(wx - p.x) <= 9 && wy >= p.y - 24 && wy <= p.y + 4) return role;
+    }
+    return null;
+  }
+
+  /** Pit Boss: at his post under the 52 CLUB sign, or beside the challenge table. */
+  private pit: { x: number; y: number; t: number; route: { x: number; y: number }[]; key: string } | null = null;
+  /** Where he stands for a table: in the gap on the aisle side of it. */
+  private pitSpot(t: TableState): { x: number; y: number; lane: number } {
+    const p = SLOTS[t.slot]!;
+    const aisleRight = p.x + TW / 2 < VISITOR_X;
+    return { x: aisleRight ? p.x + TW + 12 : p.x - 12, y: p.y + 40, lane: p.y + TH + FH + 14 };
+  }
+  private stepPitBoss(now: number): { x: number; y: number; walking: boolean } {
+    const st = this.deps.state;
+    const post = STAFF_POST.pit;
+    if (!this.pit) {
+      // Just hired: he walks over from where the applicant stood.
+      const fresh = this.staffArrive.pit !== undefined;
+      delete this.staffArrive.pit;
+      this.pit = fresh
+        ? { x: VISITOR_X, y: VISITOR_STOP_Y, t: now, route: [], key: '' }
+        : { x: post.x, y: post.y, t: now, route: [], key: '' };
+    }
+    const f = this.pit;
+    const a = st.pit.active;
+    const t = a ? st.tableById(a.tableId) : undefined;
+    const key = t ? `t${t.id}` : 'post';
+    if (key !== f.key) {
+      // Route: to his walking lane, across to the aisle, along it, across, in.
+      f.key = key;
+      const tgt = t ? this.pitSpot(t) : { x: post.x, y: post.y, lane: post.y };
+      const curLane = Math.abs(f.x - post.x) < 1 && Math.abs(f.y - post.y) < 1 ? post.y
+        : (() => { const tt = st.tables.find((x) => SLOTS[x.slot] && Math.abs(this.pitSpot(x).x - f.x) < 1 && Math.abs(this.pitSpot(x).y - f.y) < 1); return tt ? this.pitSpot(tt).lane : f.y; })();
+      f.route = [
+        { x: f.x, y: curLane }, { x: VISITOR_X, y: curLane },
+        { x: VISITOR_X, y: tgt.lane }, { x: tgt.x, y: tgt.lane }, { x: tgt.x, y: tgt.y },
+      ];
+    }
+    const dt = Math.min(0.1, Math.max(0, (now - f.t) / 1000));
+    f.t = now;
+    if (this.reduced && f.route.length) { const last = f.route[f.route.length - 1]!; f.x = last.x; f.y = last.y; f.route = []; }
+    let budget = STAFF_WALK * 1.15 * dt;
+    while (budget > 0 && f.route.length) {
+      const w = f.route[0]!;
+      const d = Math.hypot(w.x - f.x, w.y - f.y);
+      if (d <= budget) { f.x = w.x; f.y = w.y; budget -= d; f.route.shift(); continue; }
+      f.x += ((w.x - f.x) / d) * budget; f.y += ((w.y - f.y) / d) * budget;
+      budget = 0;
+    }
+    return { x: f.x, y: f.y, walking: f.route.length > 0 };
+  }
+  /** Pit Boss extras: a target sign when a challenge is on offer, and the
+   *  live goal in a speech bubble while one runs. */
+  private drawPitExtras(x: number, y: number, now: number, walking: boolean): void {
+    const st = this.deps.state;
+    const a = st.pit.active;
+    if (a && !walking) {
+      const left = Math.max(0, Math.ceil((a.endsAt - Date.now()) / 1000));
+      const msg = `${fmtGoal(a, a.progress)}/${fmtGoal(a)} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      this.drawBubble(msg, x, y - 26, now, left <= 15 && Math.floor(now / 250) % 2 ? '#ffd23a' : '#3fae73');
+      return;
+    }
+    if (!a && pitMode(st) === 'offer' && !walking) {
+      // A bobbing bullseye: "come and get a challenge".
+      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
+      const cx = x, cy = y - 31 + bb;
+      const g = this.g;
+      g.fillStyle = '#000'; g.fillRect(cx - 5, cy - 5, 11, 11);
+      g.fillStyle = '#fff6e0'; g.fillRect(cx - 4, cy - 4, 9, 9);
+      g.fillStyle = '#c0392b'; g.fillRect(cx - 3, cy - 3, 7, 7);
+      g.fillStyle = '#fff6e0'; g.fillRect(cx - 2, cy - 2, 5, 5);
+      g.fillStyle = '#c0392b'; g.fillRect(cx - 1, cy - 1, 3, 3);
+    }
+  }
+
+  /** Pixel flames all round a table (hot-table call / ×2 bonus). */
+  private drawTableFire(x: number, y: number, now: number, size: number, seed: number): void {
+    const g = this.g;
+    const still = this.reduced;
+    const bottom = y + TH + FH;
+    const flame = (cx: number, base: number, h: number, k: number): void => {
+      // Each tongue grows and sways on its own rhythm.
+      const flick = still ? 0.8 : 0.65 + 0.35 * Math.abs(Math.sin(now / (110 + (k % 5) * 17) + k * 1.7));
+      const fh = Math.max(2, Math.round(h * size * flick));
+      for (let r = 0; r < fh; r++) {
+        const f = r / fh;
+        const w = f < 0.35 ? 3 : f < 0.7 ? 2 : 1;
+        const sway = still ? 0 : Math.round(Math.sin(now / 140 + k + r * 0.5) * f * 1.2);
+        g.fillStyle = f < 0.18 ? '#fff3b0' : f < 0.45 ? '#ffd23a' : f < 0.75 ? '#ff7a1e' : '#d8361e';
+        g.fillRect(Math.round(cx - w / 2) + sway, base - r, w, 1);
+      }
+    };
+    let k = seed * 7;
+    // Along the top edge and under the front rim.
+    for (let fx = x + 2; fx <= x + TW - 2; fx += 6) { flame(fx, y - 2, 9 + ((k * 13) % 4), k); k++; }
+    for (let fx = x + 5; fx <= x + TW - 5; fx += 7) { flame(fx, bottom + 6, 5 + ((k * 7) % 3), k); k++; }
+    // Up both sides.
+    for (let fy = y + 6; fy <= bottom + 4; fy += 6) {
+      flame(x - 4, fy, 6 + ((k * 5) % 3), k); k++;
+      flame(x + TW + 3, fy, 6 + ((k * 5) % 3), k); k++;
+    }
+    if (still) return;
+    // Embers drifting up off the flames.
+    for (let i = 0; i < 10; i++) {
+      const life = 1400 + (i % 4) * 260;
+      const ph = ((now + i * 377 + seed * 911) % life) / life;
+      const ex = Math.round(x - 4 + ((i * 53 + seed * 31) % (TW + 8)) + Math.sin(now / 300 + i) * 2);
+      const ey = Math.round(y - 4 - ph * 26);
+      g.fillStyle = ph < 0.5 ? '#ffd23a' : ph < 0.8 ? '#ff7a1e' : '#8a2a10';
+      g.fillRect(ex, ey, 1, 1);
+    }
+  }
+
+  /** Speech bubble over a person: pixel text, a tail pointing down at (x, y). */
+  private drawBubble(text: string, x: number, y: number, now: number, accent: string): void {
+    const g = this.g;
+    const bob = this.reduced ? 0 : Math.round(Math.sin(now / 300));
+    const w = txtW(text) + 8, hgt = 11;
+    const bx = Math.max(4, Math.min(W - 4 - w, Math.round(x - w / 2))), by = y - hgt - 4 + bob;
+    g.fillStyle = '#000'; g.fillRect(bx - 1, by - 1, w + 2, hgt + 2);
+    g.fillStyle = '#fff6e0'; g.fillRect(bx, by, w, hgt);
+    g.fillStyle = accent; g.fillRect(bx, by + hgt - 2, w, 2);
+    // tail
+    const tx = Math.max(bx + 2, Math.min(bx + w - 5, x - 2));
+    g.fillStyle = '#000'; g.fillRect(tx - 1, by + hgt, 5, 2); g.fillRect(tx, by + hgt + 2, 3, 1); g.fillRect(tx + 1, by + hgt + 3, 1, 1);
+    g.fillStyle = '#fff6e0'; g.fillRect(tx, by + hgt, 3, 1); g.fillRect(tx + 1, by + hgt + 1, 1, 1);
+    this.txt(text, bx + 4, by + 2, '#2a1006');
+  }
+
+  /** A hired manager at their lectern (or on the way to it). */
+  private drawStaff(role: StaffRole, now: number): void {
+    const g = this.g;
+    const { x: fx, y: fy, walking } = this.staffPos(role, now);
+    const x = Math.round(fx), y = Math.round(fy);
+    const step = walking && !this.reduced ? Math.floor(now / 140) % 2 : 0;
+    this.drawPerson(x, y, OUTFITS[role], step);
+    const post = STAFF_POST[role];
+    const atPost = !walking && Math.abs(fx - post.x) < 0.5 && Math.abs(fy - post.y) < 0.5;
+    if (atPost) {
+      // Lectern in front of them, with a brass nameplate.
+      g.fillStyle = '#000'; g.fillRect(x - 7, y - 9, 15, 11);
+      g.fillStyle = '#4a2c1c'; g.fillRect(x - 6, y - 8, 13, 9);
+      g.fillStyle = '#7a4d33'; g.fillRect(x - 6, y - 8, 13, 2);
+      g.fillStyle = '#c9a14a'; g.fillRect(x - 4, y - 5, 9, 5);
+      this.txt(role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM', x - 3, y - 5, '#2c1810');
+    }
+    if (this.hoverStaff === role || walking) {
+      const title = STAFF_ROLES[role].title.toUpperCase();
+      const lx = Math.max(14, Math.min(W - 14 - txtW(title), x - Math.floor(txtW(title) / 2)));
+      this.txtOut(title, lx, y - 32, '#f0c674', '#000');
+      if (this.hoverStaff === role && !walking) {
+        const sub = this.fm?.at != null && role === 'floor' ? 'TIP JAR FULL! CLICK'
+          : role === 'pit' ? (this.deps.state.pit.active ? 'CHALLENGE ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A CHALLENGE' : 'ON A BREAK')
+          : 'CLICK TO TALK';
+        const sx = Math.max(14, Math.min(W - 14 - txtW(sub), x - Math.floor(txtW(sub) / 2)));
+        this.txtOut(sub, sx, y + 6, '#c8c2bc', '#000');
+      }
+    }
+    if (role === 'pit') { this.drawPitExtras(x, y, now, walking); return; }
+    if (role !== 'floor') return;
+    const st = this.deps.state;
+    // "!" while he's standing at a table with a full tip jar.
+    if (this.fm?.at != null) {
+      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
+      const top = y - 33 + bb;
+      g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
+      g.fillStyle = '#ffd86a'; g.fillRect(x - 4, top, 9, 8);
+      g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
+      this.txt('!', x - 1, top + 2, '#7e3212');
+    }
+    // While a table is hot he keeps calling it out in a speech bubble, with
+    // the seconds left (it shakes for the first couple of seconds).
+    const call = st.hotCall;
+    const wall = Date.now();
+    if (call && wall < call.until) {
+      const secs = Math.ceil((call.until - wall) / 1000);
+      const msg = `TABLE ${call.tableId} IS HOT! ${secs}S`;
+      const shake = !this.reduced && wall - call.at < 2000 ? (Math.floor(now / 70) % 2 ? 1 : -1) : 0;
+      const top = y - (this.fm?.at != null ? 36 : 26);
+      this.drawBubble(msg, x + shake, top, now, secs <= 10 && Math.floor(now / 250) % 2 ? '#ffd23a' : '#ff6a2a');
+    }
+  }
+
+  private drawPops(now: number): void {
+    const st = this.deps.state;
+    // Bigger pops paint last so they sit on top of small ones.
+    if (this.pops.some((pp, i) => i > 0 && pp.sc < this.pops[i - 1]!.sc)) this.pops.sort((a, b) => a.sc - b.sc);
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const pp = this.pops[i]!;
+      const age = now - pp.t0;
+      if (age < 0) continue;
+      const p = age / 1100;
+      const t = st.tableById(pp.tableId);
+      if (p >= 1 || !t || !SLOTS[t.slot]) { this.pops.splice(i, 1); continue; }
+      const { x, y } = SLOTS[t.slot]!;
+      const rise = Math.round((12 + 4 * pp.sc) * (1 - Math.pow(1 - p, 3)));
+      this.g.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
+      const tx = Math.round(x + TW / 2 - txtW(pp.text, pp.sc) / 2);
+      const ty = y - 16 - rise - (pp.sc - 1) * 5;
+      this.txtOut(pp.text, tx, ty, pp.col, '#000', pp.sc);
+      this.g.globalAlpha = 1;
+    }
+  }
+}
+
+function center(t: TableState): { x: number; y: number } {
+  const p = SLOTS[t.slot] ?? SLOTS[0]!;
+  return { x: p.x + TW / 2, y: p.y + (TH + FH) / 2 };
+}
+
+/** 16×16 casino carpet tile — navy with gold diamonds. */
+function makeCarpetTile(): HTMLCanvasElement {
+  const tile = document.createElement('canvas');
+  tile.width = 16; tile.height = 16;
+  const t = tile.getContext('2d')!;
+  t.fillStyle = '#1b2540'; t.fillRect(0, 0, 16, 16);
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 16; x++) {
+      const d = Math.abs(x - 7.5) + Math.abs(y - 7.5);
+      if (d >= 6 && d < 7) { t.fillStyle = '#2b3c66'; t.fillRect(x, y, 1, 1); }
+      else if (d < 2) { t.fillStyle = '#b48a3c'; t.fillRect(x, y, 1, 1); }
+      else if (d >= 3 && d < 3.6) { t.fillStyle = '#243358'; t.fillRect(x, y, 1, 1); }
+    }
+  }
+  t.fillStyle = '#3a4f82';
+  t.fillRect(0, 0, 1, 1); t.fillRect(15, 15, 1, 1); t.fillRect(15, 0, 1, 1); t.fillRect(0, 15, 1, 1);
+  return tile;
+}

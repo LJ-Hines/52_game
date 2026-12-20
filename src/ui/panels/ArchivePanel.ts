@@ -1,0 +1,357 @@
+/**
+ * Archive panel — "The Vault": gallery of memorable shuffles.
+ *
+ * Each card shows: best hand, score tag, deck, time, a ☆ bookmark (keeps
+ * the entry safe from eviction) and VIEW, which opens the 52-card modal.
+ */
+
+import { GameState } from '../../game/state';
+import {
+  type ShuffleRecord,
+  decodeDeck,
+  toggleBookmark,
+} from '../../game/uniqueShuffle';
+import { h, clearNode } from '../../utils/dom';
+import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { handColor } from '../handColors';
+import { formatMoney, formatShort } from '../../utils/format';
+import { Card } from '../../core/Card';
+import { HandDetector } from '../../core/HandDetector';
+import type { ScoredHand, HandType } from '../../core/types';
+
+type ArchiveFilter = 'all' | 'bookmarked' | 'moments' | 'recent';
+
+interface Deps {
+  state: GameState;
+}
+
+const HAND_EMBLEM: Record<string, string> = {
+  'Royal Flush': '♛',
+  'Straight Flush': '★',
+  'Four of a Kind': '4',
+  'Full House': '⌂',
+  'Flush': '◆',
+  'Straight': '⇒',
+  'Three of a Kind': '3',
+  'Two Pair': '2P',
+  'One Pair': 'P',
+  'High Card': '·',
+};
+
+export function ArchivePanel({ state }: Deps): HTMLElement {
+  let filter: ArchiveFilter = 'recent';
+
+  const filters = segmented<ArchiveFilter>('Show', [
+    { id: 'recent', label: 'RECENT' },
+    { id: 'all', label: 'BY SCORE' },
+    { id: 'bookmarked', label: 'BOOKMARKED' },
+    { id: 'moments', label: 'MOMENTS' },
+  ], (f) => { filter = f; limit = PAGE; view.refresh(true); });
+
+  const front = PaneFront({
+    theme: 'vault',
+    title: 'THE VAULT',
+    sub: 'Every memorable shuffle the universe has dealt you. Press ☆ to bookmark one and keep it safe; VIEW lays out all 52 cards.',
+    purses: [
+      { label: 'UNIQUE SHUFFLES', icon: '◆', tone: 'blue' },
+      { label: 'BEST SCORE', icon: '$', tone: 'gold' },
+      { label: 'IN THE VAULT', icon: '▤', tone: 'silver' },
+    ],
+    tools: [filters.el],
+  });
+  const host = h('div', { class: 'fx-pane__host' });
+  const root = h('div', { class: 'view fx-pane archive-view' }, front.el, host);
+
+  function recordsForFilter(): ShuffleRecord[] {
+    const recs = state.shuffleArchive.records;
+    switch (filter) {
+      case 'bookmarked': return recs.filter((r) => r.bookmarked);
+      case 'moments':    return recs.filter((r) => r.momentId);
+      case 'all':        return [...recs].sort((a, b) => b.score - a.score);
+      case 'recent':
+      default:           return recs;
+    }
+  }
+
+  function recordCard(rec: ShuffleRecord): HTMLElement {
+    const date = new Date(rec.ts);
+    return h('article', {
+      class: 'fx-prod fx-prod--wide' + (rec.bookmarked ? ' is-pinned' : ''),
+      dataset: { hash: rec.hash },
+      style: { '--acc': handColor(rec.bestHand) },
+    },
+      h('div', { class: 'fx-prod__window' },
+        h('button', {
+          class: 'fx-prod__pin' + (rec.bookmarked ? ' is-on' : ''), type: 'button',
+          dataset: { mark: rec.hash },
+          title: rec.bookmarked ? 'Bookmarked — click to remove' : 'Bookmark this shuffle',
+          aria: { label: rec.bookmarked ? 'Remove bookmark' : 'Bookmark this shuffle', pressed: String(!!rec.bookmarked) },
+        }, rec.bookmarked ? '★' : '☆'),
+        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, HAND_EMBLEM[rec.bestHand] ?? '·'),
+        h('span', { class: 'fx-prod__tag' }, `+${formatMoney(rec.score)}`),
+        rec.momentId ? h('span', { class: 'fx-prod__stack' }, 'MOMENT') : null,
+      ),
+      h('h3', { class: 'fx-prod__title' }, rec.bestHand),
+      rec.momentId ? h('p', { class: 'fx-prod__effect' }, rec.momentId.replace(/_/g, ' ')) : null,
+      h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${date.toLocaleString()}`),
+      h('button', { class: 'fx-prod__act', type: 'button', dataset: { view: rec.hash } },
+        h('b', {}, 'VIEW'), h('span', {}, 'all 52 cards')),
+    );
+  }
+
+  // Auto-shuffle can add records many times a second; rebuilding up to
+  // 250 cards each time froze the tab. New records show at most every 4s.
+  let headShown: string | undefined;
+  /** Cards drawn per filter; SHOW MORE adds another page. */
+  const PAGE = 48;
+  let limit = PAGE;
+  let headAt = 0;
+  const view = liveRender({
+    state, root, host,
+    key: () => {
+      const recs = state.shuffleArchive.records;
+      const head = recs[0]?.hash;
+      const now = performance.now();
+      if (head !== headShown && (headShown === undefined || now - headAt >= 4000)) { headShown = head; headAt = now; }
+      return JSON.stringify([filter, limit, headShown, recs.filter((r) => r.bookmarked).map((r) => r.hash)]);
+    },
+    render: () => {
+      const visible = recordsForFilter();
+      if (!visible.length) {
+        return [h('div', { class: 'fx-shop__empty' },
+          h('b', {}, filter === 'bookmarked' ? 'NO BOOKMARKS YET' : filter === 'moments' ? 'NO MOMENTS YET' : 'THE VAULT IS EMPTY'),
+          h('span', {}, filter === 'bookmarked'
+            ? 'Press ☆ on any shuffle to keep it here for good.'
+            : 'Shuffle the tables. Big hands and high scores are saved here automatically.'))];
+      }
+      return [shelf({
+        slug: 'vault',
+        title: filter === 'all' ? 'Highest Scores' : filter === 'bookmarked' ? 'Bookmarked' : filter === 'moments' ? 'Moments' : 'Most Recent',
+        badge: `${visible.length} SHUFFLE${visible.length === 1 ? '' : 'S'}`,
+        body: [
+          ...visible.slice(0, limit).map(recordCard),
+          ...(visible.length > limit ? [h('button', {
+            class: 'fx-prod__act fx-archive__more', type: 'button', dataset: { more: '1' },
+          }, h('b', {}, 'SHOW MORE'), h('span', {}, `${visible.length - limit} more`))] : []),
+        ],
+      })];
+    },
+    live: () => {
+      const a = state.shuffleArchive;
+      front.setPurse(0, formatShort(a.uniqueCount), `${formatShort(a.observed)} shuffles observed in total`);
+      front.setPurse(1, `+${formatMoney(a.bestScore)}`);
+      front.setPurse(2, String(a.records.length));
+      filters.sync(filter, {
+        bookmarked: `BOOKMARKED (${a.records.filter((r) => r.bookmarked).length})`,
+        moments: `MOMENTS (${a.records.filter((r) => r.momentId).length})`,
+      });
+    },
+  });
+
+  host.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest('[data-more]')) { limit += PAGE; view.refresh(); return; }
+    const mark = t.closest<HTMLElement>('[data-mark]');
+    if (mark) {
+      toggleBookmark(state.shuffleArchive, mark.dataset.mark!);
+      state.markChanged();
+      return;
+    }
+    const v = t.closest<HTMLElement>('[data-view]');
+    if (v) {
+      const rec = state.shuffleArchive.records.find((r) => r.hash === v.dataset.view);
+      if (rec) openShuffleModal(rec);
+    }
+  });
+
+  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  return root;
+}
+
+/** Modal showing the full 52-card layout as a single row with scoring
+ *  hands highlighted. Detection is re-run on the decoded deck so we can
+ *  display the same colour-coded windows the player would have seen
+ *  during the shuffle itself.
+ *
+ *  Interaction: clicking a legend chip isolates that hand on the deck —
+ *  the matching cards stay full-colour, everything else dims. Click again
+ *  (or press the "Show all" chip) to clear. */
+function openShuffleModal(rec: ShuffleRecord): void {
+  const decoded = decodeDeck(rec.encoded);
+  const cards = decoded.map((c) => new Card(c.suit, c.rank));
+
+  // Re-detect with neutral options so the hand windows match raw shapes.
+  // (We don't restore the player's exact upgrades — the visual is "what
+  // hands does this deck contain", which is the natural read.)
+  const detector = new HandDetector();
+  const outcome = detector.detect(cards);
+  const hands = outcome.hands;
+
+  // Build a map: cardIndex → { handType, isFirst, handStart }. We use the
+  // hand's `start` as a stable id for selection (each scored hand has a
+  // unique start position).
+  const cardHandInfo = new Map<number, { hand: ScoredHand; isFirst: boolean }>();
+  for (const hand of hands) {
+    for (let k = hand.start; k < hand.start + hand.cardCount; k++) {
+      cardHandInfo.set(k, { hand, isFirst: k === hand.start });
+    }
+  }
+
+  const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--archive' });
+
+  /** Currently isolated hand by start position; null = show all. */
+  let selectedHandStart: number | null = null;
+
+  // Card row — 52 columns. Each scored card gets a `data-hand-start` so
+  // we can flip a single class on the row to drive the isolation effect.
+  const deckRow = h('div', { class: 'archive-deck-row archive-deck-row--single' },
+    ...cards.map((c, i) => {
+      const info = cardHandInfo.get(i);
+      const handClass = info ? ` archive-deck-card--scored archive-deck-card--${slugifyHand(info.hand.type)}` : '';
+      const firstClass = info?.isFirst ? ' archive-deck-card--lead' : '';
+      const colorClass = c.suit === 'Hearts' || c.suit === 'Diamonds' ? 'red' : 'black';
+      const tooltipParts = [
+        `${c.rank}${suitSym(c.suit)}  ·  pos ${i + 1}`,
+        info ? `Part of ${info.hand.type}  +${formatMoney(info.hand.score)}` : null,
+      ].filter(Boolean);
+      return h('div', {
+        class: `archive-deck-card archive-deck-card--${colorClass}${handClass}${firstClass}`,
+        title: tooltipParts.join('\n'),
+        dataset: info ? { handStart: String(info.hand.start) } : {},
+      },
+        h('span', { class: 'archive-deck-card__r' }, c.rank),
+        h('span', { class: 'archive-deck-card__s' }, suitSym(c.suit)),
+        info?.isFirst
+          ? h('span', { class: 'archive-deck-card__tag' }, shortHand(info.hand.type))
+          : null,
+      );
+    }),
+  );
+
+  // Legend — distinct hands found, sorted by score. Each chip is now an
+  // interactive button that toggles isolation for its hand.
+  const legendEntries = [...hands].sort((a, b) => b.score - a.score);
+
+  function setSelected(start: number | null): void {
+    selectedHandStart = start;
+    if (start === null) {
+      deckRow.classList.remove('is-isolated');
+    } else {
+      deckRow.classList.add('is-isolated');
+    }
+    // Update card highlight classes
+    deckRow.querySelectorAll<HTMLElement>('.archive-deck-card').forEach((el) => {
+      const ds = el.dataset.handStart;
+      const matches = start !== null && ds !== undefined && Number(ds) === start;
+      el.classList.toggle('is-current-hand', matches);
+    });
+    // Update legend chips
+    legendChips.forEach((chip) => {
+      const cs = chip.dataset.handStart;
+      const isMe = cs !== undefined && start !== null && Number(cs) === start;
+      chip.classList.toggle('is-active', isMe);
+    });
+    // Reveal / hide the "Show all" reset
+    if (resetChip) resetChip.classList.toggle('is-visible', start !== null);
+  }
+
+  const legendChips: HTMLButtonElement[] = [];
+  let resetChip: HTMLButtonElement | null = null;
+
+  let legend: HTMLElement;
+  if (legendEntries.length > 0) {
+    resetChip = h('button', {
+      class: 'archive-legend__item archive-legend__item--reset',
+      type: 'button',
+      onClick: () => setSelected(null),
+      title: 'Clear hand selection',
+    },
+      h('span', { class: 'archive-legend__chip archive-legend__chip--reset' }, '✕'),
+      h('span', { class: 'archive-legend__name' }, 'Show all'),
+    ) as HTMLButtonElement;
+
+    const items = legendEntries.map((hand) => {
+      const btn = h('button', {
+        class: `archive-legend__item archive-legend__item--${slugifyHand(hand.type)}`,
+        type: 'button',
+        dataset: { handStart: String(hand.start) },
+        title: `Click to isolate this hand on the deck (positions ${hand.start + 1}–${hand.start + hand.cardCount})`,
+        onClick: () => {
+          if (selectedHandStart === hand.start) setSelected(null);
+          else setSelected(hand.start);
+        },
+      },
+        h('span', { class: 'archive-legend__chip' }),
+        h('span', { class: 'archive-legend__name' }, hand.type),
+        h('span', { class: 'archive-legend__score' }, `+${formatMoney(hand.score)}`),
+      ) as HTMLButtonElement;
+      legendChips.push(btn);
+      return btn;
+    });
+
+    legend = h('div', { class: 'archive-legend' }, resetChip, ...items);
+  } else {
+    legend = h('p', { class: 'muted archive-legend--empty' }, 'No scoring hands in this layout.');
+  }
+
+  const modal = h('div', { class: 'modal modal--archive' },
+    h('div', { class: 'archive-modal-header' },
+      h('h3', {},
+        rec.bestHand,
+        '  ·  ',
+        `+${formatMoney(rec.score)}`,
+        '  ·  ',
+        `Line ${rec.lineId + 1}`,
+      ),
+      h('p', { class: 'muted' }, new Date(rec.ts).toLocaleString()),
+    ),
+    deckRow,
+    legend,
+    h('div', { class: 'modal__actions' },
+      h('button', {
+        class: 'secondary',
+        onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(rec.encoded);
+            (document.querySelector('.modal-backdrop--archive') as HTMLElement)?.remove();
+          } catch {
+            prompt('Shuffle code:', rec.encoded);
+          }
+        },
+      }, 'Copy code'),
+      h('button', {
+        class: 'primary',
+        onClick: () => backdrop.remove(),
+      }, 'Close'),
+    ),
+  );
+  backdrop.appendChild(modal);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+  document.body.appendChild(backdrop);
+  void clearNode;
+}
+
+function suitSym(s: string): string {
+  return s === 'Spades' ? '♠' : s === 'Hearts' ? '♥' : s === 'Diamonds' ? '♦' : '♣';
+}
+
+function slugifyHand(t: HandType): string {
+  return t.toLowerCase().replace(/\s+/g, '-');
+}
+
+function shortHand(t: HandType): string {
+  switch (t) {
+    case 'Royal Flush': return 'RF';
+    case 'Straight Flush': return 'SF';
+    case 'Four of a Kind': return '4K';
+    case 'Full House': return 'FH';
+    case 'Flush': return 'FL';
+    case 'Straight': return 'ST';
+    case 'Three of a Kind': return '3K';
+    case 'Two Pair': return '2P';
+    case 'One Pair': return 'P';
+    default: return '';
+  }
+}

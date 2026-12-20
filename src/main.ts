@@ -1,0 +1,283 @@
+/**
+ * Entry point — wires the game systems together and mounts the UI.
+ *
+ * Architecture:
+ *   GameState       single source of truth (no DOM)
+ *   ShuffleEngine   mutates state on shuffle/tick
+ *   Purchases       transactional shop operations
+ *   AchievementEngine runs after every mutation
+ *   SaveSystem      localStorage persistence
+ *   App             DOM rendering + tab routing
+ */
+// Must stay first: wipes old saves once, before anything reads storage.
+import './cleanSlate';
+import './styles/reset.css';
+import './styles/tokens.css';
+import './styles/layout.css';
+import './styles/cards.css';
+import './styles/panels.css';
+import './styles/features.css';
+import './styles/depth.css';
+import './styles/8bit.css';
+import './styles/tutorial.css';
+import './styles/floor.css';
+import './styles/floor-theme.css';
+import './styles/celebration.css';
+import './styles/pit.css';
+
+import { GameState } from './game/state';
+import { ShuffleEngine } from './game/shuffle';
+import { Purchases } from './game/purchase';
+import { SaveSystem } from './game/saveSystem';
+import { AchievementEngine } from './game/achievementEngine';
+import { App } from './ui/App';
+import { TitleScreen } from './ui/TitleScreen';
+import { WelcomeBackModal, type WelcomeBackSummary } from './ui/WelcomeBackModal';
+import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
+import { ECONOMY, computeAutoInterval } from './game/economy';
+import { h, clearNode } from './utils/dom';
+import { attachGameAudio } from './game/gameAudio';
+import { tickVisitors } from './game/visitors';
+import { tickAutomation } from './game/prestigePerks';
+import { tickFloorManager } from './game/floorManager';
+
+const mount = document.getElementById('app');
+if (!mount) throw new Error('[52!] #app mount point not found');
+
+// 8-bit theme: chunky pixel-art aesthetic. Remove this class (or comment out
+// the import above) to revert to the default "Midnight Atelier" look.
+document.body.classList.add('theme-8bit');
+
+// ============ Systems ============
+const state = new GameState();
+const engine = new ShuffleEngine(state);
+const purchases = new Purchases(state);
+const saveSystem = new SaveSystem(state);
+const achievements = new AchievementEngine(state);
+
+// Run achievement check on every state change (cheap — O(achievements × inputs)).
+state.events.on('change', () => achievements.checkAll());
+
+// ============ Save / load ============
+const hadSave = saveSystem.load();
+// First run: nothing is dealt or scored until the player presses SHUFFLE
+// (the table shows "SHUFFLE TO DEAL" until then).
+
+// ============ Offline catch-up ============
+// We run the simulation eagerly so unique-shuffle hashes, daily-hand progress
+// and leaderboards are all credited before the player starts interacting.
+// The cash is also already added — the WelcomeBackModal is a celebratory
+// reveal, not the actual transfer.
+let offlineSummary: WelcomeBackSummary | null = null;
+const SHOW_MODAL_THRESHOLD_MS = 2 * 60 * 1000;
+if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
+  const delta = Date.now() - state.lastSaveAt;
+  const interval = computeAutoInterval(
+    state.shop.autoShuffleSpeedTier,
+    state.angel.levels['velocity'] ?? 0,
+  );
+  if (delta > 10_000) {
+    // Mute achievement toasts during the offline simulation — the
+    // WelcomeBackModal aggregates earned tiers so the player gets one
+    // clean summary instead of a barrage of celebratory toasts firing
+    // at once when the catchup completes.
+    achievements.silent = true;
+    let result;
+    try {
+      result = engine.catchUpOffline(delta, interval, {
+        maxMs: ECONOMY.offlineMaxWallMs,
+        maxShuffles: ECONOMY.offlineMaxShuffles,
+      });
+    } finally {
+      achievements.silent = false;
+    }
+    if (result.simulated > 0) {
+      if (delta >= SHOW_MODAL_THRESHOLD_MS) {
+        // Stash for after the App mounts so the modal appears on top of
+        // a populated game (cleaner than a modal over a blank canvas).
+        offlineSummary = result;
+      } else {
+        // Quick AFK — just toast it.
+        queueMicrotask(() => state.events.emit('toast', {
+          message: `OFFLINE: +$${Math.round(result.earnings).toLocaleString()} (${result.simulated} shuffles)`,
+          variant: 'info',
+        }));
+      }
+      // Persist offline gains immediately so the "Saved Xs ago" pill
+      // snaps to fresh, and so the simulated cash/unique-shuffle counts
+      // can't be lost to an instant-kill close.
+      saveSystem.save();
+    }
+  }
+}
+
+// ============ Title screen → App ============
+function startApp(): void {
+  new App({ state, engine, purchases, saveSystem }, mount!);
+  attachGameAudio(state);
+  // Present the Welcome Back modal once the App is rendered. We only show
+  // it after the user clicked PLAY so they aren't bombarded on the title.
+  if (offlineSummary) {
+    const summary = offlineSummary;
+    offlineSummary = null;
+    queueMicrotask(() => {
+      document.body.appendChild(
+        WelcomeBackModal({ state, summary }),
+      );
+    });
+  }
+  // First-play onboarding: only show the tour when there's no existing save
+  // AND the player hasn't already completed/skipped it. The reset path below
+  // clears the "seen" flag so the tour re-runs after a wipe.
+  if (!hadSave && !Tutorial.hasSeen()) {
+    const tutorial = new Tutorial(TUTORIAL_STEPS);
+    // One frame delay so the App's DOM is fully laid out before we measure
+    // target bounding rects for the spotlight.
+    requestAnimationFrame(() => requestAnimationFrame(() => tutorial.start()));
+  }
+}
+
+function showTitle(): void {
+  clearNode(mount!);
+  mount!.appendChild(
+    TitleScreen({
+      hasSave: hadSave,
+      onPlay: startApp,
+      onReset: () => {
+        if (confirm('Reset save? This cannot be undone.')) {
+          // Suspend before reload to defeat the beforeunload/pagehide
+          // autosave handlers — otherwise the just-cleared save would
+          // be re-written from the in-memory state.
+          saveSystem.suspend();
+          saveSystem.clear();
+          // Clear the tutorial "seen" flag so the onboarding tour
+          // re-runs after a full wipe.
+          Tutorial.clearSeen();
+          location.reload();
+        }
+      },
+    }),
+  );
+}
+
+showTitle();
+
+// ============ Save policy ============
+// Three layered safety nets:
+//   1) Save IMMEDIATELY on every meaningful event (purchase, achievement
+//      tier-up, hand-upgrade tier-up, cashout). This is the most important
+//      net — it makes each shop click a durable commit, so even a forced
+//      browser kill the instant after a purchase preserves it.
+//   2) Autosave every 10s as a backstop for cash/stats accumulated by the
+//      auto-shuffle tick loop (the tick itself doesn't fire 'purchase').
+//   3) Save on tab hide / page hide / unload, for normal close paths.
+const AUTO_SAVE_INTERVAL = 10_000;
+
+function saveNow(): void {
+  try { saveSystem.save(); } catch { /* ignore */ }
+}
+
+setInterval(saveNow, AUTO_SAVE_INTERVAL);
+state.events.on('purchase',        saveNow);
+state.events.on('achievement',     saveNow);
+state.events.on('handUpgradeTier', saveNow);
+state.events.on('cashout',         saveNow);
+
+// ============ Background tab catch-up ============
+// Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
+// there. While hidden we stop ticking, and on return we credit the gap the
+// same way as offline time (a short real sample, then an estimate).
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    saveNow();
+    hiddenAt = Date.now();
+    return;
+  }
+  const since = hiddenAt;
+  hiddenAt = 0;
+  lastTickMs = performance.now();
+  if (!since || !state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled) return;
+  const away = Date.now() - since;
+  const interval = computeAutoInterval(
+    state.shop.autoShuffleSpeedTier,
+    state.angel.levels['velocity'] ?? 0,
+  );
+  if (away <= 10_000) {
+    engine.tickAutoShuffle(away, interval);
+    return;
+  }
+  achievements.silent = true;
+  let result;
+  try {
+    result = engine.catchUpOffline(away, interval, {
+      maxMs: ECONOMY.offlineMaxWallMs,
+      maxShuffles: ECONOMY.offlineMaxShuffles,
+    });
+  } finally {
+    achievements.silent = false;
+  }
+  state.markChanged();
+  if (result.simulated > 0 && away >= SHOW_MODAL_THRESHOLD_MS && document.querySelector('.fx-app')) {
+    document.body.appendChild(WelcomeBackModal({ state, summary: result }));
+  }
+  saveNow();
+});
+window.addEventListener('pagehide', saveNow);
+window.addEventListener('beforeunload', saveNow);
+
+// ============ Auto-shuffle tick (RAF) ============
+let lastTickMs = performance.now();
+function tick(now: number): void {
+  const delta = Math.min(now - lastTickMs, 1000);
+  lastTickMs = now;
+  // Hidden tab: the visibilitychange handler credits the whole gap on return.
+  if (hiddenAt && state.shop.autoShuffleUnlocked && state.shop.autoShuffleEnabled) {
+    requestAnimationFrame(tick);
+    return;
+  }
+
+  // Speed Run Token forces auto-shuffle at the minimum interval regardless
+  // of whether the player has unlocked / enabled auto-shuffle. Once the
+  // timer lapses, the regular check resumes — no special teardown needed.
+  const speedRunActive = state.consumables.speedRunUntil > Date.now();
+  if (speedRunActive) {
+    engine.tickAutoShuffle(delta, ECONOMY.autoShuffleMinIntervalMs, { force: true });
+  } else if (state.shop.autoShuffleUnlocked && state.shop.autoShuffleEnabled) {
+    const interval = computeAutoInterval(
+      state.shop.autoShuffleSpeedTier,
+      state.angel.levels['velocity'] ?? 0,
+    );
+    engine.tickAutoShuffle(delta, interval);
+  }
+
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame((n) => { lastTickMs = n; requestAnimationFrame(tick); });
+
+// ============ Casino visitors ============
+// Walks visitors in/out and (when VISITOR_TUNING.randomEnabled) rolls
+// random arrivals. Never spawns into a hidden tab.
+setInterval(() => {
+  tickVisitors(state, Date.now(), { canSpawn: !document.hidden });
+  if (!document.hidden) tickFloorManager(state);
+  // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
+  tickAutomation(state, purchases);
+}, 1000);
+
+// Swallow unused helper reference in non-title path (TS strict would complain otherwise)
+void h;
+
+// Register service worker in production builds only.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('[52!] SW registration failed:', err);
+    });
+  });
+}
+
+// Expose a debug handle in dev for inspection from console.
+if (import.meta.env.DEV) {
+  (window as unknown as { __game?: unknown }).__game = { state, engine, purchases, saveSystem };
+}

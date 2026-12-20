@@ -1,0 +1,15 @@
+export const NEWS_LINES: readonly string[] = [
+  "World economy destabilized as Player #427 hits 52 Royal Flushes at the same time.",
+  "Breaking: The Ace of Spades files for burnout leave — claims overuse in dramatic reveals.",
+  "Mathematicians still counting 52! — current estimate: 'a lot'",
+  "New study finds 87% of players still don't know what a Full House actually is.",
+  "Casino CEOs panic as local player invents infinite shuffle loop.",
+  "Breaking News: Deck achieves sentience and starts shuffling itself, demands better working conditions.",
+  "Local player reaches 10,000 shuffles — therapist describes achievement as 'technically impressive but deeply concerning.'",
+  "World Poker Federation denies rumors of card cloning scandal.",
+  "King of Hearts spotted crying in corner — says he's 'tired of the whole love thing.'",
+  "Queen of Diamonds launches beauty brand — critics call it 'all face, no value.'",
+  "Breaking: Joker escapes deck containment — chaos spreads across all suits.",
+  "Global card shortage predicted as players hoard rare shuffles.",
+  "Experts warn: collecting all 52! combinations could take longer than the heat death of the universe. Challenge accepted.",
+];

@@ -1,0 +1,333 @@
+import { tipCap, forceHotCall } from '../../game/floorManager';
+import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
+import { GameState } from '../../game/state';
+import { SaveSystem } from '../../game/saveSystem';
+import { h } from '../../utils/dom';
+import { formatMoney, formatFull } from '../../utils/format';
+import { sanitizeName } from '../../game/profile';
+import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
+import { ACHIEVEMENTS } from '../../game/achievements';
+import { PaneFront, shelf } from '../paneKit';
+
+interface Deps {
+  state: GameState;
+  saveSystem: SaveSystem;
+}
+
+/**
+ * StatsPanel — "The Ledger": the lifetime numbers as an accounts book,
+ * then the player's paperwork (profile, sound, save data, dev tools).
+ *
+ * Built once. Numbers and save status update in place on every change,
+ * so the display-name box keeps focus while you type and buttons are
+ * never swapped out under the cursor.
+ */
+export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
+  const front = PaneFront({
+    theme: 'ledger',
+    title: 'THE LEDGER',
+    sub: 'Every number the house keeps on you, plus your profile, sound and save data.',
+    purses: [
+      { label: 'TOTAL SHUFFLES', icon: '♠', tone: 'mint' },
+      { label: 'LIFETIME EARNED', icon: '$', tone: 'gold' },
+      { label: 'THIS RUN', icon: '$', tone: 'silver' },
+    ],
+  });
+
+  // ── The books ──────────────────────────────────────────────────────
+  type Line = { label: string; get: () => string; full?: () => string };
+  const s = (): typeof state.stats => state.stats;
+  const groups: { title: string; lines: Line[] }[] = [
+    { title: 'MONEY & PLAY', lines: [
+      { label: 'Total shuffles', get: () => formatFull(s().totalShuffles) },
+      { label: 'Lifetime $ earned', get: () => formatMoney(s().lifetimeMoney), full: () => formatFull(s().lifetimeMoney) },
+      { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
+      { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
+      { label: 'Unique shuffles', get: () => formatFull(state.shuffleArchive.uniqueCount) },
+    ] },
+    { title: 'HANDS FOUND', lines: [
+      { label: 'Pairs', get: () => formatFull(s().totalPairs) },
+      { label: 'Three of a kinds', get: () => formatFull(s().threeOfAKindsFound) },
+      { label: 'Straights', get: () => formatFull(s().straightsFound) },
+      { label: 'Full houses', get: () => formatFull(s().fullHousesFound) },
+      { label: 'Four of a kinds', get: () => formatFull(s().fourOfAKindsFound) },
+      { label: 'Straight flushes', get: () => formatFull(s().straightFlushesFound) },
+      { label: 'Royal flushes', get: () => formatFull(s().royalFlushesFound) },
+    ] },
+    { title: 'FLUSHES BY SUIT', lines: [
+      { label: 'Spades ♠', get: () => formatFull(s().flushesBySuit.Spades) },
+      { label: 'Hearts ♥', get: () => formatFull(s().flushesBySuit.Hearts) },
+      { label: 'Diamonds ♦', get: () => formatFull(s().flushesBySuit.Diamonds) },
+      { label: 'Clubs ♣', get: () => formatFull(s().flushesBySuit.Clubs) },
+    ] },
+  ];
+  const cells: { line: Line; el: HTMLElement }[] = [];
+  const books = h('div', { class: 'fx-ledger' },
+    ...groups.map((g) => h('div', { class: 'fx-ledger__page' },
+      h('h4', { class: 'fx-ledger__head' }, g.title),
+      ...g.lines.map((line) => {
+        const el = h('b', {}, '');
+        cells.push({ line, el });
+        return h('div', { class: 'fx-ledger__line' }, h('span', {}, line.label), h('i', { aria: { hidden: 'true' } }), el);
+      }),
+    )),
+  );
+
+  // ── Paperwork ──────────────────────────────────────────────────────
+  const paper = (title: string, ...children: (Node | null)[]): HTMLElement =>
+    h('section', { class: 'fx-paper' }, h('h4', { class: 'fx-paper__title' }, title), ...children);
+
+  const nameInput = h('input', {
+    type: 'text',
+    value: state.profile.displayName,
+    maxLength: 20,
+    class: 'fx-paper__input',
+    aria: { label: 'Display name' },
+    onChange: (e) => {
+      const v = sanitizeName((e.target as HTMLInputElement).value);
+      state.profile.displayName = v;
+      (e.target as HTMLInputElement).value = v;
+      saveSystem.save({ backup: false });
+      state.markChanged();
+    },
+  }) as HTMLInputElement;
+  const profile = paper('PLAYER PROFILE',
+    h('p', {}, 'Shown on the leaderboards. Your save string carries this profile between devices.'),
+    h('label', { class: 'fx-paper__field' }, h('span', {}, 'DISPLAY NAME'), nameInput),
+    h('p', { class: 'fx-paper__fine' }, `Player id ${state.profile.clientId.slice(0, 8)}…`),
+  );
+
+  const sfx = h('input', {
+    type: 'checkbox',
+    checked: isSfxEnabled(),
+    onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
+  }) as HTMLInputElement;
+  const audio = paper('SOUND',
+    h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser. No audio files.'),
+    h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
+  );
+
+  const lastSaved = h('p', {}, '');
+  const saveErr = h('p', { class: 'fx-paper__error', hidden: true }, '');
+  const btn = (label: string, onClick: () => void, danger = false): HTMLElement =>
+    h('button', { class: 'fx-paper__btn' + (danger ? ' is-danger' : ''), type: 'button', onClick }, label);
+  const save = paper('SAVE DATA',
+    lastSaved,
+    saveErr,
+    h('p', {}, 'EXPORT copies your save as a string; IMPORT it on another device to bring everything across.'),
+    h('div', { class: 'fx-paper__btns' },
+      btn('SAVE NOW', () => {
+        if (saveSystem.save()) alert('Saved!');
+        else alert(`Save failed: ${state.lastSaveError ?? 'unknown error'} — see console.`);
+        sync();
+      }),
+      btn('EXPORT', () => {
+        const code = saveSystem.exportSave();
+        try {
+          navigator.clipboard.writeText(code);
+          alert('Save code copied to clipboard.');
+        } catch {
+          prompt('Copy this save code:', code);
+        }
+      }),
+      btn('IMPORT', () => {
+        const code = prompt('Paste save code:');
+        if (!code) return;
+        if (saveSystem.importSave(code)) {
+          alert('Imported. Reloading.');
+          location.reload();
+        } else {
+          alert('Invalid save code.');
+        }
+      }),
+      btn('RESET', () => {
+        if (confirm('Delete save? This cannot be undone.')) {
+          saveSystem.suspend();
+          saveSystem.clear();
+          alert('Save cleared. Reloading.');
+          location.reload();
+        }
+      }, true),
+    ),
+  );
+
+  /**
+   * Dev / test shortcuts. Visible while we're balancing the casino floor +
+   * late game — lets you skip the grind to verify mid/late game UX. Remove
+   * this section (or gate it behind `import.meta.env.DEV`) before release.
+   */
+  const dev = paper('DEV / TEST',
+    h('p', {}, 'Temporary testing controls. These cheat the run; remove before release.'),
+    h('div', { class: 'fx-paper__btns' },
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // 10,000,000 trillion = 10^19 = 10 Quintillion. Beyond IEEE-754
+            // integer precision (≈9 quadrillion / 9 Qa) so individual cash
+            // deductions in the noise will round-off, but for a test cheat
+            // that's fine — we just want effectively unlimited bankroll.
+            state.cash = Math.max(state.cash, 1e19);
+            state.events.emit('toast', {
+              message: 'TEST · cash set to $10Qi  (10,000,000 trillion)',
+              variant: 'info',
+            });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, '+$10Qi CASH'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Fill the selected table to 52 decks so the Upgrade Table
+            // flow can be tested without the Shuffle Master grind.
+            const t = state.activeTable;
+            while (t.lines.length < 52) state.addLine();
+            state.events.emit('toast', {
+              message: `TEST · Table ${t.id} filled to 52 decks`,
+              variant: 'info',
+            });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'FILL TABLE TO 52'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Random visitors are off for now; this walks one in on demand.
+            if (!spawnVisitor(state, 'gambler')) {
+              state.events.emit('toast', { message: 'TEST · someone is already on the floor', variant: 'warn' });
+            }
+            document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
+          },
+        }, 'SPAWN HIGH ROLLER'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            for (const t of state.tables) t.tips = tipCap(t, state);
+            state.events.emit('toast', { message: 'TEST · every tip jar filled', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'FILL TIP JARS'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            if (!state.staff.floor) { state.staff.floor = true; state.markChanged(); }
+            if (!forceHotCall(state)) {
+              state.events.emit('toast', { message: 'TEST · needs 2+ tables (and no call already running)', variant: 'warn' });
+            }
+          },
+        }, 'CALL HOT TABLE'),
+        ...(['shuffler', 'prize'] as const).map((kind) => h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            if (!spawnVisitor(state, kind)) {
+              state.events.emit('toast', { message: 'TEST · someone is already on the floor', variant: 'warn' });
+            }
+            document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
+          },
+        }, kind === 'shuffler' ? 'SPAWN THE SHUFFLER' : 'SPAWN CASH PRIZE')),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Walk in an applicant for the next unhired manager, skipping
+            // the 4 / 12 table requirement.
+            const role = STAFF_ORDER.find((r) => !state.staff[r]);
+            if (!role) {
+              state.events.emit('toast', { message: 'TEST · both managers already hired', variant: 'info' });
+              return;
+            }
+            if (!spawnVisitor(state, STAFF_ROLES[role].applicant)) {
+              state.events.emit('toast', { message: 'TEST · someone is already on the floor', variant: 'warn' });
+            }
+            document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
+          },
+        }, 'SPAWN JOB APPLICANT'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Pit Boss: hire him, skip his break, finish the live challenge.
+            if (!state.staff.pit) { state.staff.pit = true; state.events.emit('toast', { message: 'TEST · Pit Boss hired', variant: 'info' }); }
+            else if (state.pit.active) { state.pit.active.progress = state.pit.active.target; state.events.emit('toast', { message: 'TEST · challenge goal reached (lands on the next shuffle)', variant: 'info' }); }
+            else { state.pit.cooldownUntil = 0; state.events.emit('toast', { message: 'TEST · Pit Boss ready for a challenge', variant: 'info' }); }
+            state.markChanged();
+          },
+        }, 'PIT BOSS: HIRE / READY / WIN'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            state.pit.boxes += 3;
+            state.events.emit('toast', { message: 'TEST · 3 reward boxes added (open them in Manage or from the Pit Boss)', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'GIVE 3 REWARD BOXES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => document.dispatchEvent(new CustomEvent(ROYAL_CELEBRATE_EVENT, {
+            detail: { suit: (['Spades', 'Hearts', 'Diamonds', 'Clubs'] as const)[Math.floor(Math.random() * 4)] },
+          })),
+        }, 'PREVIEW ROYAL FLUSH PARTY'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => document.dispatchEvent(new CustomEvent(COLLECTION_CELEBRATE_EVENT)),
+        }, 'PREVIEW COLLECTION PARTY'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Max out the Shuffle Master ladder so all 10 tiers are claimed
+            // and `maxLines` (a derived getter on GameState) returns 50.
+            const def = ACHIEVEMENTS['shuffle_master']!;
+            const maxTier = def.tiers.length;
+            const finalThreshold = def.tiers[maxTier - 1]!;
+            state.achievementTiers['shuffle_master'] = maxTier;
+            // Stamp totalShuffles past the final-tier threshold too, so the
+            // Achievements panel's bar reads "100% / mastered" instead of
+            // showing a mismatched progress count. (The achievement engine
+            // recomputes tier from inputs on next checkAll — without this
+            // bump it would re-display tier 1 even though we just claimed 10.)
+            if (state.stats.totalShuffles < finalThreshold) {
+              state.stats.totalShuffles = finalThreshold;
+            }
+            state.events.emit('toast', {
+              message: `TEST · Shuffle Master maxed — all ${maxTier} tiers claimed, max lines = 50`,
+              variant: 'info',
+            });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'MAX SHUFFLE MASTER'),
+    ),
+  );
+
+  const root = h('div', { class: 'view fx-pane view--stats' },
+    front.el,
+    shelf({ slug: 'ledger', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
+    shelf({ slug: 'ledger', title: 'Paperwork', body: [profile, audio, save], layout: 'free' }),
+    shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
+  );
+
+  function sync(): void {
+    for (const { line, el } of cells) {
+      const v = line.get();
+      if (el.textContent !== v) el.textContent = v;
+      const t = line.full?.() ?? '';
+      if (el.title !== t) el.title = t;
+    }
+    front.setPurse(0, formatFull(state.stats.totalShuffles));
+    front.setPurse(1, formatMoney(state.stats.lifetimeMoney));
+    front.setPurse(2, formatMoney(state.stats.runMoney));
+    const ls = `Last saved: ${state.lastSaveAt ? new Date(state.lastSaveAt).toLocaleString() : 'never'}.`;
+    if (lastSaved.textContent !== ls) lastSaved.textContent = ls;
+    const err = state.lastSaveError;
+    saveErr.hidden = !err;
+    const et = err ? `⚠ The last save FAILED: ${err}. Your progress is safe in memory but is NOT being written to disk. Use EXPORT to back it up before reloading.` : '';
+    if (saveErr.textContent !== et) saveErr.textContent = et;
+    if (sfx.checked !== isSfxEnabled()) sfx.checked = isSfxEnabled();
+    if (document.activeElement !== nameInput && nameInput.value !== state.profile.displayName) nameInput.value = state.profile.displayName;
+  }
+
+  sync();
+  const off = state.events.on('change', sync);
+  (root as { __cleanup?: () => void }).__cleanup = off;
+  return root;
+}

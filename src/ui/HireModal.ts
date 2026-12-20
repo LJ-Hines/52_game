@@ -1,0 +1,309 @@
+/**
+ * HireModal — a job applicant asks to be your Floor / Casino Manager.
+ *
+ *   HIRE      → they join the staff and walk to their post on the floor,
+ *               then the window shows how they work (GOT IT closes it)
+ *   NOT NOW   → they leave; another applicant tries again in a few minutes
+ *   Esc / backdrop → "maybe later": they keep waiting on the floor
+ *
+ *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
+ *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
+ *   Casino Manager (all 12 tables): opens the Back Office (Manage tab) and
+ *     platinum chips.
+ *
+ * StaffBriefModal (bottom): click a hired manager on the floor and they go
+ * over everything they do again — plus what's happening right now.
+ */
+import type { GameState } from '../game/state';
+import {
+  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, declineApplicant, introVisitor, type StaffRole,
+} from '../game/visitors';
+import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
+import { LUCKY_SLOTS } from '../game/challenges';
+import { h } from '../utils/dom';
+
+interface Deps {
+  state: GameState;
+  role: StaffRole;
+  onClose?: () => void;
+}
+
+const PITCH: Record<StaffRole, string> = {
+  floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
+  pit: '"Eight tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables."',
+  casino: '"All twelve tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
+};
+
+/** What each manager does, as [heading, text] pairs. */
+function duties(role: StaffRole): [string, string][] {
+  if (role === 'floor') {
+    return [
+      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show on the right. Finish one for a cash bonus.'],
+      ['TIP JARS', `Every table gets a tip jar. ${Math.round(TIPS.rate * 100)}% of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
+      ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
+    ];
+  }
+  if (role === 'pit') {
+    return [
+      ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
+      ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 1% of every shuffle and shows on the top-left board.'],
+      ['LUCKY CHARMS', `Each charm adds +2% (Common) up to +10% (Legendary) to a table's payouts. Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop).`],
+    ];
+  }
+  return [
+    ['THE BACK OFFICE', 'Opens the MANAGE tab, where you cash out your run.'],
+    ['PLATINUM CHIPS', 'Cashing out turns your lifetime earnings into platinum: a permanent boost to every payout, and the currency for platinum upgrades.'],
+  ];
+}
+
+export function HireModal({ state, role, onClose }: Deps): HTMLElement {
+  const def = STAFF_ROLES[role];
+  engageVisitor(state);
+  const previousFocus = document.activeElement as HTMLElement | null;
+  let decided = false;
+
+  const backdrop = h('div', { class: 'fx-modal fx-hire' });
+  function close(): void {
+    window.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    if (!decided) releaseVisitor(state);
+    previousFocus?.focus?.();
+    onClose?.();
+  }
+  const dutyList = (): HTMLElement => h('dl', { class: 'fx-hire__facts fx-hire__duties' },
+    ...duties(role).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+
+  const titleId = `fx-hire-${role}`;
+  const title = h('h2', { id: titleId }, `JOB APPLICANT · ${def.title.toUpperCase()}`);
+  const body = h('div', { class: 'fx-hire__body' });
+  const foot = h('div', { class: 'fx-hire__foot' });
+  const card = h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: titleId } },
+    h('div', { class: 'fx-modal__bar' },
+      h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '✎'),
+      title,
+    ),
+    body,
+    foot,
+  );
+
+  const badge = (): HTMLElement => h('div', { class: `fx-hire__badge fx-hire__badge--${role}`, aria: { hidden: 'true' } },
+    h('b', {}, role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM'),
+    h('span', {}, def.post === 'left' ? 'TOP-LEFT POST' : def.post === 'centre' ? 'UNDER THE SIGN' : 'TOP-RIGHT POST'));
+
+  // Step 1: the pitch.
+  const hire = h('button', {
+    class: 'fx-hire__yes', type: 'button',
+    onClick: () => { decided = true; hireStaff(state, role); welcome(); },
+  }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
+  body.append(badge(), h('div', { class: 'fx-hire__copy' },
+    h('p', {}, PITCH[role]),
+    h('dl', { class: 'fx-hire__facts' },
+      h('dt', {}, 'ROLE'), h('dd', {}, def.title),
+      h('dt', {}, 'WAGE'), h('dd', {}, 'Free'),
+    ),
+    dutyList(),
+  ));
+  foot.append(
+    h('button', {
+      class: 'fx-modal__cancel fx-hire__no', type: 'button',
+      onClick: () => { decided = true; declineApplicant(state, role); close(); },
+    }, 'NOT NOW'),
+    hire,
+  );
+
+  // Step 2: hired — how they work.
+  function welcome(): void {
+    title.textContent = `YOUR ${def.title.toUpperCase()}`;
+    body.replaceChildren(badge(), h('div', { class: 'fx-hire__copy' },
+      h('p', {}, role === 'floor'
+        ? '"Right, here\'s how I work."'
+        : role === 'pit'
+          ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a challenge. Your charms live in the new MANAGE tab."'
+          : '"The Back Office is open. You\'ll find it in the new MANAGE tab."'),
+      dutyList(),
+    ));
+    const ok = h('button', {
+      class: 'fx-hire__yes', type: 'button',
+      onClick: () => close(),
+    }, 'GOT IT') as HTMLButtonElement;
+    foot.replaceChildren(ok);
+    if (role === 'casino') {
+      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for platinum chips', variant: 'success' });
+    } else if (role === 'pit') {
+      state.events.emit('toast', { message: '🎯 NEW TAB · MANAGE — your Lucky Charms live here', variant: 'success' });
+    }
+    requestAnimationFrame(() => ok.focus());
+  }
+
+  backdrop.appendChild(card);
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+  };
+  window.addEventListener('keydown', onKey);
+  requestAnimationFrame(() => hire.focus());
+  return backdrop;
+}
+
+/**
+ * FMLessonModal — the Floor Manager teaches a new duty as the floor grows:
+ *   hot     (3 tables)  "TABLE N IS HOT!" calls start
+ *   visitors (4 tables) random guests start; GOT IT walks the first one in
+ * GOT IT (or Esc) marks the lesson heard, which switches the feature on.
+ */
+export function FMLessonModal({ state, lesson, onClose }: { state: GameState; lesson: Lesson; onClose?: () => void }): HTMLElement {
+  const previousFocus = document.activeElement as HTMLElement | null;
+  const copy: Record<Lesson, { quote: string; head: string; text: string }> = {
+    hot: {
+      quote: `"${LESSONS.hot} tables now, boss! Busy enough that some tables run hot. I'll call them out for you."`,
+      head: 'HOT TABLES',
+      text: `Every few minutes I'll shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`,
+    },
+    visitors: {
+      quote: `"${LESSONS.visitors} tables. Word's getting around town, so we'll start getting guests. In fact, here comes the first one now."`,
+      head: 'VISITORS',
+      text: 'Every 5 to 7 minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long.',
+    },
+  };
+  const c = copy[lesson];
+  const backdrop = h('div', { class: 'fx-modal fx-hire fx-lesson' });
+  let closed = false;
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    state.fmLessons[lesson] = true;
+    state.markChanged();
+    if (lesson === 'visitors' && introVisitor(state)) {
+      state.events.emit('toast', { message: '🎩 A GUEST HAS ARRIVED · click them on the floor to hear their offer', variant: 'info' });
+    }
+    previousFocus?.focus?.();
+    onClose?.();
+  }
+  const ok = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'GOT IT') as HTMLButtonElement;
+  const titleId = `fx-lesson-${lesson}`;
+  backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: titleId } },
+    h('div', { class: 'fx-modal__bar' },
+      h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, lesson === 'hot' ? '🔥' : '🎩'),
+      h('h2', { id: titleId }, `FLOOR MANAGER · NEW: ${c.head}`),
+    ),
+    h('div', { class: 'fx-hire__body' },
+      h('div', { class: 'fx-hire__badge fx-hire__badge--floor', aria: { hidden: 'true' } }, h('b', {}, 'FM'), h('span', {}, 'NEW DUTY')),
+      h('div', { class: 'fx-hire__copy' },
+        h('p', {}, c.quote),
+        h('dl', { class: 'fx-hire__facts fx-hire__duties' }, h('dt', {}, c.head), h('dd', {}, c.text)),
+      ),
+    ),
+    h('div', { class: 'fx-hire__foot' }, ok),
+  ));
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  window.addEventListener('keydown', onKey);
+  requestAnimationFrame(() => ok.focus());
+  return backdrop;
+}
+
+/** Duties the Floor Manager teaches in a lesson, reused by the briefing. */
+const LESSON_DUTY: Record<Lesson, [string, string]> = {
+  hot: ['HOT TABLES', `Every few minutes I shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
+  visitors: ['VISITORS', 'Every 5 to 7 minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long.'],
+};
+
+/**
+ * StaffBriefModal — click a hired manager on the floor for a refresher on
+ * everything they do (only the duties already taught; the rest are teased),
+ * and a "right now" line: full jars, a live hot-table call.
+ */
+export function StaffBriefModal({ state, role, onGoTable, onClose }: {
+  state: GameState;
+  role: StaffRole;
+  /** Jump straight to a table (e.g. the one with a full jar). */
+  onGoTable?: (tableId: number) => void;
+  onClose?: () => void;
+}): HTMLElement {
+  const def = STAFF_ROLES[role];
+  const previousFocus = document.activeElement as HTMLElement | null;
+  const backdrop = h('div', { class: 'fx-modal fx-hire fx-brief' });
+  let closed = false;
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('keydown', onKey);
+    backdrop.remove();
+    previousFocus?.focus?.();
+    onClose?.();
+  }
+
+  let rows: [string, string][];
+  let quote: string;
+  const now: HTMLElement[] = [];
+  let goTable: number | null = null;
+  if (role === 'floor') {
+    quote = '"Need a refresher, boss? Here\'s everything I look after."';
+    const base = duties('floor').filter(([k]) => k !== 'MORE SOON');
+    rows = [...base];
+    const later: string[] = [];
+    for (const l of ['hot', 'visitors'] as Lesson[]) {
+      if (state.fmLessons[l]) rows.push(LESSON_DUTY[l]);
+      else later.push(l === 'hot' ? `hot tables at ${LESSONS.hot} tables` : `visitors at ${LESSONS.visitors} tables`);
+    }
+    if (later.length) rows.push(['COMING UP', `I'll teach you ${later.join(', then ')}.`]);
+
+    // Right now: full jars, fullest jar, hot call.
+    const full = state.tables.filter((t) => tipsFull(t, state));
+    if (full.length) {
+      goTable = full.sort((a, b) => a.slot - b.slot)[0]!.id;
+      now.push(h('li', {}, `🫙 ${full.length === 1 ? `Table ${full[0]!.id}'s tip jar is` : `${full.length} tip jars are`} full.`));
+    } else if (state.tables.length) {
+      const best = [...state.tables].sort((a, b) => b.tips - a.tips)[0]!;
+      const pct = Math.floor((best.tips / tipCap(best, state)) * 100);
+      now.push(h('li', {}, `🫙 Fullest jar: Table ${best.id} at ${pct}%.`));
+    }
+    const call = state.hotCall;
+    if (call && call.until > Date.now()) {
+      const secs = Math.ceil((call.until - Date.now()) / 1000);
+      now.push(h('li', { class: 'is-hot' }, `🔥 Table ${call.tableId} is HOT! ${secs}s left to sit down.`));
+      goTable = call.tableId;
+    } else if (hotTablesOn(state)) {
+      now.push(h('li', {}, '🔥 No hot table right now. Keep an ear out.'));
+    }
+  } else {
+    quote = '"Books are balanced, boss. Here\'s what the Back Office does."';
+    rows = duties('casino');
+  }
+
+  const ok = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'THANKS') as HTMLButtonElement;
+  const foot = h('div', { class: 'fx-hire__foot' });
+  if (goTable !== null && onGoTable) {
+    const id = goTable;
+    foot.append(h('button', {
+      class: 'fx-modal__cancel fx-hire__no', type: 'button',
+      onClick: () => { close(); onGoTable(id); },
+    }, `GO TO TABLE ${id}`));
+  }
+  foot.append(ok);
+
+  const titleId = `fx-brief-${role}`;
+  backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: titleId } },
+    h('div', { class: 'fx-modal__bar' },
+      h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, role === 'floor' ? '📋' : '⚙'),
+      h('h2', { id: titleId }, `YOUR ${def.title.toUpperCase()}`),
+    ),
+    h('div', { class: 'fx-hire__body' },
+      h('div', { class: `fx-hire__badge fx-hire__badge--${role}`, aria: { hidden: 'true' } },
+        h('b', {}, role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM'), h('span', {}, 'ON DUTY')),
+      h('div', { class: 'fx-hire__copy' },
+        h('p', {}, quote),
+        now.length ? h('div', { class: 'fx-brief__now' }, h('b', {}, 'RIGHT NOW'), h('ul', {}, ...now)) : null,
+        h('dl', { class: 'fx-hire__facts fx-hire__duties' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+      ),
+    ),
+    foot,
+  ));
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  window.addEventListener('keydown', onKey);
+  requestAnimationFrame(() => ok.focus());
+  return backdrop;
+}

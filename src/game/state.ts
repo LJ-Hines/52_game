@@ -1,0 +1,890 @@
+/**
+ * GameState — single source of truth for all game data.
+ * UI components subscribe to `on('change', ...)`; the shuffle engine mutates
+ * and calls `markChanged()` to fan out updates.
+ *
+ * No DOM imports here; this module is runtime-agnostic so it's easy to unit
+ * test in isolation.
+ */
+import { Deck } from '../core/Deck';
+import { HandDetector } from '../core/HandDetector';
+import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
+import { EventBus } from '../utils/events';
+import { ECONOMY } from './economy';
+import { repairRows, type HandUpgradeRowState } from './handUpgrades';
+import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
+
+/** Which managers are on the payroll. */
+export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
+import { type ShuffleArchive, emptyArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
+import { type PitState, emptyPit, loadPit } from './challenges';
+import { type ComboState, emptyCombo } from './combo';
+import { platinumForRunTime, perkLevel, SEED_MONEY, HEAD_START_DECKS, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
+import { type PlayerProfile, newProfile } from './profile';
+import {
+  type HandCollection,
+  type HandCollectionSnapshot,
+  emptyCollection,
+  serializeCollection,
+  loadCollection,
+} from './handCollection';
+import {
+  type ConsumablesState,
+  emptyConsumables,
+  loadConsumables,
+} from './consumables';
+import {
+  type ChipShopState,
+  emptyChipShop,
+  loadChipShop,
+} from './chipShop';
+import type { CasinoBonusType, CasinoSnapshot } from './casinos';
+import type { Card } from '../core/Card';
+
+export interface LineState {
+  id: number; // 0 = main line; 1..N = auto lines
+  deck: Deck;
+  highlighted: Record<number, HighlightedCard>;
+  lastScore: number;
+}
+
+/**
+ * Table — one table on the casino floor. Holds its own decks (lines);
+ * the shop's New Deck buys into the selected table. At 52 decks it can be
+ * upgraded with a charm (see `tables.ts`): the table resets to 1 deck and
+ * the charm stays. Tables + charms reset on angel prestige.
+ */
+export interface TableState {
+  id: number;
+  /** Floor spot index (0..TABLE_SLOT_COUNT-1). */
+  slot: number;
+  lines: LineState[];
+  /** Charms picked on each upgrade, oldest first. Level = charms.length + 1. */
+  charms: CasinoBonusType[];
+  /** Transient — $ this table produced on the last shuffle batch. */
+  lastShuffleGain: number;
+  /** Best single-batch yield this run (persisted). */
+  bestShuffleGain: number;
+  /** Total $ this table has made this run (persisted; the floor shows it). */
+  earned: number;
+  /** Transient — best hand any deck on this table landed last batch. */
+  lastBestHand: HandType | null;
+  /** Transient — the 5 cards of that hand (drawn on the floor). */
+  lastBestCards: Card[];
+  /** Transient — performance.now() of the last batch (floor card-flip). */
+  lastShuffleAt: number;
+  /** Tip jar: extra cash waiting to be collected at the table (persisted). */
+  tips: number;
+  /** Date.now() until which a claimed hot-table bonus is active (transient). */
+  boostUntil: number;
+}
+
+/** A saved deck. `d` is the 52-character encoded order (current format);
+ *  `cards` is the older, ~15× larger object array, still accepted on load. */
+export interface DeckSnapshot {
+  d?: string;
+  cards?: { suit: Suit; rank: string }[];
+  lastScore: number;
+}
+
+export interface TableSnapshot {
+  id: number;
+  slot: number;
+  lines: DeckSnapshot[];
+  charms: CasinoBonusType[];
+  bestShuffleGain?: number;
+  earned?: number;
+  tips?: number;
+}
+
+/** Automation Desk switches (each only acts once its upgrade is bought). */
+export interface AutoDesk { tips: boolean; decks: boolean; pit: boolean; tables: boolean; shop: boolean; upgrades: boolean }
+/** Table id → hand → pay-table steps (+n = +10% each, -1 = cut by 10%). */
+export type PayTables = Record<string, Partial<Record<HandType, number>>>;
+export function loadPayTables(raw: unknown): PayTables {
+  const out: PayTables = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, row] of Object.entries(raw as Record<string, unknown>)) {
+    if (!row || typeof row !== 'object') continue;
+    const clean: Partial<Record<HandType, number>> = {};
+    for (const [hand, v] of Object.entries(row as Record<string, unknown>)) {
+      const n = Math.floor(Number(v));
+      if (Number.isFinite(n) && n !== 0) clean[hand as HandType] = Math.max(-1, Math.min(20, n));
+    }
+    if (Object.keys(clean).length) out[id] = clean;
+  }
+  return out;
+}
+
+export function makeTable(id: number, slot: number): TableState {
+  const deck = new Deck();
+  deck.shuffle();
+  return {
+    id, slot,
+    lines: [{ id: 0, deck, highlighted: {}, lastScore: 0 }],
+    charms: [],
+    lastShuffleGain: 0,
+    bestShuffleGain: 0,
+    earned: 0,
+    lastBestHand: null,
+    lastBestCards: [],
+    lastShuffleAt: 0,
+    tips: 0,
+    boostUntil: 0,
+  };
+}
+
+export interface FlushMasterState {
+  Spades: { completed: boolean };
+  Hearts: { completed: boolean };
+  Diamonds: { completed: boolean };
+  Clubs: { completed: boolean };
+}
+
+export interface ShopState {
+  handsPerLineTier: number;          // 0 = 1 hand/line, 1 = 2/line, etc.
+  turboTiersBought: number;          // retired (Turbo Cut removed); kept for old saves
+  autoShuffleUnlocked: boolean;
+  autoShuffleEnabled: boolean;
+  autoShuffleSpeedTier: number;      // 0..N
+  flushUpgradeBought: boolean;
+  straightUpgradeBought: boolean;
+  /** Shuffle Chain bought in the Pro Shop (the manual combo multiplier). */
+  comboUnlocked: boolean;
+}
+
+export interface AngelState {
+  angelsBanked: number;
+  angelsLifetime: number;
+  levels: Record<string, number>;
+  /** Cash-outs done, ever (opens the head-start platinum upgrades). */
+  cashOuts?: number;
+  /** Biggest jackpot of the run that was last cashed out (Jackpot Seed). */
+  lastJackpotPeak?: number;
+  /** Lifetime $ at the moment platinum unlocked (Casino Manager hired).
+   *  Platinum is earned only on money made after this. Unset = locked. */
+  platinumBase?: number;
+}
+
+export interface Stats {
+  totalShuffles: number;
+  totalLinesBought: number;
+  lifetimeMoney: number;
+  runMoney: number;
+  totalPairs: number;
+  straightsFound: number;
+  flushesBySuit: Record<Suit, number>;
+  royalFlushesFound: number;
+  straightFlushesFound: number;
+  fourOfAKindsFound: number;
+  fullHousesFound: number;
+  threeOfAKindsFound: number;
+}
+
+export interface HistoryEntry {
+  timestamp: number;
+  handType: HandType;
+  gain: number;
+  lineId: number;
+}
+
+/** A Four of a Kind or better, for the "Recent Rare Hands" rail (saved). */
+export interface RareHandEntry {
+  ts: number;
+  handType: HandType;
+  /** That hand's own payout. */
+  score: number;
+  tableId: number;
+  lineId: number;
+  /** The hand's cards as rank + suit letter, e.g. "KS", "10H". */
+  cards: string[];
+}
+/** Hands that count as rare, best first. */
+export const RARE_HANDS: readonly HandType[] = ['Royal Flush', 'Straight Flush', 'Four of a Kind'];
+/** Kept (and saved) so each table still has a few to show when filtered. */
+export const RARE_HANDS_KEEP = 60;
+
+export interface AchievementTierState {
+  tier: number;
+}
+
+export type ViewId =
+  | 'game'
+  | 'shop'
+  | 'achievements'
+  | 'upgrades'
+  | 'hands'
+  | 'archive'
+  | 'leaderboard'
+  | 'stats'
+  | 'manage';
+
+/** Coin-flip minigame stats (persisted). */
+export interface CasinoStats {
+  wins: number;
+  losses: number;
+  wagered: number;
+}
+
+export function emptyCasinoStats(): CasinoStats {
+  return { wins: 0, losses: 0, wagered: 0 };
+}
+
+/** Sub-tab inside the Game-tab right rail. */
+export type RailTab = 'shop' | 'upgrades' | 'recent';
+
+/** Sub-tab inside the Shop panel. */
+export type ShopSubTab = 'cash' | 'chip';
+
+export interface StateSnapshot {
+  version: number;
+  cash: number;
+  lines: { cards: { suit: Suit; rank: string }[]; lastScore: number }[];
+  stats: Stats;
+  shop: ShopState;
+  angel: AngelState;
+  achievements: Record<string, AchievementTierState>;
+  flushMaster: FlushMasterState;
+  /** Hand Upgrade rows. Optional in older saves; backfilled on load. */
+  handUpgrades?: Record<string, HandUpgradeRowState>;
+  /** Pinned achievement key (HUD card). Optional in older saves. */
+  pinnedAchievementId?: string | null;
+  /** Game-tab rail sub-tab persisted across sessions. Optional. */
+  gameRailTab?: RailTab;
+  /** Hired managers (run-scoped, like tables). */
+  staff?: Partial<StaffState>;
+  manageSeen?: boolean;
+  platinumSeen?: boolean;
+  /** Pit Boss challenges, reward boxes and Lucky Charms. */
+  pit?: unknown;
+  tipJarsCollected?: number;
+  hotSprees?: number;
+  autoDesk?: Partial<AutoDesk>;
+  payTables?: PayTables;
+  missionsUnlocked?: boolean;
+  visitorIntroDone?: boolean;
+  fmLessons?: { hot?: boolean; visitors?: boolean };
+  /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
+  shopSubTab?: ShopSubTab;
+  /** Floor tables (v3.1+). When present, `lines` is ignored. */
+  tables?: TableSnapshot[];
+  /** Selected table id. */
+  activeTableId?: number;
+  /** LEGACY — Casinos from older saves. Migrated into charms on Table 1. */
+  casinos?: CasinoSnapshot[];
+  /** Monotonic counter for next Casino id. Optional — backfilled with
+   *  `casinos.length + 1` on load. */
+  nextCasinoId?: number;
+  /** Shuffle archive — uniqueCount + bounded record list. */
+  shuffleArchive?: ShuffleArchive;
+  /** Persistent best combo (we track lifetime best). */
+  combo?: { bestChain: number };
+  /** Today's daily-hands progress + the seeded objectives. */
+  daily?: DailyProgress;
+  /** This week's missions (same shape, keyed by week). */
+  weekly?: DailyProgress;
+  /** Counts of each moment ever triggered (lifetime). */
+  momentCounts?: Record<string, number>;
+  /** Player profile for leaderboard attribution + portability. */
+  profile?: PlayerProfile;
+  /** Run-start timestamp — used for speed-to-1M leaderboard. */
+  runStartedAt?: number;
+  /** Once true, speed-to-1M is locked in. */
+  speedrunSubmitted?: boolean;
+  /** Latest Four of a Kind-or-better hands (newest first). */
+  rareHands?: RareHandEntry[];
+  /** Coin flip tab — optional in older saves. */
+  casino?: CasinoStats;
+  /** Discovered poker-hand signatures (the "Hands" collection).
+   *  v3 used a different shape (kept here as `unknown` so old saves don't
+   *  blow up on a type mismatch). v4 uses HandCollectionSnapshot. */
+  handCollection?: HandCollectionSnapshot | unknown;
+  /** Consumable inventory + active buff timers. Optional — backfilled on load. */
+  consumables?: ConsumablesState;
+  /** Chip-shop currency + meta-purchases. Optional — backfilled on load. */
+  chipShop?: ChipShopState;
+  lastSaveAt: number;
+}
+
+export type GameEvents = {
+  change: void;
+  /** Per-line shuffle event. Carries the per-hand breakdown used by animations. */
+  shuffle: {
+    /** Table the line belongs to (lines are numbered per table). */
+    tableId: number;
+    lineId: number;
+    score: number;
+    highlighted: Record<number, HighlightedCard>;
+    hands: ScoredHand[];
+  };
+  /** Emitted once after a multi-line shuffle completes. */
+  shuffleBatch: {
+    totalGained: number;
+    lineCount: number;
+    /** True when the player pressed shuffle (or otherwise used manual combo path). */
+    manual: boolean;
+  };
+  purchase: { kind: string; cost: number };
+  toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
+  achievement: { id: string; tier: number };
+  cashout: { angelsGained: number };
+  /** Hand-Upgrade row tier-up event. */
+  handUpgradeTier: {
+    rowId: string;
+    newTier: number;
+    newValueMult: number;
+    newTarget: number;
+  };
+  /** Rare moment triggered. */
+  moment: { id: string; lineId: number };
+  /** Daily objective completed. */
+  dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
+  tipsCollected: { tableId: number; amount: number };
+  /** Manual combo updated — emitted whenever count changes. */
+  comboChange: { count: number; multiplier: number };
+  /** A new hand variant was added to the collection. */
+  handDiscovered: { type: HandType; index: number };
+  /** Pit Boss challenge started / completed / failed. */
+  challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number };
+  /** A casino visitor arrived, changed phase, or left ('gone'). */
+  visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
+};
+
+/** Save format version. v3 adds: shuffle archive, combo, daily, moments,
+ *  profile, runStartedAt for the unique-shuffle pillar + leaderboard. */
+export const SAVE_VERSION = 3;
+
+export class GameState {
+  readonly events = new EventBus<GameEvents>();
+  readonly handDetector = new HandDetector();
+
+  cash: number = ECONOMY.debugStartingMoney > 0 ? ECONOMY.debugStartingMoney : 0;
+
+  /** Casino-floor tables. Always at least one (Table 1). */
+  tables: TableState[] = [makeTable(1, 0)];
+  /** The selected table — New Deck / Upgrade / the card view act on it. */
+  activeTableId = 1;
+  /** UI only (not persisted): which table's card view is open.
+   *  null = showing the casino floor. */
+  floorOpenTableId: number | null = null;
+  /** UI only: set while the guided tour is driving the Game tab. */
+  floorTour = false;
+  /** UI only (not persisted): the NPC currently on the floor, if any. */
+  visitor: Visitor | null = null;
+  /** Hired managers. Run-scoped like tables: reset on prestige. */
+  staff: StaffState = { floor: false, pit: false, casino: false };
+  /** Pit Boss challenges, unopened reward boxes and Lucky Charms (kept for good). */
+  pit: PitState = emptyPit();
+  /** The Manage tab has been opened since platinum unlocked (second NEW badge). */
+  platinumSeen = false;
+  /** Tip jars emptied, ever (Tip Collector). */
+  tipJarsCollected = 0;
+  /** 10-second manual shuffle sprees at a hot table, ever (Hot Hands). */
+  hotSprees = 0;
+  /** On/off switches for the Automation Desk upgrades the player owns. */
+  autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
+  /** Per-table pay tables (hand → steps of 10%; -1 = cut). Table ids are
+   *  reused each run, so a kept pay table lands on the same table. */
+  payTables: PayTables = {};
+  /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
+  manageSeen = false;
+  /** Missions (daily + weekly) open when the first Floor Manager is hired; kept for good. */
+  missionsUnlocked = false;
+  /** The Floor Manager has walked in the first example visitor. */
+  visitorIntroDone = false;
+  /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
+   *  visitors at 4. Each feature runs once its lesson is heard. */
+  fmLessons = { hot: false, visitors: false };
+  /** Manage tab: opened by the Pit Boss (Lucky Charms) or the Casino Manager.
+   *  Saves that already earned platinum keep access after a cash-out. */
+  get manageUnlocked(): boolean {
+    return this.staff.pit || this.platinumUnlocked;
+  }
+  /** Platinum + cashing out: the Casino Manager (12 tables), or already earned. */
+  /** Platinum a cash-out would bank now: set by how long this run has
+   *  lasted (30 min → 1 … 12 h → 5), once the Casino Manager is hired. */
+  get platinumPending(): number {
+    if (!this.staff.casino) return 0;
+    return platinumForRunTime(Date.now() - this.runStartedAt);
+  }
+
+  get platinumUnlocked(): boolean {
+    return this.staff.casino || this.angel.angelsLifetime > 0 || this.angel.angelsBanked > 0;
+  }
+  /** The Game tab always has the casino floor now (it used to stay locked
+   *  until Auto-Shuffle). Kept as a getter so callers read one flag. */
+  get floorMode(): boolean {
+    return true;
+  }
+
+  get activeTable(): TableState {
+    return this.tables.find((t) => t.id === this.activeTableId) ?? this.tables[0]!;
+  }
+  /** The selected table's decks. Kept as `lines` so the existing card
+   *  view, shop and engine paths work unchanged. */
+  get lines(): LineState[] {
+    return this.activeTable.lines;
+  }
+  set lines(v: LineState[]) {
+    this.activeTable.lines = v;
+  }
+  /** Decks across every table. */
+  totalLines(): number {
+    return this.tables.reduce((n, t) => n + t.lines.length, 0);
+  }
+  /** Charms across every table (feeds the Casino Owner achievement). */
+  totalCharms(): number {
+    return this.tables.reduce((n, t) => n + t.charms.length, 0);
+  }
+  tableById(id: number): TableState | undefined {
+    return this.tables.find((t) => t.id === id);
+  }
+
+  /**
+   * Derived from `achievementTiers['shuffle_master']` (each tier adds +5).
+   *
+   * Was previously a mutable field set both by `resetRun` and the achievement
+   * engine. Making it a getter fixes two latent bugs:
+   *   1) `maxLines` wasn't persisted in StateSnapshot, so reloading reset it
+   *      to `initialMaxLines` regardless of saved Shuffle Master tier.
+   *   2) `resetRun` zeroed it on prestige even though Shuffle Master tiers
+   *      survive prestige — players briefly lost their cap until the next
+   *      tier-up re-ran `_applyTier`.
+   *
+   * Derived = single source of truth = neither bug can recur.
+   */
+  get maxLines(): number {
+    const tier = this.achievementTiers['shuffle_master'] ?? 0;
+    return ECONOMY.initialMaxLines + tier * 5;
+  }
+
+  stats: Stats = {
+    totalShuffles: 0,
+    totalLinesBought: 0,
+    lifetimeMoney: 0,
+    runMoney: 0,
+    totalPairs: 0,
+    straightsFound: 0,
+    flushesBySuit: { Spades: 0, Hearts: 0, Diamonds: 0, Clubs: 0 },
+    royalFlushesFound: 0,
+    straightFlushesFound: 0,
+    fourOfAKindsFound: 0,
+    fullHousesFound: 0,
+    threeOfAKindsFound: 0,
+  };
+
+  shop: ShopState = {
+    handsPerLineTier: 0,
+    turboTiersBought: 0,
+    autoShuffleUnlocked: false,
+    autoShuffleEnabled: false,
+    autoShuffleSpeedTier: 0,
+    flushUpgradeBought: false,
+    straightUpgradeBought: false,
+    comboUnlocked: false,
+  };
+
+  angel: AngelState = {
+    angelsBanked: 0,
+    angelsLifetime: 0,
+    levels: {},
+  };
+
+  achievementTiers: Record<string, number> = {};
+
+  flushMaster: FlushMasterState = {
+    Spades:   { completed: false },
+    Hearts:   { completed: false },
+    Diamonds: { completed: false },
+    Clubs:    { completed: false },
+  };
+
+  /** Hand Upgrades — per-row { progress, target, valueMult, tier }. */
+  handUpgrades: Record<string, HandUpgradeRowState> = {};
+
+  /** Currently pinned achievement id (HUD card), or null. */
+  pinnedAchievementId: string | null = 'shuffle_master';
+
+  /** Currently selected sub-tab in the Game-tab rail (Shop ↔ Hand Upgrades). */
+  gameRailTab: RailTab = 'shop';
+
+  /** Active sub-tab on the Shop panel (Cash shop vs Chip shop). */
+  shopSubTab: ShopSubTab = 'cash';
+
+  /** ===== Unique-shuffle / archive pillar ===== */
+  shuffleArchive: ShuffleArchive = emptyArchive();
+  /** In-memory dedupe set, persisted as compact array. Not on this class
+   *  directly because we want to (de)serialize separately. */
+  hashLRU: HashLRU = new HashLRU();
+  /** Last RF timestamp — used for the "Royale With Cheese" moment. */
+  lastRoyalFlushAt = 0;
+
+  /** ===== Manual combo state ===== */
+  combo: ComboState = emptyCombo();
+
+  /** ===== Daily Hands ===== */
+  daily: DailyProgress = emptyDaily();
+  /** This week's missions. */
+  weekly: DailyProgress = freshMissions('weekly', null);
+  /** Per-moment lifetime trigger counts. */
+  momentCounts: Record<string, number> = {};
+
+  /** ===== Hands collection ===== */
+  handCollection: HandCollection = emptyCollection();
+
+  /** ===== Player profile + run timing ===== */
+  profile: PlayerProfile = newProfile();
+  /** Wall-clock ms when the current run began. Re-stamped on resetRun. */
+  runStartedAt = Date.now();
+  /** Whether the player has crossed $1M this run already (one-shot). */
+  speedrunSubmitted = false;
+
+  /** Coin flip minigame lifetime counters. */
+  casino: CasinoStats = emptyCasinoStats();
+
+  /** Consumable charms (Lucky Cut, Re-Cut, Speed Run Token, Wild Pip, Hot Streak Token). */
+  consumables: ConsumablesState = emptyConsumables();
+
+  /** Chip-shop state — chips currency, hand boosters, rebirth bonuses, etc.
+   *  Survives angel prestige since chips are meta-progression. */
+  chipShop: ChipShopState = emptyChipShop();
+
+  royalFlushRewardClaimed = false;
+  history: HistoryEntry[] = [];
+  /** Latest Four of a Kind-or-better hands, newest first (kept across cash-outs). */
+  rareHands: RareHandEntry[] = [];
+  /** Floor Manager's current "TABLE N IS HOT!" call (UI-only, never saved). */
+  hotCall: { tableId: number; at: number; until: number } | null = null;
+  currentView: ViewId = 'game';
+  /** Wall time of the last *successful* SaveSystem.save() (persisted). */
+  lastSaveAt = 0;
+  /** Wall time of the last save *attempt* — success or failure (not
+   *  persisted; reset to 0 on reload). When `lastSaveError` is non-null
+   *  and `lastSaveAttemptAt > lastSaveAt`, the most recent attempt failed
+   *  and the UI surfaces that state to the player. */
+  lastSaveAttemptAt = 0;
+  /** Short, human-friendly reason for the last save failure (e.g.
+   *  "Storage full"). Cleared on successful save. */
+  lastSaveError: string | null = null;
+  autoShuffleAccumulatorMs = 0;
+
+  constructor() {
+    // Table 1 is created by the field initializer.
+  }
+
+  markChanged(): void {
+    this.events.emit('change', undefined);
+  }
+
+  addLine(): LineState {
+    const id = this.lines.length;
+    const deck = new Deck();
+    deck.shuffle();
+    const line: LineState = { id, deck, highlighted: {}, lastScore: 0 };
+    this.lines.push(line);
+    return line;
+  }
+
+  /** Extra decks a new table opens with (Head Start), within the deck cap. */
+  startingDecks(): number {
+    return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
+  }
+  /** Put a new table's Head Start decks on it. */
+  fillStartingDecks(t: TableState): void {
+    const target = 1 + this.startingDecks();
+    while (t.lines.length < target) {
+      const deck = new Deck();
+      deck.shuffle();
+      t.lines.push({ id: t.lines.length, deck, highlighted: {}, lastScore: 0 });
+    }
+  }
+
+  resetRun(): void {
+    const lv = (id: string): number => perkLevel(this.angel.levels, id);
+    // Tables + charms are run-bound (like Casinos were): back to one table,
+    // plus any Table Deeds, each opening with its Head Start decks.
+    this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
+    for (const t of this.tables) this.fillStartingDecks(t);
+    // Pay tables go with the tables unless Pay Table Contracts keep them.
+    if (lv('pay_keep') < 1) this.payTables = {};
+    this.staff = { floor: false, pit: false, casino: false };
+    // Lucky Charms are kept, but come off the tables (the tables are gone).
+    for (const c of this.pit.charms) c.tableId = null;
+    this.pit.active = null;
+    this.pit.offer = null;
+    // The jackpot is run money: it starts again from zero, or from a share
+    // of last run's biggest jackpot with Jackpot Seed.
+    this.pit.jackpot = Math.floor((this.angel.lastJackpotPeak ?? 0) * JACKPOT_SEED_PER_LEVEL * lv('jackpot_seed'));
+    this.pit.runPeak = this.pit.jackpot;
+    this.activeTableId = 1;
+    this.floorOpenTableId = null;
+    this.cash = SEED_MONEY[Math.min(SEED_MONEY.length - 1, lv('seed_money'))] ?? 0;
+    this.stats.runMoney = 0;
+    this.stats.totalLinesBought = 0;
+    // Achievements + hand upgrades + unique-shuffle archive persist.
+    // maxLines is derived from achievementTiers['shuffle_master'] — survives
+    // prestige automatically because the achievement does.
+
+    this.shop = {
+      // Multi-Hand tiers are bought each run; Line Collector's bonus hands
+      // are separate (handsPerLineLimit) and survive cashing out.
+      handsPerLineTier: 0,
+      turboTiersBought: 0,
+      // Head Start keeps Auto-Shuffle (and switches it straight back on).
+      autoShuffleUnlocked: lv('head_start') >= 1,
+      autoShuffleEnabled: lv('head_start') >= 1,
+      autoShuffleSpeedTier: 0,
+      flushUpgradeBought: false,
+      straightUpgradeBought: false,
+      // The Shuffle Chain is a permanent unlock: it survives cashing out.
+      comboUnlocked: this.shop.comboUnlocked,
+    };
+
+    // Consumables are cash-purchased — they reset alongside the rest of the
+    // shop. Lifetime `bought` counters reset too so prices return to baseline.
+    this.consumables = emptyConsumables();
+
+    // Hand Upgrades persist across runs (they're meta-progression).
+    // pinnedAchievementId persists.
+    // Shuffle archive persists — it's a meta record of all play.
+    // Profile persists.
+    // Daily Hands progress persists (rolls over at midnight).
+    // Reset run-timing for the speed-to-$1M leaderboard.
+    this.runStartedAt = Date.now();
+    this.speedrunSubmitted = false;
+  }
+
+  /** Roll the daily set at midnight and the weekly set on Monday.
+   *  Call on tick / load. Missions run from the start of the game.
+   *  Returns true if either set rolled over. */
+  ensureDailyFresh(): boolean {
+    let rolled = false;
+    if (dailyExpired(this.daily)) { this.daily = freshMissions('daily', this); rolled = true; }
+    if (weeklyExpired(this.weekly)) { this.weekly = freshMissions('weekly', this); rolled = true; }
+    return rolled;
+  }
+
+  /** Hands each deck scores: 1 + Multi-Hand tiers bought + Line Collector
+   *  bonus hands (tiers 2–4 give +1 each; tier 1 only unlocks Multi-Hand). */
+  handsPerLineLimit(): number {
+    return 1 + this.shop.handsPerLineTier + this.lineCollectorBonusHands();
+  }
+  lineCollectorBonusHands(): number {
+    return Math.max(0, Math.min(3, (this.achievementTiers['line_collector'] ?? 0) - 1));
+  }
+
+  toJSON(): StateSnapshot {
+    return {
+      version: SAVE_VERSION,
+      cash: this.cash,
+      // Decks live under `tables` now; `lines` stays in the shape for
+      // older builds (they'll start with a fresh deck).
+      lines: [],
+      stats: this.stats,
+      shop: this.shop,
+      angel: this.angel,
+      achievements: Object.fromEntries(
+        Object.entries(this.achievementTiers).map(([k, v]) => [k, { tier: v }]),
+      ),
+      flushMaster: this.flushMaster,
+      handUpgrades: this.handUpgrades,
+      pinnedAchievementId: this.pinnedAchievementId,
+      staff: { ...this.staff },
+      manageSeen: this.manageSeen,
+      platinumSeen: this.platinumSeen,
+      pit: this.pit,
+      tipJarsCollected: this.tipJarsCollected,
+      hotSprees: this.hotSprees,
+      autoDesk: { ...this.autoDesk },
+      payTables: this.payTables,
+      missionsUnlocked: this.missionsUnlocked,
+      visitorIntroDone: this.visitorIntroDone,
+      fmLessons: { ...this.fmLessons },
+      gameRailTab: this.gameRailTab,
+      shopSubTab: this.shopSubTab,
+      shuffleArchive: this.shuffleArchive,
+      combo: { bestChain: this.combo.bestChain },
+      daily: this.daily,
+      weekly: this.weekly,
+      momentCounts: this.momentCounts,
+      profile: this.profile,
+      runStartedAt: this.runStartedAt,
+      speedrunSubmitted: this.speedrunSubmitted,
+      rareHands: this.rareHands.slice(0, RARE_HANDS_KEEP),
+      handCollection: serializeCollection(this.handCollection),
+      casino: { ...this.casino },
+      consumables: {
+        inventory: { ...this.consumables.inventory },
+        bought: { ...this.consumables.bought },
+        speedRunUntil: this.consumables.speedRunUntil,
+        hotStreakUntil: this.consumables.hotStreakUntil,
+      },
+      chipShop: {
+        chips: this.chipShop.chips,
+        chipsLifetime: this.chipShop.chipsLifetime,
+        handBoosters: { ...this.chipShop.handBoosters },
+        comboInsurance: this.chipShop.comboInsurance,
+        archiveCapBonus: this.chipShop.archiveCapBonus,
+        premiumThemeUnlocked: this.chipShop.premiumThemeUnlocked,
+      },
+      tables: this.tables.map((t) => ({
+        id: t.id,
+        slot: t.slot,
+        // 52-char encoded order — ~15× smaller than card objects, which
+        // keeps a full floor (12 tables × 52 decks) well inside storage.
+        lines: t.lines.map((l) => ({ d: encodeDeck(l.deck.cards), lastScore: l.lastScore })),
+        charms: [...t.charms],
+        bestShuffleGain: t.bestShuffleGain,
+        earned: t.earned,
+        tips: Math.floor(t.tips),
+      })),
+      activeTableId: this.activeTableId,
+      lastSaveAt: Date.now(),
+    };
+  }
+
+  loadFromJSON(snap: StateSnapshot): void {
+    if (snap.version !== SAVE_VERSION) {
+      // Future migration hook — for beta we just discard mismatched saves.
+      return;
+    }
+    this.cash = snap.cash;
+    this.stats = snap.stats;
+    this.shop = { ...snap.shop, comboUnlocked: snap.shop.comboUnlocked === true };
+    this.angel = snap.angel;
+    // Cash-outs weren't counted before the head-start upgrades: anyone who
+    // already banked platinum has done at least one.
+    if (typeof this.angel.cashOuts !== 'number') this.angel.cashOuts = this.angel.angelsLifetime > 0 ? 1 : 0;
+    this.flushMaster = snap.flushMaster;
+    this.achievementTiers = Object.fromEntries(
+      Object.entries(snap.achievements).map(([k, v]) => [k, v.tier]),
+    );
+    this.handUpgrades = snap.handUpgrades ?? {};
+    repairRows(this.handUpgrades);
+    this.pinnedAchievementId = snap.pinnedAchievementId ?? null;
+    this.gameRailTab = snap.gameRailTab ?? 'shop';
+    this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
+    this.manageSeen = snap.manageSeen === true;
+    // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
+    this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
+    this.pit = loadPit(snap.pit);
+    this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
+    this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
+    const ad = snap.autoDesk ?? {};
+    this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
+    this.payTables = loadPayTables(snap.payTables);
+    this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
+    this.visitorIntroDone = snap.visitorIntroDone === true;
+    this.fmLessons = { hot: snap.fmLessons?.hot === true, visitors: snap.fmLessons?.visitors === true };
+    this.shopSubTab = snap.shopSubTab ?? 'cash';
+
+    if (snap.shuffleArchive) {
+      this.shuffleArchive = snap.shuffleArchive;
+    }
+    if (snap.combo) {
+      this.combo = { count: 0, lastClickAt: 0, bestChain: snap.combo.bestChain ?? 0 };
+    }
+    if (snap.daily) this.daily = snap.daily;
+    if (snap.weekly && typeof snap.weekly.dateKey === 'string' && Array.isArray(snap.weekly.objectives)) this.weekly = snap.weekly;
+    if (snap.momentCounts) this.momentCounts = snap.momentCounts;
+    if (snap.profile) this.profile = snap.profile;
+    if (typeof snap.runStartedAt === 'number') this.runStartedAt = snap.runStartedAt;
+    if (typeof snap.speedrunSubmitted === 'boolean') this.speedrunSubmitted = snap.speedrunSubmitted;
+    if (Array.isArray(snap.rareHands)) {
+      this.rareHands = snap.rareHands.filter((r): r is RareHandEntry =>
+        !!r && typeof r.ts === 'number' && RARE_HANDS.includes(r.handType)
+        && typeof r.score === 'number' && Number.isFinite(r.score)
+        && typeof r.tableId === 'number' && typeof r.lineId === 'number'
+        && Array.isArray(r.cards) && r.cards.every((c) => typeof c === 'string'),
+      ).slice(0, RARE_HANDS_KEEP);
+    }
+    this.casino = snap.casino
+      ? {
+          wins: snap.casino.wins ?? 0,
+          losses: snap.casino.losses ?? 0,
+          wagered: snap.casino.wagered ?? 0,
+        }
+      : emptyCasinoStats();
+    this.consumables = loadConsumables(snap.consumables);
+    this.chipShop = loadChipShop(snap.chipShop);
+    // Migration: an old save with the cash Flush ×2 / Straight ×2 owned
+    // should NOT auto-grant the chip booster — those are intentionally
+    // separate, stackable upgrades.
+    // Hand collection — accept the new array-keyed shape; ignore the
+    // legacy {discovered, firstSeen} v3 shape (silent reset, beta-only).
+    if (snap.handCollection && typeof snap.handCollection === 'object') {
+      const candidate = snap.handCollection as Record<string, unknown>;
+      // Current shape: per-type strings (encoded sets) or number[] (older).
+      // This used to accept arrays only, so every save written in the string
+      // form loaded as an empty collection: the Hands tab reset on reload.
+      const isNewShape = Object.values(candidate).some((v) => Array.isArray(v) || typeof v === 'string');
+      if (isNewShape) {
+        this.handCollection = loadCollection(candidate as HandCollectionSnapshot);
+      } else {
+        this.handCollection = emptyCollection();
+      }
+    }
+
+    // Missions used to start only with Auto-Shuffle, and a locked save could
+    // hold a placeholder set counted from zero (which would complete at
+    // once). Start those from today's stats instead; sets that were already
+    // running keep their progress.
+    if (!this.daily.live) {
+      if (!this.shop.autoShuffleUnlocked) this.daily = freshMissions('daily', this);
+      else this.daily.live = true;
+    }
+    if (!this.weekly.live) this.weekly = freshMissions('weekly', this);
+    // Roll over to today's / this week's set if needed.
+    this.ensureDailyFresh();
+
+    const toLines = (arr: DeckSnapshot[]): LineState[] => {
+      const lines: LineState[] = [];
+      for (const l of arr) {
+        const cards = typeof l.d === 'string' ? decodeDeck(l.d) : (l.cards as { suit: Suit; rank: any }[] | undefined);
+        let deck: Deck;
+        if (cards && cards.length === 52) {
+          deck = Deck.deserialize(cards);
+        } else {
+          deck = new Deck();         // damaged entry: replace with a fresh deck
+          deck.shuffle();
+        }
+        lines.push({ id: lines.length, deck, highlighted: {}, lastScore: typeof l.lastScore === 'number' ? l.lastScore : 0 });
+      }
+      if (lines.length === 0) {
+        const d = new Deck();
+        d.shuffle();
+        lines.push({ id: 0, deck: d, highlighted: {}, lastScore: 0 });
+      }
+      return lines;
+    };
+
+    if (Array.isArray(snap.tables) && snap.tables.length > 0) {
+      this.tables = snap.tables.map((t, i) => ({
+        ...makeTable(typeof t.id === 'number' ? t.id : i + 1, typeof t.slot === 'number' ? t.slot : i),
+        lines: toLines(t.lines ?? []),
+        charms: Array.isArray(t.charms) ? [...t.charms] : [],
+        bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
+        earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
+        tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
+      }));
+    } else {
+      // Migration from pre-floor saves: in-progress lines become Table 1,
+      // and every Casino becomes a charm on Table 1 (a Casino was "52 decks
+      // + a bonus", which is exactly a table upgrade). Casino decks are
+      // dropped — the charm carries the bonus forward.
+      const t1 = makeTable(1, 0);
+      t1.lines = toLines(snap.lines ?? []);
+      if (Array.isArray(snap.casinos)) {
+        for (const c of snap.casinos) if (c && c.bonus) t1.charms.push(c.bonus);
+      }
+      this.tables = [t1];
+    }
+    this.activeTableId = typeof snap.activeTableId === 'number' && this.tables.some((t) => t.id === snap.activeTableId)
+      ? snap.activeTableId
+      : this.tables[0]!.id;
+    this.floorOpenTableId = null;
+
+    this.lastSaveAt = snap.lastSaveAt;
+  }
+}
