@@ -18,7 +18,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     title: 'Pinned achievement — click to open Achievements',
     onClick: onOpen,
   },
-    h('span', { class: 'fx-cardtag' }, 'CURRENT ACHIEVEMENT'),
+    h('span', { class: 'fx-cardtag' }, 'CURRENT', h('br'), 'ACHIEVEMENT'),
     h('i', { class: 'fx-pinned__cup', aria: { hidden: 'true' } }, '★'),
     name,
     h('span', { class: 'fx-pinned__bar' }, fill),

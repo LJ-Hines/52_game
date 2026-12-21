@@ -4143,15 +4143,15 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-cardtag { display: none; }
 .fx-goalstack .fx-cardtag {
   display: block;
-  position: absolute; top: -10px; left: 4px; z-index: 1;
+  position: absolute; top: -14px; left: 4px; z-index: 1;
   max-width: calc(100% - 8px); overflow: hidden;
   padding: 3px 4px 2px;
-  font-family: var(--font-title); font-size: 8px; letter-spacing: 0; line-height: 1; white-space: nowrap;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: 0; line-height: 1.15; white-space: nowrap;
   color: var(--fx-ink); background: var(--fx-brass);
   border: 2px solid var(--fx-wood-edge);
   box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
   pointer-events: none;
 }
 .fx-goalstack .fx-cardtag--next { background: var(--fx-mint); }
-.fx-goalstack > .fx-pinned, .fx-goalstack > .fx-goal { padding-top: 13px; }
-.fx-goalstack { margin-top: 6px; }
+.fx-goalstack > .fx-pinned, .fx-goalstack > .fx-goal { padding-top: 18px; }
+.fx-goalstack { margin-top: 10px; row-gap: 18px; }
