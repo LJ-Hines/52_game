@@ -3944,7 +3944,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     gap: 10px 8px;
     padding-bottom: 10px;
   }
-  .fx-stage.is-floor > .casino-floor { grid-area: floor; position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: 640 / 416; }
+  .fx-stage.is-floor > .casino-floor { grid-area: floor; position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: var(--floor-ar, 640 / 416); }
   .fx-stage.is-floor > .fx-combo { grid-area: combo; position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
   .fx-stage.is-floor > .fx-combo .fx-combo__count { display: none; }
   .fx-stage.is-floor > .fx-shuffle { grid-area: shuffle; position: relative; inset: auto; transform: none; margin-bottom: 6px; }
