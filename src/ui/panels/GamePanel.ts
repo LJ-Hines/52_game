@@ -528,12 +528,15 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   // Narrow screens: the pinned achievement + next goal cards leave the floor
   // so they don't cover the tables. Phones on the floor view: under SHUFFLE
   // (the stage turns into a column there, see floor-theme.css). Otherwise
-  // (tablets, or a phone at a table): above the stage, below the menu.
+  // (tablets): above the stage, below the menu. Phone at a table: below it.
   const goalsAboveMq = window.matchMedia('(max-width: 860px)');
   const goalsUnderMq = window.matchMedia('(max-width: 600px)');
   const placeGoals = (): void => {
-    const under = goalsUnderMq.matches && stage.classList.contains('is-floor');
+    const phone = goalsUnderMq.matches;
+    const under = phone && stage.classList.contains('is-floor');
     if (under) { if (goalStack.parentElement !== stage || goalStack.nextSibling !== combo.el) stage.insertBefore(goalStack, combo.el); }
+    // Phone at a table: below the table, so SHUFFLE and the top decks lead.
+    else if (phone) { if (goalStack.parentElement !== root || goalStack.previousSibling !== stage) stage.after(goalStack); }
     else if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
     else if (goalStack.parentElement !== stage || goalStack.nextSibling !== controls) stage.insertBefore(goalStack, controls);
   };
@@ -561,6 +564,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       } else {
         floor.hide();
         paintedAt.clear();
+        // Phones: bring the SHUFFLE row up under the pinned header.
+        if (floorWas === true && goalsUnderMq.matches) requestAnimationFrame(() => {
+          const top = document.querySelector<HTMLElement>('.fx-top');
+          const y = stage.getBoundingClientRect().top + window.scrollY - (top?.offsetHeight ?? 0) - 6;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        });
       }
       floorWas = showFloor;
     }
