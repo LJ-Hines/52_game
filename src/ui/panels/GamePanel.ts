@@ -525,15 +525,21 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail);
 
-  // Phones: the pinned achievement + next goal cards leave the stage and sit
-  // above it, between the menu and the floor, so they don't cover the game.
+  // Narrow screens: the pinned achievement + next goal cards leave the floor
+  // so they don't cover the tables. Phones on the floor view: under SHUFFLE
+  // (the stage turns into a column there, see floor-theme.css). Otherwise
+  // (tablets, or a phone at a table): above the stage, below the menu.
   const goalsAboveMq = window.matchMedia('(max-width: 860px)');
+  const goalsUnderMq = window.matchMedia('(max-width: 600px)');
   const placeGoals = (): void => {
-    if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
-    else if (goalStack.parentElement !== stage) stage.insertBefore(goalStack, controls);
+    const under = goalsUnderMq.matches && stage.classList.contains('is-floor');
+    if (under) { if (goalStack.parentElement !== stage || goalStack.nextSibling !== combo.el) stage.insertBefore(goalStack, combo.el); }
+    else if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
+    else if (goalStack.parentElement !== stage || goalStack.nextSibling !== controls) stage.insertBefore(goalStack, controls);
   };
   placeGoals();
   goalsAboveMq.addEventListener('change', placeGoals);
+  goalsUnderMq.addEventListener('change', placeGoals);
 
   // ── View switching ──────────────────────────────────────────────────
   const floorShowing = (): boolean => state.floorMode && state.floorOpenTableId === null;
@@ -546,6 +552,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
+    placeGoals();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
       if (showFloor) {
@@ -976,6 +983,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     goalsAboveMq.removeEventListener('change', placeGoals);
+    goalsUnderMq.removeEventListener('change', placeGoals);
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

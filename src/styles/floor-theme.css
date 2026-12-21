@@ -3933,8 +3933,26 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
    (CasinoFloor.locked). Swipes on it scroll the page; taps still work.
    ===================================================================== */
 @media (max-width: 600px) {
-  .fx-stage.is-floor { height: auto; padding-bottom: 150px; }
-  .fx-stage.is-floor > .casino-floor { position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: 640 / 416; }
+  /* Floor view is a column: the room, then [chain | SHUFFLE | AUTO],
+     then the pinned achievement + next goal cards. */
+  .fx-stage.is-floor {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "floor floor floor" "combo shuffle auto" "goals goals goals";
+    align-items: center;
+    gap: 10px 8px;
+    padding-bottom: 10px;
+  }
+  .fx-stage.is-floor > .casino-floor { grid-area: floor; position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: 640 / 416; }
+  .fx-stage.is-floor > .fx-combo { grid-area: combo; position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
+  .fx-stage.is-floor > .fx-combo .fx-combo__count { display: none; }
+  .fx-stage.is-floor > .fx-shuffle { grid-area: shuffle; position: relative; inset: auto; transform: none; margin-bottom: 6px; }
+  .fx-stage.is-floor > .fx-shuffle:active,
+  .fx-stage.is-floor > .fx-shuffle.is-press { transform: translateY(5px); }
+  .fx-stage.is-floor > .fx-auto { grid-area: auto; position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
+  .fx-stage.is-floor > .fx-goalstack { grid-area: goals; position: static; display: flex; flex-direction: row; width: auto; max-width: none; gap: 6px; }
+  .fx-stage.is-floor > .fx-goalstack > * { flex: 1 1 0; }
   .fx-stage .casino-floor__zoom { display: none; }
   .fx-stage .casino-floor__canvas { touch-action: pan-y; cursor: pointer; }
 }
