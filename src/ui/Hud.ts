@@ -21,6 +21,7 @@ import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { FEATURES } from '../game/features';
 
 import { replayClass } from './replayClass';
+import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
@@ -121,6 +122,7 @@ export class Hud {
       replay,
     );
 
+    this.offs.push(attachMarquee(this.el));
     this.offs.push(state.events.on('shuffleBatch', (b) => {
       if (b.totalGained > 0 || b.lineCount > 0) this.lastGain = b.totalGained;
       if (b.totalGained > 0) this.celebrate(b.totalGained);

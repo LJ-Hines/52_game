@@ -4010,3 +4010,46 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   /* A tile's pop-up (and its dimmed screen) goes over the pinned header. */
   .fx-app:has(.fx-pop) .fx-top { z-index: 0; }
 }
+
+/* =====================================================================
+   HUD marquee: a ring of bulbs on all four sides (Marquee.ts) with a
+   light show that rotates every 30 s: chase → run → blink.
+   ===================================================================== */
+.fx-hud::before, .fx-hud::after { display: none; }
+.fx-marquee { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.fx-hud > :not(.fx-marquee) { position: relative; z-index: 1; }
+.fx-marquee i {
+  position: absolute;
+  width: 6px; height: 6px; margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  will-change: opacity;
+}
+.fx-marquee i.a { background: radial-gradient(circle, #fff 0 1px, #fff1c4 1.5px); box-shadow: 0 0 4px 1px rgba(255, 241, 196, .55), 0 1px 0 rgba(0, 0, 0, .5); }
+.fx-marquee i.b { background: radial-gradient(circle, #ffe2a8 0 1px, #ff9a3c 1.5px); box-shadow: 0 0 4px 1px rgba(255, 154, 60, .5), 0 1px 0 rgba(0, 0, 0, .5); }
+/* Chase: the two colours swap places on every beat. */
+.fx-marquee.is-chase i { animation: fx-bulb-chase .7s steps(1) infinite; }
+.fx-marquee.is-chase i.b { animation-delay: -.35s; }
+@keyframes fx-bulb-chase { 0% { opacity: 1; } 50% { opacity: .22; } }
+/* Run: one bright light (with a short fading tail) laps the border. */
+.fx-marquee.is-run i {
+  opacity: .22;
+  animation: fx-bulb-run calc(var(--n, 80) * 45ms) linear infinite;
+  animation-delay: calc(var(--i, 0) * 45ms - var(--n, 80) * 45ms);
+}
+@keyframes fx-bulb-run { 0% { opacity: 1; } 3% { opacity: .55; } 6%, 100% { opacity: .22; } }
+/* Blink: everything on, everything off. */
+.fx-marquee.is-blink i { animation: fx-bulb-blink .5s steps(1) infinite; }
+@keyframes fx-bulb-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
+@media (prefers-reduced-motion: reduce) { .fx-marquee i { animation: none !important; opacity: 1 !important; } }
+
+/* Phones: logo takes the left third, the cash box the other two thirds
+   with its number centred; a little more side room for the side bulbs. */
+@media (max-width: 600px) {
+  .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 15px 15px 14px; }
+  .fx-hud__logo { justify-content: center; align-self: stretch; padding: 4px 4px 3px; gap: 5px; }
+  .fx-hud__suits { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
+  .fx-hud__neon { font-size: 20px; }
+  .fx-hud__cash { justify-content: center; padding: 3px 6px; }
+  .fx-hud__plus { top: 3px; right: 5px; margin-top: 0; font-size: 13px; }
+  .fx-hud__plus.is-big { font-size: 16px; }
+}
