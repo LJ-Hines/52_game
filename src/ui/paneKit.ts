@@ -192,3 +192,91 @@ export function liveRender(o: {
     },
   };
 }
+
+/** Phone width at which shop / trophy cards shrink to icon + name tiles. */
+export const COMPACT_CARDS_MQ = '(max-width: 600px)';
+
+/**
+ * On phones, cards (`.fx-prod` by default) inside `root` show only their icon and
+ * name (CSS: `.fx-compact`). Tapping one opens it as a pop-up with all
+ * its details and buttons; tapping outside, ✕ or Escape closes it. The
+ * open card survives the panel rebuilding its cards. Returns a cleanup.
+ */
+export function compactCards(
+  root: HTMLElement,
+  /** Card selector and the dataset key that names each card. */
+  opts: { card?: string; key?: string } = {},
+): () => void {
+  const sel = opts.card ?? '.fx-prod';
+  const key = opts.key ?? 'id';
+  const mq = window.matchMedia(COMPACT_CARDS_MQ);
+  root.classList.add('fx-compact');
+  let openId: string | null = null;
+
+  const findOpen = (): HTMLElement | null => {
+    if (!openId) return null;
+    for (const el of root.querySelectorAll<HTMLElement>(sel)) if (el.dataset[key] === openId) return el;
+    return null;
+  };
+
+  function apply(): void {
+    for (const el of root.querySelectorAll<HTMLElement>('.fx-pop')) {
+      if (el.dataset[key] !== openId) { el.classList.remove('fx-pop', 'is-open'); el.querySelector(':scope > .fx-prod__close')?.remove(); }
+    }
+    const card = findOpen();
+    if (!card) { if (openId) close(); return; }
+    if (!card.classList.contains('fx-pop')) {
+      card.classList.add('fx-pop', 'is-open');
+      card.setAttribute('role', 'dialog');
+      card.prepend(h('button', {
+        class: 'fx-prod__close', type: 'button', aria: { label: 'Close' },
+        onClick: (e) => { e.stopPropagation(); close(); },
+      }, '✕'));
+    }
+  }
+  function open(id: string): void { openId = id; apply(); }
+  function close(): void { openId = null; apply(); }
+
+  const onClick = (e: MouseEvent): void => {
+    if (!mq.matches) return;
+    const card = (e.target as HTMLElement).closest<HTMLElement>(sel);
+    const id = card?.dataset[key];
+    if (!card || !id || !root.contains(card) || card.classList.contains('fx-pop')) return;
+    e.preventDefault(); e.stopPropagation();
+    open(id);
+  };
+  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape' && openId) close(); };
+  // A tap anywhere outside the open card closes it (the card's own shadow
+  // dims the screen, so there is no separate backdrop to stack).
+  const onDocDown = (e: PointerEvent): void => {
+    if (!openId) return;
+    const card = findOpen();
+    const t = e.target as Node;
+    // Modals (e.g. BROWSE, the charm picker) live outside the game root:
+    // taps in them must not close the card underneath.
+    const app = root.closest('#app') ?? root.ownerDocument.body;
+    if (card && !card.contains(t) && app.contains(t)) {
+      e.preventDefault(); e.stopPropagation();
+      // Swallow the click that follows this press too.
+      const eat = (ev: Event): void => { ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener('click', eat, { capture: true, once: true });
+      window.setTimeout(() => document.removeEventListener('click', eat, true), 500);
+      close();
+    }
+  };
+  const onMq = (): void => { if (!mq.matches && openId) close(); };
+  // Cards are rebuilt as the game ticks: keep the open one open.
+  const mo = new MutationObserver(() => { if (openId) apply(); });
+  mo.observe(root, { childList: true, subtree: true });
+  root.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', onKey);
+  document.addEventListener('pointerdown', onDocDown, true);
+  mq.addEventListener('change', onMq);
+  return () => {
+    document.removeEventListener('pointerdown', onDocDown, true);
+    mo.disconnect();
+    root.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', onKey);
+    mq.removeEventListener('change', onMq);
+  };
+}

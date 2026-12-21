@@ -510,7 +510,13 @@ body::before {
 @media (max-width: 960px) {
   /* On narrow widths fall back to a single document scroll — having two
      stacked overflow regions is awkward at this size. */
-  html, body { overflow: auto; height: auto; }
+  /* Only <html> may scroll here. If <body> is also a scroll box, a touch
+     swipe latches onto body (which has nothing to scroll) and its
+     overscroll-behavior: none stops the swipe from reaching the page, so
+     phones could not scroll at all. */
+  html, body { height: auto; }
+  html { overflow: auto; }
+  body { overflow: visible; }
   #app { height: auto; min-height: calc(100vh / var(--ui-zoom, 1)); min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .app-shell { height: auto; min-height: calc(100vh / var(--ui-zoom, 1)); min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .app-main { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); }

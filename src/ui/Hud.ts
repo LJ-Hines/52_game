@@ -21,6 +21,7 @@ import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { FEATURES } from '../game/features';
 
 import { replayClass } from './replayClass';
+import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
@@ -37,6 +38,8 @@ interface Deps {
 
 export class Hud {
   readonly el: HTMLElement;
+  /** Replay-the-tutorial button (App moves it to the page foot on phones). */
+  helpBtn!: HTMLElement;
   private lastGain = 0;
   private readonly cashEl: HTMLElement;
   private readonly gainEl: HTMLElement;
@@ -88,7 +91,7 @@ export class Hud {
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
 
-    const replay = h('button', {
+    const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
       type: 'button',
       title: 'Replay the tutorial',
@@ -119,6 +122,7 @@ export class Hud {
       replay,
     );
 
+    this.offs.push(attachMarquee(this.el));
     this.offs.push(state.events.on('shuffleBatch', (b) => {
       if (b.totalGained > 0 || b.lineCount > 0) this.lastGain = b.totalGained;
       if (b.totalGained > 0) this.celebrate(b.totalGained);

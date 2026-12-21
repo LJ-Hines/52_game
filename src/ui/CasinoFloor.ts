@@ -35,15 +35,59 @@ import { trialTableClosed } from '../game/trials';
 import { h } from '../utils/dom';
 
 // ---------- World layout ----------
-const W = 640, H = 416;
+// Two rooms share all the drawing code:
+//   landscape (desktop/tablet): 640x416, 3 rows x 4 tables, 4 boards in a row.
+//   portrait (phones): 288 wide, scoreboards 2x2 round the sign, the red
+//   aisle down the middle and 6 tables down each side of it.
+// The values below are swapped by applyLayout().
 const TW = 88, TH = 44, FH = 8;
-const COLS = [40, 160, 392, 512];
-const ROWS = [84, 182, 280];
-/** Spots fill middle row first, centre outwards. */
-const SLOT_ORDER: [number, number][] = [
-  [1, 1], [1, 2], [0, 1], [0, 2], [2, 1], [2, 2], [1, 0], [1, 3], [0, 0], [0, 3], [2, 0], [2, 3],
-];
-const SLOTS = SLOT_ORDER.slice(0, TABLE_SLOT_COUNT).map(([r, c]) => ({ x: COLS[c]!, y: ROWS[r]! }));
+let W = 640, H = 416;
+/** Top of the carpet (bottom of the back wall). */
+let FLOOR_Y = 52;
+/** Centre of the red aisle / entrance. */
+let AISLE_X = 320;
+let SLOTS: { x: number; y: number }[] = [];
+/** Wall sconces (x, and y of the lamp's top). */
+let SCONCES: { x: number; y: number }[] = [];
+let PORTRAIT = false;
+/** Portrait only: table rows shown (the room grows as rows open up). */
+let PORTRAIT_ROWS = Math.ceil(TABLE_SLOT_COUNT / 2);
+
+function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2)): void {
+  PORTRAIT = portrait;
+  if (!portrait) {
+    W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
+    const COLS = [40, 160, 392, 512];
+    const ROWS = [84, 182, 280];
+    /** Spots fill middle row first, centre outwards. */
+    const ORDER: [number, number][] = [
+      [1, 1], [1, 2], [0, 1], [0, 2], [2, 1], [2, 2], [1, 0], [1, 3], [0, 0], [0, 3], [2, 0], [2, 3],
+    ];
+    SLOTS = ORDER.slice(0, TABLE_SLOT_COUNT).map(([r, c]) => ({ x: COLS[c]!, y: ROWS[r]! }));
+    BOARD_POS = { spare: { x: 79, y: 13 }, lifetime: { x: 186, y: 13 }, unique: { x: 372, y: 13 }, best: { x: 479, y: 13 } };
+    SCONCES = [64, 176, 464, 576].map((x) => ({ x, y: 13 }));
+  } else {
+    W = 288; FLOOR_Y = 82; AISLE_X = W / 2;
+    const COLS = [24, W - 24 - TW];
+    // (A little more headroom than landscape: the managers stand above
+    // the first row, just under the popularity meter.)
+    const top = FLOOR_Y + 40, step = 98;
+    /** Spots fill from the back wall down, left then right of the aisle. */
+    SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
+    PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
+    H = top + (PORTRAIT_ROWS - 1) * step + 74 + 10 + 12;
+    const L = 18, R = W - 18 - BOARD_W;
+    BOARD_POS = { lifetime: { x: L, y: 13 }, unique: { x: R, y: 13 }, spare: { x: L, y: 43 }, best: { x: R, y: 43 } };
+    SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
+  }
+  TICKER_X1 = W - 14;
+  STAFF_POST = PORTRAIT
+    ? { floor: { x: 52, y: FLOOR_Y + 34 }, pit: { x: AISLE_X, y: FLOOR_Y + 34 }, casino: { x: W - 64, y: FLOOR_Y + 34 } }
+    : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: W - 26, y: 78 } };
+  VISITOR_X = AISLE_X;
+  VISITOR_START_Y = H - 4;
+  VISITOR_STOP_Y = H - 110;
+}
 
 export const HAND_COLOR: Partial<Record<HandType, string>> = {
   'One Pair': '#c8c2bc', 'Two Pair': '#7eb8c9', 'Three of a Kind': '#8fbc9d',
@@ -94,7 +138,8 @@ function paintText(g: CanvasRenderingContext2D, s: string, x: number, y: number,
 }
 
 // ---------- News ticker on the back wall ----------
-const TICKER_X0 = 14, TICKER_X1 = W - 14, TICKER_Y = 2, TICKER_H = 8;
+const TICKER_X0 = 14, TICKER_Y = 2, TICKER_H = 8;
+let TICKER_X1 = 640 - 14;
 /** World pixels per second. */
 const TICKER_SPEED = 22;
 
@@ -141,12 +186,14 @@ const tagRect = (x: number, y: number): { x: number; y: number } => ({ x: x + TW
 
 /** Back-wall scoreboards, left to right: x of each board and the tab a
  *  click opens. The far-left and far-right boards sit between the lamps. */
-const BOARD_W = 9 * 8 + 10, BOARD_Y = 13, BOARD_H = 26;
-const BOARD_X: Record<BoardKey, number> = { spare: 79, lifetime: 186, unique: 372, best: 479 };
-const BOARDS: { key: BoardKey; x: number; view: 'archive' | 'leaderboard' | 'hands'; tip: string }[] = [
-  { key: 'lifetime', x: BOARD_X.lifetime, view: 'leaderboard', tip: 'LEADERBOARD' },
-  { key: 'unique', x: BOARD_X.unique, view: 'hands', tip: 'HANDS' },
-  { key: 'best', x: BOARD_X.best, view: 'archive', tip: 'ARCHIVE' },
+const BOARD_W = 9 * 8 + 10, BOARD_H = 26;
+let BOARD_POS: Record<BoardKey, { x: number; y: number }> = {
+  spare: { x: 79, y: 13 }, lifetime: { x: 186, y: 13 }, unique: { x: 372, y: 13 }, best: { x: 479, y: 13 },
+};
+const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands'; tip: string }[] = [
+  { key: 'lifetime', view: 'leaderboard', tip: 'LEADERBOARD' },
+  { key: 'unique', view: 'hands', tip: 'HANDS' },
+  { key: 'best', view: 'archive', tip: 'ARCHIVE' },
 ];
 
 /** Pixel-person outfits (gambler, job applicant, the two managers). */
@@ -170,11 +217,9 @@ const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'applicant' | 'floor' |
 };
 
 /** Where hired managers stand (feet), either side of the top row of tables. */
-const STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
-  floor: { x: 26, y: 78 },
-  // Top middle, under the 52 CLUB sign at the head of the aisle.
-  pit: { x: 320, y: 78 },
-  casino: { x: W - 26, y: 78 },
+// (Pit Boss: top middle, under the 52 CLUB sign at the head of the aisle.)
+let STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
+  floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: 640 - 26, y: 78 },
 };
 /** Rush Hour crowd: outfits, how many, where they stand round a table. */
 const CROWD_OUTFITS: Outfit[] = [
@@ -200,9 +245,10 @@ const CROWD_LEAVE_MS = 6_000;
 const STAFF_WALK = 110;
 
 /** Visitor path: in through the entrance, up the aisle to his spot. */
-const VISITOR_X = 320;
-const VISITOR_START_Y = H - 4;
-const VISITOR_STOP_Y = 306;
+let VISITOR_X = 320;
+let VISITOR_START_Y = 416 - 4;
+let VISITOR_STOP_Y = 306;
+applyLayout(false);
 
 interface Pop {
   tableId: number;
@@ -233,6 +279,26 @@ export class CasinoFloor {
   private cssH = 0;
   private dpr = 1;
   private savedZoom = 0;
+  /** Phones: the camera is locked to the whole room (no pan or zoom), so
+   *  swipes on the floor scroll the page instead. */
+  private readonly lockMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)') : null;
+  private readonly onLockChange = (): void => { this.useLayout(); this.resize(); this.fit(); };
+  /** Phones get the tall portrait room; everything else the wide one. */
+  /** Portrait rows in use: every owned table plus the next spot for sale. */
+  private rowsInUse(): number {
+    const st = this.deps.state;
+    let maxSlot = st.tables.reduce((m, t) => Math.max(m, t.slot), 0);
+    const next = this.nextSpot();
+    if (next !== null) maxSlot = Math.max(maxSlot, next);
+    return Math.floor(maxSlot / 2) + 1;
+  }
+  private useLayout(): void {
+    applyLayout(this.locked(), this.rowsInUse());
+    if (this.world) { this.world.width = W; this.world.height = H; }
+    this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
+    this.el?.classList.toggle('is-portrait', PORTRAIT);
+    this.cam.tx = this.cam.x = W / 2; this.cam.ty = this.cam.y = H / 2;
+  }
   private raf: number | null = null;
   private last = 0;
   private pops: Pop[] = [];
@@ -266,6 +332,7 @@ export class CasinoFloor {
       aria: { label: 'Casino floor. Drag to scroll, click a table to sit down.' },
     }) as HTMLCanvasElement;
     this.ctx = this.canvas.getContext('2d')!;
+    applyLayout(!!this.lockMq?.matches);
     this.world = document.createElement('canvas');
     this.world.width = W;
     this.world.height = H;
@@ -285,8 +352,10 @@ export class CasinoFloor {
       ),
     );
 
+    this.useLayout();
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.el);
+    this.lockMq?.addEventListener('change', this.onLockChange);
     this.bindPointer();
 
     // Cash pops after every shuffle batch.
@@ -315,8 +384,7 @@ export class CasinoFloor {
       if (p.kind === 'table') {
         const t = state.activeTable;
         this.pops.push({ tableId: t.id, text: 'NEW TABLE!', t0: now, col: '#f0c674', sc: 2 });
-        this.focus(t, 4);
-        this.clamp();
+        if (!this.locked()) { this.focus(t, 4); this.clamp(); }
       } else if (p.kind.startsWith('staff_')) {
         this.staffArrive[p.kind.slice(6) as StaffRole] = now;
       } else if (p.kind.startsWith('table_upgrade_')) {
@@ -400,13 +468,18 @@ export class CasinoFloor {
   destroy(): void {
     this.hide();
     this.ro.disconnect();
+    this.lockMq?.removeEventListener('change', this.onLockChange);
     for (const off of this.offs) off();
   }
 
   // ---------- Camera ----------
 
+  private locked(): boolean { return !!this.lockMq?.matches; }
+
   private fitZoom(): number {
     if (!this.cssW || !this.cssH) return 2;
+    // Phones: exactly the whole room, even if that's under 1 css px per art px.
+    if (this.locked()) return Math.min(this.cssW / W, this.cssH / H);
     const z = Math.round(Math.min(this.cssW / W, this.cssH / H) * 1.15);
     // Keep the pixel text readable on desktop even when the floor box is
     // short; the player scrolls to see the rest of the room.
@@ -452,6 +525,7 @@ export class CasinoFloor {
    *  the walls (the room is centred when it's smaller than the view). */
   private clamp(): void {
     const z = this.cam.tz || 1;
+    if (this.locked() && z <= this.fitZoom() + 1e-6) { this.cam.tx = W / 2; this.cam.ty = H / 2; return; }
     const hw = this.cssW ? this.cssW / (2 * z) : 0;
     const hh = this.cssH ? this.cssH / (2 * z) : 0;
     const pad = 4;
@@ -467,12 +541,19 @@ export class CasinoFloor {
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
     this.canvas.width = Math.max(1, Math.round(this.cssW * this.dpr));
     this.canvas.height = Math.max(1, Math.round(this.cssH * this.dpr));
+    // Phones: keep the whole room in view as the box resizes.
+    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 4) {
+      this.savedZoom = this.cam.tz = this.fitZoom();
+      this.clamp();
+    }
   }
   /** Device pixels per world pixel. Once the camera settles, snap it to a
    *  whole number so every art pixel is the same size (Windows display
    *  scaling at 125%/150% otherwise gives uneven, blurry-looking pixels). */
   private pxScale(): number {
     const s = this.cam.z * this.dpr;
+    // Locked phone view: rounding would push the room past the edges.
+    if (this.locked() && this.cam.z <= this.fitZoom() + 1e-6) return s;
     return this.cam.z === this.cam.tz ? Math.max(1, Math.round(s)) : s;
   }
   private toWorld(sx: number, sy: number): { x: number; y: number } {
@@ -531,7 +612,8 @@ export class CasinoFloor {
   private boardAt(wx: number, wy: number): (typeof BOARDS)[number] | null {
     if (!this.deps.onOpenView) return null;
     for (const b of BOARDS) {
-      if (wx >= b.x - 2 && wx <= b.x + BOARD_W + 2 && wy >= BOARD_Y - 2 && wy <= BOARD_Y + BOARD_H + 2) return b;
+      const p = BOARD_POS[b.key];
+      if (wx >= p.x - 2 && wx <= p.x + BOARD_W + 2 && wy >= p.y - 2 && wy <= p.y + BOARD_H + 2) return b;
     }
     return null;
   }
@@ -557,7 +639,7 @@ export class CasinoFloor {
       if (this.drag) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         if (!this.drag.moved && Math.hypot(dx, dy) > 4) { this.drag.moved = true; c.classList.add('is-dragging'); }
-        if (this.drag.moved) {
+        if (this.drag.moved && !this.locked()) {
           this.cam.tx -= dx / this.cam.z; this.cam.ty -= dy / this.cam.z; this.clamp();
           this.cam.x = this.cam.tx; this.cam.y = this.cam.ty;
           this.drag.x = e.clientX; this.drag.y = e.clientY;
@@ -605,14 +687,17 @@ export class CasinoFloor {
             variant: 'warn',
           });
         }
-      } else {
+      } else if (!this.locked()) {
         this.cam.tx = w.x; this.cam.ty = w.y; this.cam.rate = 5; this.clamp();
       }
     });
+    // Phones: the browser takes over a swipe to scroll the page.
+    c.addEventListener('pointercancel', () => { this.drag = null; c.classList.remove('is-dragging'); });
     c.addEventListener('pointerleave', () => {
       if (!this.drag) { this.hover = null; this.hoverSpot = false; this.hoverVisitor = false; this.hoverBoard = null; this.hoverTag = null; this.hoverStaff = null; c.classList.remove('is-hover'); }
     });
     c.addEventListener('wheel', (e) => {
+      if (this.locked()) return;
       e.preventDefault();
       const r = c.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
@@ -710,6 +795,8 @@ export class CasinoFloor {
   }
 
   private drawWorld(now: number): void {
+    // Phones: the room grows a row once a table opens the next one up.
+    if (PORTRAIT && this.rowsInUse() !== PORTRAIT_ROWS) this.useLayout();
     const g = this.g;
     const st = this.deps.state;
     g.clearRect(0, 0, W, H);
@@ -727,33 +814,35 @@ export class CasinoFloor {
 
   private drawRoom(now: number): void {
     const g = this.g;
-    if (this.carpet) { g.fillStyle = this.carpet; g.fillRect(12, 52, W - 24, H - 64); }
+    if (this.carpet) { g.fillStyle = this.carpet; g.fillRect(12, FLOOR_Y, W - 24, H - FLOOR_Y - 12); }
     // Red runner from the entrance up the centre aisle
-    g.fillStyle = '#6e1b26'; g.fillRect(300, 52, 40, H - 52);
+    g.fillStyle = '#6e1b26'; g.fillRect(AISLE_X - 20, FLOOR_Y, 40, H - FLOOR_Y);
     g.fillStyle = '#8a2533';
-    for (let y = 58; y < H; y += 8) { g.fillRect(316, y, 8, 2); g.fillRect(318, y + 2, 4, 2); }
-    g.fillStyle = '#c9a14a'; g.fillRect(300, 52, 2, H - 52); g.fillRect(338, 52, 2, H - 52);
+    for (let y = FLOOR_Y + 6; y < H; y += 8) { g.fillRect(AISLE_X - 4, y, 8, 2); g.fillRect(AISLE_X - 2, y + 2, 4, 2); }
+    g.fillStyle = '#c9a14a'; g.fillRect(AISLE_X - 20, FLOOR_Y, 2, H - FLOOR_Y); g.fillRect(AISLE_X + 18, FLOOR_Y, 2, H - FLOOR_Y);
 
     // Back wall: cap + visible face
     g.fillStyle = '#120d0b'; g.fillRect(0, 0, W, 11);
     g.fillStyle = '#3a2a22'; g.fillRect(0, 10, W, 1);
     this.drawTicker(now);
-    g.fillStyle = '#3a1d2b'; g.fillRect(12, 11, W - 24, 30);
+    const faceH = FLOOR_Y - 22;
+    g.fillStyle = '#3a1d2b'; g.fillRect(12, 11, W - 24, faceH);
     g.fillStyle = '#4a2638';
-    for (let x = 14; x < W - 12; x += 8) g.fillRect(x, 11, 2, 30);
-    g.fillStyle = '#2c1810'; g.fillRect(12, 40, W - 24, 11);
-    g.fillStyle = '#7a4d33'; g.fillRect(12, 40, W - 24, 1);
-    g.fillStyle = '#4a2c1c'; for (let x = 20; x < W - 12; x += 24) g.fillRect(x, 43, 16, 6);
-    g.fillStyle = '#0c0806'; g.fillRect(12, 51, W - 24, 1);
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(12, 52, W - 24, 4);
+    for (let x = 14; x < W - 12; x += 8) g.fillRect(x, 11, 2, faceH);
+    g.fillStyle = '#2c1810'; g.fillRect(12, FLOOR_Y - 12, W - 24, 11);
+    g.fillStyle = '#7a4d33'; g.fillRect(12, FLOOR_Y - 12, W - 24, 1);
+    g.fillStyle = '#4a2c1c'; for (let x = 20; x < W - 12; x += 24) g.fillRect(x, FLOOR_Y - 9, 16, 6);
+    g.fillStyle = '#0c0806'; g.fillRect(12, FLOOR_Y - 1, W - 24, 1);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(12, FLOOR_Y, W - 24, 4);
 
     // Sconces
-    for (const sx of [64, 176, 464, 576]) {
+    for (const { x: sx, y: sy } of SCONCES) {
+      const o = sy - 13;
       const f = this.reduced ? 0.16 : 0.16 + 0.05 * Math.sin(now / 300 + sx);
       g.fillStyle = `rgba(240,198,116,${f})`;
-      g.fillRect(sx - 8, 16, 16, 16); g.fillRect(sx - 5, 13, 10, 22);
-      g.fillStyle = '#7a5a1e'; g.fillRect(sx - 2, 26, 4, 6);
-      g.fillStyle = '#f0c674'; g.fillRect(sx - 1, 21, 2, 5);
+      g.fillRect(sx - 8, 16 + o, 16, 16); g.fillRect(sx - 5, 13 + o, 10, 22);
+      g.fillStyle = '#7a5a1e'; g.fillRect(sx - 2, 26 + o, 4, 6);
+      g.fillStyle = '#f0c674'; g.fillRect(sx - 1, 21 + o, 2, 5);
     }
 
     // Marquee sign
@@ -772,21 +861,21 @@ export class CasinoFloor {
     // Scoreboards either side of the sign: lifetime $ left, unique shuffles right.
     const st = this.deps.state;
     const money = Math.floor(st.stats.lifetimeMoney);
-    this.drawScoreboard(now, 'lifetime', BOARD_X.lifetime, 'LIFETIME EARNINGS',
+    this.drawScoreboard(now, 'lifetime', 'LIFETIME EARNINGS',
       money, money < 100_000_000 ? '$' + money : '$' + formatShort(money));
     const uniq = st.shuffleArchive.uniqueCount;
-    this.drawScoreboard(now, 'unique', BOARD_X.unique, 'UNIQUE SHUFFLES',
+    this.drawScoreboard(now, 'unique', 'UNIQUE SHUFFLES',
       uniq, uniq < 1_000_000_000 ? String(uniq) : formatShort(uniq));
     // Best single deck shuffle ever recorded (the Archive's top entry).
     const best = Math.floor(st.shuffleArchive.bestScore || 0);
-    this.drawScoreboard(now, 'best', BOARD_X.best, 'HIGHEST SCORING HAND',
+    this.drawScoreboard(now, 'best', 'HIGHEST SCORING HAND',
       best, best < 100_000_000 ? '$' + best : '$' + formatShort(best));
     // Top-left: the Pit Boss's jackpot (builds once he's hired).
     if (st.staff.pit) {
       const jp = Math.floor(st.pit.jackpot);
-      this.drawScoreboard(now, 'spare', BOARD_X.spare, 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
+      this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
     } else {
-      this.drawScoreboard(now, 'spare', BOARD_X.spare, 'JACKPOT AT 8 TABLES', 0, '');
+      this.drawScoreboard(now, 'spare', 'JACKPOT AT 8 TABLES', 0, '');
     }
 
     this.drawPopularity(now);
@@ -794,13 +883,14 @@ export class CasinoFloor {
     // Side walls (caps only)
     g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
     g.fillStyle = '#3a2a22'; g.fillRect(11, 11, 1, H - 11); g.fillRect(W - 12, 11, 1, H - 11);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(12, 52, 3, H - 64); g.fillRect(W - 15, 52, 3, H - 64);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(12, FLOOR_Y, 3, H - FLOOR_Y - 12); g.fillRect(W - 15, FLOOR_Y, 3, H - FLOOR_Y - 12);
 
     // Front wall cap with entrance
-    g.fillStyle = '#120d0b'; g.fillRect(0, H - 12, 296, 12); g.fillRect(344, H - 12, W - 344, 12);
-    g.fillStyle = '#3a2a22'; g.fillRect(12, H - 12, 284, 1); g.fillRect(344, H - 12, W - 356, 1);
-    g.fillStyle = '#c9a14a'; g.fillRect(296, H - 12, 48, 1);
-    this.txt('ENTRANCE', 320 - txtW('ENTRANCE') / 2, H - 9, '#e8c4a0');
+    const e0 = AISLE_X - 24, e1 = AISLE_X + 24;
+    g.fillStyle = '#120d0b'; g.fillRect(0, H - 12, e0, 12); g.fillRect(e1, H - 12, W - e1, 12);
+    g.fillStyle = '#3a2a22'; g.fillRect(12, H - 12, e0 - 12, 1); g.fillRect(e1, H - 12, W - e1 - 12, 1);
+    g.fillStyle = '#c9a14a'; g.fillRect(e0, H - 12, 48, 1);
+    this.txt('ENTRANCE', AISLE_X - txtW('ENTRANCE') / 2, H - 9, '#e8c4a0');
   }
 
   /**
@@ -812,7 +902,6 @@ export class CasinoFloor {
   private drawScoreboard(
     now: number,
     key: BoardKey,
-    bx: number,
     label: string,
     value: number,
     text: string,
@@ -827,7 +916,7 @@ export class CasinoFloor {
 
     const DIGITS = 9;
     const bw = DIGITS * 8 + 10;             // 82px board
-    const by = 13, bh = 26;
+    const bx = BOARD_POS[key].x, by = BOARD_POS[key].y, bh = BOARD_H;
     // Frame: dark outline, brass rim, black glass
     g.fillStyle = '#000'; g.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
     const hot = this.hoverBoard === key;
@@ -1339,7 +1428,7 @@ export class CasinoFloor {
     const wall = Date.now();
     const on = rushActive(st, wall);
     const frac = rushMeter(st, wall);
-    const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = 41;
+    const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = FLOOR_Y - 11;
     g.fillStyle = '#000'; g.fillRect(x0 - 2, y - 1, w + 4, hgt + 2);
     g.fillStyle = on ? '#fff1c4' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
     g.fillStyle = '#140b07'; g.fillRect(x0, y + 1, w, hgt - 2);

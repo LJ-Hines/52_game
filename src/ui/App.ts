@@ -138,21 +138,68 @@ export class App {
       state: this.state,
       onOpenAchievements: () => this.setView('achievements'),
     });
-    this.tabsEl = h('nav', { class: 'fx-tabs', role: 'tablist', aria: { label: 'Game sections' } },
-      ...TABS.map((t) => h('button', {
-        class: 'fx-tab',
-        type: 'button',
-        role: 'tab',
-        dataset: { tab: t.id },
-        onClick: () => this.setView(t.id),
-      }, t.label.toUpperCase())),
+    // On phones the tab strip collapses into one button that opens a
+    // drop-down list (CSS shows the toggle only at narrow widths).
+    this.tabsToggleLabel = h('span', { class: 'fx-tabs__label' });
+    this.tabsToggle = h('button', {
+      class: 'fx-tabs__toggle',
+      type: 'button',
+      aria: { haspopup: 'true', expanded: 'false', controls: 'fx-tabs-menu' },
+      onClick: () => this._setMenuOpen(!this.tabsEl.classList.contains('is-open')),
+    }, h('span', { class: 'fx-tabs__burger', aria: { hidden: 'true' } }, '☰'),
+      this.tabsToggleLabel,
+      h('span', { class: 'fx-tabs__caret', aria: { hidden: 'true' } }, '▾'));
+    this.tabsEl = h('nav', { class: 'fx-tabs', aria: { label: 'Game sections' } },
+      this.tabsToggle,
+      h('div', { class: 'fx-tabs__menu', id: 'fx-tabs-menu', role: 'tablist' },
+        ...TABS.map((t) => h('button', {
+          class: 'fx-tab',
+          type: 'button',
+          role: 'tab',
+          dataset: { tab: t.id },
+          onClick: () => { this._setMenuOpen(false); this.setView(t.id); },
+        }, t.label.toUpperCase())),
+      ),
     );
+    if (!this._menuListeners) {
+      this._menuListeners = true;
+      document.addEventListener('pointerdown', this._onDocPointer, true);
+      document.addEventListener('keydown', this._onMenuKey);
+    }
     this.viewHost = h('main', { class: 'fx-main' });
-    const shell = h('div', { class: 'fx-app' }, this.hud.el, this.tabsEl, this.viewHost);
+    // Phones: the HUD + menu stay pinned to the top (.fx-top is sticky
+    // there; on desktop it is display: contents), and the ? help button
+    // moves to the page foot.
+    const top = h('div', { class: 'fx-top' }, this.hud.el, this.tabsEl);
+    const foot = h('footer', { class: 'fx-foot' });
+    const shell = h('div', { class: 'fx-app' }, top, this.viewHost, foot);
     this.root.appendChild(shell);
+    const help = this.hud.helpBtn;
+    const placeHelp = (): void => {
+      if (this._phoneMq.matches) { if (help.parentElement !== foot) foot.appendChild(help); }
+      else if (help.parentElement !== this.hud!.el) this.hud!.el.appendChild(help);
+    };
+    placeHelp();
+    this._phoneMq.onchange = placeHelp;
     this._updateTabActive();
     this.renderView();
   }
+
+  private readonly _phoneMq = window.matchMedia('(max-width: 600px)');
+  private tabsToggle!: HTMLElement;
+  private tabsToggleLabel!: HTMLElement;
+  private _menuListeners = false;
+
+  private _setMenuOpen(open: boolean): void {
+    this.tabsEl.classList.toggle('is-open', open);
+    this.tabsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  private _onDocPointer = (e: PointerEvent): void => {
+    if (this.tabsEl?.classList.contains('is-open') && !this.tabsEl.contains(e.target as Node)) this._setMenuOpen(false);
+  };
+  private _onMenuKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && this.tabsEl?.classList.contains('is-open')) { this._setMenuOpen(false); this.tabsToggle.focus(); }
+  };
 
   /** Reflect the premium-theme cosmetic on <body>. Idempotent. */
   private applyPremiumTheme(): void {
@@ -177,6 +224,10 @@ export class App {
       if (!tabId) continue;
       btn.setAttribute('aria-selected', tabId === id ? 'true' : 'false');
     }
+    const cur = TABS.find((t) => t.id === id);
+    this.tabsToggleLabel.textContent = (cur?.label ?? 'Menu').toUpperCase();
+    // Carry a tab's NEW badge onto the collapsed phone button.
+    this.tabsToggle.classList.toggle('is-new', !!this.tabsEl.querySelector('.fx-tab.is-new:not([hidden])'));
   }
 
   /** Manage is hidden until the Pit Boss (charms) or Casino Manager
@@ -270,6 +321,8 @@ export class App {
     if (this._buffTimer != null) clearInterval(this._buffTimer);
     // Walk the shell so every component's __cleanup runs.
     this.hud?.destroy();
+    document.removeEventListener('pointerdown', this._onDocPointer, true);
+    document.removeEventListener('keydown', this._onMenuKey);
     teardownTree(this.viewHost);
     clearNode(this.root);
   }

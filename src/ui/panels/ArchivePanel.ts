@@ -12,7 +12,7 @@ import {
   toggleBookmark,
 } from '../../game/uniqueShuffle';
 import { h, clearNode } from '../../utils/dom';
-import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
 import { handColor } from '../handColors';
 import { formatMoney, formatShort } from '../../utils/format';
 import { Card } from '../../core/Card';
@@ -164,7 +164,8 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     }
   });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  const offCompact = compactCards(root, { key: 'hash' });
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
   return root;
 }
 

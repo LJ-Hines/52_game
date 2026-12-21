@@ -26,7 +26,7 @@ import { SUITS } from '../../core/types';
 import type { HandType, Suit } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { h, replaceChildren } from '../../utils/dom';
-import { PaneFront, shelf, liveRender } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { handColor } from '../handColors';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
 
@@ -368,9 +368,11 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     if (b && !b.disabled) openBrowseModal(b.dataset.browse as HandType);
   });
 
+  const offCompact = compactCards(root, { card: '.fx-hrow', key: 'hand' });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off();
     offFound();
+    offCompact();
     if (countRaf !== null) cancelAnimationFrame(countRaf);
     if (flashRaf !== null) cancelAnimationFrame(flashRaf);
     if (paintTimer !== null) window.clearTimeout(paintTimer);
