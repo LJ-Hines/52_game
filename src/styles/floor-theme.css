@@ -3927,3 +3927,14 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__bar, .fx-urow__bar) { height: 7px; }
   .fx-compact :is(.fx-hrow, .fx-urow).fx-pop { padding-top: 44px; }
 }
+
+/* =====================================================================
+   Phones: the casino floor shows the whole room, locked in place
+   (CasinoFloor.locked). Swipes on it scroll the page; taps still work.
+   ===================================================================== */
+@media (max-width: 600px) {
+  .fx-stage.is-floor { height: auto; padding-bottom: 150px; }
+  .fx-stage.is-floor > .casino-floor { position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: 640 / 416; }
+  .fx-stage .casino-floor__zoom { display: none; }
+  .fx-stage .casino-floor__canvas { touch-action: pan-y; cursor: pointer; }
+}

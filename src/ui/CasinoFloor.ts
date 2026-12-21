@@ -233,6 +233,10 @@ export class CasinoFloor {
   private cssH = 0;
   private dpr = 1;
   private savedZoom = 0;
+  /** Phones: the camera is locked to the whole room (no pan or zoom), so
+   *  swipes on the floor scroll the page instead. */
+  private readonly lockMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)') : null;
+  private readonly onLockChange = (): void => { this.resize(); this.fit(); };
   private raf: number | null = null;
   private last = 0;
   private pops: Pop[] = [];
@@ -287,6 +291,7 @@ export class CasinoFloor {
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(this.el);
+    this.lockMq?.addEventListener('change', this.onLockChange);
     this.bindPointer();
 
     // Cash pops after every shuffle batch.
@@ -315,8 +320,7 @@ export class CasinoFloor {
       if (p.kind === 'table') {
         const t = state.activeTable;
         this.pops.push({ tableId: t.id, text: 'NEW TABLE!', t0: now, col: '#f0c674', sc: 2 });
-        this.focus(t, 4);
-        this.clamp();
+        if (!this.locked()) { this.focus(t, 4); this.clamp(); }
       } else if (p.kind.startsWith('staff_')) {
         this.staffArrive[p.kind.slice(6) as StaffRole] = now;
       } else if (p.kind.startsWith('table_upgrade_')) {
@@ -400,13 +404,18 @@ export class CasinoFloor {
   destroy(): void {
     this.hide();
     this.ro.disconnect();
+    this.lockMq?.removeEventListener('change', this.onLockChange);
     for (const off of this.offs) off();
   }
 
   // ---------- Camera ----------
 
+  private locked(): boolean { return !!this.lockMq?.matches; }
+
   private fitZoom(): number {
     if (!this.cssW || !this.cssH) return 2;
+    // Phones: exactly the whole room, even if that's under 1 css px per art px.
+    if (this.locked()) return Math.min(this.cssW / W, this.cssH / H);
     const z = Math.round(Math.min(this.cssW / W, this.cssH / H) * 1.15);
     // Keep the pixel text readable on desktop even when the floor box is
     // short; the player scrolls to see the rest of the room.
@@ -452,6 +461,7 @@ export class CasinoFloor {
    *  the walls (the room is centred when it's smaller than the view). */
   private clamp(): void {
     const z = this.cam.tz || 1;
+    if (this.locked() && z <= this.fitZoom() + 1e-6) { this.cam.tx = W / 2; this.cam.ty = H / 2; return; }
     const hw = this.cssW ? this.cssW / (2 * z) : 0;
     const hh = this.cssH ? this.cssH / (2 * z) : 0;
     const pad = 4;
@@ -467,12 +477,19 @@ export class CasinoFloor {
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
     this.canvas.width = Math.max(1, Math.round(this.cssW * this.dpr));
     this.canvas.height = Math.max(1, Math.round(this.cssH * this.dpr));
+    // Phones: keep the whole room in view as the box resizes.
+    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz <= 1.5) {
+      this.savedZoom = this.cam.tz = this.fitZoom();
+      this.clamp();
+    }
   }
   /** Device pixels per world pixel. Once the camera settles, snap it to a
    *  whole number so every art pixel is the same size (Windows display
    *  scaling at 125%/150% otherwise gives uneven, blurry-looking pixels). */
   private pxScale(): number {
     const s = this.cam.z * this.dpr;
+    // Locked phone view: rounding would push the room past the edges.
+    if (this.locked() && this.cam.z <= this.fitZoom() + 1e-6) return s;
     return this.cam.z === this.cam.tz ? Math.max(1, Math.round(s)) : s;
   }
   private toWorld(sx: number, sy: number): { x: number; y: number } {
@@ -557,7 +574,7 @@ export class CasinoFloor {
       if (this.drag) {
         const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
         if (!this.drag.moved && Math.hypot(dx, dy) > 4) { this.drag.moved = true; c.classList.add('is-dragging'); }
-        if (this.drag.moved) {
+        if (this.drag.moved && !this.locked()) {
           this.cam.tx -= dx / this.cam.z; this.cam.ty -= dy / this.cam.z; this.clamp();
           this.cam.x = this.cam.tx; this.cam.y = this.cam.ty;
           this.drag.x = e.clientX; this.drag.y = e.clientY;
@@ -605,14 +622,17 @@ export class CasinoFloor {
             variant: 'warn',
           });
         }
-      } else {
+      } else if (!this.locked()) {
         this.cam.tx = w.x; this.cam.ty = w.y; this.cam.rate = 5; this.clamp();
       }
     });
+    // Phones: the browser takes over a swipe to scroll the page.
+    c.addEventListener('pointercancel', () => { this.drag = null; c.classList.remove('is-dragging'); });
     c.addEventListener('pointerleave', () => {
       if (!this.drag) { this.hover = null; this.hoverSpot = false; this.hoverVisitor = false; this.hoverBoard = null; this.hoverTag = null; this.hoverStaff = null; c.classList.remove('is-hover'); }
     });
     c.addEventListener('wheel', (e) => {
+      if (this.locked()) return;
       e.preventDefault();
       const r = c.getBoundingClientRect();
       const sx = e.clientX - r.left, sy = e.clientY - r.top;
