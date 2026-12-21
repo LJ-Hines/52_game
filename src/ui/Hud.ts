@@ -37,6 +37,8 @@ interface Deps {
 
 export class Hud {
   readonly el: HTMLElement;
+  /** Replay-the-tutorial button (App moves it to the page foot on phones). */
+  helpBtn!: HTMLElement;
   private lastGain = 0;
   private readonly cashEl: HTMLElement;
   private readonly gainEl: HTMLElement;
@@ -88,7 +90,7 @@ export class Hud {
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
 
-    const replay = h('button', {
+    const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
       type: 'button',
       title: 'Replay the tutorial',

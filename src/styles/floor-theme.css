@@ -3956,3 +3956,57 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-stage .casino-floor__zoom { display: none; }
   .fx-stage .casino-floor__canvas { touch-action: pan-y; cursor: pointer; }
 }
+
+/* =====================================================================
+   HUD + menu wrapper (App.ts). Desktop: invisible to layout. Phones: a
+   compact header, about a third of the screen, pinned to the top.
+   ===================================================================== */
+.fx-top { display: contents; }
+.fx-foot { display: none; }
+@media (max-width: 600px) {
+  .fx-top {
+    position: sticky;
+    top: 0;
+    z-index: 70;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: -12px -16px 0;
+    padding: 6px 8px 6px;
+    background: #111626;
+    box-shadow: 0 6px 10px rgba(0, 0, 0, .55);
+  }
+  .fx-hud {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 8px;
+    padding: 14px 10px 13px;
+  }
+  .fx-hud__logo { padding: 4px 7px 3px; }
+  .fx-hud__neon { font-size: 11px; }
+  .fx-hud__cash { padding: 2px 64px 2px 6px; gap: 7px; }
+  .fx-hud__cash .fx-cash { font-size: 26px; }
+  .fx-hud__led small { font-size: 7px; }
+  .fx-coin { width: 24px; height: 24px; font-size: 10px; border-width: 2px; }
+  .fx-hud__plus { font-size: 15px; right: 6px; }
+  .fx-hud__plus.is-big { font-size: 19px; }
+  .fx-hud__stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .fx-hud__stat { gap: 5px; min-width: 0; }
+  .fx-hud__token { width: 18px; height: 18px; font-size: 8px; background:
+    radial-gradient(circle, color-mix(in srgb, var(--tone) 85%, #fff) 0 4px, #1a0e06 4.5px 5.5px, transparent 6px),
+    repeating-conic-gradient(#f6ecd8 0 15deg, var(--tone) 15deg 45deg); }
+  .fx-hud__plate small { font-size: 7px; margin-bottom: 1px; }
+  .fx-hud__val b { font-size: 16px; }
+  .fx-hud__ready { font-size: 12px; padding: 0 4px; }
+  .fx-hud__pills { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .fx-pill { min-width: 0; gap: 5px; font-size: 7px; letter-spacing: .5px; padding: 3px 5px 3px 4px; border-width: 2px; white-space: nowrap; overflow: hidden; }
+  .fx-pill::before { flex: none; width: 6px; height: 6px; }
+  .fx-tabs__toggle { padding: 9px 12px 8px; font-size: 11px !important; }
+  /* The ? help button lives at the very bottom of the page here. */
+  .fx-foot { display: flex; justify-content: center; padding: 6px 0 4px; }
+}
+@media (max-width: 600px) {
+  /* A tile's pop-up (and its dimmed screen) goes over the pinned header. */
+  .fx-app:has(.fx-pop) .fx-top { z-index: 0; }
+}

@@ -167,12 +167,25 @@ export class App {
       document.addEventListener('keydown', this._onMenuKey);
     }
     this.viewHost = h('main', { class: 'fx-main' });
-    const shell = h('div', { class: 'fx-app' }, this.hud.el, this.tabsEl, this.viewHost);
+    // Phones: the HUD + menu stay pinned to the top (.fx-top is sticky
+    // there; on desktop it is display: contents), and the ? help button
+    // moves to the page foot.
+    const top = h('div', { class: 'fx-top' }, this.hud.el, this.tabsEl);
+    const foot = h('footer', { class: 'fx-foot' });
+    const shell = h('div', { class: 'fx-app' }, top, this.viewHost, foot);
     this.root.appendChild(shell);
+    const help = this.hud.helpBtn;
+    const placeHelp = (): void => {
+      if (this._phoneMq.matches) { if (help.parentElement !== foot) foot.appendChild(help); }
+      else if (help.parentElement !== this.hud!.el) this.hud!.el.appendChild(help);
+    };
+    placeHelp();
+    this._phoneMq.onchange = placeHelp;
     this._updateTabActive();
     this.renderView();
   }
 
+  private readonly _phoneMq = window.matchMedia('(max-width: 600px)');
   private tabsToggle!: HTMLElement;
   private tabsToggleLabel!: HTMLElement;
   private _menuListeners = false;
