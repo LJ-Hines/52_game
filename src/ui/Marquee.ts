@@ -1,7 +1,7 @@
 /**
  * Marquee — a ring of theatre bulbs round the inside edge of an element
  * (the HUD). The bulbs are rebuilt whenever the box changes size, and the
- * light show rotates every 15 seconds:
+ * light show rotates every 10 seconds:
  *
  *   chase  the two bulb colours swap back and forth (the original look)
  *   run    four lights, evenly spaced, race round the border
@@ -13,7 +13,7 @@
 import { h } from '../utils/dom';
 
 const MODES = ['chase', 'run', 'blink'] as const;
-const MODE_MS = 15_000;
+const MODE_MS = 10_000;
 /** Bulb spacing and inset from the box edge (css px). */
 const GAP = 12, INSET = 7;
 
