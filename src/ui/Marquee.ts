@@ -1,10 +1,10 @@
 /**
  * Marquee — a ring of theatre bulbs round the inside edge of an element
  * (the HUD). The bulbs are rebuilt whenever the box changes size, and the
- * light show rotates every 30 seconds:
+ * light show rotates every 15 seconds:
  *
  *   chase  the two bulb colours swap back and forth (the original look)
- *   run    one light races all the way round the border
+ *   run    four lights, evenly spaced, race round the border
  *   blink  every bulb on, every bulb off
  *
  * All motion is CSS (opacity only, on the compositor); JS just picks the
@@ -13,7 +13,7 @@
 import { h } from '../utils/dom';
 
 const MODES = ['chase', 'run', 'blink'] as const;
-const MODE_MS = 30_000;
+const MODE_MS = 15_000;
 /** Bulb spacing and inset from the box edge (css px). */
 const GAP = 12, INSET = 7;
 
@@ -29,7 +29,10 @@ export function attachMarquee(host: HTMLElement): () => void {
     lastKey = key;
     // Walk the rectangle clockwise from the top-left corner.
     const x0 = INSET, y0 = INSET, x1 = w - INSET, y1 = hgt - INSET;
-    const nx = Math.max(1, Math.round((x1 - x0) / GAP)), ny = Math.max(1, Math.round((y1 - y0) / GAP));
+    let nx = Math.max(1, Math.round((x1 - x0) / GAP));
+    const ny = Math.max(1, Math.round((y1 - y0) / GAP));
+    // Keep the bulb count a multiple of 4 so the four runners sit exactly a quarter apart.
+    if ((nx + ny) % 2) nx++;
     const pts: [number, number][] = [];
     for (let i = 0; i < nx; i++) pts.push([x0 + ((x1 - x0) * i) / nx, y0]);
     for (let i = 0; i < ny; i++) pts.push([x1, y0 + ((y1 - y0) * i) / ny]);
