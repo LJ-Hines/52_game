@@ -1,4 +1,5 @@
 import { GameState, SAVE_VERSION, StateSnapshot } from './state';
+import { slimArchive } from './uniqueShuffle';
 
 const STORAGE_KEY = '52game:save:v3';
 const BACKUP_KEY = '52game:save:v3.backup';
@@ -72,14 +73,7 @@ export class SaveSystem {
       } else {
         localStorage.removeItem(BACKUP_KEY);
       }
-      try {
-        localStorage.setItem(STORAGE_KEY, json);
-      } catch (err) {
-        if (!isQuotaError(err)) throw err;
-        // Last resort: free the backup's space and try once more.
-        localStorage.removeItem(BACKUP_KEY);
-        localStorage.setItem(STORAGE_KEY, json);
-      }
+      this.writeMain(snap, json);
     } catch (err) {
       // localStorage quota exceeded (~5 MB per site, shared with anything
       // else on this address). Name the biggest parts so it can be traced.
@@ -116,6 +110,27 @@ export class SaveSystem {
       });
     }
     return true;
+  }
+
+  /** Write the main save. If the browser says storage is full, free the
+   *  backup, then leave out archived shuffles (a gallery, not progress)
+   *  rather than lose the save itself. Throws if nothing fits. */
+  private writeMain(snap: StateSnapshot, json: string): void {
+    const attempts: (() => string)[] = [() => json];
+    const archive = snap.shuffleArchive;
+    if (archive) {
+      attempts.push(() => JSON.stringify({ ...snap, shuffleArchive: slimArchive(archive, 50) }));
+      attempts.push(() => JSON.stringify({ ...snap, shuffleArchive: { ...archive, records: [] } }));
+    }
+    let last: unknown;
+    try { localStorage.setItem(STORAGE_KEY, json); return; }
+    catch (err) { if (!isQuotaError(err)) throw err; }
+    localStorage.removeItem(BACKUP_KEY);
+    for (const make of attempts) {
+      try { localStorage.setItem(STORAGE_KEY, make()); return; }
+      catch (err) { if (!isQuotaError(err)) throw err; last = err; }
+    }
+    throw last;
   }
 
   load(): boolean {

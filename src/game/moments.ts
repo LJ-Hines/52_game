@@ -5,7 +5,7 @@
  * shuffle outcome (and optionally the batch of all lines for cross-line
  * events like Mirror Match). When triggered:
  *   - emit a toast (success variant)
- *   - auto-bookmark the shuffle into the archive
+ *   - save the shuffle to the archive (each moment has reserved slots)
  *   - increment a per-moment counter (for stats / future achievements)
  */
 import type { Card } from '../core/Card';

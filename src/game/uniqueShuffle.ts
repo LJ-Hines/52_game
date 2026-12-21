@@ -96,7 +96,8 @@ export interface ShuffleRecord {
   /** True if the player explicitly bookmarked it. Bookmarked records are
    *  pinned at the top and never auto-evicted. */
   bookmarked?: boolean;
-  /** Optional moment id ("pocket_aces", etc) — auto-bookmarks. */
+  /** Optional moment id ("pocket_aces", etc). Each moment has reserved
+   *  slots in the archive (see trimArchive). */
   momentId?: string;
 }
 
@@ -110,9 +111,19 @@ export interface ShuffleArchive {
   records: ShuffleRecord[];
   /** Highest single-line score ever recorded. Convenience surface. */
   bestScore: number;
+  /** True once bookmarks are the player's own only (see repairArchive). */
+  playerBookmarks?: boolean;
 }
 
 export const ARCHIVE_RECORD_CAP = 250;
+/** Trim only once this far over the cap: late-game tables archive hundreds
+ *  of shuffles a second, and trimming on each one would be wasted work. */
+const ARCHIVE_TRIM_SLACK = 50;
+/** Records reserved per moment: the newest few and the best-scoring few. */
+export const MOMENT_KEEP_NEWEST = 12;
+export const MOMENT_KEEP_BEST = 8;
+/** More starred Royal Flushes than this in an old save were starred by Royal Court. */
+const AUTO_ROYAL_STARS = 50;
 /** Anything below this multiplier of the rolling median isn't archived
  *  unless it's a moment / first-seen. Tunable. */
 export const ARCHIVE_MIN_RATIO = 1.6;
@@ -120,7 +131,7 @@ export const ARCHIVE_MIN_RATIO = 1.6;
 export const ARCHIVE_FREEBIE_COUNT = 12;
 
 export function emptyArchive(): ShuffleArchive {
-  return { uniqueCount: 0, observed: 0, records: [], bestScore: 0 };
+  return { uniqueCount: 0, observed: 0, records: [], bestScore: 0, playerBookmarks: true };
 }
 
 /**
@@ -178,10 +189,10 @@ export interface RecordIngestInput {
   firstSeen: boolean;
   /** Median of recent line scores — used to filter "uninteresting" entries. */
   rollingMedian: number;
-  /** Optional moment id forcing archival + bookmark. */
+  /** Optional moment id forcing archival. */
   momentId?: string;
-  /** Bookmark the record if it gets archived (Royal Court set bonus). */
-  bookmark?: boolean;
+  /** Reserve slots for Royal Flushes (Royal Court set bonus). */
+  keepRoyals?: boolean;
   /** Optional extra cap on top of ARCHIVE_RECORD_CAP from chip-shop purchases. */
   capBonus?: number;
 }
@@ -221,25 +232,82 @@ export function ingestRecord(
     score: input.score,
     lineId: input.lineId,
     ts: Date.now(),
-    ...(input.momentId ? { momentId: input.momentId, bookmarked: true } : {}),
-    ...(input.bookmark ? { bookmarked: true } : {}),
+    ...(input.momentId ? { momentId: input.momentId } : {}),
   };
   archive.records.unshift(rec);
-  trimArchive(archive, input.capBonus ?? 0);
+  const capBonus = input.capBonus ?? 0;
+  if (archive.records.length > ARCHIVE_RECORD_CAP + capBonus + ARCHIVE_TRIM_SLACK) {
+    trimArchive(archive, capBonus, input.keepRoyals);
+  }
   return { archived: true, record: rec };
 }
 
-/** Cap the archive size, preserving bookmarked entries.
- *  `capBonus` lets chip-shop purchases raise the cap above the baseline. */
-export function trimArchive(archive: ShuffleArchive, capBonus = 0): void {
+/** Which reserved group a record belongs to, if any: its moment, or Royal
+ *  Flushes once Royal Court is complete (`keepRoyals`). */
+function reservedGroup(r: ShuffleRecord, keepRoyals: boolean): string | null {
+  if (r.momentId) return r.momentId;
+  return keepRoyals && r.bestHand === 'Royal Flush' ? 'royal' : null;
+}
+
+/**
+ * Cap the archive size. Kept, in order of priority:
+ *   1. everything the player bookmarked (never dropped);
+ *   2. per moment (and Royal Flushes with Royal Court): the newest
+ *      MOMENT_KEEP_NEWEST plus the MOMENT_KEEP_BEST highest scores;
+ *   3. the newest of everything else, up to the cap.
+ * Records stay newest first. `capBonus` (chip shop) raises the cap.
+ */
+export function trimArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = false): void {
   const cap = ARCHIVE_RECORD_CAP + Math.max(0, capBonus);
   if (archive.records.length <= cap) return;
-  const bookmarked = archive.records.filter((r) => r.bookmarked);
-  const rest = archive.records.filter((r) => !r.bookmarked);
-  while (bookmarked.length + rest.length > cap && rest.length > 0) {
-    rest.pop();
+  const keep = new Set<ShuffleRecord>();
+  const groups = new Map<string, ShuffleRecord[]>();
+  for (const r of archive.records) {
+    if (r.bookmarked) { keep.add(r); continue; }
+    const g = reservedGroup(r, keepRoyals);
+    if (!g) continue;
+    const list = groups.get(g);
+    if (list) list.push(r); else groups.set(g, [r]);
   }
-  archive.records = [...bookmarked, ...rest];
+  for (const list of groups.values()) {
+    for (const r of list.slice(0, MOMENT_KEEP_NEWEST)) keep.add(r);
+    const older = list.slice(MOMENT_KEEP_NEWEST).sort((a, b) => b.score - a.score);
+    for (const r of older.slice(0, MOMENT_KEEP_BEST)) keep.add(r);
+  }
+  for (const r of archive.records) {
+    if (keep.size >= cap) break;
+    keep.add(r);
+  }
+  archive.records = archive.records.filter((r) => keep.has(r));
+}
+
+/**
+ * Tidy an archive read from a save. Before Dec 2026 every moment was
+ * bookmarked automatically and bookmarks are never dropped, so late-game
+ * saves grew without limit until the browser refused to store them. Once
+ * per save: take the automatic stars off, then apply the cap. Moments were
+ * never starred by hand. Royal Flushes might have been, so their stars only
+ * go when there are more than a player would plausibly have set.
+ */
+export function repairArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = false): void {
+  if (!Array.isArray(archive.records)) archive.records = [];
+  if (!archive.playerBookmarks) {
+    const starredRoyals = archive.records.filter((r) => r.bookmarked && !r.momentId && r.bestHand === 'Royal Flush').length;
+    const dropRoyals = keepRoyals && starredRoyals > AUTO_ROYAL_STARS;
+    for (const r of archive.records) {
+      if (r.bookmarked && reservedGroup(r, dropRoyals)) delete r.bookmarked;
+    }
+    // Older trims moved bookmarks to the front; the cap needs newest first.
+    archive.records.sort((a, b) => b.ts - a.ts);
+    archive.playerBookmarks = true;
+  }
+  trimArchive(archive, capBonus, keepRoyals);
+}
+
+/** A smaller copy for when the browser's storage is full: bookmarks plus the
+ *  newest few records. Counts and best score are untouched. */
+export function slimArchive(archive: ShuffleArchive, newest: number): ShuffleArchive {
+  return { ...archive, records: archive.records.filter((r, i) => r.bookmarked || i < newest) };
 }
 
 export function toggleBookmark(archive: ShuffleArchive, hash: string): boolean {
