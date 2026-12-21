@@ -4110,7 +4110,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* =====================================================================
-   Phones: [chain | SHUFFLE | AUTO] in a bar pinned to the bottom of the
+   Phones: [AUTO | SHUFFLE | chain] in a bar pinned to the bottom of the
    screen on the Game tab (GamePanel moves them into .fx-shufbar). The page
    scrolls between the pinned header and this bar.
    ===================================================================== */
@@ -4129,12 +4129,29 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     border-top: 3px solid var(--fx-wood-edge);
     box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
   }
-  .fx-shufbar > .fx-combo { position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
+  .fx-shufbar > .fx-combo { position: relative; inset: auto; transform: none; justify-self: end; max-width: 100%; }
   .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
   .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
   .fx-shufbar > .fx-shuffle:active,
   .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
-  .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
+  .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
   /* A tile pop-up or open menu covers the bar. */
   .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
 }
+
+/* Goal cards: a title tab on the top edge says what each card is. */
+.fx-cardtag { display: none; }
+.fx-goalstack .fx-cardtag {
+  display: block;
+  position: absolute; top: -10px; left: 4px; z-index: 1;
+  max-width: calc(100% - 8px); overflow: hidden;
+  padding: 3px 4px 2px;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: 0; line-height: 1; white-space: nowrap;
+  color: var(--fx-ink); background: var(--fx-brass);
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+.fx-goalstack .fx-cardtag--next { background: var(--fx-mint); }
+.fx-goalstack > .fx-pinned, .fx-goalstack > .fx-goal { padding-top: 13px; }
+.fx-goalstack { margin-top: 6px; }

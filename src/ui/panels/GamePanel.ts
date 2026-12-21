@@ -430,6 +430,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
+    h('span', { class: 'fx-cardtag fx-cardtag--next' }, 'NEXT STEP'),
     h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★'),
     h('div', { class: 'fx-goal__body' }, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
@@ -523,13 +524,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   );
   const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  // Phones: chain + SHUFFLE + AUTO live in a bar pinned to the bottom of
+  // Phones: AUTO + SHUFFLE + chain live in a bar pinned to the bottom of
   // the screen (floor-theme.css), so SHUFFLE is always in reach.
   const shufBar = h('div', { class: 'fx-shufbar' });
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, shufBar);
   const barMq = window.matchMedia('(max-width: 600px)');
   const placeShuffle = (): void => {
-    if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(combo.el, shuffleBtn, autoBtn); }
+    if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(autoBtn, shuffleBtn, combo.el); }
     else if (shuffleBtn.parentElement !== stage) { stage.insertBefore(shuffleBtn, visitorChip); stage.insertBefore(autoBtn, visitorChip); stage.insertBefore(combo.el, visitorChip); }
   };
   placeShuffle();
