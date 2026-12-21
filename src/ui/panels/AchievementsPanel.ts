@@ -21,7 +21,7 @@ import {
 } from '../../game/achievements';
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
-import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
 
 type Filter = 'all' | 'progress' | 'done';
 
@@ -199,6 +199,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     el.classList.add('is-flash');
   });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); };
+  const offCompact = compactCards(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); };
   return root;
 }

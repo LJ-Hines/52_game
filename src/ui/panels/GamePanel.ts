@@ -525,6 +525,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail);
 
+  // Phones: the pinned achievement + next goal cards leave the stage and sit
+  // above it, between the menu and the floor, so they don't cover the game.
+  const goalsAboveMq = window.matchMedia('(max-width: 860px)');
+  const placeGoals = (): void => {
+    if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
+    else if (goalStack.parentElement !== stage) stage.insertBefore(goalStack, controls);
+  };
+  placeGoals();
+  goalsAboveMq.addEventListener('change', placeGoals);
+
   // ── View switching ──────────────────────────────────────────────────
   const floorShowing = (): boolean => state.floorMode && state.floorOpenTableId === null;
   let floorWas: boolean | null = null;
@@ -965,6 +975,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }));
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
+    goalsAboveMq.removeEventListener('change', placeGoals);
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

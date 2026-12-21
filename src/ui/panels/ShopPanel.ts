@@ -34,6 +34,7 @@ import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
+import { compactCards } from '../paneKit';
 
 interface Deps {
   state: GameState;
@@ -322,6 +323,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
 
   sync(true);
   const off = state.events.on('change', () => sync());
-  (root as { __cleanup?: () => void }).__cleanup = off;
+  const offCompact = compactCards(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); };
   return root;
 }

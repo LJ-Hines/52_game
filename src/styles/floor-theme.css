@@ -3833,3 +3833,74 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   }
   .fx-tabs__menu > .fx-tab.is-new::after { top: 50%; right: 10px; transform: translateY(-50%); }
 }
+
+/* =====================================================================
+   Phones: goal cards sit above the stage instead of over the floor
+   ===================================================================== */
+@media (max-width: 860px) {
+  .fx-game > .fx-goalstack {
+    position: static;
+    order: -1;
+    display: flex;
+    flex-direction: row;
+    width: auto;
+    max-width: none;
+    gap: 6px;
+  }
+  .fx-game > .fx-goalstack > * { flex: 1 1 0; }
+}
+
+/* =====================================================================
+   Phones: Shop and Trophy Room cards become small icon + name tiles,
+   two to a row. Tapping a tile opens it as a pop-up (paneKit.compactCards).
+   ===================================================================== */
+@media (max-width: 600px) {
+  .fx-compact .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; }
+  .fx-compact .fx-prod:not(.is-open) { gap: 6px; padding: 5px 5px 7px; cursor: pointer; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__window { height: 58px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__icon { font-size: 28px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__tag { top: auto; bottom: 4px; right: 4px; padding: 2px 5px 1px 11px; font-size: 15px; transform: none; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__tag::before { left: 3px; width: 4px; height: 4px; margin-top: -2px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__ribbon { top: 6px; left: -30px; width: 84px; font-size: 7px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__stamp { padding: 3px 6px 2px; font-size: 8px; letter-spacing: 1px; border-width: 2px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__badge { top: 4px; right: 4px; padding: 2px 4px 1px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__pips { left: 5px; bottom: 5px; gap: 2px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__pips span { width: 6px; height: 6px; border-width: 1px; }
+  .fx-compact .fx-prod:not(.is-open) .fx-prod__title { font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__effect, .fx-prod__desc, .fx-prod__note, .fx-prod__rows,
+    .fx-prod__buy, .fx-prod__lock, .fx-prod__sold, .fx-prod__save-text, .fx-prod__meter-text, .fx-prod__pin) { display: none; }
+  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__save-bar, .fx-prod__meter-bar) { height: 7px; }
+  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__save, .fx-prod__meter) { gap: 0; }
+  .fx-compact .fx-prod.is-buy:not(.is-open):hover { transform: none; }
+
+  /* The opened card: centred pop-up over a dimmed screen */
+  .fx-compact .fx-prod.is-open {
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    width: min(360px, calc(100vw - 28px));
+    height: fit-content;
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 12px 14px;
+    gap: 10px;
+    /* The last shadow dims the whole screen behind the pop-up. */
+    box-shadow: inset 0 0 0 2px var(--acc, var(--fx-wood-dk)), 6px 6px 0 rgba(0, 0, 0, .6), 0 0 0 200vmax rgba(7, 5, 4, .72);
+    animation: none;
+    opacity: 1;
+  }
+  .fx-compact .fx-prod.is-open .fx-prod__window { height: 110px; }
+  .fx-compact .fx-prod.is-open .fx-prod__icon { font-size: 48px; }
+  .fx-compact .fx-prod.is-open .fx-prod__title { font-size: 12px; padding-right: 36px; }
+  .fx-prod__close {
+    position: absolute; top: 4px; right: 4px; z-index: 3;
+    width: 34px; height: 34px;
+    font-family: var(--font-title); font-size: 12px; line-height: 1;
+    color: #f3dcc0; background: var(--fx-wood);
+    border: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk);
+  }
+  .fx-compact .fx-prod.is-open .fx-prod__window { margin-top: 34px; }
+}
