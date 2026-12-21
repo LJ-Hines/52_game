@@ -21,8 +21,8 @@ import type { Purchases } from '../../game/purchase';
 import type { HandType } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
-import { ECONOMY } from '../../game/economy';
 import { formatMoney } from '../../utils/format';
+import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
@@ -426,17 +426,22 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const feltPlate = felt.querySelector<HTMLElement>('.fx-felt__plate')!;
 
   // ── Current goal (bottom-left) + controls (bottom-right, floor only) ──
+  const goalStar = h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★');
+  const goalStep = h('div', { class: 'fx-goal__step', hidden: true }, '');
   const goalText = h('div', { class: 'fx-goal__text' }, '');
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
     h('span', { class: 'fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
-    h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★'),
-    h('div', { class: 'fx-goal__body' }, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
+    goalStar,
+    h('div', { class: 'fx-goal__body' }, goalStep, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
   );
-  // Auto-Shuffle is bought in the Shop tab: the goal card links there.
-  goal.addEventListener('click', () => { if (goal.classList.contains('is-link')) onOpenShop?.(); });
+  // Most steps are bought in the Shop; achievement steps open Achievements.
+  goal.addEventListener('click', () => {
+    if (goalLink === 'achievements') onOpenView?.('achievements');
+    else if (goalLink === 'shop') onOpenShop?.();
+  });
   // Pinned achievement sits just above the goal card.
   const pinned = PinnedTracker({ state, onOpen: () => onOpenView?.('achievements') });
   const goalStack = h('div', { class: 'fx-goalstack' }, pinned.el, goal);
@@ -450,28 +455,51 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     keyRow('ESC', 'back to the floor'),
   );
 
-  /** One clear next step, like a quest tracker. */
+  /** One clear next step, like a quest tracker: the guided path first
+   *  (src/game/guide.ts), then the endless fill-and-upgrade goal. */
+  let goalLink: GuideLink = null;
+  /** Step number shown last (Infinity once the path is done). */
+  let lastStepN: number | undefined;
+  let starTimer = 0;
   function syncGoal(): void {
     pinned.refresh();
     const t = state.activeTable;
     let text: string;
     let pct: number;
-    if (!state.shop.autoShuffleUnlocked) {
-      const cost = ECONOMY.autoShuffleUnlockPrice;
-      text = `Unlock Auto-Shuffle (${formatMoney(cost)}) so every table shuffles itself`;
-      pct = Math.min(1, state.cash / cost);
+    let hint = '';
+    let step = '';
+    const g = currentGuideStep(state, purchases);
+    if (g) {
+      text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
+      step = `STEP ${g.n} OF ${g.total}`;
     } else if (t.lines.length < TABLE_DECK_COUNT) {
       text = `Fill Table ${t.id} to 52 decks to upgrade it (${t.lines.length}/52)`;
       pct = t.lines.length / TABLE_DECK_COUNT;
+      goalLink = 'shop';
     } else {
       const cost = purchases.canUpgradeTable().cost;
       text = `Upgrade Table ${t.id} to level ${t.charms.length + 2} (${formatMoney(cost)}) and pick a charm`;
       pct = Math.min(1, state.cash / cost);
+      goalLink = 'shop';
     }
-    const link = !state.shop.autoShuffleUnlocked;
+    // A step just finished: the card flashes and shows a tick for a moment.
+    // (Only forwards: a cash-out sends the path back a few steps quietly.)
+    const n = g ? g.n : Infinity;
+    if (lastStepN !== undefined && n > lastStepN) {
+      replayClass(goal, 'is-done');
+      goalStar.textContent = '✓';
+      window.clearTimeout(starTimer);
+      starTimer = window.setTimeout(() => { goalStar.textContent = '★'; goal.classList.remove('is-done'); }, 1600);
+    }
+    lastStepN = n;
+    const link = goalLink !== null;
     goal.classList.toggle('is-link', link);
     goalGo.hidden = !link;
-    goal.title = link ? 'Open the Shop' : '';
+    const go = goalLink === 'achievements' ? 'TROPHIES ›' : 'SHOP ›';
+    if (goalGo.textContent !== go) goalGo.textContent = go;
+    goal.title = hint + (link ? (hint ? '\n' : '') + (goalLink === 'achievements' ? 'Click to open Achievements' : 'Click to open the Shop') : '');
+    if (goalStep.textContent !== step) goalStep.textContent = step;
+    goalStep.hidden = !step;
     if (goalText.textContent !== text) goalText.textContent = text;
     goalFill.style.width = `${Math.round(pct * 100)}%`;
   }
