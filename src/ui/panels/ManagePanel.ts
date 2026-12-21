@@ -26,7 +26,7 @@ import {
   computeAngelEffects,
   type AngelUpgradeDef,
 } from '../../game/angelPrestige';
-import { PaneFront, shelf, liveRender } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { FEATURES } from '../../game/features';
 import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
 import { RewardBoxModal } from '../RewardBoxModal';
@@ -412,6 +412,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     }
   });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  const offCompact = compactCards(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
   return root;
 }

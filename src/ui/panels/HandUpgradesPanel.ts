@@ -25,7 +25,7 @@ import { computeAngelEffects } from '../../game/angelPrestige';
 import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
 import { h, replaceChildren } from '../../utils/dom';
-import { PaneFront, shelf, liveRender } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { formatMoney, formatShort } from '../../utils/format';
 
 /**
@@ -407,8 +407,9 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       el.classList.add('is-tierup');
     });
   });
+  const offCompact = compactCards(root, { card: '.fx-urow', key: 'rowId' });
   (root as { __cleanup?: () => void }).__cleanup = () => {
-    view.off(); offTier();
+    view.off(); offTier(); offCompact();
     if (paintTimer !== null) window.clearTimeout(paintTimer);
   };
   return root;

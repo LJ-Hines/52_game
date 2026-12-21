@@ -13,7 +13,7 @@ import {
 } from '../../game/trials';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
-import { PaneFront, shelf, liveRender } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
   const front = PaneFront({
@@ -120,6 +120,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     if (el.closest('[data-quit]')) abandonTrial(state);
   });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => view.off();
+  const offCompact = compactCards(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
   return root;
 }

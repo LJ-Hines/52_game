@@ -3851,30 +3851,33 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* =====================================================================
-   Phones: Shop and Trophy Room cards become small icon + name tiles,
+   Phones: cards on the Shop, Trophy Room, Challenges, Hands, Upgrades,
+   Manage and Archive tabs become small icon + name tiles,
    two to a row. Tapping a tile opens it as a pop-up (paneKit.compactCards).
    ===================================================================== */
 @media (max-width: 600px) {
   .fx-compact .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; }
-  .fx-compact .fx-prod:not(.is-open) { gap: 6px; padding: 5px 5px 7px; cursor: pointer; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__window { height: 58px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__icon { font-size: 28px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__tag { top: auto; bottom: 4px; right: 4px; padding: 2px 5px 1px 11px; font-size: 15px; transform: none; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__tag::before { left: 3px; width: 4px; height: 4px; margin-top: -2px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__ribbon { top: 6px; left: -30px; width: 84px; font-size: 7px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__stamp { padding: 3px 6px 2px; font-size: 8px; letter-spacing: 1px; border-width: 2px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__badge { top: 4px; right: 4px; padding: 2px 4px 1px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__pips { left: 5px; bottom: 5px; gap: 2px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__pips span { width: 6px; height: 6px; border-width: 1px; }
-  .fx-compact .fx-prod:not(.is-open) .fx-prod__title { font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
-  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__effect, .fx-prod__desc, .fx-prod__note, .fx-prod__rows,
-    .fx-prod__buy, .fx-prod__lock, .fx-prod__sold, .fx-prod__save-text, .fx-prod__meter-text, .fx-prod__pin) { display: none; }
-  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__save-bar, .fx-prod__meter-bar) { height: 7px; }
-  .fx-compact .fx-prod:not(.is-open) :is(.fx-prod__save, .fx-prod__meter) { gap: 0; }
+  .fx-compact .fx-prod:not(.fx-pop) { gap: 6px; padding: 5px 5px 7px; cursor: pointer; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__window { height: 58px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__icon { font-size: 28px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__tag { top: auto; bottom: 4px; right: 4px; padding: 2px 5px 1px 11px; font-size: 15px; transform: none; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__tag::before { left: 3px; width: 4px; height: 4px; margin-top: -2px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__ribbon { top: 6px; left: -30px; width: 84px; font-size: 7px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__stamp { padding: 3px 6px 2px; font-size: 8px; letter-spacing: 1px; border-width: 2px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__stack { top: 4px; left: 4px; right: auto; bottom: auto; padding: 2px 4px 1px; font-size: 7px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__badge { top: 4px; right: 4px; padding: 2px 4px 1px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips { left: 5px; bottom: 5px; gap: 2px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips span { width: 6px; height: 6px; border-width: 1px; }
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+  .fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__effect, .fx-prod__desc, .fx-prod__note, .fx-prod__rows,
+    .fx-prod__buy, .fx-prod__lock, .fx-prod__sold, .fx-prod__save-text, .fx-prod__meter-text, .fx-prod__pin,
+    .fx-trial__foot, .fx-prod__act) { display: none; }
+  .fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__save-bar, .fx-prod__meter-bar) { height: 7px; }
+  .fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__save, .fx-prod__meter) { gap: 0; }
   .fx-compact .fx-prod.is-buy:not(.is-open):hover { transform: none; }
 
   /* The opened card: centred pop-up over a dimmed screen */
-  .fx-compact .fx-prod.is-open {
+  .fx-compact .fx-pop {
     position: fixed;
     inset: 0;
     z-index: 1001;
@@ -3890,10 +3893,11 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     box-shadow: inset 0 0 0 2px var(--acc, var(--fx-wood-dk)), 6px 6px 0 rgba(0, 0, 0, .6), 0 0 0 200vmax rgba(7, 5, 4, .72);
     animation: none;
     opacity: 1;
+    contain: none;
   }
-  .fx-compact .fx-prod.is-open .fx-prod__window { height: 110px; }
-  .fx-compact .fx-prod.is-open .fx-prod__icon { font-size: 48px; }
-  .fx-compact .fx-prod.is-open .fx-prod__title { font-size: 12px; padding-right: 36px; }
+  .fx-compact .fx-pop .fx-prod__window { height: 110px; }
+  .fx-compact .fx-pop .fx-prod__icon { font-size: 48px; }
+  .fx-compact .fx-pop .fx-prod__title { font-size: 12px; padding-right: 36px; }
   .fx-prod__close {
     position: absolute; top: 4px; right: 4px; z-index: 3;
     width: 34px; height: 34px;
@@ -3902,5 +3906,24 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     border: 3px solid var(--fx-wood-edge);
     box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk);
   }
-  .fx-compact .fx-prod.is-open .fx-prod__window { margin-top: 34px; }
+  .fx-compact .fx-pop .fx-prod__window { margin-top: 34px; }
+
+  /* Hands and Upgrades rows: emblem, name and progress bar only */
+  .fx-compact :is(.fx-hrows, .fx-urows) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) {
+    display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+    padding: 8px 8px 9px 10px; cursor: pointer;
+  }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__id, .fx-urow__id) { flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__emblem, .fx-urow__emblem) { width: 38px; height: 38px; font-size: 21px; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__id, .fx-urow__id) h3 { margin: 0; font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__id, .fx-urow__id) small,
+  .fx-compact .fx-hrow:not(.fx-pop) :is(.fx-hrow__odds, .fx-hrow__nums, .fx-hrow__sub, .fx-hrow__set, .fx-hrow__browse),
+  .fx-compact .fx-urow:not(.fx-pop) :is(.fx-urow__found, .fx-urow__nums, .fx-urow__sub, .fx-urow__pays, .fx-urow__bonus, .fx-urow__tier small, .fx-urow__tier span, .fx-urow__tier em) { display: none; }
+  .fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp { top: 4px; right: 4px; padding: 2px 4px 1px; font-size: 7px; transform: none; }
+  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { position: absolute; top: 5px; right: 5px; padding: 2px 5px 1px; border-width: 2px; }
+  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 16px; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__prog, .fx-urow__prog) { gap: 0; }
+  .fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__bar, .fx-urow__bar) { height: 7px; }
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop { padding-top: 44px; }
 }
