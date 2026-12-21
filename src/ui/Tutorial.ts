@@ -129,9 +129,9 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     padding: 4,
     title: 'Your Next Step',
     body:
-      'This card always shows the next thing to aim for, with a progress bar: ' +
-      'Auto-Shuffle, then filling a table to 52 decks and ' +
-      'upgrading it.',
+      'This card walks you through the casino one step at a time, with a ' +
+      'progress bar: your first decks, Multi-Hand, Auto-Shuffle, new tables ' +
+      'and on to the Pit Boss. Click it to jump to the Shop.',
   },
   {
     id: 'rail',
