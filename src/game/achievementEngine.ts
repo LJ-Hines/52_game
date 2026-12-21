@@ -162,7 +162,7 @@ export class AchievementEngine {
         this._toast(`SET COMPLETE: SUIT MASTER — flushes pay +${pct(SET_TUNING.suitMasterFlushMult)}%`);
         break;
       case SET_IDS.royalCourt:
-        this._toast(`SET COMPLETE: ROYAL COURT — Royal Flushes pay +${pct(SET_TUNING.royalCourtRoyalMult)}% and are bookmarked in the Archive`);
+        this._toast(`SET COMPLETE: ROYAL COURT — Royal Flushes pay +${pct(SET_TUNING.royalCourtRoyalMult)}% and the best are kept in the Archive`);
         break;
       case SET_IDS.statistician:
         this._toast('SET COMPLETE: STATISTICIAN — one more Multi-Hand tier in the shop');

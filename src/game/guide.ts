@@ -1,0 +1,232 @@
+/**
+ * The guided "NEXT STEP" path — a light hand-hold through the first hours.
+ *
+ * One ordered list of steps, from the first SHUFFLE presses through Multi-Hand
+ * and Auto-Shuffle, then table by table up to hiring the Pit Boss. The goal
+ * card shows the first step that isn't done yet, with a progress bar.
+ *
+ * Every step is read straight from the save (nothing extra is stored), so
+ * old saves land on the right step and a player who skips ahead (a lucky
+ * Royal Flush buys Auto-Shuffle early) never gets stuck on a step behind
+ * them: everything before Auto-Shuffle counts as done once it's bought.
+ * After a cash-out the run-scoped steps (tables, staff) simply come back.
+ *
+ * When every step is done the goal card falls back to the endless goal:
+ * fill a table to 52 decks and upgrade it (see GamePanel.syncGoal).
+ */
+import { ECONOMY } from './economy';
+import type { Purchases } from './purchase';
+import { maxMultiHandTier } from './sets';
+import type { GameState } from './state';
+import { ACHIEVEMENTS } from './achievements';
+import { shopUnlockState } from './shopUnlocks';
+import { TABLE_SLOT_COUNT } from './tables';
+import { staffTablesNeeded } from './visitors';
+import { formatMoney } from '../utils/format';
+
+/** Where clicking the goal card takes the player. */
+export type GuideLink = 'shop' | 'achievements' | null;
+
+export interface GuideStep {
+  id: string;
+  /** Short line on the card. */
+  text: string;
+  /** Longer "why" for the tooltip. */
+  hint: string;
+  /** 0..1 */
+  pct: number;
+  link: GuideLink;
+}
+
+export interface GuideView extends GuideStep {
+  /** 1-based position in the path, and the path's length. */
+  n: number;
+  total: number;
+}
+
+interface StepDef {
+  id: string;
+  done: (s: GameState) => boolean;
+  view: (s: GameState, p: Purchases) => Omit<GuideStep, 'id'>;
+}
+
+const clamp01 = (x: number): number => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
+const cashPct = (s: GameState, cost: number): number => clamp01(cost > 0 ? s.cash / cost : 1);
+const roman = (n: number): string => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] ?? String(n);
+
+/** Before Auto-Shuffle: done once the step's own test passes, or once the
+ *  player is past this stage altogether. */
+const pastEarly = (s: GameState): boolean => s.shop.autoShuffleUnlocked || s.tables.length > 1;
+const t1 = (s: GameState) => s.tables[0]!;
+const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.multiHand));
+
+function steps(s: GameState): StepDef[] {
+  const out: StepDef[] = [];
+  const early = (id: string, done: (s: GameState) => boolean, view: StepDef['view']): void => {
+    out.push({ id, done: (st) => pastEarly(st) || done(st), view });
+  };
+
+  // ── First half hour: learn the loop, grow Table 1, save for Auto ──
+  early('shuffle_25', (st) => st.stats.totalShuffles >= 25, (st) => ({
+    text: `Press SHUFFLE 25 times (${Math.min(25, st.stats.totalShuffles)}/25)`,
+    hint: 'Every deck deals itself into poker hands. Pairs and better pay cash. SPACE shuffles too.',
+    pct: st.stats.totalShuffles / 25, link: null,
+  }));
+  early('deck_2', (st) => st.stats.totalLinesBought >= 1 || t1(st).lines.length >= 2, (st, p) => {
+    const cost = p.deckCost(t1(st).id);
+    return {
+      text: `Buy a second deck for Table 1 (${formatMoney(cost)})`,
+      hint: 'More decks = more hands every shuffle. BUY DECK is at the table and in the Quick Shop.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  });
+  early('sm_1', (st) => (st.achievementTiers['shuffle_master'] ?? 0) >= 1, (st) => {
+    const need = ACHIEVEMENTS.shuffle_master!.tiers[0]!;
+    return {
+      text: `Shuffle ${need} times to raise the deck cap (${Math.min(need, st.stats.totalShuffles)}/${need})`,
+      hint: 'Shuffle Master achievements let each table hold more decks.',
+      pct: st.stats.totalShuffles / need, link: 'achievements',
+    };
+  });
+  early('lc_1', (st) => (st.achievementTiers['line_collector'] ?? 0) >= 1, (st, p) => {
+    const need = ACHIEVEMENTS.line_collector!.tiers[0]!;
+    const have = Math.min(need, st.stats.totalLinesBought);
+    return {
+      text: `Buy ${need} decks to unlock Multi-Hand (${have}/${need})`,
+      hint: `Line Collector I opens Multi-Hand in the shop. Next deck: ${formatMoney(p.deckCost(t1(st).id))}.`,
+      pct: have / need, link: 'shop',
+    };
+  });
+  early('mh_1', (st) => maxMH(st) >= 1, (st, p) => {
+    const cost = p.multiHandCostFor(t1(st).id);
+    return {
+      text: `Buy Multi-Hand for Table 1 (${formatMoney(cost)})`,
+      hint: 'Each deck scores 2 hands every shuffle instead of 1. Roughly doubles your income.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  });
+  early('chain', (st) => st.shop.comboUnlocked, (st) => {
+    const cost = ECONOMY.comboUnlockPrice;
+    return {
+      text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
+      hint: 'Shuffle again within 3 seconds and each shuffle in a row pays 5% more, up to ×2.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  });
+  early('mh_3', (st) => maxMH(st) >= 3, (st, p) => {
+    const cost = p.multiHandCostFor(t1(st).id);
+    return {
+      text: `Multi-Hand ${roman(t1(st).multiHand + 1)} for Table 1 (${t1(st).multiHand}/3)`,
+      hint: `Keep stacking hands per deck. Next tier: ${formatMoney(cost)}.`,
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  });
+  early('decks_10', (st) => st.tables.some((t) => t.lines.length >= 10), (st, p) => {
+    const L = t1(st).lines.length;
+    const capped = L > st.maxLines;
+    if (capped) {
+      const tier = st.achievementTiers['shuffle_master'] ?? 0;
+      const need = ACHIEVEMENTS.shuffle_master!.tiers[tier] ?? 0;
+      return {
+        text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
+        hint: `Table 1 is at its deck cap (${L} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
+        pct: need ? st.stats.totalShuffles / need : 1, link: 'achievements',
+      };
+    }
+    return {
+      text: `Grow Table 1 to 10 decks (${L}/10)`,
+      hint: `Next deck: ${formatMoney(p.deckCost(t1(st).id))}.`,
+      pct: L / 10, link: 'shop',
+    };
+  });
+  early('mh_5', (st) => maxMH(st) >= Math.min(5, maxMultiHandTier(st)), (st, p) => {
+    const cost = p.multiHandCostFor(t1(st).id);
+    return {
+      text: `Max out Multi-Hand on Table 1 (${t1(st).multiHand}/5)`,
+      hint: `Six hands per deck before you go idle. Next tier: ${formatMoney(cost)}.`,
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  });
+  out.push({ id: 'auto', done: (st) => st.shop.autoShuffleUnlocked, view: (st) => {
+    const cost = ECONOMY.autoShuffleUnlockPrice;
+    return {
+      text: `Unlock Auto-Shuffle (${formatMoney(cost)})`,
+      hint: 'Every table shuffles itself, even while you are away. It also opens new tables on the casino floor.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  } });
+
+  // ── Building the casino floor, up to the Pit Boss ──
+  const openTable = (n: number, hint: string): void => {
+    out.push({ id: `table_${n}`, done: (st) => st.tables.length >= n, view: (st, p) => {
+      const cost = p.canBuyTable().cost;
+      return { text: `Open Table ${n} (${formatMoney(cost)})`, hint, pct: cashPct(st, cost), link: 'shop' };
+    } });
+  };
+  const pitAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'pit'));
+  const floorAt = Math.max(2, staffTablesNeeded(s, 'floor'));
+
+  openTable(2, 'A second table with its own decks, Multi-Hand and ×2. Buy it in the Shop or click the empty spot on the floor.');
+  out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
+    text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
+    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars, hot tables and missions.',
+    pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
+  }) });
+  out.push({ id: 'speed_1', done: (st) => st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
+    const cost = p.canBuySpeed().cost;
+    return { text: `Buy Auto Speed I (${formatMoney(cost)})`, hint: 'Auto-Shuffle runs 28% faster on every table.', pct: cashPct(st, cost), link: 'shop' };
+  } });
+  out.push({ id: 'mh_t2', done: (st) => st.tables.length < 2 || (st.tables[1]?.multiHand ?? 0) >= 1, view: (st, p) => {
+    const t = st.tables[1]!;
+    const cost = p.multiHandCostFor(t.id);
+    return { text: `Buy Multi-Hand for Table ${t.id} (${formatMoney(cost)})`, hint: 'Every table buys its own Multi-Hand. Pick the table with ◀ TABLE ▶ in the Quick Shop.', pct: cashPct(st, cost), link: 'shop' };
+  } });
+  openTable(3, 'Each new table costs more, but its decks start cheap again.');
+  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+    const gate = shopUnlockState(st, 'full_house_2x');
+    if (!gate.ok) {
+      const need = ACHIEVEMENTS.full_house_hunter!.tiers[0]!;
+      const have = Math.min(need, st.stats.fullHousesFound);
+      return { text: `Find ${need} Full Houses to unlock Full House ×2 (${have}/${need})`, hint: 'Full Houses are most of a table\'s income in the mid game.', pct: have / need, link: 'achievements' };
+    }
+    const cost = p.doublerCostFor('Full House', t1(st).id);
+    return { text: `Buy Full House ×2 for Table 1 (${formatMoney(cost)})`, hint: 'Every Full House on that table pays double. One ×2 per table: Flush, Straight or Full House.', pct: cashPct(st, cost), link: 'shop' };
+  } });
+  out.push({ id: 'speed_3', done: (st) => st.shop.autoShuffleSpeedTier >= 3, view: (st, p) => {
+    const cost = p.canBuySpeed().cost;
+    return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
+  } });
+  for (let n = 4; n <= pitAt; n++) {
+    openTable(n, n === pitAt
+      ? `At ${pitAt} tables a Pit Boss applies for the job. They bring challenges, reward boxes and the jackpot.`
+      : 'Give each new table Multi-Hand and a ×2 too: they pay for themselves fast.');
+    if (n === 5) {
+      out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {
+        const max = ECONOMY.autoShuffleSpeedMaxTier;
+        const cost = p.canBuySpeed().cost;
+        return { text: `Max out Auto Speed (${st.shop.autoShuffleSpeedTier}/${max})`, hint: `Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
+      } });
+    }
+  }
+  out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
+    text: 'Hire the Pit Boss: click the job applicant',
+    hint: 'A job applicant walks onto the floor. If you miss them, they come back a few minutes later.',
+    pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
+  }) });
+  out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
+    text: 'Click the Pit Boss and win a challenge',
+    hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
+    pct: 0, link: null,
+  }) });
+  return out;
+}
+
+/** The step to show now, or null when the guided path is finished. */
+export function currentGuideStep(s: GameState, p: Purchases): GuideView | null {
+  const list = steps(s);
+  const i = list.findIndex((d) => !d.done(s));
+  if (i < 0) return null;
+  const d = list[i]!;
+  const v = d.view(s, p);
+  return { id: d.id, ...v, pct: clamp01(v.pct), n: i + 1, total: list.length };
+}

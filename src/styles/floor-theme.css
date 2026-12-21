@@ -651,6 +651,16 @@ body.fx-body .fx-main > .fx-game {
   box-shadow: inset 0 -4px 0 var(--fx-brass-dk), inset 0 3px 0 var(--fx-brass-hi);
 }
 .fx-goal__body { display: grid; gap: 5px; min-width: 0; }
+.fx-goal__step { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
+.fx-goal__step[hidden] { display: none; }
+/* A guided step was just finished */
+.fx-goal.is-done { animation: fx-goal-done 1.6s steps(8) both; }
+.fx-goal.is-done .fx-goal__star { color: #1d4a1d; background: #8fd16a; }
+@keyframes fx-goal-done {
+  0%, 30% { box-shadow: var(--fx-frame-sm), 0 0 0 3px #8fd16a, 0 0 18px rgba(143, 209, 106, .7); }
+  100% { box-shadow: var(--fx-frame-sm); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-goal.is-done { animation: none; } }
 .fx-goal__text { font-size: 18px; line-height: 1.05; }
 .fx-goal__bar { display: block; height: 7px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); }
 .fx-goal__fill { display: block; height: 100%; background: var(--fx-brass); transition: width .3s steps(6); }

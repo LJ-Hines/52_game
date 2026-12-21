@@ -424,7 +424,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'Royal Flush upgrade tier',
     tiers: [SET_TUNING.royalCourtRowTier],
     describe: (t) => t >= 1 ? 'Set complete — the court is in session.' : `Take the Royal Flush Hand Upgrade to tier ${SET_TUNING.royalCourtRowTier}`,
-    rewardHint: () => `Royal Flushes pay +${Math.round((SET_TUNING.royalCourtRoyalMult - 1) * 100)}% · auto-bookmarked in the Archive`,
+    rewardHint: () => `Royal Flushes pay +${Math.round((SET_TUNING.royalCourtRoyalMult - 1) * 100)}% · best ones kept in the Archive`,
   },
   [SET_IDS.statistician]: {
     id: SET_IDS.statistician,

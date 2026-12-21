@@ -17,7 +17,7 @@ import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
-import { setHandMults, chipDrop, autoBookmarkRoyals } from './sets';
+import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { rushMult } from './rushHour';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore } from './trials';
 
@@ -539,7 +539,7 @@ export class ShuffleEngine {
       comboCount: state.combo.count,
     });
 
-    // Auto-bookmark for the first moment id (if any)
+    // The first moment id (if any) gets the shuffle into the archive
     const momentId = moments.ids[0];
     const archived = ingestRecord(state.shuffleArchive, {
       cards: line.deck.cards,
@@ -550,7 +550,7 @@ export class ShuffleEngine {
       rollingMedian: this.recentMedianLineScore(),
       capBonus: state.chipShop.archiveCapBonus,
       ...(momentId ? { momentId } : {}),
-      ...(bestHand === 'Royal Flush' && autoBookmarkRoyals(state) ? { bookmark: true } : {}),
+      keepRoyals: keepsRoyals(state),
     });
 
     // Emit moment events + toasts (+ chip rewards)

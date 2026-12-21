@@ -70,8 +70,8 @@ export function chipDrop(state: GameState, base: number): number {
   return n + (Math.random() < v - n ? 1 : 0);
 }
 
-/** Royal Court bookmarks every archived Royal Flush shuffle. */
-export function autoBookmarkRoyals(state: GameState): boolean {
+/** Royal Court reserves archive slots for Royal Flush shuffles. */
+export function keepsRoyals(state: GameState): boolean {
   return hasSet(state, SET_IDS.royalCourt);
 }
 

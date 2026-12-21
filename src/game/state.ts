@@ -16,7 +16,8 @@ import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
 export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
-import { type ShuffleArchive, emptyArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
+import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
+import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
@@ -884,6 +885,8 @@ export class GameState {
       : emptyCasinoStats();
     this.consumables = loadConsumables(snap.consumables);
     this.chipShop = loadChipShop(snap.chipShop);
+    // Shrinks saves that filled up before the archive had a hard cap.
+    repairArchive(this.shuffleArchive, this.chipShop.archiveCapBonus, keepsRoyals(this));
     // Migration: an old save with the cash Flush ×2 / Straight ×2 owned
     // should NOT auto-grant the chip booster — those are intentionally
     // separate, stackable upgrades.
