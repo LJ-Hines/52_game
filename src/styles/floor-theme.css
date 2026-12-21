@@ -3938,19 +3938,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-stage.is-floor {
     height: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "floor floor floor" "combo shuffle auto" "goals goals goals";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "floor" "goals";
     align-items: center;
     gap: 10px 8px;
     padding-bottom: 10px;
   }
   .fx-stage.is-floor > .casino-floor { grid-area: floor; position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: var(--floor-ar, 640 / 416); }
-  .fx-stage.is-floor > .fx-combo { grid-area: combo; position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
-  .fx-stage.is-floor > .fx-combo .fx-combo__count { display: none; }
-  .fx-stage.is-floor > .fx-shuffle { grid-area: shuffle; position: relative; inset: auto; transform: none; margin-bottom: 6px; }
-  .fx-stage.is-floor > .fx-shuffle:active,
-  .fx-stage.is-floor > .fx-shuffle.is-press { transform: translateY(5px); }
-  .fx-stage.is-floor > .fx-auto { grid-area: auto; position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
   .fx-stage.is-floor > .fx-goalstack { grid-area: goals; position: static; display: flex; flex-direction: row; width: auto; max-width: none; gap: 6px; }
   .fx-stage.is-floor > .fx-goalstack > * { flex: 1 1 0; }
   .fx-stage .casino-floor__zoom { display: none; }
@@ -4065,9 +4059,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-stage:not(.is-floor) {
     height: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "combo shuffle auto" "view view view";
-    padding-top: 10px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "view";
     align-items: center;
     gap: 10px 8px;
     padding-bottom: 10px;
@@ -4079,12 +4072,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     grid-area: view; position: relative; inset: auto; overflow: visible;
     padding: 25px 26px 24px; gap: 6px;
   }
-  .fx-stage:not(.is-floor) > .fx-combo { grid-area: combo; position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
-  .fx-stage:not(.is-floor) > .fx-combo .fx-combo__count { display: none; }
-  .fx-stage:not(.is-floor) > .fx-shuffle { grid-area: shuffle; position: relative; inset: auto; transform: none; margin-bottom: 6px; }
-  .fx-stage:not(.is-floor) > .fx-shuffle:active,
-  .fx-stage:not(.is-floor) > .fx-shuffle.is-press { transform: translateY(5px); }
-  .fx-stage:not(.is-floor) > .fx-auto { grid-area: auto; position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
 
   /* Head, kept short so the first decks show: [◀ FLOOR | shuffle value],
      then the full-width table switcher + one line of info, then actions. */
@@ -4120,4 +4107,34 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-tableview .fx-c { width: auto; height: 44px; }
   .fx-tableview .fx-c b { font-size: 24px; }
   .fx-tableview .fx-c i { font-size: 21px; }
+}
+
+/* =====================================================================
+   Phones: [chain | SHUFFLE | AUTO] in a bar pinned to the bottom of the
+   screen on the Game tab (GamePanel moves them into .fx-shufbar). The page
+   scrolls between the pinned header and this bar.
+   ===================================================================== */
+.fx-shufbar { display: none; }
+@media (max-width: 600px) {
+  /* Room under the page's last item (the ? button) for the bar. */
+  .fx-app:has(.fx-shufbar) { padding-bottom: 96px; }
+  .fx-shufbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #1a0f0a, #0d0705);
+    border-top: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
+  }
+  .fx-shufbar > .fx-combo { position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
+  .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
+  .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
+  .fx-shufbar > .fx-shuffle:active,
+  .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
+  .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
+  /* A tile pop-up or open menu covers the bar. */
+  .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
 }

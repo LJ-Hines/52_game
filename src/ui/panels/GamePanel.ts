@@ -523,7 +523,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   );
   const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail);
+  // Phones: chain + SHUFFLE + AUTO live in a bar pinned to the bottom of
+  // the screen (floor-theme.css), so SHUFFLE is always in reach.
+  const shufBar = h('div', { class: 'fx-shufbar' });
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, shufBar);
+  const barMq = window.matchMedia('(max-width: 600px)');
+  const placeShuffle = (): void => {
+    if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(combo.el, shuffleBtn, autoBtn); }
+    else if (shuffleBtn.parentElement !== stage) { stage.insertBefore(shuffleBtn, visitorChip); stage.insertBefore(autoBtn, visitorChip); stage.insertBefore(combo.el, visitorChip); }
+  };
+  placeShuffle();
+  barMq.addEventListener('change', placeShuffle);
 
   // Narrow screens: the pinned achievement + next goal cards leave the floor
   // so they don't cover the tables. Phones on the floor view: under SHUFFLE
@@ -534,7 +544,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const placeGoals = (): void => {
     const phone = goalsUnderMq.matches;
     const under = phone && stage.classList.contains('is-floor');
-    if (under) { if (goalStack.parentElement !== stage || goalStack.nextSibling !== combo.el) stage.insertBefore(goalStack, combo.el); }
+    if (under) { if (goalStack.parentElement !== stage || goalStack.previousSibling !== floor.el) floor.el.after(goalStack); }
     // Phone at a table: below the table, so SHUFFLE and the top decks lead.
     else if (phone) { if (goalStack.parentElement !== root || goalStack.previousSibling !== stage) stage.after(goalStack); }
     else if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
@@ -1021,6 +1031,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     goalsAboveMq.removeEventListener('change', placeGoals);
     goalsUnderMq.removeEventListener('change', placeGoals);
     fiveMq.removeEventListener('change', onFive);
+    barMq.removeEventListener('change', placeShuffle);
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);
