@@ -409,7 +409,11 @@ body.fx-body::before { display: none; }
 /* ---------- Tabs: wooden plank buttons ---------- */
 .fx-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Tabs grow to fill the full width of the stage below them. */
-.fx-tabs > .fx-tab { flex: 1 1 auto; text-align: center; }
+.fx-tabs > .fx-tab,
+.fx-tabs__menu > .fx-tab { flex: 1 1 auto; text-align: center; }
+/* Desktop: the menu wrapper is invisible to layout, tabs sit in the strip. */
+.fx-tabs__menu { display: contents; }
+.fx-tabs__toggle { display: none; }
 .fx-tab {
   font-family: var(--font-title) !important;
   font-size: 10px !important;
@@ -1319,7 +1323,11 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   .fx-controls { display: none; }
 }
 @media (max-width: 860px) {
-  html:has(body.fx-body), body.fx-body { height: auto; overflow: auto; }
+  /* Only <html> scrolls. A scrolling <body> (with overscroll-behavior: none)
+     swallowed touch swipes on phones, so the page could not be scrolled. */
+  html:has(body.fx-body), body.fx-body { height: auto; }
+  html:has(body.fx-body) { overflow: auto; }
+  body.fx-body { overflow: visible; }
   body.fx-body #app { height: auto; min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .fx-app { height: auto; }
   body.fx-body .fx-main > .fx-game { grid-template-columns: minmax(0, 1fr); height: auto; }
@@ -3005,8 +3013,9 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 /* =====================================================================
    Staff unlocks: Manage tab hidden until the Casino Manager; NEW badge
    ===================================================================== */
-.fx-tabs > .fx-tab[hidden] { display: none !important; }
-.fx-tab.is-new {
+.fx-tabs .fx-tab[hidden] { display: none !important; }
+.fx-tab.is-new,
+.fx-tabs__toggle.is-new {
   position: relative;
   color: #2a1a06 !important;
   background: #ffd86a !important;
@@ -3014,7 +3023,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   animation: fx-tab-new 1s steps(2) infinite;
   will-change: opacity;
 }
-.fx-tab.is-new::after {
+.fx-tab.is-new::after,
+.fx-tabs__toggle.is-new::after {
   content: 'NEW';
   position: absolute;
   top: -9px;
@@ -3775,3 +3785,51 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tpick__sub { font-size: 14px; line-height: 1; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* In the Shop tab, beside the Table Upgrades sign */
 .fx-shelf__sign .fx-tpick { max-width: 320px; margin-top: 6px; }
+
+/* =====================================================================
+   Phones: the tab strip becomes one wooden button with a drop-down list
+   ===================================================================== */
+@media (max-width: 600px) {
+  .fx-tabs { position: relative; display: block; z-index: 60; }
+  .fx-tabs__toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    font-family: var(--font-title) !important;
+    font-size: 12px !important;
+    letter-spacing: 1px;
+    padding: 12px 14px 11px;
+    cursor: pointer;
+    color: var(--fx-bar-text) !important;
+    background: var(--fx-bar);
+    border: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk), 2px 2px 0 rgba(0, 0, 0, .5);
+    text-shadow: 2px 2px 0 var(--fx-bar-dk);
+  }
+  .fx-tabs__label { flex: 1; text-align: left; }
+  .fx-tabs__burger, .fx-tabs__caret { font-family: var(--font-body); font-size: 24px; line-height: 1; }
+  .fx-tabs__caret { transition: transform var(--dur-fast, 80ms); }
+  .fx-tabs.is-open .fx-tabs__caret { transform: rotate(180deg); }
+  .fx-tabs__menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    background: var(--fx-glass-2, #2e2420);
+    border: 3px solid var(--fx-wood-edge);
+    box-shadow: var(--fx-frame-sm), 0 10px 24px rgba(0, 0, 0, .6);
+  }
+  .fx-tabs.is-open .fx-tabs__menu { display: flex; }
+  .fx-tabs__menu > .fx-tab {
+    flex: 0 0 auto;
+    text-align: left;
+    font-size: 12px !important;
+    padding: 13px 14px 12px;
+  }
+  .fx-tabs__menu > .fx-tab.is-new::after { top: 50%; right: 10px; transform: translateY(-50%); }
+}
