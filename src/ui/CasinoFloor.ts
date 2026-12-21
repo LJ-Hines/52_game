@@ -50,8 +50,10 @@ let SLOTS: { x: number; y: number }[] = [];
 /** Wall sconces (x, and y of the lamp's top). */
 let SCONCES: { x: number; y: number }[] = [];
 let PORTRAIT = false;
+/** Portrait only: table rows shown (the room grows as rows open up). */
+let PORTRAIT_ROWS = Math.ceil(TABLE_SLOT_COUNT / 2);
 
-function applyLayout(portrait: boolean): void {
+function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2)): void {
   PORTRAIT = portrait;
   if (!portrait) {
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
@@ -72,8 +74,8 @@ function applyLayout(portrait: boolean): void {
     const top = FLOOR_Y + 40, step = 98;
     /** Spots fill from the back wall down, left then right of the aisle. */
     SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
-    const rows = Math.ceil(TABLE_SLOT_COUNT / 2);
-    H = top + (rows - 1) * step + 74 + 10 + 12;
+    PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
+    H = top + (PORTRAIT_ROWS - 1) * step + 74 + 10 + 12;
     const L = 18, R = W - 18 - BOARD_W;
     BOARD_POS = { lifetime: { x: L, y: 13 }, unique: { x: R, y: 13 }, spare: { x: L, y: 43 }, best: { x: R, y: 43 } };
     SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
@@ -282,8 +284,16 @@ export class CasinoFloor {
   private readonly lockMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)') : null;
   private readonly onLockChange = (): void => { this.useLayout(); this.resize(); this.fit(); };
   /** Phones get the tall portrait room; everything else the wide one. */
+  /** Portrait rows in use: every owned table plus the next spot for sale. */
+  private rowsInUse(): number {
+    const st = this.deps.state;
+    let maxSlot = st.tables.reduce((m, t) => Math.max(m, t.slot), 0);
+    const next = this.nextSpot();
+    if (next !== null) maxSlot = Math.max(maxSlot, next);
+    return Math.floor(maxSlot / 2) + 1;
+  }
   private useLayout(): void {
-    applyLayout(this.locked());
+    applyLayout(this.locked(), this.rowsInUse());
     if (this.world) { this.world.width = W; this.world.height = H; }
     this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
     this.el?.classList.toggle('is-portrait', PORTRAIT);
@@ -785,6 +795,8 @@ export class CasinoFloor {
   }
 
   private drawWorld(now: number): void {
+    // Phones: the room grows a row once a table opens the next one up.
+    if (PORTRAIT && this.rowsInUse() !== PORTRAIT_ROWS) this.useLayout();
     const g = this.g;
     const st = this.deps.state;
     g.clearRect(0, 0, W, H);
