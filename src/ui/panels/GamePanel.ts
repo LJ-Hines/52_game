@@ -430,6 +430,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
+    h('span', { class: 'fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
     h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★'),
     h('div', { class: 'fx-goal__body' }, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
@@ -523,17 +524,30 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   );
   const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail);
+  // Phones: AUTO + SHUFFLE + chain live in a bar pinned to the bottom of
+  // the screen (floor-theme.css), so SHUFFLE is always in reach.
+  const shufBar = h('div', { class: 'fx-shufbar' });
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, shufBar);
+  const barMq = window.matchMedia('(max-width: 600px)');
+  const placeShuffle = (): void => {
+    if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(autoBtn, shuffleBtn, combo.el); }
+    else if (shuffleBtn.parentElement !== stage) { stage.insertBefore(shuffleBtn, visitorChip); stage.insertBefore(autoBtn, visitorChip); stage.insertBefore(combo.el, visitorChip); }
+  };
+  placeShuffle();
+  barMq.addEventListener('change', placeShuffle);
 
   // Narrow screens: the pinned achievement + next goal cards leave the floor
   // so they don't cover the tables. Phones on the floor view: under SHUFFLE
   // (the stage turns into a column there, see floor-theme.css). Otherwise
-  // (tablets, or a phone at a table): above the stage, below the menu.
+  // (tablets): above the stage, below the menu. Phone at a table: below it.
   const goalsAboveMq = window.matchMedia('(max-width: 860px)');
   const goalsUnderMq = window.matchMedia('(max-width: 600px)');
   const placeGoals = (): void => {
-    const under = goalsUnderMq.matches && stage.classList.contains('is-floor');
-    if (under) { if (goalStack.parentElement !== stage || goalStack.nextSibling !== combo.el) stage.insertBefore(goalStack, combo.el); }
+    const phone = goalsUnderMq.matches;
+    const under = phone && stage.classList.contains('is-floor');
+    if (under) { if (goalStack.parentElement !== stage || goalStack.previousSibling !== floor.el) floor.el.after(goalStack); }
+    // Phone at a table: below the table, so SHUFFLE and the top decks lead.
+    else if (phone) { if (goalStack.parentElement !== root || goalStack.previousSibling !== stage) stage.after(goalStack); }
     else if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
     else if (goalStack.parentElement !== stage || goalStack.nextSibling !== controls) stage.insertBefore(goalStack, controls);
   };
@@ -561,6 +575,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       } else {
         floor.hide();
         paintedAt.clear();
+        // Phones: bring the SHUFFLE row up under the pinned header.
+        if (floorWas === true && goalsUnderMq.matches) requestAnimationFrame(() => {
+          const top = document.querySelector<HTMLElement>('.fx-top');
+          const y = stage.getBoundingClientRect().top + window.scrollY - (top?.offsetHeight ?? 0) - 6;
+          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+        });
       }
       floorWas = showFloor;
     }
@@ -749,8 +769,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
 
   function headHtml(line: LineState, idx: number): string {
     const tags: string[] = [];
+    const only = fiveMq.matches ? line.highlighted[bestStart(line)] : undefined;
     for (const hc of Object.values(line.highlighted)) {
-      if (!hc.isFirst) continue;
+      if (!hc.isFirst || (only && hc !== only)) continue;
       tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${hc.handType.toUpperCase()} +${formatMoney(hc.score)}</span>`);
     }
     return `<span class="fx-ln__name">${idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1)}</span>` +
@@ -769,16 +790,41 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const SPIN_GAP_MS = 600;
   const spinEnd = new WeakSet<HTMLElement>();
 
+  /** Phones show 5 cards per deck: the best hand's window (or the top 5). */
+  const fiveMq = goalsUnderMq;
+  const HAND_RANK: Record<string, number> = {
+    'Royal Flush': 10, 'Straight Flush': 9, 'Four of a Kind': 8, 'Full House': 7, 'Flush': 6,
+    'Straight': 5, 'Three of a Kind': 4, 'Two Pair': 3, 'One Pair': 2, 'High Card': 1,
+  };
+  /** Crossing the phone width: repaint every row with the other card count. */
+  const onFive = (): void => { paintedAt.clear(); if (root.isConnected && !floorShowing()) renderRows(false); };
+  fiveMq.addEventListener('change', onFive);
+  /** First card of the line's best hand: highest hand type, then highest score. */
+  function bestStart(line: LineState): number {
+    let best = -1, bestRank = 0, bestScore = 0;
+    for (const [k, hc] of Object.entries(line.highlighted)) {
+      if (!hc.isFirst) continue;
+      const r = HAND_RANK[hc.handType] ?? 0;
+      if (r > bestRank || (r === bestRank && hc.score > bestScore)) { best = +k; bestRank = r; bestScore = hc.score; }
+    }
+    return Math.max(0, best);
+  }
+
   function paintCards(row: HTMLElement, line: LineState, deal: boolean): void {
     const cardsEl = row.querySelector<HTMLElement>('.fx-cards');
     if (!cardsEl) return;
-    const cards = line.deck.cards;
+    const all = line.deck.cards;
+    let from = 0, count = all.length;
+    if (fiveMq.matches) {
+      count = Math.min(5, all.length);
+      from = Math.min(bestStart(line), all.length - count);
+    }
     let slots = slotsOf.get(cardsEl);
-    if (!slots || slots.length !== cards.length || cardsEl.childElementCount !== cards.length) {
+    if (!slots || slots.length !== count || cardsEl.childElementCount !== count) {
       // First paint (or the row was emptied while off screen): build once.
       slots = [];
       const frag = document.createDocumentFragment();
-      for (let i = 0; i < cards.length; i++) {
+      for (let i = 0; i < count; i++) {
         const b = document.createElement('b');
         const ic = document.createElement('i');
         const el = document.createElement('div');
@@ -791,11 +837,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       cardsEl.replaceChildren(frag);
       slotsOf.set(cardsEl, slots);
     }
-    for (let i = 0; i < cards.length; i++) {
-      const c = cards[i]!;
+    for (let j = 0; j < count; j++) {
+      const i = from + j;
+      const c = all[i]!;
       const hi = line.highlighted[i];
       const sig = c.rank + c.suit + (hi ? hi.handType : '');
-      const sl = slots[i]!;
+      const sl = slots[j]!;
       if (sl.sig === sig) continue;
       sl.sig = sig;
       // Edit the existing text nodes (replacing them re-styles the card).
@@ -984,6 +1031,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     goalsAboveMq.removeEventListener('change', placeGoals);
     goalsUnderMq.removeEventListener('change', placeGoals);
+    fiveMq.removeEventListener('change', onFive);
+    barMq.removeEventListener('change', placeShuffle);
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

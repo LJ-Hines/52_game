@@ -3938,19 +3938,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-stage.is-floor {
     height: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    grid-template-areas: "floor floor floor" "combo shuffle auto" "goals goals goals";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "floor" "goals";
     align-items: center;
     gap: 10px 8px;
     padding-bottom: 10px;
   }
   .fx-stage.is-floor > .casino-floor { grid-area: floor; position: relative; inset: auto; width: 100%; min-height: 0; aspect-ratio: var(--floor-ar, 640 / 416); }
-  .fx-stage.is-floor > .fx-combo { grid-area: combo; position: relative; inset: auto; transform: none; justify-self: start; max-width: 100%; }
-  .fx-stage.is-floor > .fx-combo .fx-combo__count { display: none; }
-  .fx-stage.is-floor > .fx-shuffle { grid-area: shuffle; position: relative; inset: auto; transform: none; margin-bottom: 6px; }
-  .fx-stage.is-floor > .fx-shuffle:active,
-  .fx-stage.is-floor > .fx-shuffle.is-press { transform: translateY(5px); }
-  .fx-stage.is-floor > .fx-auto { grid-area: auto; position: relative; inset: auto; justify-self: end; margin-bottom: 4px; }
   .fx-stage.is-floor > .fx-goalstack { grid-area: goals; position: static; display: flex; flex-direction: row; width: auto; max-width: none; gap: 6px; }
   .fx-stage.is-floor > .fx-goalstack > * { flex: 1 1 0; }
   .fx-stage .casino-floor__zoom { display: none; }
@@ -4054,3 +4048,110 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-hud__plus { top: 3px; right: 5px; margin-top: 0; font-size: 13px; }
   .fx-hud__plus.is-big { font-size: 16px; }
 }
+
+/* =====================================================================
+   Phones: the table view (sat at a table). Same column as the floor:
+   the felt with the table on it, then [chain | SHUFFLE | AUTO]. The felt
+   grows with its contents, so the page scrolls (no scroll box inside),
+   and each deck shows only its best 5 cards (GamePanel paintCards).
+   ===================================================================== */
+@media (max-width: 600px) {
+  .fx-stage:not(.is-floor) {
+    height: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "view";
+    align-items: center;
+    gap: 10px 8px;
+    padding-bottom: 10px;
+  }
+  /* The felt and the (hidden) floor canvas sit behind the table, sized to it. */
+  .fx-stage:not(.is-floor) > :is(.fx-felt, .casino-floor) { grid-area: view; inset: 0; }
+  .fx-stage:not(.is-floor) > .casino-floor { visibility: hidden; }
+  .fx-stage:not(.is-floor) > .fx-tableview {
+    grid-area: view; position: relative; inset: auto; overflow: visible;
+    padding: 25px 26px 24px; gap: 6px;
+  }
+
+  /* Head, kept short so the first decks show: [◀ FLOOR | shuffle value],
+     then the full-width table switcher + one line of info, then actions. */
+  .fx-tableview .fx-tv__head {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "back mid" "titles titles" "acts acts";
+    align-items: center; gap: 6px 8px;
+  }
+  .fx-tableview .fx-tv__left { display: contents; }
+  .fx-tableview .fx-tv__left .fx-back { grid-area: back; padding: 7px 10px; font-size: 9px; }
+  .fx-tableview .fx-tv__titles { grid-area: titles; }
+  .fx-tableview .fx-tv__mid { grid-area: mid; justify-self: end; gap: 6px; }
+  .fx-tableview .fx-tv__acts { grid-area: acts; }
+  .fx-tableview .fx-tv__value { padding: 3px 10px 2px; }
+  .fx-tableview .fx-tv__value small { font-size: 8px; letter-spacing: 1px; }
+  .fx-tableview .fx-tv__gain { font-size: 24px; }
+  .fx-tableview .fx-tv__titlerow .fx-tv__title { flex: 1 1 auto; font-size: 10px; letter-spacing: 0; padding: 7px 6px 6px; white-space: nowrap; }
+  .fx-tableview .fx-tv__sub { font-size: 16px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-tableview .fx-tv__value { min-width: 0; }
+  .fx-tableview .fx-tv__acts { gap: 6px; }
+  .fx-tableview .fx-tv__act { padding: 4px 4px 3px; gap: 0; }
+  .fx-tableview .fx-tv__act b { font-size: 8px; letter-spacing: 0; }
+  .fx-tableview .fx-tv__act span { font-size: 17px; }
+
+  /* Decks: one row of 5 big cards each. */
+  .fx-tableview .fx-lines { gap: 6px; }
+  .fx-tableview .fx-ln { padding: 3px 4px 4px; gap: 3px; }
+  .fx-tableview .fx-ln__head { gap: 6px; min-height: 20px; }
+  .fx-tableview .fx-ln__score { font-size: 18px; }
+  .fx-tableview .fx-tag { font-size: 15px; }
+  .fx-tableview .fx-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .fx-tableview .fx-cards:empty { min-height: 60px; }
+  .fx-tableview .fx-c { width: auto; height: 44px; }
+  .fx-tableview .fx-c b { font-size: 24px; }
+  .fx-tableview .fx-c i { font-size: 21px; }
+}
+
+/* =====================================================================
+   Phones: [AUTO | SHUFFLE | chain] in a bar pinned to the bottom of the
+   screen on the Game tab (GamePanel moves them into .fx-shufbar). The page
+   scrolls between the pinned header and this bar.
+   ===================================================================== */
+.fx-shufbar { display: none; }
+@media (max-width: 600px) {
+  /* Room under the page's last item (the ? button) for the bar. */
+  .fx-app:has(.fx-shufbar) { padding-bottom: 96px; }
+  .fx-shufbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #1a0f0a, #0d0705);
+    border-top: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
+  }
+  .fx-shufbar > .fx-combo { position: relative; inset: auto; transform: none; justify-self: end; max-width: 100%; }
+  .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
+  .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
+  .fx-shufbar > .fx-shuffle:active,
+  .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
+  .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
+  /* A tile pop-up or open menu covers the bar. */
+  .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
+}
+
+/* Goal cards: a title tab on the top edge says what each card is. */
+.fx-cardtag { display: none; }
+.fx-goalstack .fx-cardtag {
+  display: block;
+  position: absolute; top: -14px; left: 4px; z-index: 1;
+  max-width: calc(100% - 8px); overflow: hidden;
+  padding: 3px 4px 2px;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: 0; line-height: 1.15; white-space: nowrap;
+  color: var(--fx-ink); background: var(--fx-brass);
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+  pointer-events: none;
+}
+.fx-goalstack .fx-cardtag--next { background: var(--fx-mint); }
+.fx-goalstack > .fx-pinned, .fx-goalstack > .fx-goal { padding-top: 18px; }
+.fx-goalstack { margin-top: 10px; row-gap: 18px; }
