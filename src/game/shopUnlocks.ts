@@ -47,8 +47,6 @@ export interface UnlockState {
  */
 const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
   multi_hand:            { ach: 'line_collector',         tier: 1, label: 'LINE COLLECTOR T1 (5 LINES)' },
-  straight_2x:           { ach: 'straight_shooter',       tier: 1, label: 'STRAIGHT SHOOTER T1 (50 STRAIGHTS)' },
-  full_house_2x:         { ach: 'full_house_hunter',      tier: 1, label: 'FULL HOUSE HUNTER T1 (10 FH)' },
   booster_one_pair:      { ach: 'pair_master',            tier: 1, label: 'PAIR MASTER T1 (8 PAIRS)' },
   booster_two_pair:      { ach: 'pair_master',            tier: 2, label: 'PAIR MASTER T2 (50 PAIRS)' },
   booster_three_kind:    { ach: 'pair_master',            tier: 3, label: 'PAIR MASTER T3 (150 PAIRS)' },
@@ -60,11 +58,22 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 
 /** Compute the unlock state for a given shop item against the current save. */
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
+  // ---- The table ×2 payouts come with the Floor Manager (Dec 2026) ----
+  if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
+    return state.staff.floor
+      ? { ok: true, badge: '', reason: '' }
+      : {
+          ok: false,
+          badge: 'HIRE THE FLOOR MANAGER',
+          reason: 'Hire the Floor Manager (he applies at 2 tables) to unlock the ×2 payouts.',
+        };
+  }
+
   // ---- Two unlocks need custom multi-source checks ----
 
-  // Flush ×2 (cash) AND Flush ×2 chip booster: either upgrade unlocks once
-  // ANY one Flush Master achievement (per-suit) is complete.
-  if (id === 'flush_2x' || id === 'booster_flush') {
+  // Flush ×2 chip booster: unlocks once ANY one Flush Master achievement
+  // (per-suit) is complete.
+  if (id === 'booster_flush') {
     const anyFlushMaster =
       state.flushMaster.Spades.completed ||
       state.flushMaster.Hearts.completed ||

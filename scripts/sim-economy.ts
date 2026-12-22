@@ -128,6 +128,9 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
     lastRate = Math.max(1e-9, (st.cash - cash0) / dt);
     ach.checkAll();
+    // The Floor Manager applies at 2 tables and unlocks the ×2 payouts.
+    // (Flag only: the bot doesn't empty tip jars or claim missions.)
+    if (!st.staff.floor && st.tables.length >= 2) { st.staff.floor = true; mark('hire Floor Manager', 0); }
     for (const [id, tier] of Object.entries(st.achievementTiers)) {
       if ((id === 'shuffle_master' || id === 'line_collector') && tier > (tierSeen[id] ?? 0)) {
         tierSeen[id] = tier;

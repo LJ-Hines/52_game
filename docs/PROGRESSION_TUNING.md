@@ -220,3 +220,13 @@ upgrades) rather than by rare-hand compounding, and three runs land
 within ~1% of each other at 72 h. Upgrades come about every 6 h, close
 to the v4 intent of "one every 4–5 h"; before this change they chained
 to ~20.
+
+## v6 — Table 2 after Auto-Shuffle, ×2s with the Floor Manager (Dec 2026)
+
+| Knob | Was | Now | Why |
+|---|---|---|---|
+| `TABLE_TUNING.newTableBase` | $250K | **$2M** | Table 2 now costs more than Auto-Shuffle ($1M), so it's the next big goal after it. |
+| `TABLE_TUNING.newTableGrowth` | 3.95 | **3.2** | Keeps 12 tables near 43h with the dearer Table 2. |
+| Flush / Straight / Full House ×2 | $140K / $140K / $1M, achievement gates | **$1M each**, unlock when the Floor Manager is hired | One price, one choice per table; the Floor Manager's walkthrough explains them. |
+
+Sim (eager, 72h, one run): Auto-Shuffle 29 min, Table 2 74 min (Floor Manager), first ×2 90 min, Table 8 4.6h, Table 12 43.3h. `sim-economy` now hires the Floor Manager at 2 tables so the ×2s unlock.

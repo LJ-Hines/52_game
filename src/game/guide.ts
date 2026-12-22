@@ -19,7 +19,6 @@ import type { Purchases } from './purchase';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
-import { shopUnlockState } from './shopUnlocks';
 import { TABLE_SLOT_COUNT } from './tables';
 import { staffTablesNeeded } from './visitors';
 import { formatMoney } from '../utils/format';
@@ -166,15 +165,23 @@ function steps(s: GameState): StepDef[] {
   const pitAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'pit'));
   const floorAt = Math.max(2, staffTablesNeeded(s, 'floor'));
 
-  openTable(2, 'A second table with its own decks, Multi-Hand and ×2. Buy it in the Shop or click the empty spot on the floor.');
-  out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
-    text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
-    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars, hot tables and missions.',
-    pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
-  }) });
   out.push({ id: 'speed_1', done: (st) => st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
     const cost = p.canBuySpeed().cost;
     return { text: `Buy Auto Speed I (${formatMoney(cost)})`, hint: 'Auto-Shuffle runs 28% faster on every table.', pct: cashPct(st, cost), link: 'shop' };
+  } });
+  openTable(2, 'A second table with its own decks, Multi-Hand and ×2. Buy it in the Shop or click the empty spot on the floor.');
+  out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
+    text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
+    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars, missions and the ×2 payouts.',
+    pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
+  }) });
+  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+    const cost = p.doublerCostFor('Full House', t1(st).id);
+    return {
+      text: `Buy a ×2 payout for Table 1 (${formatMoney(cost)})`,
+      hint: 'The Floor Manager unlocked these. One per table: Flush, Straight or Full House ×2, all the same price. Full House usually pays best.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
   } });
   out.push({ id: 'mh_t2', done: (st) => st.tables.length < 2 || (st.tables[1]?.multiHand ?? 0) >= 1, view: (st, p) => {
     const t = st.tables[1]!;
@@ -182,16 +189,6 @@ function steps(s: GameState): StepDef[] {
     return { text: `Buy Multi-Hand for Table ${t.id} (${formatMoney(cost)})`, hint: 'Every table buys its own Multi-Hand. Pick the table with ◀ TABLE ▶ in the Quick Shop.', pct: cashPct(st, cost), link: 'shop' };
   } });
   openTable(3, 'Each new table costs more, but its decks start cheap again.');
-  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
-    const gate = shopUnlockState(st, 'full_house_2x');
-    if (!gate.ok) {
-      const need = ACHIEVEMENTS.full_house_hunter!.tiers[0]!;
-      const have = Math.min(need, st.stats.fullHousesFound);
-      return { text: `Find ${need} Full Houses to unlock Full House ×2 (${have}/${need})`, hint: 'Full Houses are most of a table\'s income in the mid game.', pct: have / need, link: 'achievements' };
-    }
-    const cost = p.doublerCostFor('Full House', t1(st).id);
-    return { text: `Buy Full House ×2 for Table 1 (${formatMoney(cost)})`, hint: 'Every Full House on that table pays double. One ×2 per table: Flush, Straight or Full House.', pct: cashPct(st, cost), link: 'shop' };
-  } });
   out.push({ id: 'speed_3', done: (st) => st.shop.autoShuffleSpeedTier >= 3, view: (st, p) => {
     const cost = p.canBuySpeed().cost;
     return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };

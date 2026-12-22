@@ -14,6 +14,8 @@
 import { uiZoom } from './uiScale';
 
 const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
+/** The Floor Manager's walkthrough (FloorManagerTour.ts), once per browser. */
+export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
 
 export interface TutorialStep {
   id: string;
@@ -252,28 +254,45 @@ export class Tutorial {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 
-  constructor(private readonly steps: TutorialStep[]) {}
+  /** @param flagKey localStorage key that marks this tour as seen (the
+   *  opening tour by default; mini-tours such as the Floor Manager's pass
+   *  their own). */
+  constructor(private readonly steps: TutorialStep[], private readonly flagKey = TUTORIAL_FLAG_KEY) {}
+
+  private seen(): boolean {
+    try { return localStorage.getItem(this.flagKey) === '1'; } catch { return false; }
+  }
+  private markMine(): void {
+    try { localStorage.setItem(this.flagKey, '1'); } catch { /* ignore */ }
+  }
 
   static hasSeen(): boolean {
     try { return localStorage.getItem(TUTORIAL_FLAG_KEY) === '1'; }
+    catch { return false; }
+  }
+  static hasSeenKey(key: string): boolean {
+    try { return localStorage.getItem(key) === '1'; }
     catch { return false; }
   }
   static markSeen(): void {
     try { localStorage.setItem(TUTORIAL_FLAG_KEY, '1'); } catch { /* ignore */ }
   }
   static clearSeen(): void {
-    try { localStorage.removeItem(TUTORIAL_FLAG_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(TUTORIAL_FLAG_KEY);
+      localStorage.removeItem(FM_TOUR_FLAG_KEY);
+    } catch { /* ignore */ }
   }
 
   /** Force-show even if previously seen. Used by a "Replay tutorial" button. */
   forceStart(): void {
-    Tutorial.clearSeen();
+    try { localStorage.removeItem(this.flagKey); } catch { /* ignore */ }
     this.start();
   }
 
   start(): void {
     if (this.active) return;
-    if (Tutorial.hasSeen()) return;
+    if (this.seen()) return;
     if (this.steps.length === 0) return;
     this.idx = 0;
     tourEvent({ start: true });
@@ -300,7 +319,7 @@ export class Tutorial {
 
   finish(): void {
     if (!this.active) return;
-    Tutorial.markSeen();
+    this.markMine();
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
     this.unmount();
@@ -352,6 +371,13 @@ export class Tutorial {
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    // Off-screen target (phones: the Quick Shop sits below the stage)?
+    // Bring it into view first.
+    const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    if (tgt) {
+      const r = tgt.getBoundingClientRect();
+      if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
+    }
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {
       if (ms > 0) this.timers.push(window.setTimeout(() => this.reposition(), ms));

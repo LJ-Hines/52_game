@@ -196,8 +196,8 @@ export class Purchases {
 
   /** ×2 payout upgrade: one per table — Flush, Straight OR Full House. */
   doublerCostFor(hand: TableDoubler, tableId: number = this.state.activeTableId): number {
-    const base = hand === 'Full House' ? ECONOMY.fullHouseUpgradePrice : ECONOMY.flushStraightUpgradePrice;
-    return Math.ceil(base * tableDeckPriceMult(this.ordinal(tableId), 0));
+    void hand; // every ×2 costs the same (they differ only in which hand pays)
+    return Math.ceil(ECONOMY.tableDoublerPrice * tableDeckPriceMult(this.ordinal(tableId), 0));
   }
   canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;

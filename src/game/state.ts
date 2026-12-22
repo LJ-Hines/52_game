@@ -738,7 +738,7 @@ export class GameState {
       t.multiHand = Math.max(t.multiHand, tier);
       if (dbl && !t.doubler) t.doubler = dbl;
     }
-    if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += ECONOMY.flushStraightUpgradePrice;
+    if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += 140_000 /* the old global Straight ×2 price */;
     shop.handsPerLineTier = 0;
     shop.flushUpgradeBought = false;
     shop.straightUpgradeBought = false;
