@@ -13,6 +13,7 @@ import {
   type DailyObjective, type DailyProgress, currentValue, targetValue, missionEndsAt,
 } from '../game/dailyHands';
 import { h } from '../utils/dom';
+import { boxTag, tagBoxClass } from './tagBox';
 import { formatShort } from '../utils/format';
 
 type Kind = 'daily' | 'weekly';
@@ -44,11 +45,9 @@ export function MissionsCard({ state }: { state: GameState }): HTMLElement {
 
   function section(k: Kind): HTMLElement {
     const set = setOf(k);
-    return h('section', { class: `fx-msn__set fx-msn__set--${k}`, dataset: { kind: k } },
-      h('div', { class: 'fx-msn__head' },
-        h('b', {}, k === 'daily' ? '☀ DAILY HANDS' : '★ WEEKLY MISSIONS'),
-        h('span', { class: 'fx-msn__left' }, ''),
-      ),
+    return h('section', { class: `${tagBoxClass(k === 'daily' ? 'brass' : 'plum')} fx-msn__set fx-msn__set--${k}`, dataset: { kind: k } },
+      boxTag(k === 'daily' ? 'DAILY HANDS' : 'WEEKLY MISSIONS', 'h4'),
+      h('span', { class: 'fx-msn__left' }, ''),
       ...set.objectives.map((obj) => h('div', { class: 'fx-msn__row', dataset: { id: obj.id } },
         h('span', { class: 'fx-msn__label' }, obj.label),
         h('span', { class: 'fx-msn__bar' }, h('span', { class: 'fx-msn__fill' })),

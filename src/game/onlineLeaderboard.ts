@@ -19,7 +19,9 @@ import type { GameState } from './state';
 
 export const LIVE_SITE = 'https://52factorial.netlify.app';
 
-export type OnlineBoard = 'lifetime' | 'shuffles' | 'unique';
+/** Lifetime shuffles are still posted and stored, but have no board: they
+ *  come out almost the same as unique shuffles. */
+export type OnlineBoard = 'lifetime' | 'unique';
 
 export interface OnlinePlayer {
   /** Public id (a hash of the private clientId). */

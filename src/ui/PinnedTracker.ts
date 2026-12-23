@@ -20,7 +20,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     title: 'Pinned achievement — click to open Achievements',
     onClick: onOpen,
   },
-    h('span', { class: 'fx-cardtag' }, 'CURRENT', h('br'), 'ACHIEVEMENT'),
+    h('span', { class: 'fx-tagbox__tag fx-cardtag' }, 'CURRENT', h('br'), 'ACHIEVEMENT'),
     h('i', { class: 'fx-pinned__cup', aria: { hidden: 'true' } }, '★'),
     // Same stack as the NEXT STEP card: small label, white text, bar.
     h('span', { class: 'fx-pinned__body' }, tier, name, meta, h('span', { class: 'fx-pinned__bar' }, fill)),

@@ -18,6 +18,7 @@ import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter } from '../game/rushHour';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
+import { milestones, milestoneShort, OWN_FIRST } from '../game/milestones';
 import { FEATURES } from '../game/features';
 
 import { replayClass } from './replayClass';
@@ -45,6 +46,10 @@ export class Hud {
   private readonly gainEl: HTMLElement;
   private readonly lifetimeEl: HTMLElement;
   private readonly uniqueEl: HTMLElement;
+  /** Progress to the next unique-shuffle milestone. */
+  private readonly uniqueNext: HTMLElement;
+  private readonly uniqueBar: HTMLElement;
+  private uniqueStat!: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly platEl: HTMLElement;
   private readonly viewPill: HTMLElement;
@@ -80,6 +85,8 @@ export class Hud {
     this.gainEl = h('b', {}, '+$0');
     this.lifetimeEl = h('b', {}, '$0');
     this.uniqueEl = h('b', {}, '0');
+    this.uniqueNext = h('em', { class: 'ms-next' }, '');
+    this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
     this.viewPill = h('span', { class: 'fx-pill' }, 'TABLE');
@@ -107,12 +114,13 @@ export class Hud {
       ),
       (this.cashBox = h('div', { class: 'fx-hud__cash', title: 'Cash' },
         (this.coinEl = h('span', { class: 'fx-coin', aria: { hidden: 'true' } }, '$')),
-        h('span', { class: 'fx-hud__led' }, h('small', {}, 'CASH'), this.cashEl),
+        h('small', { class: 'fx-tagbox__tag' }, 'CASH'),
+        h('span', { class: 'fx-hud__led' }, this.cashEl),
       )),
       h('div', { class: 'fx-hud__stats' },
         stat('LAST SHUFFLE', '+', 'gain', this.gainEl),
         stat('LIFETIME', '$', 'life', this.lifetimeEl),
-        stat('UNIQUE', '✦', 'unique', this.uniqueEl),
+        (this.uniqueStat = stat('UNIQUE', '✦', 'unique', this.uniqueEl, this.uniqueNext)),
         (this.chipsStat = stat('CHIPS', '♟', 'chips', this.chipsEl)),
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
@@ -121,6 +129,9 @@ export class Hud {
       ),
       replay,
     );
+
+    this.uniqueStat.querySelector('.fx-hud__plate')!.appendChild(
+      h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, this.uniqueBar));
 
     this.offs.push(attachMarquee(this.el));
     this.offs.push(state.events.on('shuffleBatch', (b) => {
@@ -189,7 +200,14 @@ export class Hud {
     this.cashEl.title = formatFull(state.cash);
     setText(this.gainEl, '+' + formatMoney(this.lastGain));
     setText(this.lifetimeEl, formatMoney(state.stats.lifetimeMoney));
-    setText(this.uniqueEl, formatShort(state.shuffleArchive.uniqueCount));
+    const unique = state.shuffleArchive.uniqueCount;
+    const goal = milestones(unique, OWN_FIRST);
+    setText(this.uniqueEl, formatShort(unique));
+    setText(this.uniqueNext, `/ ${milestoneShort(goal.next)}`);
+    const width = `${(goal.pct * 100).toFixed(1)}%`;
+    if (this.uniqueBar.style.width !== width) this.uniqueBar.style.width = width;
+    const tip = `${formatFull(unique)} unique shuffles found, all time. Next milestone: ${formatFull(goal.next)}.`;
+    if (this.uniqueStat.title !== tip) this.uniqueStat.title = tip;
     setText(this.chipsEl, formatShort(state.chipShop.chips));
     const pending = state.platinumPending;
     this.chipsStat.hidden = !FEATURES.chips;

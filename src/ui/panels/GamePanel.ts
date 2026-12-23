@@ -328,7 +328,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const rushFire = h('span', { class: 'fx-tv__rush-fire', aria: { hidden: 'true' } },
     ...Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } })));
   const tvValue = h('div', { class: 'fx-tv__value', title: 'What this table made on its last shuffle' },
-    rushFire, h('small', {}, 'SHUFFLE VALUE'), h('div', { class: 'fx-tv__gainrow' }, tvGain, rushTag));
+    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), h('div', { class: 'fx-tv__gainrow' }, tvGain, rushTag));
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
@@ -364,7 +364,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const hotFill = h('i', {});
   const hotBadge = h('div', { class: 'fx-tv__hot', hidden: true, role: 'status' },
     flames(),
-    h('div', { class: 'fx-tv__hot-txt' }, h('small', {}, `HOT TABLE · ×${HOT.mult}`), hotTime),
+    h('small', { class: 'fx-tagbox__tag' }, `HOT TABLE · ×${HOT.mult}`),
+    h('div', { class: 'fx-tv__hot-txt' }, hotTime),
     h('span', { class: 'fx-tv__hot-bar', aria: { hidden: 'true' } }, hotFill),
   );
   // Another table is hot: a one-click jump there.
@@ -373,12 +374,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     onClick: () => { const c = state.hotCall; if (c) purchases.openTable(c.tableId); },
   }, flames(), h('span', {}, '')) as HTMLButtonElement;
   // Pit Boss challenge running at this table: goal, progress and clock.
-  const chName = h('small', {}, '');
+  const chName = h('small', { class: 'fx-tagbox__tag' }, '');
   const chNum = h('b', {}, '');
   const chFill = h('i', {});
   const chBadge = h('div', { class: 'fx-tv__ch', hidden: true, role: 'status' },
     h('span', { class: 'fx-tv__ch-icon', aria: { hidden: 'true' } }, '◎'),
-    h('div', { class: 'fx-tv__ch-txt' }, chName, chNum),
+    chName,
+    h('div', { class: 'fx-tv__ch-txt' }, chNum),
     h('span', { class: 'fx-tv__ch-bar', aria: { hidden: 'true' } }, chFill),
   );
   // …or at another table: a jump button.
@@ -433,7 +435,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
-    h('span', { class: 'fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
+    h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
     goalStar,
     h('div', { class: 'fx-goal__body' }, goalStep, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
@@ -697,9 +699,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         const secs = Math.max(0, Math.ceil((a.endsAt - Date.now()) / 1000));
         const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
         if (here) {
-          const nm = `${CHALLENGES[a.defId].name.toUpperCase()} · ${clock}`;
+          const nm = CHALLENGES[a.defId].name.toUpperCase();
           if (chName.textContent !== nm) chName.textContent = nm;
-          const nn = `${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`;
+          const nn = `${fmtGoal(a, a.progress)} / ${fmtGoal(a)} · ${clock}`;
           if (chNum.textContent !== nn) chNum.textContent = nn;
           chFill.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
           chBadge.classList.toggle('is-ending', secs <= 15);

@@ -11,6 +11,7 @@ import { BOX, RARITIES, RARITY_ORDER, openBox, rollPrize, prizeOdds, type LuckyC
 import { showJackpotCelebration } from './RoyalFlushCelebration';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -53,14 +54,15 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   const JP_COLOR = '#ffd23a';
   const item = (r: Prize, win = false, amount?: number): HTMLElement => {
     if (r === 'jackpot') {
-      return h('div', { class: `fx-case__item is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
+      return h('div', { class: `fx-case__item fx-tagbox is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
+        boxTag('JACKPOT'),
         h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
-        h('b', {}, 'JACKPOT'),
-        h('small', {}, amount !== undefined ? formatMoney(amount) : formatMoney(state.pit.jackpot)),
+        h('b', {}, formatMoney(amount ?? state.pit.jackpot)),
       );
     }
     const d = RARITIES[r];
-    return h('div', { class: `fx-case__item is-${r}${win ? ' is-win' : ''}`, style: { '--rc': d.color } },
+    return h('div', { class: `fx-case__item fx-tagbox is-${r}${win ? ' is-win' : ''}`, style: { '--rc': d.color } },
+      boxTag(d.label.toUpperCase()),
       h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
       h('b', {}, d.name),
       h('small', {}, `+${Math.round(d.bonus * 100)}%`),
@@ -78,7 +80,8 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       h('div', { class: 'fx-case__box' },
         h('i', { class: 'fx-boxicon fx-boxicon--big is-gold', aria: { hidden: 'true' } }),
       ),
-      h('div', { class: 'fx-case__odds' },
+      h('div', { class: 'fx-case__odds fx-tagbox' },
+        boxTag('ODDS'),
         h('span', { class: 'is-jp', style: { '--rc': JP_COLOR } }, h('i', {}), `JACKPOT ${formatMoney(state.pit.jackpot)} · ${Math.round(odds.jackpot * 100)}%`),
         ...RARITY_ORDER.map((r) => h('span', { style: { '--rc': RARITIES[r].color } }, h('i', {}), `${RARITIES[r].label} ${Math.round(odds[r] * 100)}%`)),
       ),
@@ -112,13 +115,14 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       }
     }
     const strip = h('div', { class: 'fx-case__strip' }, ...items);
-    const windowEl = h('div', { class: 'fx-case__window' }, strip, h('span', { class: 'fx-case__marker', aria: { hidden: 'true' } }));
+    const viewEl = h('div', { class: 'fx-case__view' }, strip);
+    const windowEl = h('div', { class: 'fx-case__window' }, viewEl, h('span', { class: 'fx-case__marker', aria: { hidden: 'true' } }));
     stage.replaceChildren(windowEl);
     result.replaceChildren(h('p', { class: 'fx-case__hint' }, 'Click to skip'));
     foot.replaceChildren();
     // Land the winner under the marker, a little off-centre so it feels real.
     requestAnimationFrame(() => {
-      const view = windowEl.clientWidth;
+      const view = viewEl.clientWidth;
       const jitter = (Math.random() - 0.5) * (ITEM_W * 0.6);
       const endX = -(WIN_INDEX * ITEM_W + ITEM_W / 2 - view / 2 + jitter);
       const done = (): void => {
@@ -145,10 +149,10 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       card.style.setProperty('--tier', JP_COLOR);
       title.textContent = 'JACKPOT!';
       result.replaceChildren(
-        h('div', { class: 'fx-case__won is-jackpot', style: { '--rc': JP_COLOR } },
+        h('div', { class: 'fx-case__won fx-tagbox is-jackpot', style: { '--rc': JP_COLOR } },
+          boxTag('THE JACKPOT'),
           h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
           h('div', {},
-            h('small', {}, 'THE JACKPOT'),
             h('b', {}, '+' + formatMoney(res.amount)),
             h('span', {}, 'Paid straight into your cash. The meter starts again from zero.'),
           ),
@@ -162,10 +166,10 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       card.style.setProperty('--tier', d.color);
       title.textContent = `${d.label.toUpperCase()}!`;
       result.replaceChildren(
-        h('div', { class: `fx-case__won is-${charm.rarity}`, style: { '--rc': d.color } },
+        h('div', { class: `fx-case__won fx-tagbox is-${charm.rarity}`, style: { '--rc': d.color } },
+          boxTag(`${d.label.toUpperCase()} LUCKY CHARM`),
           h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
           h('div', {},
-            h('small', {}, `${d.label.toUpperCase()} LUCKY CHARM`),
             h('b', {}, d.name),
             h('span', {}, `+${Math.round(d.bonus * 100)}% payouts on the table you put it on`),
           ),

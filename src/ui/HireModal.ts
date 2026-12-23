@@ -23,6 +23,7 @@ import {
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
+import { tagBox } from './tagBox';
 import { ANGEL_CONFIG, PLATINUM_MAX } from '../game/angelPrestige';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, CM_TOUR_FLAG_KEY } from './Tutorial';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
@@ -64,6 +65,13 @@ function duties(role: StaffRole): [string, string][] {
   ];
 }
 
+/** One tagged box per duty, with an optional RIGHT NOW box first. */
+function dutyBoxes(rows: [string, string][], now: HTMLElement[] = []): HTMLElement {
+  const nowBox = now.length ? tagBox('RIGHT NOW', 'green', h('ul', {}, ...now)) : null;
+  nowBox?.classList.add('is-wide');
+  return h('div', { class: 'fx-duties' }, nowBox, ...rows.map(([k, v]) => tagBox(k, 'brass', h('p', {}, v))));
+}
+
 export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   const def = STAFF_ROLES[role];
   engageVisitor(state);
@@ -78,8 +86,6 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     previousFocus?.focus?.();
     onClose?.();
   }
-  const dutyList = (): HTMLElement => h('dl', { class: 'fx-hire__facts fx-hire__duties' },
-    ...duties(role).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
 
   const titleId = `fx-hire-${role}`;
   const title = h('h2', { id: titleId }, `JOB APPLICANT · ${def.title.toUpperCase()}`);
@@ -91,6 +97,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       title,
     ),
     body,
+    dutyBoxes(duties(role)),
     foot,
   );
 
@@ -118,7 +125,6 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       h('dt', {}, 'ROLE'), h('dd', {}, def.title),
       h('dt', {}, 'WAGE'), h('dd', {}, 'Free'),
     ),
-    dutyList(),
   ));
   foot.append(hire);
 
@@ -131,7 +137,6 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
         : role === 'pit'
           ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a challenge. Your charms live in the new MANAGE tab."'
           : '"The Back Office is open. You\'ll find it in the new MANAGE tab."'),
-      dutyList(),
     ));
     const ok = h('button', {
       class: 'fx-hire__yes', type: 'button',
@@ -206,9 +211,9 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
       h('div', { class: 'fx-hire__badge fx-hire__badge--floor', aria: { hidden: 'true' } }, h('b', {}, 'FM'), h('span', {}, 'NEW DUTY')),
       h('div', { class: 'fx-hire__copy' },
         h('p', {}, c.quote),
-        h('dl', { class: 'fx-hire__facts fx-hire__duties' }, h('dt', {}, c.head), h('dd', {}, c.text)),
       ),
     ),
+    dutyBoxes([[c.head, c.text]]),
     h('div', { class: 'fx-hire__foot' }, ok),
   ));
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
@@ -315,10 +320,9 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
         h('b', {}, role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM'), h('span', {}, 'ON DUTY')),
       h('div', { class: 'fx-hire__copy' },
         h('p', {}, quote),
-        now.length ? h('div', { class: 'fx-brief__now' }, h('b', {}, 'RIGHT NOW'), h('ul', {}, ...now)) : null,
-        h('dl', { class: 'fx-hire__facts fx-hire__duties' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       ),
     ),
+    dutyBoxes(rows, now),
     foot,
   ));
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });

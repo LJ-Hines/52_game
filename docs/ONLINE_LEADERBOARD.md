@@ -3,9 +3,11 @@
 The Hall of Fame tab shows boards shared by every player:
 
 - **Lifetime Earnings** (`stats.lifetimeMoney`, kept across cash-outs)
-- **Lifetime Shuffles** (`stats.totalShuffles`)
 - **Unique Shuffles** (`shuffleArchive.uniqueCount`)
 - **Shared Shuffle Pool**: everyone's unique shuffles added together.
+
+Lifetime shuffles (`stats.totalShuffles`) are still sent and stored, but no longer have
+a board, because they come out almost the same as unique shuffles.
 
 ## How it works
 
@@ -21,6 +23,14 @@ The Hall of Fame tab shows boards shared by every player:
 - Players are keyed by a hash of their private `clientId`; the board only shows
   that hash, so nobody can post as someone else by reading the board.
 - Values can only go up. Netlify deploy previews share the same board.
+
+## Milestones
+
+`src/ui/MilestoneParty.ts` reads the board every 10 minutes while the game is on
+screen and shows a pop-up when the pool passes 1 million, then 5M, 10M, 50M and so on
+(`src/game/milestones.ts`). Each player sees each one once (`milestonesSeen` in the
+save), even if they open the game after it happened, once they have 1,000 unique
+shuffles of their own.
 
 ## Why the pool is a sum
 

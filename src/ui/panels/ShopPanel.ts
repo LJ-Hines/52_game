@@ -19,6 +19,7 @@ import { FEATURES } from '../../game/features';
 import { GameState, type ShopSubTab } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { h } from '../../utils/dom';
+import { boxTag } from '../tagBox';
 import { formatMoney } from '../../utils/format';
 import {
   HAND_BOOSTERS,
@@ -84,12 +85,14 @@ export function ShopPanel(deps: Deps): HTMLElement {
     h('div', { class: 'fx-shop__frontrow' },
       h('div', { class: 'fx-shop__sign' }, signTitle, signSub),
       h('div', { class: 'fx-shop__wallet', aria: { label: 'Your wallet' } },
-        h('div', { class: 'fx-shop__purse' },
+        h('div', { class: 'fx-shop__purse fx-tagbox' },
           h('span', { class: 'fx-shop__coin', aria: { hidden: 'true' } }, '$'),
-          h('span', {}, h('small', {}, 'CASH'), cashEl)),
-        h('div', { class: 'fx-shop__purse fx-shop__purse--chips', hidden: !FEATURES.chips },
+          boxTag('CASH', 'small'),
+          h('span', {}, cashEl)),
+        h('div', { class: 'fx-shop__purse fx-shop__purse--chips fx-tagbox fx-tagbox--plum', hidden: !FEATURES.chips },
           h('span', { class: 'fx-shop__coin fx-shop__coin--chip', aria: { hidden: 'true' } }, '♟'),
-          h('span', {}, h('small', {}, 'CHIPS'), chipsEl)),
+          boxTag('CHIPS', 'small'),
+          h('span', {}, chipsEl)),
       ),
     ),
     h('div', { class: 'fx-shop__bar' },
@@ -239,7 +242,10 @@ export function ShopPanel(deps: Deps): HTMLElement {
       let items = s.items;
       if (prefs.filter === 'ready') items = items.filter((i) => i.state === 'buy');
       if (prefs.hideSold) items = items.filter((i) => i.state !== 'owned' && i.state !== 'maxed');
-      if (!items.length) continue;
+      // The table shelf stays up when a filter empties it: its picker is how
+      // you flick on to a table that does have something.
+      const picks = s.slug === 'tables' && state.shopSubTab !== 'chip';
+      if (!items.length && !(picks && state.tables.length > 1)) continue;
       const ready = s.items.filter((i) => i.state === 'buy').length;
       nodes.push(h('section', { class: `fx-shelf fx-shelf--${s.slug}`, dataset: { shelf: s.slug } },
         h('div', { class: 'fx-shelf__sign' },
@@ -247,9 +253,13 @@ export function ShopPanel(deps: Deps): HTMLElement {
           ready ? h('span', { class: 'fx-shelf__count' }, `${ready} READY`) : null,
           h('p', {}, s.blurb),
           // Table upgrades: pick which table they're for.
-          s.slug === 'tables' && state.shopSubTab !== 'chip' ? TablePicker(state, purchases).el : null,
+          picks ? TablePicker(state, purchases).el : null,
         ),
-        h('div', { class: 'fx-shelf__items' }, ...items.map(card)),
+        h('div', { class: 'fx-shelf__items' }, ...(items.length ? items.map(card) : [
+          h('p', { class: 'fx-shelf__none' }, prefs.filter === 'ready'
+            ? `Nothing you can afford for Table ${state.activeTableId} yet.`
+            : `Nothing left to buy for Table ${state.activeTableId}.`),
+        ])),
         h('div', { class: 'fx-shelf__plank', aria: { hidden: 'true' } }),
       ));
     }

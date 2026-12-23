@@ -48,7 +48,6 @@
   .fx-paged .fx-front__purses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
   .fx-paged .fx-front__purse { gap: 5px; padding: 4px 2px 3px 4px; border-width: 2px; box-shadow: none; min-width: 0; }
   .fx-paged .fx-front__purse > span:last-child { min-width: 0; }
-  .fx-paged .fx-front__purse small { font-family: var(--font-body); font-size: 14px; letter-spacing: 0; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fx-paged .fx-front__purse b { font-size: 19px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fx-paged .fx-front__coin { flex: none; width: 18px; height: 18px; font-size: 7px; border-width: 2px; box-shadow: none; }
   /* The pinned header already shows the cash. */
@@ -72,8 +71,14 @@
   .fx-paged.view .fx-shelf__count { font-family: var(--font-body); font-size: 17px; letter-spacing: 0; line-height: 1; }
   /* The table picker already names the table. */
   .fx-paged .fx-shelf__sign:has(.fx-tpick) h3 { display: none; }
-  .fx-paged .fx-shelf__sign .fx-tpick { order: -1; }
-  .fx-paged .fx-shelf__sign .fx-tpick { margin: 0; }
+  /* Picker dead centre; READY and the page number sit either side of it, so
+     neither one coming or going moves the arrows. */
+  .fx-paged .fx-shelf__sign:has(.fx-tpick) { display: grid; grid-template-columns: minmax(0, 1fr) 224px minmax(0, 1fr); }
+  .fx-paged .fx-shelf__sign .fx-tpick { grid-area: 1 / 2; width: auto; margin: 0; }
+  .fx-paged .fx-shelf__sign .fx-tpick:not(.is-solo) { grid-template-columns: 36px minmax(0, 1fr) 36px; }
+  .fx-paged .fx-shelf__sign .fx-tpick__sub { font-size: 14px; }
+  .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { grid-area: 1 / 1; }
+  .fx-paged .fx-shelf__sign:has(.fx-tpick)[data-part]::after { grid-area: 1 / 3; justify-self: end; }
 
   /* Three tiles to a row, names in the readable face */
   .fx-paged.fx-compact .fx-shelf__items, .fx-paged.fx-compact .fx-hrows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -173,7 +178,6 @@
   .fx-paged .fx-desk__count .fx-desk__go { order: 1; margin-left: auto; }
   .fx-paged .fx-desk__count span { display: none; }
   .fx-paged .fx-desk__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .fx-paged .fx-desk__lists > div { padding: 5px 7px; align-content: start; }
   .fx-paged .fx-lucky { gap: 7px; }
   .fx-paged .fx-lucky__cols { gap: 7px; }
   .fx-paged .fx-lucky__cap { font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: 1; margin-bottom: 4px; }
@@ -269,7 +273,6 @@
   /* The boards repeat numbers shown right above, and tiers on the next page. */
   .fx-paged :is(.fx-cprog__count, .fx-uprog__count, .fx-uprog__sets) { display: none; }
   .fx-paged .fx-front__purse { padding-block: 2px 1px; }
-  .fx-paged .fx-front__purse small { font-size: 13px; line-height: 12px; }
   .fx-paged .fx-front__purse b { font-size: 18px; line-height: 16px; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 2px; padding: 3px 5px 4px 7px; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__id { min-height: 24px; }

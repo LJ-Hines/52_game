@@ -15,6 +15,7 @@
 import type { GameState } from '../game/state';
 import type { HandType } from '../core/types';
 import { h } from '../utils/dom';
+import { tagBox } from './tagBox';
 import { formatMoney, formatFull, formatTime } from '../utils/format';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { rewardText } from '../game/mysteries';
@@ -52,14 +53,10 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
   const backdrop = h('div', { class: 'fx-modal fx-wb' });
   const { earnings, uncapped, cashCap } = summary;
 
-  /** A bordered box with its heading on a coloured tag. */
-  const box = (tag: string, tone: string, ...body: (Node | null)[]): HTMLElement =>
-    h('section', { class: `fx-wb__box fx-wb__box--${tone}` }, h('h3', { class: 'fx-wb__tag' }, tag), ...body);
-
   // Your take, against what the Night Safe holds.
   const full = uncapped > cashCap;
   const tier = state.shop.nightSafeTier;
-  const take = box('YOUR TAKE', 'take',
+  const take = tagBox('YOUR TAKE', 'green',
     h('div', { class: 'fx-wb__cash', title: `$${formatFull(earnings)}` }, `+${formatMoney(earnings)}`),
     h('div', { class: 'fx-wb__safe' },
       h('span', { class: 'fx-wb__bar', aria: { hidden: 'true' } },
@@ -75,12 +72,12 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
       : null,
   );
 
-  const shuffles = box('SHUFFLES', 'mint',
+  const shuffles = tagBox('SHUFFLES', 'mint',
     h('b', {}, summary.simulated.toLocaleString('en-US')),
     h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${summary.unique.toLocaleString('en-US')} unique`),
   );
   const best = summary.bestHand
-    ? box('BEST HAND', 'plum',
+    ? tagBox('BEST HAND', 'plum',
         h('b', {}, `${handIcon(summary.bestHand)} ${summary.bestHand}`),
         summary.bestHandScore > 0 ? h('span', {}, `paid ${formatMoney(summary.bestHandScore)}`) : null)
     : null;
@@ -99,7 +96,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     ));
   }
   const achievements = rows.length
-    ? box(`${tiers} ACHIEVEMENT${tiers === 1 ? '' : 'S'}`, 'gold', h('ul', {}, ...rows))
+    ? tagBox(`${tiers} ACHIEVEMENT${tiers === 1 ? '' : 'S'}`, 'brass', h('ul', {}, ...rows))
     : null;
 
   const collectBtn = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'COLLECT') as HTMLButtonElement;
