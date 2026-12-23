@@ -75,7 +75,7 @@ No backend required.
 
 ## Rush Hour and Challenges
 
-- **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
+- **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). It only grows for 20 seconds after the last shuffle (by hand or Auto-Shuffle; presses don't stack), then holds until the next one. When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
 - **Challenges** (`src/game/trials.ts`, the Challenges tab): optional 3-minute runs under a handicap (Club Night, Small Ball, Hands Only, Skeleton Crew). Hit the goal to beat a tier and keep its reward for good, across cash-outs. Goals are fixed amounts, so they start out of reach and get easier as the casino grows. `npm run sim:challenges` shows what each one would earn at points of a first run.
 
 ## Deferred for post-beta

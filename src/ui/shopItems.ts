@@ -257,7 +257,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
   return [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
     { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Shuffle Chain and new tables.', items: speedItems },
-    { slug: 'rush', title: 'Rush Hour', blurb: 'Keep the game open and the popularity meter on the back wall fills. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
+    { slug: 'rush', title: 'Rush Hour', blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];
 }
