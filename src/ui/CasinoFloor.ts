@@ -201,15 +201,21 @@ const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands'; tip: s
 interface Outfit {
   suit: string; suitDk: string; arm: string; hand?: string;
   shirt: string; tie: string; tieStyle: 'bow' | 'long';
-  hair?: string; hat?: 'visor'; tash?: boolean;
-  prop?: 'briefcase' | 'clipboard'; pin?: string; headset?: boolean;
+  hair?: string; hat?: 'visor' | 'fedora' | 'scarf' | 'tophat'; long?: boolean; tash?: boolean;
+  prop?: 'briefcase' | 'clipboard' | 'cards' | 'orb' | 'case'; pin?: string; headset?: boolean;
 }
-const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'applicant' | 'floor' | 'pit' | 'casino', Outfit> = {
+const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'shark' | 'fortune' | 'investor' | 'applicant' | 'floor' | 'pit' | 'casino', Outfit> = {
   gambler:   { suit: '#5b2a6e', suitDk: '#3d1b4b', arm: '#4a2259', shirt: '#f4ead8', tie: '#e85d75', tieStyle: 'bow', hat: 'visor', tash: true, pin: '#f0c674' },
   // The Shuffler: dealer's green visor, black waistcoat, white sleeves.
   shuffler:  { suit: '#141218', suitDk: '#000000', arm: '#f4ead8', shirt: '#f4ead8', tie: '#c0392b', tieStyle: 'bow', hat: 'visor', hair: '#2a1a10' },
   // Cash Prize: gold sequin game-show jacket.
   prize:     { suit: '#d4a83a', suitDk: '#8a6a2a', arm: '#c9a14a', shirt: '#ffffff', tie: '#e85d75', tieStyle: 'bow', hair: '#1c1410', pin: '#ffffff' },
+  // The Card Shark: black fedora, red velvet jacket, three cards in hand.
+  shark:     { suit: '#a3243b', suitDk: '#6b1526', arm: '#8a1c31', shirt: '#1c1a24', tie: '#f0c674', tieStyle: 'long', hair: '#1c1410', long: true, hat: 'fedora', prop: 'cards' },
+  // Fortune Teller: purple robes, gold-trimmed headscarf, crystal ball.
+  fortune:   { suit: '#4a3a8c', suitDk: '#2f2460', arm: '#5a48a6', shirt: '#2fa39a', tie: '#f0c674', tieStyle: 'bow', hair: '#2a1a10', long: true, hat: 'scarf', prop: 'orb' },
+  // The Investor: navy pinstripes, silk top hat, a gold-clasped case.
+  investor:  { suit: '#22335a', suitDk: '#14203c', arm: '#1c2b4d', shirt: '#ffffff', tie: '#2fa36b', tieStyle: 'long', hair: '#c8d0d8', hat: 'tophat', tash: true, prop: 'case' },
   applicant: { suit: '#6d7884', suitDk: '#4a525c', arm: '#5a636d', shirt: '#f4ead8', tie: '#243a5e', tieStyle: 'long', hair: '#5a3416', prop: 'briefcase' },
   floor:     { suit: '#8a1c2c', suitDk: '#5a1019', arm: '#f4ead8', shirt: '#f4ead8', tie: '#1c1a24', tieStyle: 'long', hair: '#1c1410', prop: 'clipboard', headset: true },
   // Pit Boss: racing-green suit, gold tie, a moustache and a red lapel pin.
@@ -1222,7 +1228,7 @@ export class CasinoFloor {
     }
   }
 
-  /** A visitor: High Roller, The Shuffler, Cash Prize or a job applicant. */
+  /** A visitor: one of the guests, or a job applicant. */
   private drawVisitor(v: Visitor, now: number): void {
     const g = this.g;
     const { x: fx, y: fy, walking } = this.visitorPos(v);
@@ -1233,14 +1239,14 @@ export class CasinoFloor {
     const step = walking && !this.reduced ? Math.floor(now / 140) % 2 : 0;
     const bob = walking && !this.reduced ? step : 0;
 
-    this.drawPerson(x, y, OUTFITS[v.kind === 'gambler' || v.kind === 'shuffler' || v.kind === 'prize' ? v.kind : 'applicant'], step);
+    this.drawPerson(x, y, OUTFITS[v.kind === 'applicant_floor' || v.kind === 'applicant_pit' || v.kind === 'applicant_casino' ? 'applicant' : v.kind], step);
     const by = y - bob;
     g.globalAlpha = 1;
 
     // Speech bubble while he's waiting for you ("!") or playing ("$").
     if (v.phase === 'waiting' || v.phase === 'busy') {
       const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      const top = by - 33 + bb;
+      const top = by - 36 + bb;
       g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
       g.fillStyle = '#fff3e0'; g.fillRect(x - 4, top, 9, 8);
       g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
@@ -1248,7 +1254,7 @@ export class CasinoFloor {
     }
     if (this.hoverVisitor || v.phase === 'arriving') {
       const label = VISITOR_NAMES[v.kind].toUpperCase();
-      this.txtOut(label, x - Math.floor(txtW(label) / 2), by - 43, '#f0c674', '#000');
+      this.txtOut(label, x - Math.floor(txtW(label) / 2), by - 46, '#f0c674', '#000');
     }
   }
 
@@ -1285,12 +1291,36 @@ export class CasinoFloor {
       g.fillStyle = '#000'; g.fillRect(x - 9, by - 13, 5, 7);
       g.fillStyle = '#a2724f'; g.fillRect(x - 8, by - 12, 3, 5);
       g.fillStyle = '#fff3e0'; g.fillRect(x - 8, by - 11, 3, 3);
+    } else if (o.prop === 'case') {
+      g.fillStyle = '#000'; g.fillRect(x + 4, by - 9, 7, 6);
+      g.fillStyle = '#8a1c2c'; g.fillRect(x + 5, by - 8, 5, 4);
+      g.fillStyle = '#f0c674'; g.fillRect(x + 7, by - 7, 1, 2);
+    } else if (o.prop === 'orb') {
+      g.fillStyle = '#000'; g.fillRect(x + 4, by - 13, 6, 6);
+      g.fillStyle = '#8fd8ff'; g.fillRect(x + 5, by - 12, 4, 4);
+      g.fillStyle = '#ffffff'; g.fillRect(x + 5, by - 12, 1, 1);
+      g.fillStyle = '#c9a14a'; g.fillRect(x + 5, by - 7, 4, 1);
+    } else if (o.prop === 'cards') {
+      g.fillStyle = '#000'; g.fillRect(x + 4, by - 13, 9, 6);
+      g.fillStyle = '#fff3e0'; g.fillRect(x + 5, by - 12, 2, 4); g.fillRect(x + 8, by - 12, 1, 4); g.fillRect(x + 10, by - 12, 2, 4);
+      g.fillStyle = '#c0392b'; g.fillRect(x + 8, by - 11, 1, 2);
     }
     // Head
     g.fillStyle = skin; g.fillRect(x - 3, by - 20, 7, 6);
     g.fillStyle = '#1c1410'; g.fillRect(x - 2, by - 18, 1, 1); g.fillRect(x + 2, by - 18, 1, 1);
     if (o.tash) { g.fillStyle = '#5a3416'; g.fillRect(x - 1, by - 16, 3, 1); }
     if (o.hair) { g.fillStyle = o.hair; g.fillRect(x - 3, by - 21, 7, 2); g.fillRect(x - 4, by - 20, 1, 3); g.fillRect(x + 4, by - 20, 1, 2); }
+    if (o.long && o.hair) { g.fillStyle = o.hair; g.fillRect(x - 4, by - 18, 1, 5); g.fillRect(x + 4, by - 18, 1, 5); }
+    if (o.hat === 'fedora') {
+      g.fillStyle = '#141218'; g.fillRect(x - 2, by - 24, 5, 3); g.fillRect(x - 5, by - 20, 11, 1);
+      g.fillStyle = '#c0392b'; g.fillRect(x - 3, by - 21, 7, 1);
+    } else if (o.hat === 'scarf') {
+      g.fillStyle = '#c0392b'; g.fillRect(x - 3, by - 22, 7, 3); g.fillRect(x - 5, by - 20, 2, 4);
+      g.fillStyle = '#f0c674'; g.fillRect(x - 3, by - 19, 7, 1);
+    } else if (o.hat === 'tophat') {
+      g.fillStyle = '#141218'; g.fillRect(x - 2, by - 27, 5, 6); g.fillRect(x - 4, by - 21, 9, 1);
+      g.fillStyle = '#2fa36b'; g.fillRect(x - 2, by - 22, 5, 1);
+    }
     if (o.hat === 'visor') {
       g.fillStyle = '#1f7a4f'; g.fillRect(x - 3, by - 22, 7, 2);
       g.fillStyle = '#2fa36b'; g.fillRect(x - 5, by - 20, 11, 1);

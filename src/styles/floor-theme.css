@@ -2608,13 +2608,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* =====================================================================
-   Cash Prize wheel (DealModal.ts)
+   Prize wheels (prizeWheel.ts)
    ===================================================================== */
-.fx-wheel { position: relative; display: grid; place-items: center; height: 236px; }
+.fx-wheel { --d: 220px; --label-r: calc(var(--d) * -.327); position: relative; display: grid; place-items: center; height: calc(var(--d) + 16px); }
 .fx-wheel__disc {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: var(--d);
+  height: var(--d);
   border-radius: 50%;
   border: 6px solid #f0c674;
   box-shadow: 0 0 0 4px var(--fx-wood-edge), 0 0 22px rgba(240, 198, 116, .4), inset 0 0 0 3px rgba(0, 0, 0, .45), 4px 6px 0 rgba(0, 0, 0, .45);
@@ -2627,8 +2627,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   inset: -6px;
   border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, #fff1c4 0 3deg, transparent 3deg 22.5deg);
-  -webkit-mask: radial-gradient(circle, transparent 104px, #000 105px 110px, transparent 111px);
-          mask: radial-gradient(circle, transparent 104px, #000 105px 110px, transparent 111px);
+  -webkit-mask: radial-gradient(circle, transparent calc(var(--d) / 2 - 6px), #000 calc(var(--d) / 2 - 5px) calc(var(--d) / 2), transparent calc(var(--d) / 2 + 1px));
+          mask: radial-gradient(circle, transparent calc(var(--d) / 2 - 6px), #000 calc(var(--d) / 2 - 5px) calc(var(--d) / 2), transparent calc(var(--d) / 2 + 1px));
   pointer-events: none;
 }
 .fx-wheel__label {
@@ -2676,9 +2676,98 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   filter: drop-shadow(0 3px 0 var(--fx-wood-edge)) drop-shadow(0 0 4px rgba(232, 93, 117, .7));
 }
 @media (max-width: 480px) {
-  .fx-wheel { height: 206px; }
-  .fx-wheel__disc { width: 190px; height: 190px; }
+  .fx-wheel { --d: 190px; }
   .fx-wheel__label { font-size: 15px; }
+}
+/* The Shuffler's pair, side by side at any width */
+.fx-wheel--small { --d: 172px; }
+.fx-wheel--small .fx-wheel__disc { box-shadow: 0 0 0 4px var(--fx-wood-edge), inset 0 0 0 3px rgba(0, 0, 0, .45); }
+.fx-wheel--small .fx-wheel__hub { width: 32px; height: 32px; font-size: 11px; }
+.fx-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.fx-wheels > .fx-tagbox { display: grid; gap: 8px; justify-items: center; padding: 20px 6px 10px; }
+.fx-wheels__won { min-height: 14px; font-family: var(--font-title); font-size: 13px; line-height: 1.1; color: var(--tag); }
+@media (max-width: 480px) {
+  .fx-wheels { gap: 8px; }
+  .fx-wheel--small { --d: 126px; }
+  .fx-wheel--small .fx-wheel__label { font-size: 14px; }
+  .fx-wheel--small .fx-wheel__hub { width: 24px; height: 24px; font-size: 8px; }
+  .fx-wheel--small .fx-wheel__pointer { border-width: 17px 9px 0; }
+}
+
+/* The Card Shark's three cards */
+.fx-monte { --card: 84px; --step: 124px; position: relative; height: calc(var(--card) * 1.4 + 40px); }
+.fx-monte__card {
+  position: absolute; left: calc(50% - var(--card) / 2); top: 20px;
+  width: var(--card); padding: 0; color: inherit; background: none; border: 0; cursor: pointer;
+}
+.fx-monte__card:disabled { cursor: default; }
+.fx-monte__card:not(:disabled):hover .fx-pcard { transform: translateY(-5px); }
+.fx-monte__card:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 3px; }
+.fx-monte__card.is-right .fx-pcard__face { box-shadow: inset 0 -4px 0 #d8c8ad, 0 0 0 4px #2fa36b; }
+.fx-monte__card.is-wrong .fx-pcard__face { box-shadow: inset 0 -4px 0 #d8c8ad, 0 0 0 4px #a8424f; }
+.fx-monte__ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fx-monte__ladder > span {
+  display: grid; gap: 4px; padding: 7px 4px 5px; text-align: center; font-size: 19px;
+  color: var(--text); background: var(--fx-glass-2, #2e2420); border: 3px solid var(--fx-wood-edge);
+}
+.fx-monte__ladder b { font-family: var(--font-title); font-size: 8px; font-weight: normal; color: var(--fx-brass); }
+.fx-monte__ladder > .is-on { color: var(--fx-ink); background: var(--fx-brass); }
+.fx-monte__ladder > .is-on b { color: #7a3d0c; }
+@media (max-width: 480px) { .fx-monte { --card: 70px; --step: 98px; } }
+
+/* The Fortune Teller's cards */
+.fx-tarots { display: flex; justify-content: center; gap: 14px; }
+.fx-tarot { flex: 0 1 120px; min-width: 0; aspect-ratio: 5 / 8; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; perspective: 600px; transition: transform .15s steps(2); }
+.fx-tarot:disabled { cursor: default; }
+.fx-tarot:not(:disabled):hover { transform: translateY(-5px); }
+.fx-tarot:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 3px; }
+.fx-tarot__inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s steps(6); }
+.fx-tarot.is-up .fx-tarot__inner { transform: rotateY(180deg); }
+.fx-tarot.is-up:not(.is-picked) { opacity: .5; }
+.fx-tarot__back, .fx-tarot__face { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; border: 3px solid var(--fx-wood-edge); }
+.fx-tarot__back { font-size: 44px; color: #f0c674; background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, .2) 6px 12px), #4a3a8c; box-shadow: inset 0 0 0 3px #c9a14a, inset 0 0 0 6px #2f2460; }
+.fx-tarot__face { align-content: space-evenly; padding: 12px 4px; text-align: center; transform: rotateY(180deg); color: #2f2460; background: #f4ead8; box-shadow: inset 0 0 0 3px #c9a14a; }
+.fx-tarot__face b { font-family: var(--font-title); font-size: 8px; font-weight: normal; line-height: 1.5; }
+.fx-tarot__face i { font-style: normal; font-size: 42px; line-height: 1; color: #a3243b; }
+.fx-tarot__face span { font-size: 18px; line-height: 1; }
+.fx-tarot.is-picked .fx-tarot__face { box-shadow: inset 0 0 0 3px #c9a14a, 0 0 0 4px #2fa36b; }
+
+/* The Investor's case */
+.fx-case-shut { position: relative; justify-self: center; display: grid; place-items: center; width: 150px; height: 92px; margin-top: 20px; background: #8a1c2c; border: 4px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 3px #b3364a, inset 0 -34px 0 rgba(0, 0, 0, .22), 4px 4px 0 rgba(0, 0, 0, .5); }
+.fx-case-shut::before { content: ''; position: absolute; top: -20px; left: 50%; width: 46px; height: 16px; translate: -50% 0; border: 5px solid var(--fx-wood-edge); border-bottom: 0; }
+.fx-case-shut span { display: grid; place-items: center; width: 34px; height: 34px; font-family: var(--font-title); font-size: 13px; color: #7a5212; background: var(--fx-brass); border: 3px solid var(--fx-wood-edge); }
+.fx-case-shut.is-shaking { animation: fx-case-shake .22s steps(2) infinite; }
+.fx-case-shut.is-open { background: var(--fx-brass); box-shadow: inset 0 0 0 3px #fff1c4, 4px 4px 0 rgba(0, 0, 0, .5); }
+@keyframes fx-case-shake { 0%, 100% { transform: translateX(-3px) rotate(-1deg); } 50% { transform: translateX(3px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .fx-case-shut.is-shaking { animation: none; } }
+
+/* What a visitor's deal is doing (OfferChip.ts): above the shuffle chain */
+.fx-offers {
+  position: absolute; left: 50%; bottom: 178px; z-index: 5; transform: translateX(-50%);
+  display: grid; gap: 14px; justify-items: center; max-width: calc(100% - 24px); pointer-events: none;
+}
+.fx-offers__timed { display: grid; gap: 14px; justify-items: center; }
+.fx-shufbar > .fx-offers__timed { position: absolute; left: 50%; bottom: calc(100% + 8px); width: max-content; max-width: calc(100% - 16px); transform: translateX(-50%); pointer-events: none; }
+/* Someone at the door: their sign goes underneath. */
+.fx-visitor:not([hidden]) ~ .fx-offers { bottom: 236px; }
+.fx-offer.fx-tagbox {
+  display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: center; gap: 4px 10px;
+  min-width: 210px; padding: 13px 12px 8px; background: linear-gradient(180deg, #1a0f08, #0d0704);
+}
+.fx-offer[hidden] { display: none; }
+.fx-offer__main { font-weight: normal; font-size: 26px; line-height: 1; color: #ffd98a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-offer__sub { font-size: 17px; line-height: 1; color: #fff1c4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-offer__bar { grid-column: 1 / -1; height: 5px; background: #2b1a0c; box-shadow: inset 0 0 0 1px #000; }
+.fx-offer__bar i { display: block; height: 100%; transform-origin: left; background: var(--tag); }
+.fx-offer.is-win { background: #173a2c; }
+.fx-offer.is-win .fx-offer__main { color: #8fe0b0; }
+.fx-offer.is-lose { background: #3a1419; }
+.fx-offer.is-lose .fx-offer__main { color: #f2a0aa; }
+@media (max-width: 860px) {
+  .fx-offers { bottom: 148px; }
+  .fx-offer__main { font-size: 21px; }
+  .fx-offer__sub { font-size: 15px; }
+  .fx-visitor:not([hidden]) ~ .fx-offers { bottom: 200px; }
 }
 
 /* =====================================================================

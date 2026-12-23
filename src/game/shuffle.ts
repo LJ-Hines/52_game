@@ -21,6 +21,7 @@ import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
+import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore } from './trials';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
@@ -55,6 +56,8 @@ interface TickContext {
   achPayout: number;
   /** Rush Hour's multiplier for every table (1 when there's no rush). */
   rush: number;
+  /** The Fortune Teller's card: one hand type pays more. */
+  fortune: FortuneCard | null;
   /** Challenge handicaps + permanent challenge rewards. */
   trial: ReturnType<typeof trialHandMods>;
 }
@@ -99,6 +102,7 @@ export class ShuffleEngine {
       achMults: achievementHandMults(state),
       achPayout: achievementPayoutMult(state),
       rush: rushMult(state),
+      fortune: activeFortune(state),
       trial: trialHandMods(state),
     };
   }
@@ -113,6 +117,7 @@ export class ShuffleEngine {
     const pay = payMults(this.state, table.id);
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
+    const fortune = ctx.fortune;
     const fullHouse2x = table.doubler === 'Full House';
     return {
       // Pair Master pays flat dollars, so take out the row multiplier the
@@ -145,7 +150,9 @@ export class ShuffleEngine {
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
           * (fullHouse2x && handType === 'Full House' ? 2 : 1)
-          // 5) Challenges: the running handicap and beaten-tier rewards.
+          // 5) The Fortune Teller's card.
+          * (fortune?.hand === handType ? fortune.mult : 1)
+          // 6) Challenges: the running handicap and beaten-tier rewards.
           * (trialMult ? trialMult(handType, cards) : 1),
       ...(ctx.trial.filter ? { handFilter: ctx.trial.filter } : {}),
     };
@@ -262,6 +269,8 @@ export class ShuffleEngine {
         multiplier: comboMult,
       });
     }
+    // The Shuffler's bonus: shuffles by hand only, on top of the chain.
+    if (manual) comboMult *= boostMult(state);
 
     let totalGained = 0;
     const batchOutcomes: { score: number; bestHand: HandType; cards: ReadonlyArray<Card>; lineId: number; archived: ShuffleRecord | null }[] = [];
@@ -282,6 +291,8 @@ export class ShuffleEngine {
     const sampling = state.totalLines() > FLOOR_SAMPLE_THRESHOLD;
     const focusId = state.floorOpenTableId ?? state.activeTableId;
     let shuffledCount = 0;
+    const fortune = ctx.fortune;
+    let fortuneExtra = 0;
     for (const table of state.tables) {
       // Skeleton Crew (challenge): only the table you sit at plays.
       if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; continue; }
@@ -308,6 +319,7 @@ export class ShuffleEngine {
         const out = this._shuffleLine(line, comboMult, { applyConsumables, table, ctx, detectOpts });
         sampleGain += line.lastScore;
         for (const sh of out.hands) {
+          if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
           if (sh.cardCount !== 5) continue;
           const r = HAND_RANK[sh.type] ?? 0;
           if (r > bestRank || (r === bestRank && sh.score > bestScore)) {
@@ -351,6 +363,7 @@ export class ShuffleEngine {
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
     addTrialScore(state, totalGained);
+    noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
     // the full batch so we can spot cross-line patterns.

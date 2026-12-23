@@ -20,6 +20,7 @@ import { CUES, CUE_IDS } from '../../game/cues';
 import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
+import { RANDOM_VISITORS, VISITOR_NAMES } from '../../game/visitors';
 import { PaneFront, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
 
@@ -350,16 +351,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            // Random visitors are off for now; this walks one in on demand.
-            if (!spawnVisitor(state, 'gambler')) {
-              state.events.emit('toast', { message: 'TEST · someone is already on the floor', variant: 'warn' });
-            }
-            document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
-          },
-        }, 'SPAWN HIGH ROLLER'),
-        h('button', {
-          class: 'fx-paper__btn', type: 'button',
-          onClick: () => {
             for (const t of state.tables) t.tips = tipCap(t, state);
             state.events.emit('toast', { message: 'TEST · every tip jar filled', variant: 'info' });
             state.markChanged();
@@ -385,7 +376,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
           },
         }, 'START RUSH HOUR'),
-        ...(['shuffler', 'prize'] as const).map((kind) => h('button', {
+        ...RANDOM_VISITORS.map((kind) => h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
             if (!spawnVisitor(state, kind)) {
@@ -393,7 +384,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             }
             document.dispatchEvent(new CustomEvent(VISITOR_SHOW_EVENT));
           },
-        }, kind === 'shuffler' ? 'SPAWN THE SHUFFLER' : 'SPAWN CASH PRIZE')),
+        }, `SPAWN ${VISITOR_NAMES[kind].toUpperCase()}`)),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

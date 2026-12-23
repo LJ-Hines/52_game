@@ -33,7 +33,7 @@ import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
-import { VISITOR_NAMES, visitorAvailable, applicantRole, type StaffRole } from '../../game/visitors';
+import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
 import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
@@ -42,7 +42,8 @@ import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
 import { PinnedTracker } from '../PinnedTracker';
 import { collectTips, tipCap, tipsFull, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
-import { DealModal } from '../DealModal';
+import { VisitorModal, type DealKind } from '../VisitorModals';
+import { OfferChip } from '../OfferChip';
 import { PayTableModal } from '../PayTableModal';
 import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress } from '../../game/mysteries';
 import { payTablesUnlocked, hasPayTable, payPoints } from '../../game/payTables';
@@ -122,9 +123,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const role = kind ? applicantRole(kind) : null;
     document.body.appendChild(role
       ? HireModal({ state, role, onClose })
-      : kind === 'shuffler' || kind === 'prize'
-        ? DealModal({ state, kind, onClose })
-        : GamblerModal({ state, onClose }));
+      : !kind || kind === 'gambler' || applicantRole(kind)
+        ? GamblerModal({ state, onClose })
+        : VisitorModal({ state, kind: kind as DealKind, onClose }));
   }
   // Table upgrade picker — from the table header or a table's floor tag.
   let pickerOpen = false;
@@ -173,7 +174,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const visitorText = h('span', { class: 'fx-visitor__text' }, '');
   const visitorChip = h('button', {
     class: 'fx-visitor', type: 'button', hidden: true,
-    title: 'Someone walked into the casino — click to talk to him',
+    title: 'Someone walked into the casino: click to talk to them',
     onClick: () => openVisitor(),
   },
     h('span', { class: 'fx-visitor__icon', aria: { hidden: 'true' } }, '!'),
@@ -185,7 +186,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     visitorChip.hidden = !show;
     if (!show || !v) return;
     const secs = Math.max(0, Math.ceil((v.leaveAt - Date.now()) / 1000));
-    const text = `${VISITOR_NAMES[v.kind].toUpperCase()} IS HERE` + (v.phase === 'waiting' && !applicantRole(v.kind) ? ` · ${secs}S` : '');
+    const text = `${VISITOR_NAMES[v.kind].toUpperCase()} IS HERE` + (v.phase === 'waiting' && !visitorStays(state, v.kind) ? ` · ${secs}S` : '');
     if (visitorText.textContent !== text) visitorText.textContent = text;
   }
 
@@ -520,6 +521,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
 
   // Shuffle-chain meter, just above SHUFFLE.
   const combo = ComboMeter(state);
+  // The Shuffler's bonus, the Fortune Teller's card and money out with the Investor.
+  const offers = OfferChip(state);
 
   // Auto-Shuffle lives beside SHUFFLE: locked → buy → on/off.
   const autoBtn = h('button', {
@@ -551,7 +554,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }
 
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
-    floor.el, felt, tableview, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip,
+    floor.el, felt, tableview, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
   const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
@@ -561,6 +564,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, shufBar);
   const barMq = window.matchMedia('(max-width: 600px)');
   const placeShuffle = (): void => {
+    (barMq.matches ? shufBar : offers.el).append(offers.timed);
     if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(autoBtn, shuffleBtn, combo.el); }
     else if (shuffleBtn.parentElement !== stage) { stage.insertBefore(shuffleBtn, visitorChip); stage.insertBefore(autoBtn, visitorChip); stage.insertBefore(combo.el, visitorChip); }
   };
@@ -1075,6 +1079,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     observer.disconnect();
     floor.destroy();
     combo.destroy();
+    offers.destroy();
     clearLineVisibility();
   };
   return root;

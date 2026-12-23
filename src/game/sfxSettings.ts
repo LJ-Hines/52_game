@@ -52,7 +52,7 @@ const LIST: Record<SfxId, [GroupId, string?]> = {
   rushEnd: ['floor'],
   hotCall: ['floor'],
   hotClaim: ['floor'],
-  betSpin: ['floor', 'Coin flip and wheel'],
+  betSpin: ['floor', 'Visitors\' games'],
   betWin: ['floor', 'Bet won'],
   betLose: ['floor', 'Bet lost'],
   boxSpin: ['floor', 'Reward box spin'],

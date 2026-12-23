@@ -20,6 +20,7 @@ import { type MilestonesSeen, loadMilestonesSeen } from './milestones';
 import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
+import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
@@ -295,6 +296,7 @@ export interface StateSnapshot {
   tipJarsCollected?: number;
   hotSprees?: number;
   rush?: unknown;
+  offers?: unknown;
   trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
@@ -395,6 +397,8 @@ export type GameEvents = {
   challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
+  /** The Shuffler's bonus or the Fortune Teller's card ran out. */
+  offerDone: OfferResult;
 };
 
 /** Save format version. v3 adds: shuffle archive, combo, daily, moments,
@@ -430,6 +434,8 @@ export class GameState {
   hotSprees = 0;
   /** Rush Hour: popularity meter, the current rush, shop levels. */
   rush: RushState = emptyRush();
+  /** What visitors have sold the player that's still running (offers.ts). */
+  offers: OffersState = emptyOffers();
   /** Challenges: the one running and the tiers beaten (permanent). */
   trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
@@ -707,6 +713,7 @@ export class GameState {
     this.rush.levels = { boost: 0, length: 0, buzz: 0 };
     // Challenges are permanent, but one in progress ends with the run.
     this.trials.active = null;
+    this.offers = emptyOffers();
 
     // Consumables are cash-purchased — they reset alongside the rest of the
     // shop. Lifetime `bought` counters reset too so prices return to baseline.
@@ -788,6 +795,7 @@ export class GameState {
       tipJarsCollected: this.tipJarsCollected,
       hotSprees: this.hotSprees,
       rush: this.rush,
+      offers: this.offers,
       trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
@@ -874,6 +882,7 @@ export class GameState {
     this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
     this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
     this.rush = loadRush(snap.rush);
+    this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };

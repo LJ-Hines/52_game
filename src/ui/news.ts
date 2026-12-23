@@ -134,10 +134,11 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   offs.push(events.on('visitor', ({ kind, phase }) => {
     if (phase !== 'arriving') return;
     const id = state.visitor?.id;
+    const back = kind === 'investor' && !!state.offers.invest;
     say({
       tag: 'SOMEONE IS HERE', tone: 'plum', icon: '!', rank: 3, go: 'FLOOR',
-      text: applicantRole(kind) ? 'A job applicant walked in' : `${VISITOR_NAMES[kind]} walked in`,
-      sub: 'Talk to them on the casino floor',
+      text: applicantRole(kind) ? 'A job applicant walked in' : `${VISITOR_NAMES[kind]} ${back ? 'is back' : 'walked in'}`,
+      sub: back ? 'See what your money made' : 'Talk to them on the casino floor',
       to: { view: 'game', table: null, find: '.fx-visitor' },
       fresh: () => state.visitor?.id === id,
     });

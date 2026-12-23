@@ -334,6 +334,13 @@ export const gameAudio = {
     }
   },
 
+  /** One small tick: a card sliding past, a light moving on. */
+  coinTick(): void {
+    const c = live('betSpin');
+    if (!c) return;
+    noiseBurst(c, 0.03, 0.05, 2600, now());
+  },
+
   coinWin(): void {
     const c = live('betWin');
     if (!c) return;
