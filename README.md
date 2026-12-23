@@ -58,7 +58,7 @@ No backend required.
 - ✅ Shop: Lines, Multi-Hand, Turbo Cut, Auto-Shuffle, Speed, Flush/Straight ×2, Royal Flush Charm
 - ✅ Achievements (11 defs, multi-tier) with auto-claim + toast
 - ✅ Prestige: the Casino Manager lets you cash out a run for platinum chips (by run length, up to 5) and spend them on his Talent Ledger
-- ✅ Offline catch-up (up to 12h of auto-shuffles simulated on reopen, hard-capped)
+- ✅ Offline catch-up: every auto-shuffle counts however long you're away; the cash is capped at $1M per return, raised ×10 a level (to $1T) by the Night Safe in the Shop
 - ✅ LocalStorage save with backup, import/export codes
 - ✅ PWA (installable, offline shell)
 - ✅ Retro VT323 + Press Start 2P typography, midnight-atelier palette
@@ -76,7 +76,7 @@ No backend required.
 ## Rush Hour and Challenges
 
 - **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). It only grows for 20 seconds after the last shuffle (by hand or Auto-Shuffle; presses don't stack), then holds until the next one. When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
-- **Challenges** (`src/game/trials.ts`, the Challenges tab): optional 3-minute runs under a handicap (Club Night, Small Ball, Hands Only, Skeleton Crew). Hit the goal to beat a tier and keep its reward for good, across cash-outs. Goals are fixed amounts, so they start out of reach and get easier as the casino grows. `npm run sim:challenges` shows what each one would earn at points of a first run.
+- **Challenges** (`src/game/trials.ts`, the Challenges tab): optional 3-minute runs under a handicap (Club Night, Small Ball, Hands Only, Skeleton Crew). Hit the goal to beat a tier and keep its reward for good, across cash-outs. Per tier: club hands +20%, every hand +10%, Auto-Shuffle 10% faster, Rush Hour +10 s. Goals are fixed amounts, so they start out of reach and get easier as the casino grows. `npm run sim:challenges` shows what each one would earn at points of a first run.
 
 ## Talent Ledger (platinum skill tree)
 

@@ -19,9 +19,10 @@ import {
   type AchievementDef,
   type AchievementGroup,
 } from '../../game/achievements';
+import { MYSTERY_NAME, achievementMystery, rewardText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
-import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, compactCards, mysteryCard } from '../paneKit';
 import { phonePager } from '../phonePager';
 
 type Filter = 'all' | 'progress' | 'done';
@@ -71,7 +72,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     };
   }
 
-  interface Row { def: AchievementDef; prog: ReturnType<typeof progressFor>; pct: number; }
+  interface Row { def: AchievementDef; prog: ReturnType<typeof progressFor>; pct: number; mystery: string | null; }
   function model(): { rows: Row[]; earned: number; total: number } {
     const inp = inputs();
     let earned = 0, total = 0;
@@ -80,7 +81,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       earned += prog.tier;
       total += prog.totalTiers;
       const pct = prog.complete ? 100 : Math.min(100, Math.floor((prog.current / Math.max(1, prog.target)) * 100));
-      return { def, prog, pct };
+      return { def, prog, pct, mystery: achievementMystery(state, def.id) };
     });
     return { rows, earned, total };
   }
@@ -98,10 +99,11 @@ export function AchievementsPanel(state: GameState): HTMLElement {
 
   function card(r: Row): HTMLElement {
     const { def, prog, pct } = r;
+    if (r.mystery !== null) return mysteryCard(def.id, r.mystery);
     const pinned = state.pinnedAchievementId === def.id;
     const rows: HTMLElement[] = [];
-    if (prog.tier > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, def.rewardHint(prog.tier))));
-    if (!prog.complete) rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, prog.tier === 0 ? 'REWARD' : 'NEXT'), h('b', {}, def.rewardHint(prog.tier + 1))));
+    if (prog.tier > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, rewardText(state, def, prog.tier))));
+    if (!prog.complete) rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, prog.tier === 0 ? 'REWARD' : 'NEXT'), h('b', {}, rewardText(state, def, prog.tier + 1))));
     const meterText = meterTextFor(r);
     return h('article', {
       class: `fx-prod${prog.complete ? ' is-complete' : ''}${pinned ? ' is-pinned' : ''}${prog.tier === 0 ? ' is-faded' : ''}`,
@@ -134,7 +136,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     state, root, host,
     key: () => {
       const m = model();
-      return JSON.stringify([filter, state.pinnedAchievementId, m.rows.map((r) => [r.prog.tier, r.prog.complete])]);
+      return JSON.stringify([filter, state.pinnedAchievementId, m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
     },
     render: () => {
       const m = model();
@@ -154,7 +156,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
         out.push(shelf({
           slug: `trophy-${grp.id}`,
           title: grp.title,
-          blurb: grp.blurb,
+          blurb: rows.some((r) => r.mystery !== null) ? 'Each ? is a trophy for something you haven\'t unlocked yet.' : grp.blurb,
           badge: `${done}/${(byGroup.get(grp.id) ?? []).length} MASTERED`,
           body: rows.map(card),
         }));
@@ -170,7 +172,8 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       const m = model();
       front.setPurse(0, `${m.earned}/${m.total}`);
       front.setPurse(1, `${m.total ? Math.floor((m.earned / m.total) * 100) : 0}%`);
-      const pin = state.pinnedAchievementId ? ACHIEVEMENTS[state.pinnedAchievementId]?.name ?? '—' : 'NONE';
+      const pinId = state.pinnedAchievementId;
+      const pin = !pinId ? 'NONE' : achievementMystery(state, pinId) !== null ? MYSTERY_NAME : ACHIEVEMENTS[pinId]?.name ?? '—';
       front.setPurse(2, pin.toUpperCase());
       filters.sync(filter);
       // Meters fill in place — no rebuild needed for progress.

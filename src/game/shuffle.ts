@@ -1,9 +1,11 @@
+import { ECONOMY } from './economy';
 import { GameState, LineState, TableState, RARE_HANDS, RARE_HANDS_KEEP } from './state';
 import type { DetectOptions } from '../core/HandDetector';
 import { HAND_VALUES } from '../core/HandDetector';
 import type { Suit, HandType, HighlightedCard, ScoredHand } from '../core/types';
 import type { Card } from '../core/Card';
 import { computeAngelEffects } from './angelPrestige';
+import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
@@ -48,6 +50,9 @@ interface TickContext {
   bonusHands: number;
   /** Per-hand payout multipliers from completed set bonuses. */
   setMults: Partial<Record<HandType, number>>;
+  /** Payout bonuses from achievement tiers: per hand type, and on everything. */
+  achMults: Partial<Record<HandType, number>>;
+  achPayout: number;
   /** Rush Hour's multiplier for every table (1 when there's no rush). */
   rush: number;
   /** Challenge handicaps + permanent challenge rewards. */
@@ -91,6 +96,8 @@ export class ShuffleEngine {
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       bonusHands: state.lineCollectorBonusHands(),
       setMults: setHandMults(state),
+      achMults: achievementHandMults(state),
+      achPayout: achievementPayoutMult(state),
       rush: rushMult(state),
       trial: trialHandMods(state),
     };
@@ -105,9 +112,12 @@ export class ShuffleEngine {
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
     const setMults = ctx.setMults;
+    const achMults = ctx.achMults;
     const fullHouse2x = table.doubler === 'Full House';
     return {
-      pairMasterBonus: ctx.pairMasterBonus,
+      // Pair Master pays flat dollars, so take out the row multiplier the
+      // detector is about to apply (or a pair would outpay Two Pair).
+      pairMasterBonus: ctx.pairMasterBonus / getHandUpgradeMult(state.handUpgrades, 'One Pair'),
       flushBonusBySuit: ctx.flushBonusBySuit,
       // This table's ×2 upgrade (Flush / Straight here, Full House below).
       flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
@@ -116,21 +126,24 @@ export class ShuffleEngine {
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
       // …and Rush Hour (every table, while the crowd is in).
+      // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * luckyMult(this.state, table.id) * ctx.rush,
+        * luckyMult(this.state, table.id) * ctx.rush * ctx.achPayout,
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
       //   3) This table's charms — additive per charm of the matching
       //      hand type. The Casino Owner achievement boosts stacking
       //      efficiency at tiers 2/3/4 (+10/20/30%).
-      //   4) Completed set bonuses (Suit Master, Royal Court).
+      //   4) Completed set bonuses (Suit Master, Royal Court) and the
+      //      per-hand achievements (Straight Shooter, Quad Hunter …).
       improvementMult: (handType: HandType, cards: Card[]) =>
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
           * (setMults[handType] ?? 1)
+          * (achMults[handType] ?? 1)
           * (fullHouse2x && handType === 'Full House' ? 2 : 1)
           // 5) Challenges: the running handicap and beaten-tier rewards.
           * (trialMult ? trialMult(handType, cards) : 1),
@@ -847,12 +860,23 @@ export class ShuffleEngine {
     return ticks;
   }
 
-  catchUpOffline(wallDeltaMs: number, intervalMs: number, caps: { maxMs: number; maxShuffles: number }): {
+  /**
+   * Credit the time Auto-Shuffle ran without the player. Every shuffle
+   * counts, however long they were gone; only the cash is capped (`cashCap`), and
+   * Hand Upgrades learn from the first 2 hours.
+   */
+  catchUpOffline(wallDeltaMs: number, intervalMs: number, cashCap: number): {
     simulated: number;
+    /** Unique shuffles found (part of `simulated`). */
+    unique: number;
+    /** Shuffle cash credited, after the cap. */
     earnings: number;
+    /** What the shuffles would have paid without the cap. */
+    uncapped: number;
+    cashCap: number;
+    /** Daily / weekly mission rewards finished while away (on top). */
+    missionCash: number;
     wallMs: number;
-    cappedByTime: boolean;
-    cappedByShuffles: boolean;
     bestHand: HandType | null;
     bestHandScore: number;
     /** Achievement tiers earned during the offline sim (delta from start). */
@@ -863,17 +887,16 @@ export class ShuffleEngine {
     const { state } = this;
     if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled || trialBlocksAuto(state)) {
       return {
-        simulated: 0, earnings: 0, wallMs: wallDeltaMs,
-        cappedByTime: false, cappedByShuffles: false,
+        simulated: 0, unique: 0, earnings: 0, uncapped: 0, cashCap, missionCash: 0, wallMs: wallDeltaMs,
         bestHand: null, bestHandScore: 0,
         achievementsEarned: [], estimated: false,
       };
     }
-    const cappedByTime = wallDeltaMs > caps.maxMs;
-    const effective = Math.min(wallDeltaMs, caps.maxMs);
-    const potentialTicks = Math.floor(effective / intervalMs);
-    const ticks = Math.min(potentialTicks, caps.maxShuffles);
-    const cappedByShuffles = potentialTicks > caps.maxShuffles;
+    const ticks = Math.floor(wallDeltaMs / intervalMs);
+    const paidBefore = this.dailyPaid;
+    const uniqueBefore = state.shuffleArchive.uniqueCount;
+    const shufflesBefore = state.stats.totalShuffles;
+    const peaksBefore = { peak: state.pit.jackpotPeak, run: state.pit.runPeak };
     const before = state.cash;
 
     // Snapshot achievement tiers BEFORE the sim so we can compute the delta
@@ -907,6 +930,8 @@ export class ShuffleEngine {
     // Run real ticks for a short, fixed time budget, then estimate the
     // rest from what that sample earned per tick. Short absences finish
     // inside the budget and are simulated exactly.
+    // (No leaderboard posts until the cap has been applied.)
+    this.lbAt = Date.now();
     const snapBefore = this._snap();
     const tally: Record<string, number> = {};
     this.hitTallies.push(tally);
@@ -924,11 +949,22 @@ export class ShuffleEngine {
     }
     const estimated = ran > 0 && ran < ticks;
     if (estimated) {
-      this._applyScaled(snapBefore, this._snap(), tally, (ticks - ran) / ran);
+      // Everything counts for the whole trip, except Hand Upgrade progress.
+      const learnTicks = Math.min(ticks, Math.floor(ECONOMY.awayHandUpgradeMs / intervalMs));
+      const learn = Math.max(0, learnTicks - ran) / (ticks - ran);
+      const hits = Object.fromEntries(Object.entries(tally).map(([id, n]) => [id, n * learn]));
+      this._applyScaled(snapBefore, this._snap(), hits, (ticks - ran) / ran);
       // Pay out any dailies the estimated counters now complete.
       this._tickDaily(0);
     }
+    const missionCash = this.dailyPaid - paidBefore;
+    const uncapped = state.cash - before - missionCash;
+    const earnings = Math.min(uncapped, cashCap);
+    if (uncapped > cashCap) this._capAwayCash(snapBefore, uncapped, cashCap, peaksBefore);
     this._updateLeaderboards(true);
+    // Check achievements now (on the capped totals) so the tiers earned while
+    // away are in the list below. Their one-off cash bounties aren't capped.
+    state.markChanged();
 
     // Compute earned-tier delta. (Achievement engine is muted by main.ts
     // for the duration of catchup; tier rewards still apply but the toasts
@@ -941,14 +977,14 @@ export class ShuffleEngine {
       }
     }
 
-    const earnings = state.cash - before;
-    state.markChanged();
     return {
-      simulated: ticks,
+      simulated: state.stats.totalShuffles - shufflesBefore,
+      unique: state.shuffleArchive.uniqueCount - uniqueBefore,
       earnings,
+      uncapped,
+      cashCap,
+      missionCash,
       wallMs: wallDeltaMs,
-      cappedByTime,
-      cappedByShuffles,
       bestHand,
       bestHandScore: bestScore,
       achievementsEarned,
@@ -956,10 +992,25 @@ export class ShuffleEngine {
     };
   }
 
+  /** Bring the money made since `before` down to `cap`. Table takings and
+   *  the jackpot shrink by the same share, so neither is a way round it. */
+  private _capAwayCash(before: CounterSnap, earned: number, cap: number, peaks: { peak: number; run: number }): void {
+    const { state } = this;
+    const over = earned - cap;
+    const keep = cap / earned;
+    const trim = (now: number, was: number): number => was + Math.max(0, now - was) * keep;
+    state.cash -= over;
+    state.stats.runMoney -= over;
+    state.stats.lifetimeMoney -= over;
+    for (const t of state.tables) t.earned = trim(t.earned, before['$t' + t.id] ?? 0);
+    const pit = state.pit;
+    pit.jackpot = trim(pit.jackpot, before['$jp'] ?? 0);
+    pit.jackpotPeak = Math.max(peaks.peak, pit.jackpot);
+    pit.runPeak = Math.max(peaks.run, pit.jackpot);
+  }
+
   private _pairMasterBonus(): number {
-    const tier = this.state.achievementTiers['pair_master'] ?? 0;
-    const table = [0, 2, 4, 6, 8, 10];
-    return table[Math.min(tier, 5)] ?? 0;
+    return pairMasterDollars(this.state.achievementTiers['pair_master'] ?? 0);
   }
 
   private _flushBonusBySuit(): Partial<Record<Suit, number>> {

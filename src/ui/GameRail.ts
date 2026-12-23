@@ -34,7 +34,7 @@ export function GameRail({ state, onOpenShop }: Deps): HTMLElement {
   );
   const manageNote = h('span', {}, '');
   const note = h('div', { class: 'fx-item fx-item--note' },
-    h('p', {}, 'Auto-Shuffle, Auto Speed, consumables and more are in the ',
+    h('p', {}, 'Auto-Shuffle, consumables and more are in the ',
       h('button', { class: 'fx-link', type: 'button', onClick: onOpenShop }, 'Shop tab'),
       '.', manageNote),
   );

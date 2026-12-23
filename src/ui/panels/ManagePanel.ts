@@ -14,7 +14,7 @@
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
-import { staffTablesNeeded } from '../../game/visitors';
+import { MYSTERY_ICON, MYSTERY_NAME, staffHint } from '../../game/mysteries';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -25,6 +25,7 @@ import {
   PLATINUM_MAX,
   nextPlatinumAtMs,
   computeAngelEffects,
+  handKeep,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -67,7 +68,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     title: 'THE BACK OFFICE',
     sub: plat
       ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
-      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. Cashing out opens with the Casino Manager.',
+      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. There is more to this office once you hire the Casino Manager.',
     purses: plat
       ? [
         { label: 'READY TO CASH OUT', icon: '♛', tone: 'silver' },
@@ -193,12 +194,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   function lockedOffice(): HTMLElement {
     return h('div', { class: 'fx-lucky__locked' },
-      h('span', { aria: { hidden: 'true' } }, '🔒'),
+      h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
       h('div', {},
-        h('b', {}, 'CASH OUT & PLATINUM'),
-        h('span', {}, `Hire the Casino Manager (${staffTablesNeeded(state, 'casino')} tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
+        h('b', {}, MYSTERY_NAME),
+        h('span', {}, `🔒 ${staffHint(state, 'casino')}`)),
     );
   }
+
+  /** Share of Hand Upgrade tiers a cash-out leaves, in percent. */
+  const keepPct = (): number => Math.round(handKeep(state.angel.levels) * 100);
 
   function cashDesk(): HTMLElement {
     const p = pending();
@@ -226,8 +230,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
-        h('div', {}, h('b', {}, 'RESETS'), h('span', {}, 'Cash, tables, decks, charms, shop upgrades, consumables')),
-        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, hand upgrades, the hand collection, archive' + (FEATURES.chips ? ', chips' : ''))),
+        h('div', {}, h('b', {}, 'RESETS'), h('span', {}, `Cash, tables, decks, table charms, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }
@@ -242,7 +246,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     render: () => {
       if (plat && page === 'cash') return cashPage();
       if (plat && page === 'talents') return talentPage();
-      return [charmsShelf(), ...(plat ? [] : [shelf({ slug: 'office', title: 'Cash Out', body: lockedOffice(), layout: 'free' })])];
+      return [charmsShelf(), ...(plat ? [] : [shelf({ slug: 'office', title: MYSTERY_NAME, body: lockedOffice(), layout: 'free' })])];
     },
     live: () => {
       if (!plat) {
@@ -265,7 +269,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     });
   }
   function cashPage(): HTMLElement[] {
-    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: everything resets, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
+    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: the run starts over, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
   }
   function talentPage(): HTMLElement[] {
     const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
@@ -371,7 +375,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (p > 0 && confirm(
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
         'This resets your run (cash, tables, decks, shop upgrades).\n' +
-        'Platinum, talents, achievements, hand upgrades and lifetime stats are kept.',
+        `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
+        'Platinum, talents, achievements and lifetime stats are kept.',
       )) {
         purchases.cashOut();
         saveSystem.save();
@@ -381,7 +386,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     }
   });
 
-  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: ['♛', 'CASH OUT'] } });
+  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: plat ? ['♛', 'CASH OUT'] : [MYSTERY_ICON, MYSTERY_NAME] } });
   const onPage = (): void => { view.refresh(); root.scrollTop = 0; pager.reset(); };
   document.addEventListener(PAGE_EVENT, onPage);
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); pager.off(); document.removeEventListener(PAGE_EVENT, onPage); };

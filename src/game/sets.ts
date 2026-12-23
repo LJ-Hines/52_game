@@ -7,7 +7,7 @@
  * the achievement engine claims it like any other tier. Rewards are derived
  * from `achievementTiers` here (same idea as GameState.maxLines), so they
  * persist across angel cash-outs and survive a Row Rebirth that drops the
- * Royal Flush row back below tier 10.
+ * Royal Flush row back below the tier it needs.
  */
 import type { HandType } from '../core/types';
 import { ECONOMY } from './economy';
@@ -27,7 +27,7 @@ export const SET_TUNING = Object.freeze({
   /** Suit Master reward: Flush hands pay this much more. */
   suitMasterFlushMult: 1.2,
   /** Royal Court: Royal Flush Hand Upgrade row tier needed. */
-  royalCourtRowTier: 10,
+  royalCourtRowTier: 5,   // ~160 Royal Flushes (tier 10 before the rows shared a curve)
   /** Royal Court reward: Royal Flushes pay this much more. */
   royalCourtRoyalMult: 1.5,
   /** Statistician: unique shuffles + lifetime shuffles needed. */

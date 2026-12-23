@@ -321,7 +321,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
           slug: 'album-progress', title: 'Collection Progress',
           blurb: complete === TRACKED_HANDS.length
             ? 'Every hand found! PAY TABLES are open: press ☰ PAY TABLE on any table to tune what it pays for each hand.'
-            : 'Every new hand you are dealt goes in the book. Find them all to unlock PAY TABLES: tune what each table pays for each hand.',
+            : 'Every new hand you are dealt goes in the book. Find them all to unlock something new for your tables.',
           body: progressBoard(), layout: 'free',
         }),
         shelf({

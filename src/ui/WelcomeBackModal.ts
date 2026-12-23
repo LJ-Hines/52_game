@@ -1,24 +1,36 @@
 /**
- * WelcomeBackModal — celebratory "AFK earnings" reveal.
+ * WelcomeBackModal — what Auto-Shuffle did while the player was away.
  *
- * The cash itself is already credited to state during catchUpOffline at
- * boot; this modal is a narrative reveal so players actually see what
- * happened while they were away. The optional "Double" button costs one
- * banked Angel and credits an additional pot equal to the original
- * earnings.
+ *   WELCOME BACK                 2h 14m AWAY
+ *   ┌ YOUR TAKE ───────────────────────────┐
+ *   │ +$1.00M   ▓▓▓▓▓▓  SAFE FULL           │  cash, capped by the Night Safe
+ *   └──────────────────────────────────────┘
+ *   ┌ SHUFFLES ───────┐ ┌ BEST HAND ───────┐
+ *   ┌ ACHIEVEMENTS ────────────────────────┐
+ *   [ ×2 · 1 CHIP ]  [ COLLECT ]
+ *
+ * The cash is already credited by catchUpOffline; this only reveals it. The
+ * optional ×2 button spends one platinum chip and credits the same again.
  */
 import type { GameState } from '../game/state';
 import type { HandType } from '../core/types';
 import { h } from '../utils/dom';
 import { formatMoney, formatFull, formatTime } from '../utils/format';
 import { ACHIEVEMENTS } from '../game/achievements';
+import { rewardText } from '../game/mysteries';
+import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
 export interface WelcomeBackSummary {
+  /** Decks shuffled, and how many of those were new to the player. */
   simulated: number;
+  unique: number;
+  /** Shuffle cash credited (after the cap), and what it was before the cap. */
   earnings: number;
+  uncapped: number;
+  cashCap: number;
+  /** Mission rewards finished while away, paid on top. */
+  missionCash: number;
   wallMs: number;
-  cappedByTime: boolean;
-  cappedByShuffles: boolean;
   bestHand: HandType | null;
   bestHandScore: number;
   /** Achievements that ticked up while the player was away. */
@@ -33,157 +45,108 @@ interface Deps {
   onClose?: () => void;
 }
 
+/** $1.00M → $1M, for the round cap amounts. */
+const round = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
+
 export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement {
-  const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--welcome' });
+  const backdrop = h('div', { class: 'fx-modal fx-wb' });
+  const { earnings, uncapped, cashCap } = summary;
 
-  const stat = (label: string, value: string, extra?: string) =>
-    h('div', { class: 'welcome-stat' },
-      h('div', { class: 'welcome-stat__label' }, label),
-      h('div', { class: 'welcome-stat__value' }, value),
-      extra ? h('div', { class: 'welcome-stat__sub' }, extra) : null,
-    );
+  /** A bordered box with its heading on a coloured tag. */
+  const box = (tag: string, tone: string, ...body: (Node | null)[]): HTMLElement =>
+    h('section', { class: `fx-wb__box fx-wb__box--${tone}` }, h('h3', { class: 'fx-wb__tag' }, tag), ...body);
 
-  const earningsValue = h('div', { class: 'welcome-pot__value' },
-    `+${formatMoney(summary.earnings)}`);
-  const earningsTitle = h('div', { class: 'welcome-pot__label' }, 'YOUR TAKE');
-  const earningsFull = h('div', { class: 'welcome-pot__full' },
-    `+$${formatFull(summary.earnings)}`);
+  // Your take, against what the Night Safe holds.
+  const full = uncapped > cashCap;
+  const tier = state.shop.nightSafeTier;
+  const take = box('YOUR TAKE', 'take',
+    h('div', { class: 'fx-wb__cash', title: `$${formatFull(earnings)}` }, `+${formatMoney(earnings)}`),
+    h('div', { class: 'fx-wb__safe' },
+      h('span', { class: 'fx-wb__bar', aria: { hidden: 'true' } },
+        h('span', { style: { width: `${Math.min(100, (earnings / cashCap) * 100)}%` } })),
+      h('span', {}, full ? `Night Safe full at ${round(cashCap)}` : `Night Safe holds ${round(cashCap)}`),
+    ),
+    full && tier < ECONOMY.nightSafeMaxTier
+      ? h('p', { class: 'fx-wb__note' },
+          `Hold ${round(awayCashCap(tier + 1))} next time: upgrade it in the Shop for ${round(nightSafeCost(tier))}.`)
+      : null,
+    summary.missionCash > 0
+      ? h('p', { class: 'fx-wb__note' }, `+${formatMoney(summary.missionCash)} more from missions.`)
+      : null,
+  );
 
-  const cappedNote: HTMLElement | null = summary.cappedByTime
-    ? h('p', { class: 'welcome-cap' },
-        'Capped at the 12-hour offline limit — play actively to keep earning.',
-      )
-    : summary.cappedByShuffles
-      ? h('p', { class: 'welcome-cap' }, 'Capped at the offline shuffle limit (20,000).')
-      : null;
-
-  const bestHandLine = summary.bestHand
-    ? h('div', { class: 'welcome-besthand' },
-        h('span', { class: 'welcome-besthand__icon' }, handIcon(summary.bestHand)),
-        h('span', { class: 'welcome-besthand__label' }, 'BEST HAND WHILE AWAY'),
-        h('span', { class: 'welcome-besthand__hand' }, summary.bestHand),
-        summary.bestHandScore > 0
-          ? h('span', { class: 'welcome-besthand__score' },
-              `+${formatMoney(summary.bestHandScore)}`)
-          : null,
-      )
+  const shuffles = box('SHUFFLES', 'mint',
+    h('b', {}, summary.simulated.toLocaleString('en-US')),
+    h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${summary.unique.toLocaleString('en-US')} unique`),
+  );
+  const best = summary.bestHand
+    ? box('BEST HAND', 'plum',
+        h('b', {}, `${handIcon(summary.bestHand)} ${summary.bestHand}`),
+        summary.bestHandScore > 0 ? h('span', {}, `paid ${formatMoney(summary.bestHandScore)}`) : null)
     : null;
 
-  // Achievements earned while away — surface every tier the player
-  // crossed during catchup. The achievement engine ran in silent mode so
-  // we aggregate them here rather than firing a toast storm.
-  const earned = summary.achievementsEarned ?? [];
-  const earnedRows: HTMLElement[] = [];
-  let totalTiers = 0;
-  for (const ev of earned) {
+  // Achievement tiers earned while away (the engine ran silently), one row each.
+  const rows: HTMLElement[] = [];
+  let tiers = 0;
+  for (const ev of summary.achievementsEarned ?? []) {
     const def = ACHIEVEMENTS[ev.id];
     if (!def) continue;
-    for (let t = ev.fromTier + 1; t <= ev.toTier; t++) {
-      totalTiers += 1;
-      earnedRows.push(
-        h('li', { class: 'welcome-achievements__row' },
-          h('span', {
-            class: 'welcome-achievements__emblem',
-            style: def.accent
-              ? { '--ach-accent': def.accent, color: 'var(--ach-accent)' }
-              : {},
-          }, def.emblem ?? '★'),
-          h('div', { class: 'welcome-achievements__body' },
-            h('div', { class: 'welcome-achievements__name' }, def.name),
-            h('div', { class: 'welcome-achievements__reward' },
-              def.rewardHint(t)),
-          ),
-          h('span', { class: 'welcome-achievements__tier' },
-            t >= def.tiers.length
-              ? `★ MAX`
-              : `T${t} / ${def.tiers.length}`),
-        ),
-      );
-    }
+    tiers += ev.toTier - ev.fromTier;
+    rows.push(h('li', {},
+      h('span', { class: 'fx-wb__emblem', style: def.accent ? { color: def.accent } : {}, aria: { hidden: 'true' } }, def.emblem ?? '★'),
+      h('span', { class: 'fx-wb__name' }, def.name, h('small', {}, rewardText(state, def, ev.toTier))),
+      h('span', { class: 'fx-wb__tier' }, ev.toTier >= def.tiers.length ? 'MAX' : `TIER ${ev.toTier}`),
+    ));
   }
-  const achievementsBlock: HTMLElement | null = earnedRows.length > 0
-    ? h('div', { class: 'welcome-achievements' },
-        h('div', { class: 'welcome-achievements__title' },
-          h('span', { class: 'welcome-achievements__icon' }, '🏆'),
-          h('span', {}, `NEW ACHIEVEMENT TIER${totalTiers === 1 ? '' : 'S'} EARNED`),
-          h('span', { class: 'welcome-achievements__count' }, `${totalTiers}`),
-        ),
-        h('ul', { class: 'welcome-achievements__list' }, ...earnedRows),
-      )
+  const achievements = rows.length
+    ? box(`${tiers} ACHIEVEMENT${tiers === 1 ? '' : 'S'}`, 'gold', h('ul', {}, ...rows))
     : null;
 
-  const angels = state.angel.angelsBanked;
-  const canDouble = angels > 0;
-
-  const collectBtn = h('button', {
-    class: 'primary welcome-collect',
-    onClick: () => close(),
-  },
-    h('span', { class: 'welcome-collect__check' }, '✓'),
-    h('span', {}, 'COLLECT'),
-  ) as HTMLButtonElement;
-
-  const doubleBtn = canDouble
+  const collectBtn = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'COLLECT') as HTMLButtonElement;
+  const doubleBtn = state.angel.angelsBanked > 0
     ? h('button', {
-        class: 'secondary welcome-double',
+        class: 'fx-modal__cancel fx-hire__no',
+        type: 'button',
         onClick: () => {
-          if (state.angel.angelsBanked <= 0) return;
+          if (closing || state.angel.angelsBanked <= 0) return;
           state.angel.angelsBanked -= 1;
-          state.cash += summary.earnings;
-          state.stats.runMoney += summary.earnings;
-          state.stats.lifetimeMoney += summary.earnings;
+          state.cash += earnings;
+          state.stats.runMoney += earnings;
+          state.stats.lifetimeMoney += earnings;
           state.markChanged();
           state.events.emit('toast', {
-            message: `2× DOUBLED — +${formatMoney(summary.earnings)} bonus`,
+            message: `2× DOUBLED — +${formatMoney(earnings)} bonus`,
             variant: 'success',
           });
           close();
         },
-        title: `Spend 1 platinum chip to double the offline pot (+${formatMoney(summary.earnings)})`,
-      },
-        h('span', { class: 'welcome-double__angel' }, '★'),
-        h('span', {},
-          h('div', { class: 'welcome-double__title' }, '×2 DOUBLE'),
-          h('div', { class: 'welcome-double__sub' }, '1 chip'),
-        ),
-      ) as HTMLButtonElement
+        title: `Spend 1 platinum chip to double your take (+${formatMoney(earnings)})`,
+      }, '×2 FOR 1 CHIP')
     : null;
 
-  const modal = h('div', { class: 'modal modal--welcome' },
-    h('div', { class: 'welcome-header' },
-      h('div', { class: 'welcome-header__deco' }, '♠  ♥  ♦  ♣'),
-      h('h2', { class: 'welcome-title' }, 'WELCOME BACK'),
-      h('p', { class: 'welcome-subtitle' },
-        'Your dealer kept the table running.'),
+  const modal = h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-wb-title' } },
+    h('div', { class: 'fx-modal__bar' },
+      h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '☾'),
+      h('h2', { id: 'fx-wb-title' }, 'WELCOME BACK'),
+      h('span', { class: 'fx-wb__away' }, `${formatTime(summary.wallMs)} AWAY`),
     ),
-
-    h('div', { class: 'welcome-pot' }, earningsTitle, earningsValue, earningsFull),
-
-    h('div', { class: 'welcome-stats' },
-      stat('Time Away', formatTime(summary.wallMs)),
-      stat(summary.estimated ? 'Shuffles (est.)' : 'Shuffles', summary.simulated.toLocaleString()),
-      stat('Avg / shuffle',
-        summary.simulated > 0
-          ? formatMoney(summary.earnings / summary.simulated)
-          : '—'),
+    h('div', { class: 'fx-wb__body' },
+      take,
+      h('div', { class: 'fx-wb__pair' }, shuffles, best),
+      achievements,
     ),
-
-    bestHandLine,
-    achievementsBlock,
-    cappedNote,
-
-    h('div', { class: 'modal__actions welcome-actions' },
-      doubleBtn,
-      collectBtn,
-    ),
+    h('div', { class: 'fx-hire__foot' }, doubleBtn, collectBtn),
   );
 
+  let closing = false;
   function close(): void {
+    if (closing) return;
+    closing = true;
     backdrop.classList.add('is-closing');
     window.setTimeout(() => {
       backdrop.remove();
       onClose?.();
-    }, 200);
+    }, 160);
   }
 
   // Escape / backdrop click → collect (don't trap them).
@@ -206,7 +169,6 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
   observer.observe(document.body, { childList: true, subtree: true });
 
   backdrop.appendChild(modal);
-  // Defer focus so the open transition can play before scroll-into-view.
   queueMicrotask(() => collectBtn.focus());
   return backdrop;
 }

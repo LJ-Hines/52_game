@@ -12,6 +12,7 @@ import {
   lineCost,
   multiHandCost,
   speedUpgradeCost,
+  nightSafeCost,
 } from './economy';
 import {
   ANGEL_UPGRADES,
@@ -193,6 +194,27 @@ export class Purchases {
     st.cash -= check.cost;
     st.shop.autoShuffleSpeedTier += 1;
     st.events.emit('purchase', { kind: 'speed', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Night Safe: raises how much cash a trip away can bring in. */
+  canBuyNightSafe(): { ok: boolean; cost: number; reason?: string } {
+    const st = this.state;
+    const t = st.shop.nightSafeTier;
+    if (t >= ECONOMY.nightSafeMaxTier) return { ok: false, cost: 0, reason: 'Max level' };
+    const cost = nightSafeCost(t);
+    if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle first' };
+    if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
+    return { ok: true, cost };
+  }
+  buyNightSafe(): boolean {
+    const check = this.canBuyNightSafe();
+    if (!check.ok) return false;
+    const st = this.state;
+    st.cash -= check.cost;
+    st.shop.nightSafeTier += 1;
+    st.events.emit('purchase', { kind: 'night_safe', cost: check.cost });
     st.markChanged();
     return true;
   }

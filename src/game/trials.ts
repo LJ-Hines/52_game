@@ -43,10 +43,10 @@ export interface TrialDef {
 
 /** Reward sizes, per beaten tier. */
 export const TRIAL_REWARD = {
-  clubPerTier: 0.10,
-  allPerTier: 0.05,
-  autoFasterPerTier: 0.05,
-  rushMsPerTier: 5_000,
+  clubPerTier: 0.20,
+  allPerTier: 0.10,
+  autoFasterPerTier: 0.10,
+  rushMsPerTier: 10_000,
 };
 
 const pct = (x: number): string => `+${Math.round(x * 100)}%`;

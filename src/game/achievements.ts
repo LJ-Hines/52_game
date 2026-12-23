@@ -3,6 +3,7 @@ import { FEATURES } from './features';
 import type { Suit } from '../core/types';
 import type { GameState } from './state';
 import { SET_IDS, SET_TUNING } from './sets';
+import { bonusText, pairMasterDollars } from './achievementBonuses';
 
 export interface AchievementProgress {
   current: number;
@@ -120,7 +121,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — the house is yours.';
       return `Earn ${fmtMoneyGoal(tiers[t]!)} lifetime`;
     },
-    rewardHint: (t) => t === 0 ? 'Brag rights' : `+${5 * t}% all payouts`,
+    rewardHint: (t) => `${bonusText('rich_player', t)} all payouts`,
   },
   money_bags: {
     id: 'money_bags',
@@ -131,7 +132,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'lifetime $',
     tiers: [10_000_000],
     describe: (t) => t >= 1 ? 'Mastered.' : 'Reach $10M lifetime earnings',
-    rewardHint: () => 'Prestige bonus',
+    rewardHint: () => 'Brag rights',
   },
   unique_finder: {
     id: 'unique_finder',
@@ -146,7 +147,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — every shuffle a first.';
       return `Find ${fmtGoal(tiers[t]!)} unique shuffles`;
     },
-    rewardHint: (t) => t === 0 ? 'Unlocks Archive flair' : `+${2 * t}% all payouts`,
+    rewardHint: (t) => `${bonusText('unique_finder', t)} all payouts`,
   },
   combo_chainer: {
     id: 'combo_chainer',
@@ -277,7 +278,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — pair sensei.';
       return `Find ${fmtGoal(tiers[t]!)} pairs`;
     },
-    rewardHint: (t) => `+$${[2, 4, 6, 8, 10][t] ?? 10} per pair` + (FEATURES.chips ? ' · unlocks Pair/2P/3K chip boosters' : ''),
+    rewardHint: (t) => `+$${pairMasterDollars(t)} per pair` + (FEATURES.chips ? ' · unlocks Pair/2P/3K chip boosters' : ''),
   },
   straight_shooter: {
     id: 'straight_shooter',
@@ -292,8 +293,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — every line a straight shot.';
       return `Find ${fmtGoal(tiers[t]!)} straights`;
     },
-    rewardHint: (t) =>
-      t === 0 ? 'Unlocks Chip Straight ×2' : `+${t * 5}% straight value`,
+    rewardHint: (t) => `${bonusText('straight_shooter', t)} Straight value`,
   },
   full_house_hunter: {
     id: 'full_house_hunter',
@@ -308,8 +308,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — every room booked.';
       return `Find ${fmtGoal(tiers[t]!)} Full Houses`;
     },
-    rewardHint: (t) =>
-      t === 0 ? 'Unlocks Full House ×2 chip booster' : `+${t * 5}% Full House value`,
+    rewardHint: (t) => `${bonusText('full_house_hunter', t)} Full House value`,
   },
   four_kind_hunter: {
     id: 'four_kind_hunter',
@@ -324,8 +323,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — quads aplenty.';
       return `Find ${fmtGoal(tiers[t]!)} Four-of-a-Kinds`;
     },
-    rewardHint: (t) =>
-      t === 0 ? 'Unlocks 4-of-a-Kind ×2 chip booster' : `+${t * 10}% Four-of-a-Kind value`,
+    rewardHint: (t) => `${bonusText('four_kind_hunter', t)} Four-of-a-Kind value`,
   },
   straight_flush_hunter: {
     id: 'straight_flush_hunter',
@@ -340,8 +338,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       if (t >= tiers.length) return 'Mastered — sharp like a blade.';
       return t === 0 ? 'Land your first Straight Flush' : `Find ${tiers[t]!} Straight Flushes`;
     },
-    rewardHint: (t) =>
-      t === 0 ? 'Unlocks Straight Flush ×2 chip booster' : `+${t * 5}% Straight Flush value`,
+    rewardHint: (t) => `${bonusText('straight_flush_hunter', t)} Straight Flush value`,
   },
   royal_flush: {
     id: 'royal_flush',
@@ -520,9 +517,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
 /** Ordered list of groups for UI rendering. */
 export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: string; blurb: string }> = Object.freeze([
   { id: 'general', title: 'General Progress', blurb: 'Core meta milestones — shuffles, lines, lifetime $.' },
-  { id: 'hand',    title: 'Hand Mastery',     blurb: 'Per-hand counters. Each tier unlocks or boosts a shop item.' },
-  { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Completing any one unlocks Flush ×2.' },
-  { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus. Kept when you cash out.' },
+  { id: 'hand',    title: 'Hand Mastery',     blurb: 'Per-hand counters. Each tier makes that hand pay more.' },
+  { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Each one adds $100 to that suit\'s flushes.' },
+  { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus that stays with you for good.' },
   { id: 'casino',  title: 'Casino Floor',  blurb: 'Table-upgrade milestones. Track resets on angel prestige.' },
   { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss challenges, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
   { id: 'moment',  title: 'Rare Moments',     blurb: 'Share-worthy one-in-a-million events.' },

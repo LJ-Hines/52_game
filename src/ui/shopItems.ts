@@ -8,8 +8,9 @@ import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../g
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { DOUBLER_GATE, type Purchases } from '../game/purchase';
-import { ECONOMY, computeAutoInterval } from '../game/economy';
+import { ECONOMY, awayCashCap, computeAutoInterval } from '../game/economy';
 import { autoIntervalMs } from '../game/trials';
+import { formatMoney } from '../utils/format';
 import {
   RUSH_UPGRADES, RUSH_UPGRADE_IDS, RUSH_PER_LEVEL, rushBonus, rushDurationMs, rushBuildMs,
 } from '../game/rushHour';
@@ -22,6 +23,7 @@ import {
 } from '../game/consumables';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
+import { MYSTERY_ICON, MYSTERY_NAME, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -38,6 +40,8 @@ export interface Item {
   currency: 'cash' | 'chips';
   state: ItemState;
   lockReason?: string;
+  /** Still a secret: shown as a greyed "?" with only how to unlock it. */
+  mystery?: boolean;
   pips?: { current: number; max: number };
   /** Inventory count badge (consumables / insurance). */
   stack?: number;
@@ -58,7 +62,31 @@ export function stateFrom(ok: boolean, unlocked: boolean): ItemState {
   return !unlocked ? 'locked' : ok ? 'buy' : 'poor';
 }
 
+/** Swap locked items the player hasn't discovered for a "?". The real name,
+ *  icon, price and tiers are dropped here, so no view can give them away. */
+function hideMysteries(state: GameState, shelves: Shelf[]): Shelf[] {
+  return shelves.map((s) => {
+    const items = s.items.map((it): Item => {
+      const hint = it.state === 'locked' ? shopMystery(state, it.id, it.lockReason) : null;
+      if (hint === null) return it;
+      return {
+        id: it.id, icon: MYSTERY_ICON, title: MYSTERY_NAME, desc: '',
+        price: 0, currency: it.currency, state: 'locked', lockReason: hint, mystery: true,
+      };
+    });
+    // The shelf's own blurb names what's on it, so it waits too.
+    if (!items.some((i) => i.mystery)) return s;
+    const who = s.slug === 'tables' ? `Upgrades for Table ${state.activeTableId}.` : 'Upgrades for the whole casino.';
+    return { ...s, items, blurb: `${who} Each ? is something you haven't unlocked yet.` };
+  });
+}
+
+/** The cash shop's shelves, with undiscovered items hidden. */
 export function cashShelves(state: GameState, purchases: Purchases, actions: Map<string, () => void>): Shelf[] {
+  return hideMysteries(state, allShelves(state, purchases, actions));
+}
+
+function allShelves(state: GameState, purchases: Purchases, actions: Map<string, () => void>): Shelf[] {
   actions.clear();
   const t = state.activeTable;
   const L = t.lines.length;
@@ -87,7 +115,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     tableItems.push({
       id: 'table_upgrade', icon: '★', title: 'Upgrade Table',
       effect: `LV${lv + 1} → LV${lv + 2} · earns ×${tableLevelMult(lv).toFixed(1)} → ×${tableLevelMult(lv + 1).toFixed(1)}`,
-      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm, Multi-Hand and ×2 for the run.',
+      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm and other upgrades for the run.',
       price: up.cost, currency: 'cash',
       state: L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
       lockReason: `Fill Table ${t.id} to 52 decks (${L}/52)`,
@@ -183,6 +211,22 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     actions.set('speed', () => { purchases.buySpeed(); });
   }
   {
+    const ns = purchases.canBuyNightSafe();
+    const lvl = state.shop.nightSafeTier;
+    const max = ECONOMY.nightSafeMaxTier;
+    const cap = (n: number): string => formatMoney(awayCashCap(n)).replace(/\.0+(?=\D|$)/, '');
+    speedItems.push({
+      id: 'night_safe', icon: '☾', title: 'Night Safe',
+      effect: lvl >= max ? `Holds ${cap(lvl)} while you're away (max)` : `Holds ${cap(lvl)} → ${cap(lvl + 1)} while you're away`,
+      desc: 'The most cash Auto-Shuffle can bring in each time you leave the game and come back. Shuffles always count, however long you are gone.',
+      price: ns.cost, currency: 'cash',
+      state: lvl >= max ? 'maxed' : stateFrom(ns.ok, state.shop.autoShuffleUnlocked),
+      lockReason: 'Unlock Auto-Shuffle',
+      pips: { current: lvl, max },
+    });
+    actions.set('night_safe', () => { purchases.buyNightSafe(); });
+  }
+  {
     const cb = purchases.canBuyCombo();
     speedItems.push({
       id: 'combo', icon: '⛓', title: 'Shuffle Chain',
@@ -200,7 +244,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     speedItems.push({
       id: 'table', icon: '▦', title: 'New Table',
       effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : `${n} → ${n + 1} tables`,
-      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own Multi-Hand and ×2.',
+      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own upgrades.',
       price: tb.cost, currency: 'cash',
       state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked),
       lockReason: 'Unlock Auto-Shuffle',
@@ -256,7 +300,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
 
   return [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
-    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Shuffle Chain and new tables.', items: speedItems },
+    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain and new tables.', items: speedItems },
     { slug: 'rush', title: 'Rush Hour', blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];

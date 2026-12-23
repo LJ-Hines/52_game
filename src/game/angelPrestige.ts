@@ -48,6 +48,11 @@ export const SEED_MONEY = [0, 250e3, 5e6, 100e6, 2.5e9, 50e9] as const;
 export const HEAD_START_DECKS = [0, 0, 10, 25, 51] as const;
 /** Jackpot Seed: share of last run's biggest jackpot the next run starts with, per level. */
 export const JACKPOT_SEED_PER_LEVEL = 0.15;
+/** Card Memory: share of every Hand Upgrade's tiers kept at a cash-out, by level. */
+export const HAND_KEEP = [0.20, 0.50, 0.65, 0.80, 0.90] as const;
+export function handKeep(levels: Record<string, number>): number {
+  return HAND_KEEP[Math.min(HAND_KEEP.length - 1, perkLevel(levels, 'hand_memory'))]!;
+}
 /** Hot Streak: hot-table calls come this much sooner per level. */
 export const HOT_STREAK_PER_LEVEL = 0.20;
 
@@ -64,7 +69,7 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  *   tier 1            Seed Money            Faster Deals
  *   tier 2   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 3   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
- *   tier 4   Pit runs Deck Buyer  Shop                     Charm Forge
+ *   tier 4   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
  *   tier 5            Expansion   Renovate                 Pay Tables
  */
 export const TALENT_TIERS = 6;
@@ -145,12 +150,22 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     comboCapBonusPerLevel: 1,
   },
 
+  hand_memory: {
+    id: 'hand_memory', name: 'Card Memory', icon: '▲',
+    at: { tier: 4, col: 3 }, after: [{ id: 'combo_amp', level: 1 }, { id: 'operations', level: 1 }],
+    desc: 'Cashing out takes most of the tiers off every Hand Upgrade. Each level lets you keep more of them.',
+    maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 2, 3, 4],
+    describe: (l) => `Keep ${Math.round(HAND_KEEP[l]! * 100)}% of Hand Upgrade tiers at a cash-out`,
+  },
+
   // ── Run head starts and automation ───────────────────────────────────
   seed_money: {
     id: 'seed_money', name: 'Seed Money', icon: '$',
     at: { tier: 1, col: 1 }, after: [{ id: 'house_edge', level: 5 }],
     desc: 'Every run starts with cash in the till, so the first tables come straight away.',
-    maxLevel: 5, baseCost: 1, costMult: 1,
+    // Dec 2026: was 1 chip a level. Later levels are worth far more ($50B
+    // buys the first 10 tables outright), so they cost far more.
+    maxLevel: 5, baseCost: 1, costMult: 1, costs: [1, 2, 4, 7, 12],
     describe: (l) => l ? `Start runs with ${money(SEED_MONEY[l]!)}` : 'Start runs with $0',
   },
   staff_contracts: {

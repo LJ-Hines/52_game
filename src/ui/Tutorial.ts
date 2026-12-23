@@ -145,8 +145,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'Your Next Step',
     body:
       'This card walks you through the casino one step at a time, with a ' +
-      'progress bar: your first decks, Multi-Hand, Auto-Shuffle, new tables ' +
-      'and on to the Pit Boss. Click it to jump to the Shop.',
+      'progress bar: your first decks, Auto-Shuffle, new upgrades and on to ' +
+      'the Pit Boss. Click it to jump to the Shop.',
   },
   {
     id: 'rail',
@@ -157,9 +157,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'The Side Panel',
     body:
       'Your latest rare hands (Four of a Kind and up) show here. Hire a Floor ' +
-      'Manager and your daily and weekly missions appear here too. ' +
-      'Decks and table upgrades are bought at each table, and new tables from ' +
-      'the empty spot on the floor.',
+      'Manager later on and something new appears here too. Decks are bought ' +
+      'at each table.',
   },
   {
     id: 'tabs',
@@ -169,8 +168,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     padding: 4,
     title: 'The Tabs',
     body:
-      'SHOP has everything for sale. ACHIEVEMENTS unlock shop items and more ' +
-      'decks. HANDS is your collection, UPGRADES boosts each hand type. ' +
+      'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
+      'ACHIEVEMENTS unlock shop items and more decks. HANDS is your collection, UPGRADES boosts each hand type. ' +
       'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
       'Hire staff as the casino grows and more opens up.',
   },
@@ -197,7 +196,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'Each row is a full 52-card deck. After every shuffle the game slides a ' +
       '5-card window along it and picks out the best poker hands. You start ' +
-      'scoring one hand per deck; Multi-Hand adds more.',
+      'scoring one hand per deck.',
   },
   {
     id: 'shuffle',
@@ -234,9 +233,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     padding: 6,
     title: 'Grow the Table',
     body:
-      'The title shows the table and its level. BUY DECK adds decks here; at ' +
-      '52 it becomes UPGRADE: pick a charm, the table resets to 1 deck and keeps ' +
-      'its level and bonus for good. ◀ FLOOR takes you back to the casino floor.',
+      'The title shows the table and its level. BUY DECK adds decks here. ' +
+      'Fill it to 52 decks and something new happens. ◀ FLOOR takes you back to the casino floor.',
   },
   {
     id: 'done',
@@ -246,7 +244,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: "You're Ready",
     body:
       'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
-      'every table for you and lets you buy more tables. The ? ' +
+      'for you and opens up more of the casino. The ? ' +
       'button in the top bar replays this tour any time. Good luck!',
   },
 ];

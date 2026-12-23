@@ -134,7 +134,7 @@ Zero new mechanics, satisfying meta-goals.
 | Set | Trigger | Reward |
 |-----|---------|--------|
 | **Suit Master** | All 4 Flush Masters complete | Permanent +20% flush income; 4 suit medallions appear in header |
-| **Royal Court** | Royal Flush Hand Upgrade row at tier 10 | Royal Flushes pay +50% AND auto-pin in the archive |
+| **Royal Court** | Royal Flush Hand Upgrade row at tier 5 | Royal Flushes pay +50% AND auto-pin in the archive |
 | **Speed Demon** | Max Velocity + Max Speed Upgrade + Turbo 3/3 | Manual click triggers all lines simultaneously |
 | **Statistician** | 1,000 unique shuffles + 50,000 lifetime shuffles | +1 max Multi-Hand cap (first way to break the 5-tier wall) |
 | **Daily Devotee** | 7-day daily-login streak | Daily Hands give 2× cash, +1 extra objective slot |
