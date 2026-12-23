@@ -303,6 +303,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'GIVE 3 REWARD BOXES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // A 12-hour run pays the most platinum (needs the Casino Manager).
+            state.runStartedAt -= 12 * 3600_000;
+            state.events.emit('toast', { message: 'TEST · run is 12 hours older: 5 platinum ready to cash out', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'AGE RUN 12 HOURS (5 ♛)'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => document.dispatchEvent(new CustomEvent(ROYAL_CELEBRATE_EVENT, {
             detail: { suit: (['Spades', 'Hearts', 'Diamonds', 'Clubs'] as const)[Math.floor(Math.random() * 4)] },
           })),
