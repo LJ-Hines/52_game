@@ -14,6 +14,7 @@ import {
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
   const front = PaneFront({
@@ -121,6 +122,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
+  const pager = phonePager(root, { id: 'challenges', shelves: {} });
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

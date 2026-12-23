@@ -27,6 +27,7 @@ import {
   computeAngelEffects,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
@@ -380,8 +381,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
     }
   });
 
-  const onPage = (): void => { view.refresh(); root.scrollTop = 0; };
+  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: ['♛', 'CASH OUT'] } });
+  const onPage = (): void => { view.refresh(); root.scrollTop = 0; pager.reset(); };
   document.addEventListener(PAGE_EVENT, onPage);
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); document.removeEventListener(PAGE_EVENT, onPage); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); pager.off(); document.removeEventListener(PAGE_EVENT, onPage); };
   return root;
 }

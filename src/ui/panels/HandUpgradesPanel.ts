@@ -26,6 +26,7 @@ import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { formatMoney, formatShort } from '../../utils/format';
 
 /**
@@ -408,8 +409,18 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     });
   });
   const offCompact = compactCards(root, { card: '.fx-urow', key: 'rowId' });
+  const pager = phonePager(root, {
+    id: 'upgrades',
+    shelves: {
+      'ws-progress': ['▲', 'PROGRESS'],
+      'ws-rare': ['♛', 'RARE'],
+      'ws-flush': ['♠', 'FLUSHES'],
+      'ws-standard': ['♣', 'STANDARD'],
+    },
+    first: 'ws-rare',
+  });
   (root as { __cleanup?: () => void }).__cleanup = () => {
-    view.off(); offTier(); offCompact();
+    view.off(); offTier(); offCompact(); pager.off();
     if (paintTimer !== null) window.clearTimeout(paintTimer);
   };
   return root;

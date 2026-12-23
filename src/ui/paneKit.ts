@@ -73,6 +73,8 @@ export function PaneFront(o: {
 /** A shelf: coloured sign (+ optional badge and blurb), body, plank. */
 export function shelf(o: {
   slug: string;
+  /** Page name for phonePager, when two shelves share a slug. */
+  page?: string;
   title: string;
   blurb?: string;
   badge?: string | null;
@@ -84,6 +86,7 @@ export function shelf(o: {
   const body = Array.isArray(o.body) ? o.body : [o.body];
   return h('section', {
     class: `fx-shelf fx-shelf--${o.slug}`,
+    dataset: { shelf: o.page ?? o.slug },
     style: o.accent ? { '--acc': o.accent } : {},
   },
     h('div', { class: 'fx-shelf__sign' },
