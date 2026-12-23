@@ -29,6 +29,13 @@ const BOTTOM_GAP = 16;
 
 const remembered = new Map<string, { shelf: string; part: number }>();
 
+const turners = new WeakMap<Element, (el: Element) => void>();
+/** Turn a tab to the page holding `el` (does nothing on a tab without pages). */
+export function turnToPageWith(el: Element): void {
+  const root = el.closest('.fx-paged');
+  if (root) turners.get(root)?.(el);
+}
+
 export interface PhonePager {
   /** Back to the first part of the shelf (after a filter change). */
   reset(): void;
@@ -211,6 +218,15 @@ export function phonePager(root: HTMLElement, opts: {
     const next = all[(cur + dir + all.length) % all.length];
     if (next) show(next.slug, dir > 0 ? 0 : Number.MAX_SAFE_INTEGER);
   }
+
+  turners.set(root, (el) => {
+    const slug = el.closest<HTMLElement>('.fx-shelf[data-shelf]')?.dataset.shelf;
+    if (!slug || !mq.matches) return;
+    show(slug, 0);
+    const page = pages().find((p) => p.slug === slug);
+    const i = page ? within(page, ITEMS).findIndex((item) => item === el || item.contains(el)) : -1;
+    if (i > 0) show(slug, cuts.filter((c) => c <= i).length - 1);
+  });
 
   // Swipe sideways to flick pages (vertical swipes still scroll).
   let sx = 0, sy = 0, swiping = false;

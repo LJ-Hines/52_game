@@ -1,0 +1,80 @@
+/* =====================================================================
+   News bubble (ui/NewsBubble.ts): floats up out of the bottom edge of the
+   top bar and rests halfway up it. Over the pinned phone header (70),
+   under every pop-up (190+).
+   ===================================================================== */
+.fx-news {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 80;
+  display: grid;
+  justify-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.fx-news__bubble.fx-tagbox {
+  --hot: #ff8a2a;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 10px;
+  max-width: min(460px, 100%);
+  padding: 14px 12px 9px;
+  background: #1a0f09;
+  border-color: var(--hot);
+  font-family: var(--font-body);
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  /* Can't be pressed until it has cleared the menu button below the bar. */
+  animation:
+    fx-news-rise .5s cubic-bezier(.2, .9, .3, 1.15) both,
+    fx-news-press .5s both,
+    fx-news-flash .9s steps(1) infinite;
+}
+.fx-news__bubble.fx-tagbox,
+.fx-news__bubble.fx-tagbox:not(:disabled):hover { box-shadow: inset 0 0 0 2px #5a2a0c, 0 0 0 2px #1a0e06, 0 6px 14px rgba(0, 0, 0, .6); }
+.fx-news__bubble.fx-tagbox:hover { background: #2b180d; }
+.fx-news__bubble.is-leaving {
+  animation: fx-news-leave .26s ease-in both;
+  pointer-events: none;
+}
+.fx-news__bubble > .fx-tagbox__tag { border-color: #1a0e06; }
+.fx-news__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--tag);
+  background: #0c0705;
+  border: 2px solid #5a3416;
+}
+.fx-news__words { display: grid; min-width: 0; line-height: 1.05; }
+.fx-news__words b { font-weight: normal; font-size: 20px; color: #fff3e0; overflow-wrap: anywhere; }
+.fx-news__words small { font-size: 16px; color: var(--text-dim); }
+.fx-news__go { font-family: var(--font-title); font-size: 8px; color: var(--hot); white-space: nowrap; }
+
+@keyframes fx-news-rise { from { transform: translateY(var(--rise, 48px)); opacity: 0; } 35% { opacity: 1; } to { transform: none; } }
+@keyframes fx-news-press { from { pointer-events: none; } to { pointer-events: auto; } }
+@keyframes fx-news-flash { 0% { border-color: var(--hot); } 50% { border-color: #7e3212; } }
+@keyframes fx-news-leave { to { transform: translateY(-14px); opacity: 0; } }
+
+@media (max-width: 600px) {
+  .fx-news__bubble.fx-tagbox { gap: 2px 8px; padding: 13px 9px 8px; }
+  .fx-news__words b { font-size: 18px; }
+  .fx-news__words small { font-size: 15px; }
+}
+
+/* The thing the bubble led to: the same orange, blinking a few times. */
+.is-spot { outline: 3px solid transparent; outline-offset: 2px; animation: fx-spot .6s steps(1) 5; }
+@keyframes fx-spot { 0% { outline-color: #ff8a2a; } 50% { outline-color: transparent; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-news__bubble.fx-tagbox { animation: fx-news-press .1s both; }
+  .fx-news__bubble.is-leaving { opacity: 0; }
+  .is-spot { animation: fx-spot-still 3s steps(1) 1; }
+  @keyframes fx-spot-still { 0% { outline-color: #ff8a2a; } 100% { outline-color: transparent; } }
+}

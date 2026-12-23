@@ -58,6 +58,11 @@ function savePrefs(p: { filter: Filter; hideSold: boolean }): void {
   try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ }
 }
 
+/** Clear the filters, so the next time the shop is drawn everything is in it. */
+export function showWholeShop(): void {
+  savePrefs({ filter: 'all', hideSold: false });
+}
+
 const priceText = (n: number, cur: 'cash' | 'chips'): string =>
   cur === 'chips' ? `♟ ${n.toLocaleString()}` : formatMoney(n);
 

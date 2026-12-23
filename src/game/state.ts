@@ -385,14 +385,14 @@ export type GameEvents = {
   rushHour: { phase: 'start' | 'end' | 'warm' };
   /** The Floor Manager called a hot table, or the player sat down at it. */
   hotTable: { phase: 'call' | 'claim'; tableId: number };
-  /** A Challenge (trials.ts) started, was beaten, or ran out / was abandoned. */
-  trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId };
+  /** A Challenge (trials.ts) started, was beaten, or ran out / was abandoned (`quit`). */
+  trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId; quit?: boolean };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
   handDiscovered: { type: HandType; index: number };
-  /** Pit Boss challenge started / completed / failed. */
-  challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number };
+  /** Pit Boss challenge started / completed / failed (`quit`: the player gave up). */
+  challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
 };

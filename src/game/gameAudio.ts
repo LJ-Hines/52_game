@@ -89,7 +89,8 @@ let quietUntil = 0;
 /** How long after coming back before moments make a sound again. */
 const RETURN_QUIET_MS = 1200;
 
-const hushed = (): boolean => muted || document.hidden || performance.now() < quietUntil;
+/** True while hidden, catching up on time away, or only just back. */
+export const hushed = (): boolean => muted || document.hidden || performance.now() < quietUntil;
 
 /** Silence while the game catches up on time away, and just after. */
 export function setCatchingUp(on: boolean): void {

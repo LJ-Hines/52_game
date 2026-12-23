@@ -9,7 +9,7 @@ import { TABS } from './Tabs';
 import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
 import { GamePanel } from './panels/GamePanel';
-import { ShopPanel } from './panels/ShopPanel';
+import { ShopPanel, showWholeShop } from './panels/ShopPanel';
 import { AchievementsPanel } from './panels/AchievementsPanel';
 import { HandUpgradesPanel } from './panels/HandUpgradesPanel';
 import { HandsPanel } from './panels/HandsPanel';
@@ -23,8 +23,11 @@ import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { COMBO_CONFIG } from '../game/combo';
-import { cue } from '../game/gameAudio';
-import { currentGuideStep } from '../game/guide';
+import { attachNews } from './news';
+import type { Destination } from './NewsBubble';
+import { COMPACT_CARDS_MQ } from './paneKit';
+import { turnToPageWith } from './phonePager';
+import { replayClass } from './replayClass';
 import { HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 
 interface AppDeps {
@@ -69,7 +72,7 @@ export class App {
     // The HUD updates itself in place on `change`; the tab strip is only
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
-    this._watchGuide();
+    this._offNews = attachNews(this.state, this.purchases, (to) => this._goTo(to));
     // Guided tours live on the Game tab, except for steps that open Manage.
     document.addEventListener(TOUR_EVENT, (e) => {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
@@ -135,24 +138,45 @@ export class App {
     }, 500);
   }
 
-  /** A sound when a NEXT STEP is done. It listens here, not on the goal card,
-   *  because most steps are finished in the Shop, where the card isn't. */
-  private _watchGuide(): void {
-    const at = (): number => currentGuideStep(this.state, this.purchases)?.n ?? Infinity;
-    let last = at();
-    let timer: number | null = null;
-    this.state.events.on('change', () => {
-      if (timer !== null || last === Infinity && this.state.staff.casino) return;
-      timer = window.setTimeout(() => {
-        timer = null;
-        const n = at();
-        // Only forwards: a cash-out sends the path back a few steps quietly.
-        if (n > last) cue('step');
-        last = n;
-      }, 200);
-    });
+  /** Follow a news bubble: open the tab, find the thing and light it up. */
+  private _goTo(to: Destination): void {
+    this._setMenuOpen(false);
+    if (to.table !== undefined && this.state.floorMode) this.purchases.openTable(to.table);
+    if (to.shopTable !== undefined && this.state.activeTableId !== to.shopTable) {
+      if (this.state.floorOpenTableId !== null) this.purchases.openTable(to.shopTable);
+      else this.purchases.selectTable(to.shopTable);
+    }
+    if (to.office) openOfficePage(to.office);
+    this.setView(to.view);
+    const { find } = to;
+    if (!find) { window.scrollTo(0, 0); return; }
+    const look = (): HTMLElement | null => this.viewHost.querySelector<HTMLElement>(find);
+    if (!look()) {
+      // Folded away or filtered out: put it back on show.
+      if (to.view === 'game') this.viewHost.querySelector<HTMLElement>('.fx-msn.is-minimized .fx-msn__toggle')?.click();
+      else {
+        if (to.view === 'shop') showWholeShop();
+        this.renderView();
+      }
+    }
+    // Two frames: the phone pager lays a new tab out on the first.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const el = look();
+      if (!el) return;
+      turnToPageWith(el);
+      const phone = window.matchMedia(COMPACT_CARDS_MQ).matches;
+      const { top, bottom } = el.getBoundingClientRect();
+      const inView = top >= this.tabsEl.getBoundingClientRect().bottom && bottom <= window.innerHeight;
+      if (phone && el.matches('.fx-prod, .fx-urow, .fx-hrow')) {
+        // Phones show tiles; open this one so its details are there to read.
+        if (!el.classList.contains('fx-pop')) el.click();
+      } else if (!phone || !inView) el.scrollIntoView({ block: 'center' });
+      replayClass(el, 'is-spot');
+      window.setTimeout(() => el.classList.remove('is-spot'), 3200);
+    }));
   }
 
+  private _offNews: (() => void) | null = null;
   private _comboTimer: number | null = null;
   private _dailyTimer: number | null = null;
   private _buffTimer: number | null = null;
@@ -359,6 +383,7 @@ export class App {
   /** Detach external listeners (used by tests; in beta App lives for session). */
   destroy(): void {
     if (this.cashFly) this.cashFly.detach();
+    this._offNews?.();
     if (this._comboTimer != null) clearInterval(this._comboTimer);
     if (this._dailyTimer != null) clearInterval(this._dailyTimer);
     if (this._buffTimer != null) clearInterval(this._buffTimer);

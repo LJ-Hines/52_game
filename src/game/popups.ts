@@ -1,8 +1,15 @@
 /**
  * Which news pop-ups the player wants (Stats > Pop-ups). Kept per device,
- * like the sound setting. Both start switched on.
+ * like the sound setting. All start switched on.
  */
-export type PopupKind = 'pool' | 'weekly';
+export type PopupKind = 'pool' | 'weekly' | 'news';
+
+const listeners = new Set<() => void>();
+/** Run `fn` whenever a switch is flipped. Returns an unsubscribe function. */
+export function onPopupChange(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
 
 const key = (kind: PopupKind): string => `52game:popup:${kind}`;
 const SEEN_KEY = '52game:weekly-seen';
@@ -13,6 +20,7 @@ export function popupOn(kind: PopupKind): boolean {
 
 export function setPopupOn(kind: PopupKind, on: boolean): void {
   try { localStorage.setItem(key(kind), on ? '1' : '0'); } catch { /* storage blocked */ }
+  for (const fn of listeners) fn();
 }
 
 /** The last week whose recap this device has shown. */

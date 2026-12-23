@@ -164,7 +164,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       }),
       h('span', {}, label));
   const popups = paper('POP-UPS',
-    h('p', {}, 'News from the online boards. The weekly recap is always in the Hall of Fame too.'),
+    h('p', {}, 'The weekly recap is always in the Hall of Fame too.'),
+    popupToggle('news', 'Bubbles for achievements, unlocks and more'),
     popupToggle('weekly', 'Weekly recap, every Monday'),
     popupToggle('pool', 'Shared shuffle milestones'),
   );
@@ -405,6 +406,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             void fetchBoard().then(show, show);
           },
         }, 'PREVIEW 1 MILLION POP-UP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Only the news: nothing is earned.
+            state.events.emit('achievement', { id: 'shuffle_master', tier: 1 });
+            const mission = state.daily.objectives[0];
+            if (mission) state.events.emit('dailyComplete', { id: mission.id, reward: 5000 });
+          },
+        }, 'PREVIEW NEWS BUBBLES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
