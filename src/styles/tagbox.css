@@ -201,6 +201,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-paged .fx-desk__lists { padding-top: 5px; }
   .fx-paged .fx-desk__lists > .fx-tagbox { padding: 9px 8px 4px; }
+  .fx-paged .fx-paper__tip { display: none; } /* the MUSIC box fits without it */
 }
 @media (prefers-reduced-motion: reduce) { .fx-front__purse.is-meter { transition: none; } }
 

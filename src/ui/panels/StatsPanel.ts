@@ -14,6 +14,7 @@ import { boxTag } from '../tagBox';
 import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
+import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { PaneFront, shelf } from '../paneKit';
@@ -113,9 +114,45 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
   }) as HTMLInputElement;
   const audio = paper('SOUND',
-    h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser. No audio files.'),
+    h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
   );
+
+  const musicSwitch = h('input', {
+    type: 'checkbox',
+    onChange: (e) => setMusicOn((e.target as HTMLInputElement).checked),
+  }) as HTMLInputElement;
+  const trackRows = TRACKS.map((t) => {
+    const box = h('input', {
+      type: 'checkbox',
+      onChange: (e) => setTrackOn(t.id, (e.target as HTMLInputElement).checked),
+    }) as HTMLInputElement;
+    const note = h('i', { class: 'fx-paper__playing', aria: { label: 'playing now' } }, '♪');
+    return { t, box, note, el: h('label', { class: 'fx-paper__toggle' }, box, h('span', {}, t.name), note) };
+  });
+  const musicVolume = h('input', {
+    type: 'range', min: '0', max: '100', step: '5', value: String(getMusicVolume()),
+    class: 'fx-paper__range',
+    aria: { label: 'Music volume' },
+    onInput: (e) => setMusicVolume(Number((e.target as HTMLInputElement).value)),
+  });
+  const trackList = h('div', { class: 'fx-paper__tracks', role: 'group', aria: { label: 'Tracks' } }, ...trackRows.map((r) => r.el));
+  const music = paper('MUSIC',
+    h('p', { class: 'fx-paper__tip' }, 'Tick one track to loop it, or a few to have them take turns.'),
+    h('label', { class: 'fx-paper__toggle' }, musicSwitch, h('span', {}, 'Music')),
+    trackList,
+    h('label', { class: 'fx-paper__volume' }, h('span', {}, 'VOLUME'), musicVolume),
+  );
+  const syncMusic = (): void => {
+    musicSwitch.checked = isMusicOn();
+    trackList.classList.toggle('is-off', !isMusicOn());
+    const playing = playingTrack();
+    for (const { t, box, note } of trackRows) {
+      box.checked = isTrackOn(t.id);
+      note.hidden = playing !== t.id;
+    }
+  };
+  syncMusic();
 
   const popupToggle = (kind: PopupKind, label: string): HTMLElement =>
     h('label', { class: 'fx-paper__toggle' },
@@ -429,7 +466,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   });
   const code = paper('ENTER CODE', codeForm, codeNote);
 
-  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, code, popups, display, save], layout: 'free' });
+  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, music, code, popups, display, save], layout: 'free' });
   const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' });
   /** Put the Back Room on the page, or take it off (the phone pager follows). */
   const syncDev = (): void => {
@@ -467,10 +504,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   sync();
   const off = state.events.on('change', sync);
   const offScale = onUiZoomChange(syncScale);
+  const offMusic = onMusicChange(syncMusic);
   const pager = phonePager(root, {
     id: 'stats',
     shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], dev: ['⚙', 'BACK ROOM'] },
   });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); pager.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); pager.off(); };
   return root;
 }

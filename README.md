@@ -73,6 +73,12 @@ No backend required.
 - Tables and charms reset on angel prestige. Old saves migrate: in-progress lines become Table 1 and each Casino becomes a charm on it.
 - Prices are first-pass placeholders in `src/game/tables.ts`.
 
+## Music
+
+- Three original loops (Lo-fi 52!, Jazzy Casino, Chiptown) in `src/assets/music/`, composed and rendered by `scripts/make-music.py` (needs Python, numpy, scipy and ffmpeg). No samples, so there is nothing to license.
+- Player: `src/game/music.ts`. Switch, tracks and volume are in Stats > Music, saved per device. One ticked track loops; several take turns. It pauses while the game is hidden.
+- To add a track, drop in the file and add a line to `TRACKS` with its exact loop length (the script prints it).
+
 ## Rush Hour and Challenges
 
 - **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). It only grows for 20 seconds after the last shuffle (by hand or Auto-Shuffle; presses don't stack), then holds until the next one. When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
@@ -93,7 +99,6 @@ These were in the original `shuffle-game/` but removed from the beta scope to sh
 - User accounts (login / signup)
 - Challenge system (`speed_run`, `suit_filter`, `the_gauntlet`, etc.)
 - Hand history database (IndexedDB)
-- Audio / sound manager
 
 Design hooks still exist where possible so these can slot back in without major refactors.
 
