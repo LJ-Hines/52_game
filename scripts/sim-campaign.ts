@@ -3,7 +3,7 @@
  * after run with the real engine (eager bot from sim-economy), hires staff
  * as they become available, cashes out on a policy, and spends platinum on
  * a priority list until every platinum upgrade is maxed. Also estimates
- * when the Hands collection completes (pay tables), counting only on-screen
+ * when each lap of the Hands collection ends, counting only on-screen
  * play (offline time doesn't add hands).
  *
  *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -17,7 +17,9 @@ import { AchievementEngine } from '../src/game/achievementEngine';
 import { computeAutoInterval } from '../src/game/economy';
 import { TABLE_DECK_COUNT, TABLE_TUNING, tableUpgradeCost } from '../src/game/tables';
 import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
-import { boostShare } from '../src/game/boosts';
+import { BOOST_HANDS, boostShare } from '../src/game/boosts';
+import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../src/game/laps';
+import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
 import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
 import { openRole, hireStaff } from '../src/game/visitors';
 import { collectTips, tipsFull } from '../src/game/floorManager';
@@ -54,7 +56,27 @@ let t = 0, carry = 0, rate = 1;
 let windowsSeen = 0;
 const N_ALL = 2_598_960;
 const N_TRACKED = TRACKED_HANDS.reduce((n, h) => n + HAND_TOTALS[h], 0);
-let collectionDoneAt: number | null = null;
+/** Sim time each collection lap ended. LAPS=n counts only the first n for
+ *  rewards (1 = pay tables but nothing after, 0 = not even those). */
+const lapEnds: number[] = [];
+const REWARDED_LAPS = Number(process.env.LAPS ?? Infinity);
+/** A lap ends: master the best-paying hand left, and put each table's points
+ *  on Pairs, with every other hand cut to pay for more. */
+function endLap(): void {
+  lapEnds.push(t);
+  windowsSeen = 0;
+  if (st.collectionLaps >= REWARDED_LAPS) return;
+  finishLap(st);
+  while (masteryPicks(st) > 0) masterHand(st, BOOST_HANDS.find((x) => masteryOf(st, x) < MASTERY_MAX)!);
+  tunePayTables();
+}
+function tunePayTables(): void {
+  if (!st.collectionLaps) return;
+  for (const tb of st.tables) {
+    for (const x of BOOST_HANDS.slice(1)) if (paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
+    while (addPayPoint(st, tb.id, 'One Pair').ok) { /* until it's full */ }
+  }
+}
 
 const sps = (): number => st.shop.autoShuffleUnlocked && st.shop.autoShuffleEnabled
   ? 1000 / computeAutoInterval(st.shop.autoShuffleSpeedTier, st.angel.levels['velocity'] ?? 0) : CLICKS_PER_SEC;
@@ -71,10 +93,8 @@ function step(dt: number): void {
   carry = want - ticks;
   t += dt;
   windowsSeen += ticks * ingestedDecks() * 48;
-  if (collectionDoneAt === null) {
-    // Expected hands still missing ≈ n·e^(−W/N); done when under half a hand.
-    if (N_TRACKED * Math.exp(-windowsSeen / N_ALL) < 0.5) collectionDoneAt = t;
-  }
+  // Expected hands still missing ≈ n·e^(−W/N); done when under half a hand.
+  if (N_TRACKED * Math.exp(-windowsSeen / N_ALL) < 0.5) endLap();
   if (ticks <= 0) return;
   const real = Math.min(ticks, REAL_TICKS);
   const cash0 = st.cash;
@@ -132,7 +152,7 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   add(pur.canBuySpeed(), 'speed', () => pur.buySpeed());
   for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
-  add(pur.canBuyTable(), 'NEW TABLE', () => pur.buyTable());
+  add(pur.canBuyTable(), 'NEW TABLE', () => { const ok = pur.buyTable(); tunePayTables(); return ok; });
   if (canUpgrade()) for (const tb of st.tables) {
     if (tb.lines.length < TABLE_DECK_COUNT) continue;
     const cost = tableUpgradeCost(tb.charms.length);
@@ -237,4 +257,5 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   eng.shuffleAll({ silent: true, manual: false });
   if (allMaxed()) { console.log(`\nEVERYTHING BOUGHT after ${run} runs · ${fmtT(t)} of play · income mult ×${computeAngelEffects(st.angel.levels, st.angel.angelsLifetime).incomeMult.toFixed(2)}`); break; }
 }
-console.log(`Hands collection complete (pay tables) after ~${collectionDoneAt === null ? 'not yet' : fmtT(collectionDoneAt)} of on-screen play`);
+console.log(`Collection laps (on-screen play) ended at: ${lapEnds.map(fmtT).join(', ') || 'none yet'}`);
+console.log(`Each took: ${lapEnds.map((x, i) => fmtT(x - (lapEnds[i - 1] ?? 0))).join(', ')}`);

@@ -19,6 +19,7 @@ import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
+import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
@@ -135,6 +136,7 @@ export class ShuffleEngine {
     const trialMult = ctx.trial.mult;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
+    const mastered = Object.keys(state.handMastery).length > 0;
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
@@ -167,6 +169,8 @@ export class ShuffleEngine {
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier, cards) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
+          // …and hands mastered by finishing collection laps.
+          * (mastered ? masteryMult(state, handType) : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
           * (fullHouse2x && handType === 'Full House' ? 2 : 1)
@@ -693,11 +697,10 @@ export class ShuffleEngine {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
       }
-      // Finds stop once the book is full, so this is the hand that filled it.
-      // The party and the pay table tour follow (ui/CollectionFinish.ts).
+      // That was the last one: on to the next lap. The party and the rewards
+      // follow (ui/CollectionFinish.ts).
       if (collectionComplete(state.handCollection)) {
-        state.payTablesOpen = true;
-        state.collectionPartyDue = true;
+        finishLap(state);
       }
       // One concise toast for the highest-tier discovery in this shuffle —
       // surface only rare-tier finds so 1P/2P don't spam the player.

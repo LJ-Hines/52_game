@@ -75,11 +75,12 @@ export function showRoyalFlushCelebration(suit: Suit = 'Spades'): void {
 }
 
 /** Every unique poker hand in the Hands collection has been found. */
-export function showCollectionCelebration(onGone?: () => void): void {
+export function showCollectionCelebration(lap: number, onGone?: () => void): void {
+  const first = lap <= 1;
   const total = TRACKED_HANDS.reduce((n, t) => n + HAND_TOTALS[t], 0);
   showCelebration({
     kicker: '★ EVERY HAND FOUND ★',
-    title: 'COLLECTION COMPLETE',
+    title: first ? 'COLLECTION COMPLETE' : `LAP ${lap} COMPLETE`,
     titleClass: 'is-long',
     centerpiece: h('div', { class: 'rf-cel__tiles' },
       ...TRACKED_HANDS.map((t, i) => h('div', {
@@ -90,11 +91,13 @@ export function showCollectionCelebration(onGone?: () => void): void {
         h('span', { class: 'rf-cel__tile-count' }, HAND_TOTALS[t].toLocaleString('en-US')),
       )),
     ),
-    sub: 'Every one of the 9 hand types, in every possible combination.',
+    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `Every hand found ${lap} times over. Lap ${lap + 1} starts now.`,
     counterLabel: 'UNIQUE HANDS', counterTo: total, counterPrefix: '',
-    footnote: '☰ PAY TABLES UNLOCKED ON EVERY TABLE',
+    footnote: first ? '☰ PAY TABLES UNLOCKED ON EVERY TABLE' : '+1 PAY TABLE POINT ON EVERY TABLE · 1 HAND TO MASTER',
     unlock: true,
-    ariaLabel: `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Pay tables are unlocked on every table.`,
+    ariaLabel: first
+      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Pay tables are unlocked on every table.`
+      : `Lap ${lap} complete! One more pay table point on every table, and a hand to master.`,
     onGone,
     redConfetti: true,
     sound: 'royal',

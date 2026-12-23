@@ -49,7 +49,7 @@ import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
 import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress, tableUpgradeKnown } from '../../game/mysteries';
-import { payTablesUnlocked, hasPayTable, payPoints } from '../../game/payTables';
+import { payTablesUnlocked, payPoints } from '../../game/payTables';
 import { autoOn } from '../../game/prestigePerks';
 
 interface Deps {
@@ -644,7 +644,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       payBtn.hidden = !on;
       if (on) {
         const p = payPoints(state, t.id);
-        const txt = hasPayTable(state, t.id) ? `☰ PAY TABLE · ${p.cuts} CUT${p.free > 0 ? ` · ${p.free} FREE` : ''}` : '☰ PAY TABLE';
+        const txt = '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '') + (p.free > 0 ? ` · ${p.free} FREE` : '');
         if (payBtn.textContent !== txt) payBtn.textContent = txt;
         payBtn.classList.toggle('has-free', p.free > 0);
       }

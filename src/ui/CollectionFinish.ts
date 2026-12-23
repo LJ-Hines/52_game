@@ -1,6 +1,7 @@
 /**
  * CollectionFinish — what happens once every poker hand has been found:
- * the party, then the pay table walkthrough.
+ * the party, then the pay table walkthrough the first time, or a hand to
+ * master after a later lap.
  *
  * Both wait for a quiet moment, so they don't land on top of another pop-up,
  * and a collection finished while the player was away still gets its party.
@@ -9,6 +10,8 @@
 import type { GameState } from '../game/state';
 import { paySteps, payTablesUnlocked } from '../game/payTables';
 import { TRACKED_HANDS, HAND_TOTALS } from '../game/handCollection';
+import { masteryPicks } from '../game/laps';
+import { MasteryModal } from './MasteryModal';
 import { showCollectionCelebration } from './RoyalFlushCelebration';
 import { Tutorial, PAY_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
 
@@ -17,13 +20,18 @@ const CHECK_MS = 1_000;
 const BUSY = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen, .ms-party, .ms-pool, .fx-pop';
 
 export function attachCollectionFinish(state: GameState): void {
+  let offered = 0;
   const check = (): void => {
     if (document.hidden || document.querySelector(BUSY)) return;
     if (state.collectionPartyDue) {
       state.collectionPartyDue = false;
-      showCollectionCelebration(check);
+      showCollectionCelebration(state.collectionLaps, check);
     } else if (payTablesUnlocked(state) && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) {
       new Tutorial(steps(state), PAY_TOUR_FLAG_KEY).start();
+    } else if (masteryPicks(state) > 0 && offered !== state.collectionLaps) {
+      // Once a lap (and once after loading); the Hands page has it after that.
+      offered = state.collectionLaps;
+      document.body.appendChild(MasteryModal({ state }));
     }
   };
   window.setInterval(check, CHECK_MS);
@@ -90,6 +98,18 @@ function steps(state: GameState): TutorialStep[] {
         'Each point adds 10% to a hand, and points stack up on the same one. ' +
         'Pairs land all the time, so a little more on each adds up. Press + to ' +
         'spend your point.',
+    },
+    {
+      id: 'pay-lap',
+      target: null,
+      placement: 'center',
+      payTable: true,
+      title: 'New: Lap 2',
+      body:
+        'Your record of every hand found is safe, and the Hands page has ' +
+        'started a fresh lap. Finish it and every table gets a free point, no ' +
+        'cut needed. You also master a hand: it pays 10% more on every table, ' +
+        'for good.',
     },
     {
       id: 'pay-done',

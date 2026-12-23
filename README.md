@@ -86,9 +86,17 @@ No backend required.
 
 ## Pay tables (finishing the Hands collection)
 
-- Finding every hand from a pair up opens **pay tables** for good (`payTablesOpen` in the save): cut a hand by 10% on one table to get a point, and spend it on +10% for another hand there. Rules: `src/game/payTables.ts`, window: `src/ui/PayTableModal.ts`.
+- Finding every hand from a pair up opens **pay tables** for good: cut a hand by 10% on one table to get a point, and spend it on +10% for another hand there. Rules: `src/game/payTables.ts`, window: `src/ui/PayTableModal.ts`.
 - The party and the walkthrough that follow are run by `src/ui/CollectionFinish.ts`. Two of its steps let the player press the real buttons (`tryIt` in `Tutorial.ts`). Saves that finished the collection before it existed get it once.
 - Settings are kept by table number through a cash-out. The old Pay Table Contracts talent did that; it's gone, and its 2 chips are paid back on load.
+
+## Collection laps
+
+- When every hand is found the lap ends, the book starts again from empty and `collectionLaps` goes up (`src/game/laps.ts`). Laps run on through cash-outs. Only the current lap's hands are saved: one finished lap already means every hand has been found, so the lifetime record costs nothing.
+- Every lap after the first gives one free pay table point on every table, and one hand to **master**: +10% on every table for good, up to 5 times a hand. A pay table holds at most 20 points a hand.
+- New finds in a lap count as new for the Hands page, sounds, bubbles and missions. Hand trophies count hits, not finds, so laps don't touch them.
+- Saves that finished the collection before laps existed start on Lap 2. Picker: `src/ui/MasteryModal.ts`, and it's on the Hands page until it's used.
+- Testing: FINISH THIS COLLECTION LAP in the Back Room really ends the lap.
 
 ## Talent Ledger (platinum skill tree)
 

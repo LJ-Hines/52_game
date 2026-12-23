@@ -6,6 +6,7 @@ import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboar
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { finishLap } from '../../game/laps';
 import { forgetPayTableTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
@@ -439,14 +440,13 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            // Everything that follows finding the last hand: the party, pay
-            // tables and their tour. The collection itself isn't touched.
-            forgetPayTableTour();
-            state.payTablesOpen = true;
-            state.collectionPartyDue = true;
+            // As if the last missing hand was just found. The first lap ends
+            // with the pay table tour, later ones with a hand to master.
+            if (state.collectionLaps === 0) forgetPayTableTour();
+            finishLap(state);
             state.markChanged();
           },
-        }, 'FINISH COLLECTION (PAY TABLES)'),
+        }, 'FINISH THIS COLLECTION LAP'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => showOwnMilestone(50_000),

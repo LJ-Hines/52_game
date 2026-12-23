@@ -448,3 +448,30 @@ Straights, Flushes and Full Houses are lower alone because they're the ones that
 stack with a ×2. A suit's bonus follows the cards: a hand with 2 spades of 5 gets
 2/5 of it. The old three types all went up (Flush was +50%, Straight +50%, Three
 of a Kind +100%), so nobody's upgraded table pays less.
+
+## v12 — Collection laps (Dec 2026)
+
+Finishing the Hands collection now starts a new lap. The first opens pay tables;
+each later one gives a free point on every pay table and +10% on a chosen hand
+everywhere (`laps.ts`).
+
+`sim-campaign.ts 2 14`, one campaign each. `LAPS=0` plays without pay tables,
+`LAPS=1` with them but no lap rewards. The bot always plays, spends every point
+at once and stacks it all on Pairs, so real players gain less.
+
+| | No pay tables | Pay tables only | With lap rewards |
+|---|---:|---:|---:|
+| First lap ends | 3.6 h | 3.5 h | 3.4 h |
+| Run 1, to 10 tables | 14.8 h | 12.7 h | 9.1 h |
+| Run 2 | 6.6 h | 5.8 h | 3.9 h |
+| Run 3 | 5.6 h | 4.7 h | 2.8 h |
+| Run 4 | 4.6 h | 4.5 h | 2.6 h |
+| Laps finished by 24 h | 16 | 15 | 15 |
+
+Later laps take 1 to 1.4 h (up to 2 h right after a cash-out) and don't speed up
+with the casino: past 104 decks only 13 decks a background table are really
+dealt, so finds stop growing. With 12 full tables at top speed a lap is about
+40 minutes. Time away finds no hands.
+
+Limits: a hand can be mastered 5 times (+50%) and a table holds 20 points a hand
+(+200%).

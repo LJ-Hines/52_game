@@ -12,6 +12,7 @@
 
 import type { GameState } from './state';
 import type { HandType, Suit } from '../core/types';
+import { LAP_HANDS } from './laps';
 
 export type DailyMetric =
   | { kind: 'shuffles'; count: number }
@@ -338,7 +339,8 @@ export function snapshotBaseline(state: GameState | null): DailyProgress['baseli
 }
 
 function collectionSize(state: GameState): number {
-  let n = 0;
+  // Finished laps count too, so a mission keeps its progress when one ends.
+  let n = state.collectionLaps * LAP_HANDS;
   for (const s of Object.values(state.handCollection.found)) n += s?.size ?? 0;
   return n;
 }

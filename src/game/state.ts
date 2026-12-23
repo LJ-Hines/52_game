@@ -21,6 +21,7 @@ import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, 
 import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
+import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
@@ -306,7 +307,8 @@ export interface StateSnapshot {
   trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
-  payTablesOpen?: boolean;
+  collectionLaps?: number;
+  handMastery?: HandMastery;
   collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
@@ -453,8 +455,11 @@ export class GameState {
   trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
-  /** Pay tables are open: the whole collection was found once. Kept for good. */
-  payTablesOpen = false;
+  /** Times the whole Hands collection was found (laps.ts). The first opens
+   *  pay tables. Kept for good. */
+  collectionLaps = 0;
+  /** Hands mastered with lap rewards: +10% each on every table, for good. */
+  handMastery: HandMastery = {};
   /** The collection was just finished and its party hasn't been shown yet
    *  (it may have happened while the player was away). */
   collectionPartyDue = false;
@@ -819,7 +824,8 @@ export class GameState {
       trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
-      payTablesOpen: this.payTablesOpen,
+      collectionLaps: this.collectionLaps,
+      handMastery: this.handMastery,
       collectionPartyDue: this.collectionPartyDue,
       missionsUnlocked: this.missionsUnlocked,
       visitorIntroDone: this.visitorIntroDone,
@@ -969,6 +975,15 @@ export class GameState {
         this.handCollection = emptyCollection();
       }
     }
+    this.collectionLaps = Math.max(0, Math.floor(Number(snap.collectionLaps) || 0));
+    this.handMastery = loadMastery(snap.handMastery);
+    this.collectionPartyDue = snap.collectionPartyDue === true;
+    // Finished before laps existed (Dec 2026): that was the first one, and
+    // its party has been. The book starts again for Lap 2.
+    if (collectionComplete(this.handCollection)) {
+      this.collectionLaps += 1;
+      this.handCollection = emptyCollection();
+    }
 
     // Missions used to start only with Auto-Shuffle, and a locked save could
     // hold a placeholder set counted from zero (which would complete at
@@ -1039,9 +1054,6 @@ export class GameState {
       this.angel.levels['table_upgrades'] = 1;
     }
 
-    // Pay tables used to be open only while the collection counted as full.
-    this.payTablesOpen = snap.payTablesOpen === true || collectionComplete(this.handCollection);
-    this.collectionPartyDue = snap.collectionPartyDue === true;
     // Pay Table Contracts kept pay tables through a cash-out. Everyone's are
     // kept now (Dec 2026), so the talent is gone and its 2 chips come back.
     if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
