@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS, progressFor, ProgressInputs, staffInputs, setInputs } from './achievements';
 import { SET_IDS, SET_TUNING } from './sets';
+import { bonusText, pairMasterDollars } from './achievementBonuses';
 
 const pct = (mult: number): number => Math.round((mult - 1) * 100);
 import { GameState } from './state';
@@ -85,7 +86,7 @@ export class AchievementEngine {
           : `LINE COLLECTOR TIER ${tier} — +1 bonus hand per deck`);
         break;
       case 'pair_master':
-        this._toast(`PAIR MASTER TIER ${tier}`);
+        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per pair`);
         break;
       case 'flush_master_spades':
         s.flushMaster.Spades.completed = true;
@@ -124,27 +125,22 @@ export class AchievementEngine {
           : `CASINO OWNER TIER ${tier} — charm stacking efficiency boosted`);
         break;
       case 'straight_shooter':
-        this._toast(tier === 1
-          ? `STRAIGHT SHOOTER — unlocks Straight ×2`
-          : `STRAIGHT SHOOTER TIER ${tier}`);
+        this._toast(`STRAIGHT SHOOTER TIER ${tier} — straights pay ${bonusText('straight_shooter', tier)}`);
         break;
       case 'full_house_hunter':
-        this._toast(tier === 1
-          ? `FULL HOUSE HUNTER — unlocks Full House ×2 chip booster`
-          : `FULL HOUSE HUNTER TIER ${tier}`);
+        this._toast(`FULL HOUSE HUNTER TIER ${tier} — Full Houses pay ${bonusText('full_house_hunter', tier)}`);
         break;
       case 'four_kind_hunter':
-        this._toast(tier === 1
-          ? `QUAD HUNTER — unlocks 4-of-a-Kind ×2 chip booster`
-          : `QUAD HUNTER TIER ${tier}`);
+        this._toast(`QUAD HUNTER TIER ${tier} — Four of a Kinds pay ${bonusText('four_kind_hunter', tier)}`);
         break;
       case 'straight_flush_hunter':
-        this._toast(tier === 1
-          ? `RAZOR EDGE — unlocks Straight Flush ×2 chip booster`
-          : `RAZOR EDGE TIER ${tier}`);
+        this._toast(`RAZOR EDGE TIER ${tier} — Straight Flushes pay ${bonusText('straight_flush_hunter', tier)}`);
         break;
       case 'rich_player':
-        this._toast(`RICH PLAYER TIER ${tier}`);
+        this._toast(`RICH PLAYER TIER ${tier} — all payouts ${bonusText('rich_player', tier)}`);
+        break;
+      case 'unique_finder':
+        this._toast(`UNIQUE FINDER TIER ${tier} — all payouts ${bonusText('unique_finder', tier)}`);
         break;
       case 'challenge_champion':
         this._toast(`CHALLENGE CHAMPION TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);

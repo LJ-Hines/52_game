@@ -11,7 +11,7 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
-import { repairRows, type HandUpgradeRowState } from './handUpgrades';
+import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
@@ -22,7 +22,7 @@ import { type PitState, emptyPit, loadPit } from './challenges';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
-import { platinumForRunTime, perkLevel, SEED_MONEY, HEAD_START_DECKS, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { platinumForRunTime, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
@@ -666,7 +666,7 @@ export class GameState {
     this.cash = SEED_MONEY[Math.min(SEED_MONEY.length - 1, lv('seed_money'))] ?? 0;
     this.stats.runMoney = 0;
     this.stats.totalLinesBought = 0;
-    // Achievements + hand upgrades + unique-shuffle archive persist.
+    // Achievements + unique-shuffle archive persist.
     // maxLines is derived from achievementTiers['shuffle_master'] — survives
     // prestige automatically because the achievement does.
 
@@ -696,7 +696,8 @@ export class GameState {
     // shop. Lifetime `bought` counters reset too so prices return to baseline.
     this.consumables = emptyConsumables();
 
-    // Hand Upgrades persist across runs (they're meta-progression).
+    // Hand Upgrades lose most of their tiers (Card Memory keeps more).
+    fadeRows(this.handUpgrades, handKeep(this.angel.levels));
     // pinnedAchievementId persists.
     // Shuffle archive persists — it's a meta record of all play.
     // Profile persists.
