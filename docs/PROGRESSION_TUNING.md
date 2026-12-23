@@ -332,3 +332,42 @@ are worked out from tiers beaten, so earned ones went up too. With a bot
 that is credited with a tier once its income would plausibly beat it (5 tiers
 in the first run), the Casino Manager comes at ~10 h, against ~12 h with
 the old rewards and ~15 h without playing challenges.
+
+---
+
+## v9 — Hand Upgrades fade at a cash-out (Dec 2026)
+
+A cash-out now leaves every Hand Upgrade row 20% of its tiers (`fadeRows`);
+the part tier left over becomes progress. All rows share a curve, so they
+stay level with each other. The multiplier drops from about ×200–300 to
+about ×3 at the end of a first run.
+
+**Card Memory** (Talent Ledger, tier 4, opens from Combo Amplifier or Pit
+Crew) keeps more: 50 / 65 / 80 / 90% for 1 / 2 / 3 / 4 platinum. The quickest
+way to it takes 4 chips after House Edge is full, so it's a third cash-out
+purchase and first counts at the fourth.
+
+`sim-campaign` at 2 platinum per run. A run lasts until 10 tables, or 60
+minutes if that's later (rounded averages of two campaigns; "before" is one
+v8 campaign, by time to 10 tables). Both bots take the same talents up to
+Pit Crew; then one buys Card Memory and the other Head Start and Table Deeds.
+
+| Run | v8, nothing lost | 20% kept, no Card Memory | 20% kept, with Card Memory |
+|---|---:|---:|---:|
+| 2 | 31 min | 8.2 h | 8.0 h |
+| 3 | 27 min | 5.9 h | 5.9 h |
+| 4 | 24 min | 3.8 h | 3.8 h |
+| 5 | 17 min | 2.9 h | 2.9 h |
+| 6 | 8 min | 81 min | 2.0 h |
+| 7 | 7 min | 68 min | 51 min |
+| 8 | 5 min | 59 min | 48 min |
+
+How much is kept matters little below 30% and a lot above 50%. With that
+share kept from the first cash-out on, and no other change:
+
+| Kept | 10% | 20% | 30% | 50% | 65% | 80% | 90% |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Run 2 | 8.6 h | 8.1 h | 7.9 h | 7.0 h | 6.1 h | 4.4 h | 2.3 h |
+| Run 3 | 7.4 h | 7.1 h | 7.0 h | 6.3 h | 5.4 h | 4.4 h | 3.1 h |
+
+So the first level jumps straight to 50%.

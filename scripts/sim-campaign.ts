@@ -29,9 +29,11 @@ const MAX_WAIT_S = 0;
 const CLICKS_PER_SEC = 0.7;
 const REAL_TICKS = 4;
 
+// PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
 const PRIORITY = [
+  ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
   'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
-  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'pay_keep',
+  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'pay_keep', 'hand_memory',
 ];
 
 const fmtT = (s: number): string => s < 5400 ? `${(s / 60).toFixed(0)}m` : `${(s / 3600).toFixed(1)}h`;
@@ -148,7 +150,11 @@ function spendPlatinum(): string[] {
   const got: string[] = [];
   for (let again = true; again;) {
     again = false;
-    for (const id of PRIORITY) if (pur.buyAngelUpgrade(id)) { got.push(id); again = true; break; }
+    for (const p of PRIORITY) {
+      const [id, upTo] = p.split(':') as [string, string?];
+      if (upTo && (st.angel.levels[id] ?? 0) >= Number(upTo)) continue;
+      if (pur.buyAngelUpgrade(id)) { got.push(id); again = true; break; }
+    }
   }
   return got;
 }

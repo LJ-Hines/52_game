@@ -146,7 +146,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const front = PaneFront({
     theme: 'workshop',
     title: 'THE WORKSHOP',
-    sub: 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more for good. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.',
+    sub: 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together. Cashing out takes most of the tiers; the Card Memory talent keeps more.',
     purses: [
       { label: 'TOTAL TIERS', icon: '▲', tone: 'blue' },
       { label: 'TOP MULTIPLIER', icon: '×', tone: 'gold' },
@@ -381,7 +381,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       const rows = model();
       const out: HTMLElement[] = [shelf({
         slug: 'ws-progress', title: 'Workshop Progress',
-        blurb: 'Every hand you land fills its upgrade bar. Tier up to make that hand pay more, forever.',
+        blurb: 'Every hand you land fills its upgrade bar. Tier up to make that hand pay more.',
         body: board(), layout: 'free',
       })];
       for (const grp of HAND_UPGRADE_GROUPS) {

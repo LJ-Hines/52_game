@@ -238,6 +238,12 @@ export function repairRows(bag: Record<string, HandUpgradeRowState>): void {
   for (const id of Object.keys(bag)) if (ROW_BY_ID[id]) ensureRow(bag, id);
 }
 
+/** The target after `target`. Always grows by at least 1, or a small one
+ *  could round back to itself and tier up on every single hit. */
+function nextTarget(target: number, growth: number): number {
+  return Math.max(target + 1, Math.round(target * growth));
+}
+
 /** Add hits to a row and tier it up as many times as they pay for. */
 function addHits(st: HandUpgradeRowState, def: HandUpgradeRowDef | undefined, delta: number): TierUpEvent[] {
   const tg = def && Number.isFinite(def.targetGrowth) && def.targetGrowth > 1
@@ -250,9 +256,7 @@ function addHits(st: HandUpgradeRowState, def: HandUpgradeRowDef | undefined, de
   const events: TierUpEvent[] = [];
   while (st.progress >= st.target) {
     st.progress -= st.target;
-    // Always grow by at least 1, or a small target could round back to
-    // itself and tier up on every single hit.
-    st.target = Math.max(st.target + 1, Math.round(st.target * tg));
+    st.target = nextTarget(st.target, tg);
     st.valueMult *= vg;
     st.tier += 1;
     events.push({
@@ -263,6 +267,28 @@ function addHits(st: HandUpgradeRowState, def: HandUpgradeRowDef | undefined, de
     });
   }
   return events;
+}
+
+/**
+ * A cash-out takes most of every row's tiers: each keeps `keep` of them
+ * (0.2 = a fifth), and any part tier left over becomes progress toward the
+ * next. Rows share one curve, so they stay level with each other. A row
+ * ahead of its tier (from an old save) loses its lead in proportion.
+ */
+export function fadeRows(bag: Record<string, HandUpgradeRowState>, keep: number): void {
+  for (const id of Object.keys(bag)) {
+    const def = ROW_BY_ID[id];
+    if (!def) continue;
+    const st = ensureRow(bag, id);
+    if (st.tier <= 0) continue;    // still on its first bar: nothing to take
+    const kept = Math.min(st.tier, st.tier * Math.max(0, keep));
+    const tier = Math.floor(kept + 1e-9);
+    st.valueMult = Math.pow(st.valueMult, tier / st.tier);
+    st.tier = tier;
+    st.target = def.initialTarget;
+    for (let i = 0; i < tier; i++) st.target = nextTarget(st.target, def.targetGrowth);
+    st.progress = Math.min(st.target - 1, Math.floor(Math.max(0, kept - tier) * st.target));
+  }
 }
 
 /** Effective per-hit multiplier including the rebirth bonus. */

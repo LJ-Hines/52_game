@@ -5,7 +5,7 @@
  * on the floor) replays it.
  */
 import type { GameState } from '../game/state';
-import { ANGEL_CONFIG, ANGEL_UPGRADES, PLATINUM_LADDER_MIN, PLATINUM_MAX } from '../game/angelPrestige';
+import { ANGEL_CONFIG, ANGEL_UPGRADES, PLATINUM_LADDER_MIN, PLATINUM_MAX, handKeep } from '../game/angelPrestige';
 import { Tutorial, CM_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
 import { selectTalent } from './TalentLedger';
 
@@ -57,8 +57,9 @@ function steps(state: GameState): TutorialStep[] {
       title: 'What You Lose, What You Keep',
       body:
         'Cashing out starts the casino again: cash, tables, decks and shop ' +
-        'upgrades all go, and so do we, until you hire us back. Platinum, ' +
-        'talents, Lucky Charms, achievements and your collection stay with you.',
+        'upgrades all go, and so do we, until you hire us back. Hand Upgrades ' +
+        `drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. Platinum, talents, Lucky Charms, ` +
+        'achievements and your collection stay with you.',
     },
     {
       id: 'cm-chips',

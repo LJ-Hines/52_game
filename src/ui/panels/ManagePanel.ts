@@ -25,6 +25,7 @@ import {
   PLATINUM_MAX,
   nextPlatinumAtMs,
   computeAngelEffects,
+  handKeep,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -200,6 +201,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
     );
   }
 
+  /** Share of Hand Upgrade tiers a cash-out leaves, in percent. */
+  const keepPct = (): number => Math.round(handKeep(state.angel.levels) * 100);
+
   function cashDesk(): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
@@ -226,8 +230,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
-        h('div', {}, h('b', {}, 'RESETS'), h('span', {}, 'Cash, tables, decks, charms, shop upgrades, consumables')),
-        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, hand upgrades, the hand collection, archive' + (FEATURES.chips ? ', chips' : ''))),
+        h('div', {}, h('b', {}, 'RESETS'), h('span', {}, `Cash, tables, decks, table charms, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }
@@ -265,7 +269,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     });
   }
   function cashPage(): HTMLElement[] {
-    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: everything resets, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
+    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: the run starts over, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
   }
   function talentPage(): HTMLElement[] {
     const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
@@ -371,7 +375,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (p > 0 && confirm(
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
         'This resets your run (cash, tables, decks, shop upgrades).\n' +
-        'Platinum, talents, achievements, hand upgrades and lifetime stats are kept.',
+        `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
+        'Platinum, talents, achievements and lifetime stats are kept.',
       )) {
         purchases.cashOut();
         saveSystem.save();
