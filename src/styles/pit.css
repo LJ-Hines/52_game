@@ -54,7 +54,6 @@
   background: radial-gradient(circle, color-mix(in srgb, var(--tier) 25%, #000), #0c0705 70%);
   border: 3px solid #1a0e06; text-shadow: 0 0 8px var(--tier);
 }
-.fx-pit__name { font-family: var(--font-title); font-size: 10px; letter-spacing: 1px; font-weight: normal; color: #fff1c4; line-height: 1.4; }
 .fx-pit__table { font-family: var(--font-title); font-size: 8px; color: var(--tier); letter-spacing: 1px; }
 .fx-pit__goal { font-size: 19px; line-height: 1.1; color: var(--text); }
 .fx-pit__time { font-size: 16px; color: var(--text-dim); }
@@ -149,7 +148,6 @@
 }
 @keyframes fx-won-in { 0% { transform: scale(.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .fx-case__won > div { display: grid; gap: 2px; }
-.fx-case__won small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--rc); }
 .fx-case__won b { font-weight: normal; font-size: 28px; line-height: 1; color: #fff3e0; }
 .fx-case__won span:not(.fx-case__glyph) { color: var(--text-muted); font-size: 17px; }
 .fx-case__won .fx-case__glyph { font-size: 44px; }
@@ -177,7 +175,6 @@
 .fx-tv__ch-icon { font-size: 26px; color: #ff6a6a; text-shadow: 0 0 6px rgba(255, 90, 90, .7); animation: fx-ch-spin 3s linear infinite; }
 @keyframes fx-ch-spin { 50% { transform: scale(1.15); } }
 .fx-tv__ch-txt { display: grid; line-height: 1; }
-.fx-tv__ch-txt small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #8fe0b0; white-space: nowrap; }
 .fx-tv__ch-txt b { font-weight: normal; font-size: 24px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-tv__ch-bar { position: absolute; left: 4px; right: 4px; bottom: 3px; height: 3px; background: rgba(0, 0, 0, .45); overflow: hidden; }
 .fx-tv__ch-bar i { display: block; height: 100%; background: #8fe0b0; transform-origin: left; transition: transform .4s ease-out; }
@@ -223,7 +220,6 @@
 .fx-ltable { display: grid; gap: 6px; padding: 8px; background: #140d09; border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #3a2a1a; }
 .fx-ltable.is-on { background: linear-gradient(180deg, rgba(240, 198, 116, .1), #140d09 60%); box-shadow: inset 0 0 0 1px #8a6a2a; }
 .fx-ltable__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.fx-ltable__head b { font-family: var(--font-title); font-size: 9px; font-weight: normal; color: #f0c674; }
 .fx-ltable__head span { font-size: 16px; color: #8fff9c; }
 .fx-ltable:not(.is-on) .fx-ltable__head span { color: var(--text-dim); }
 .fx-ltable__slots { display: grid; gap: 4px; }
@@ -266,7 +262,6 @@
   background: linear-gradient(90deg, rgba(255, 210, 58, .16), rgba(255, 210, 58, .04));
   border: 2px solid #ffd23a; box-shadow: 0 0 14px rgba(255, 210, 58, .25);
 }
-.fx-pit__jp small { font-family: var(--font-title); font-size: 9px; letter-spacing: 2px; color: #ffd23a; }
 .fx-pit__jp b { font-weight: normal; font-size: 28px; line-height: 1; color: #fff1a0; text-shadow: 0 0 8px rgba(255, 210, 58, .6); font-variant-numeric: tabular-nums; }
 .fx-pit__jp span { color: var(--text-dim); font-size: 17px; }
 .fx-case__item.is-jackpot {
@@ -296,8 +291,6 @@
 .fx-paytable .fx-modal__card { max-width: 620px; }
 .fx-pay__intro { margin: 0 12px; color: var(--text-dim); font-size: 17px; line-height: 1.15; }
 .fx-pay__points { display: flex; gap: 8px; margin: 10px 12px 0; }
-.fx-pay__points > span { flex: 1; display: grid; gap: 2px; padding: 6px 10px; background: #140d0a; border: 2px solid #3a2a1a; }
-.fx-pay__points small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--text-dim); }
 .fx-pay__points b { font-size: 24px; line-height: 1; font-weight: normal; color: var(--text); }
 .fx-pay__points b.is-free { color: #f0c674; }
 .fx-pay { display: grid; gap: 4px; margin: 10px 12px 0; }
@@ -333,7 +326,6 @@
 
 /* Charm Forge (Back Office, above the charm lists) */
 .fx-forge { display: grid; gap: 6px; margin: 10px 0; padding: 10px; background: #1d1410; border: 3px solid #5a3a1c; box-shadow: inset 0 0 0 2px #2c1810; }
-.fx-forge__title { font-family: var(--font-title); font-size: 9px; font-weight: normal; letter-spacing: 1px; color: #f0c674; }
 .fx-forge__hint { color: var(--text-dim); font-size: 16px; }
 .fx-forge__row { display: flex; flex-wrap: wrap; gap: 6px; }
 .fx-forge__btn {
@@ -364,5 +356,4 @@
 
 /* Cash-out desk: count + next unlock */
 .fx-desk__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; background: rgba(0, 0, 0, .3); border: 2px dashed #5a3a1c; }
-.fx-desk__count b { font-family: var(--font-title); font-size: 8px; font-weight: normal; letter-spacing: 1px; color: #f0c674; }
 .fx-desk__count span { color: var(--text-dim); font-size: 17px; }

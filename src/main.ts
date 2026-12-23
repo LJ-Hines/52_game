@@ -26,6 +26,7 @@ import './styles/celebration.css';
 import './styles/pit.css';
 import './styles/talents.css';
 import './styles/phone-pager.css';
+import './styles/tagbox.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine } from './game/shuffle';

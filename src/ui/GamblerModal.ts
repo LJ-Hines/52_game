@@ -22,6 +22,7 @@ import {
 import { gameAudio } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -93,8 +94,8 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
       }),
     );
     const game = (name: string, odds: string, text: string, go: () => void): HTMLElement => {
-      const b = h('button', { class: 'fx-modal__choice', type: 'button', onClick: go },
-        h('b', {}, name),
+      const b = h('button', { class: 'fx-modal__choice fx-tagbox', type: 'button', onClick: go },
+        boxTag(name),
         h('span', { class: 'fx-gamble__odds' }, odds),
         h('span', {}, text),
       ) as HTMLButtonElement;

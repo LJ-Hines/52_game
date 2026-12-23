@@ -12,6 +12,7 @@ import type { Purchases } from '../game/purchase';
 import type { GameState } from '../game/state';
 import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../game/casinos';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 import { tableLevelMult } from '../game/tables';
 import { formatMoney } from '../utils/format';
 
@@ -56,9 +57,12 @@ export function CasinoBonusPicker({ state, purchases, onClose }: Deps): HTMLElem
 
   const choices = CASINO_BONUS_IDS.map((id) => {
     const n = owned(id);
-    return h('button', { class: 'fx-modal__choice', type: 'button', onClick: () => pick(id) },
+    // "FLUSH +50%": the hand goes on the tag, the bonus in the box.
+    const [name, gain] = CASINO_BONUSES[id].label.toUpperCase().split(' +');
+    return h('button', { class: 'fx-modal__choice fx-tagbox', type: 'button', onClick: () => pick(id) },
       h('span', { class: 'fx-modal__swatch', style: { background: SWATCH[id] } }),
-      h('b', {}, CASINO_BONUSES[id].label.toUpperCase()),
+      boxTag(name!),
+      h('b', { class: 'fx-modal__gain' }, gain ? `+${gain}` : ''),
       h('span', {}, SHORT_DESC[id] + (n ? ` You own ${n}.` : '')),
     );
   });

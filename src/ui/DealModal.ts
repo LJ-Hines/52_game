@@ -20,6 +20,7 @@ import { computeAngelEffects } from '../game/angelPrestige';
 import { gameAudio } from '../game/gameAudio';
 import { formatMoney, formatShort } from '../utils/format';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -95,8 +96,8 @@ export function DealModal({ state, kind, onClose }: Deps): HTMLElement {
     const locked = !state.shop.comboUnlocked;
     const broke = fee < GAMBLE.minStake;
     const m = cap();
-    const pay = h('button', { class: 'fx-modal__choice', type: 'button', onClick: () => buyChain(fee) },
-      h('b', {}, `SET MY CHAIN TO ${SHUFFLER.chain}`),
+    const pay = h('button', { class: 'fx-modal__choice fx-tagbox', type: 'button', onClick: () => buyChain(fee) },
+      boxTag(`SET MY CHAIN TO ${SHUFFLER.chain}`),
       h('span', { class: 'fx-gamble__odds' }, `PAY ${Math.round(SHUFFLER.feeFraction * 100)}% · ${formatMoney(fee)}`),
       h('span', {}, `Your shuffle chain jumps to ${SHUFFLER.chain} in a row: ×${m.toFixed(2)} on every shuffle while you keep it going (3 seconds between shuffles).`),
     ) as HTMLButtonElement;

@@ -12,6 +12,7 @@ import {
 import { charmMult } from '../game/tables';
 import { handColor } from './handColors';
 import { h } from '../utils/dom';
+import { boxTag, tagBoxClass } from './tagBox';
 
 interface Deps { state: GameState; tableId: number; onClose?: () => void }
 
@@ -75,9 +76,9 @@ export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
   function render(): void {
     const p = payPoints(state, tableId);
     pointsEl.replaceChildren(
-      h('span', {}, h('small', {}, 'FREE POINTS'), h('b', { class: p.free > 0 ? 'is-free' : '' }, String(p.free))),
-      h('span', {}, h('small', {}, 'HANDS CUT'), h('b', {}, String(p.cuts))),
-      h('span', {}, h('small', {}, 'POINTS PLACED'), h('b', {}, String(p.placed))),
+      h('div', { class: tagBoxClass('green') }, boxTag('FREE POINTS'), h('b', { class: p.free > 0 ? 'is-free' : '' }, String(p.free))),
+      h('div', { class: tagBoxClass('red') }, boxTag('HANDS CUT'), h('b', {}, String(p.cuts))),
+      h('div', { class: tagBoxClass('mint') }, boxTag('PLACED'), h('b', {}, String(p.placed))),
     );
     body.replaceChildren(...PAY_HANDS.map(row));
   }
