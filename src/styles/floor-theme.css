@@ -110,8 +110,8 @@ body.fx-body::before { display: none; }
 /* ---------- HUD ----------
    The top bar as a casino sign: chasing marquee bulbs top and bottom,
    a neon 52! logo, an LED cash window, poker-chip stat plaques and
-   indicator lamps. Animations: Hud.ts toggles .is-flip / .is-big /
-   .is-tick and adds the rising .fx-hud__plus.
+   indicator lamps. The cash window's
+   animations are in cash-box.css.
    -------------------------------------------------------------- */
 .fx-hud {
   position: relative;
@@ -190,7 +190,8 @@ body.fx-body::before { display: none; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 104px 4px 8px;
+  padding: 4px 14px 4px 8px;
+  min-width: 232px;
   background: linear-gradient(180deg, #0d0705, #070403);
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 0 0 2px var(--fx-brass-dk), inset 0 0 18px rgba(240, 198, 116, .12), 3px 3px 0 rgba(0, 0, 0, .5);
@@ -222,46 +223,9 @@ body.fx-body::before { display: none; }
   text-shadow: 0 0 6px rgba(255, 190, 80, .7), 0 0 16px rgba(255, 160, 40, .35), 3px 3px 0 #000;
   font-variant-numeric: tabular-nums;
 }
-/* Big-win glow: a pre-painted overlay that only fades (opacity runs on the
-   compositor; animating box-shadow repainted the box every frame). */
-.fx-hud__cash::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 2px #fff1c4, inset 0 0 30px rgba(255, 220, 140, .6), 0 0 28px rgba(255, 200, 90, .9);
-  opacity: 0;
-}
-.fx-hud__cash.is-big::after { animation: fx-cash-big .9s ease-out; }
-@keyframes fx-cash-big { 0% { opacity: 1; } 100% { opacity: 0; } }
-.fx-hud__plus {
-  position: absolute;
-  right: 10px;
-  /* Rises in its own lane at the right of the cash window (see the
-     padding-right above), so it never sits on the CASH label. */
-  top: 50%;
-  margin-top: -6px;
-  z-index: 5;
-  pointer-events: none;
-  font-size: 20px;
-  line-height: 1;
-  color: #8fe0b0;
-  white-space: nowrap;
-  text-shadow: -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000;
-  animation: fx-hud-plus .9s ease-out forwards;
-}
-.fx-hud__plus.is-big { font-size: 28px; color: #fff1c4; text-shadow: -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000, 0 0 12px #f0c674; }
-@keyframes fx-hud-plus {
-  0%   { transform: translateY(6px); opacity: 0; }
-  15%  { transform: translateY(0); opacity: 1; }
-  70%  { opacity: 1; }
-  100% { transform: translateY(-22px); opacity: 0; }
-}
-
 /* Stat plaques with a poker-chip token */
 .fx-hud__stats { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .fx-hud__stat { --tone: var(--fx-brass); display: flex; align-items: center; gap: 7px; }
-.fx-hud__stat--gain   { --tone: #4fbf7a; }
 .fx-hud__stat--life   { --tone: #f0c674; }
 .fx-hud__stat--unique { --tone: #5fb7c9; }
 .fx-hud__stat--chips  { --tone: #a77be0; }
@@ -287,10 +251,6 @@ body.fx-body::before { display: none; }
 .fx-hud__plate small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: color-mix(in srgb, var(--tone) 70%, #8a7a66); margin-bottom: 3px; }
 .fx-hud__val { display: flex; align-items: baseline; gap: 6px; }
 .fx-hud__val b { font-weight: normal; font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #000; }
-/* Tick: a little hop (transform/opacity only, so no repaint per frame). */
-.fx-hud__val b { display: inline-block; }
-.fx-hud__val b.is-tick { animation: fx-hud-tick .45s ease-out; }
-@keyframes fx-hud-tick { 0% { transform: translateY(-4px) scale(1.08); opacity: .55; } 100% { transform: none; opacity: 1; } }
 .fx-hud__ready {
   font-style: normal;
   font-size: 15px;
@@ -305,6 +265,14 @@ body.fx-body::before { display: none; }
 
 /* Indicator lamps */
 .fx-hud__pills { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Wide screens: one row. Extra lamps (buffs, trials) stack beside the tall
+   cash boxes instead of pushing the bar open. */
+@media (min-width: 1101px) {
+  .fx-hud { flex-wrap: nowrap; }
+  .fx-hud > :not(.fx-hud__pills) { flex: none; }
+  .fx-hud__stats { flex-wrap: nowrap; }
+  .fx-hud__pills { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+}
 .fx-pill {
   display: inline-flex;
   align-items: center;
@@ -409,7 +377,7 @@ body.fx-body::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-hud::before, .fx-hud::after, .fx-hud__neon, .fx-pinned__bar::after, .fx-pill--buff::before, .fx-hud__ready { animation: none; }
-  .fx-coin.is-flip, .fx-hud__cash.is-big::after { animation: none; }
+  .fx-coin.is-flip { animation: none; }
 }
 
 /* ---------- Tabs: wooden plank buttons ---------- */
@@ -1354,7 +1322,6 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   .fx-rail { overflow: visible; }
   .fx-hud__pills { margin-left: 0; }
   .fx-hud__cash .fx-cash { font-size: 34px; }
-  .fx-hud__cash { padding-right: 84px; }
   .fx-coin { width: 34px; height: 34px; font-size: 13px; }
   .fx-shuffle { font-size: 15px; padding: 15px 26px 13px; bottom: 16px; }
   .fx-goal { left: 12px; right: 12px; bottom: auto; top: 64px; max-width: none; padding: 6px 10px 6px 6px; }
@@ -4099,17 +4066,15 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 6px 8px;
+    gap: 4px 8px;
     padding: 14px 10px 13px;
   }
   .fx-hud__logo { padding: 4px 7px 3px; }
   .fx-hud__neon { font-size: 11px; }
-  .fx-hud__cash { padding: 2px 64px 2px 6px; gap: 7px; }
+  .fx-hud__cash { min-width: 0; gap: 7px; }
   .fx-hud__cash .fx-cash { font-size: 26px; }
   .fx-coin { width: 24px; height: 24px; font-size: 10px; border-width: 2px; }
-  .fx-hud__plus { font-size: 15px; right: 6px; }
-  .fx-hud__plus.is-big { font-size: 19px; }
-  .fx-hud__stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .fx-hud__stats { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px 8px; }
   .fx-hud__stat { gap: 5px; min-width: 0; }
   .fx-hud__token { width: 18px; height: 18px; font-size: 8px; background:
     radial-gradient(circle, color-mix(in srgb, var(--tone) 85%, #fff) 0 4px, #1a0e06 4.5px 5.5px, transparent 6px),
@@ -4164,13 +4129,11 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 /* Phones: logo takes the left third, the cash box the other two thirds
    with its number centred; a little more side room for the side bulbs. */
 @media (max-width: 600px) {
-  .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 15px 15px 14px; }
+  .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 13px 15px 12px; }
   .fx-hud__logo { justify-content: center; align-self: stretch; padding: 4px 4px 3px; gap: 5px; }
   .fx-hud__suits { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
   .fx-hud__neon { font-size: 20px; }
   .fx-hud__cash { justify-content: center; padding: 3px 6px; }
-  .fx-hud__plus { top: 3px; right: 5px; margin-top: 0; font-size: 13px; }
-  .fx-hud__plus.is-big { font-size: 16px; }
 }
 
 /* =====================================================================

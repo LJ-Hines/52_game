@@ -8,6 +8,7 @@ import { Hud } from './Hud';
 import { TABS } from './Tabs';
 import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
+import { CASH_DEMO_EVENT } from './CashBox';
 import { GamePanel } from './panels/GamePanel';
 import { ShopPanel, showWholeShop } from './panels/ShopPanel';
 import { AchievementsPanel } from './panels/AchievementsPanel';
@@ -83,6 +84,8 @@ export class App {
     });
     // A visitor walking in from the dev button: show the Game tab.
     document.addEventListener(VISITOR_SHOW_EVENT, () => this.setView('game'));
+    // Same for a test win, so its coins have a table to come from.
+    document.addEventListener(CASH_DEMO_EVENT, () => this.setView('game'), true);
 
     // Combo-decay ticker: 8Hz is plenty for the visual fade. Uses the
     // effective combo window, which doubles+ during a Hot Streak Token
