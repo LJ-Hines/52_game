@@ -14,7 +14,7 @@ import {
 import { staffKnown } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
-import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
 import { phonePager } from '../phonePager';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
@@ -78,9 +78,9 @@ export function ChallengesPanel(state: GameState): HTMLElement {
         running ? h('span', { class: 'fx-prod__ribbon' }, 'LIVE') : null,
         maxed ? h('span', { class: 'fx-prod__stamp' }, 'BEATEN') : null,
       ),
-      h('h3', { class: 'fx-prod__title' }, def.name),
-      h('p', { class: 'fx-prod__desc' }, def.rule),
-      h('div', { class: 'fx-prod__rows' }, ...rows),
+      cardInfo(def.name,
+        h('p', { class: 'fx-prod__desc' }, def.rule),
+        h('div', { class: 'fx-prod__rows' }, ...rows)),
       foot,
     );
   }

@@ -29,6 +29,13 @@ const BOTTOM_GAP = 16;
 
 const remembered = new Map<string, { shelf: string; part: number }>();
 
+const turners = new WeakMap<Element, (el: Element) => void>();
+/** Turn a tab to the page holding `el` (does nothing on a tab without pages). */
+export function turnToPageWith(el: Element): void {
+  const root = el.closest('.fx-paged');
+  if (root) turners.get(root)?.(el);
+}
+
 export interface PhonePager {
   /** Back to the first part of the shelf (after a filter change). */
   reset(): void;
@@ -94,6 +101,9 @@ export function phonePager(root: HTMLElement, opts: {
   const isOff = (el: Element, off: boolean): void => { el.classList.toggle('fx-off', off); };
   const box = (el: Element): DOMRect => el.getBoundingClientRect();
 
+  const typing = (): HTMLElement | null =>
+    root.querySelector<HTMLElement>('input:not([type="checkbox"]):focus, textarea:focus');
+
   /** Where to cut `items` so each part fits above `limit` (all are laid out now). */
   function measure(items: HTMLElement[], limit: number, freed: number): number[] {
     const out = [0];
@@ -133,8 +143,10 @@ export function phonePager(root: HTMLElement, opts: {
     for (const p of all) for (const s of p.shelves) isOff(s, p !== page);
 
     const items = within(page, ITEMS);
-    // A tile's pop-up is out of the flow, so keep the page as it was cut.
-    if (!root.querySelector('.fx-pop')) {
+    // A tile's pop-up is out of the flow, so keep the page as it was cut. Same
+    // while typing: the phone's keyboard shrinks the screen, and a fresh cut
+    // could move the text box to another page.
+    if (!root.querySelector('.fx-pop') && !typing()) {
       for (const el of within(page, '.fx-off')) isOff(el, false);
       const freed = within(page, FIRST_PART_ONLY)[0]?.offsetHeight ?? 0;
       const fit = (withBar: boolean): number[] => {
@@ -187,6 +199,7 @@ export function phonePager(root: HTMLElement, opts: {
   }
 
   function show(slug: string, part: number): void {
+    typing()?.blur();
     at.shelf = slug;
     at.part = part;
     setInfo(false);
@@ -205,6 +218,15 @@ export function phonePager(root: HTMLElement, opts: {
     const next = all[(cur + dir + all.length) % all.length];
     if (next) show(next.slug, dir > 0 ? 0 : Number.MAX_SAFE_INTEGER);
   }
+
+  turners.set(root, (el) => {
+    const slug = el.closest<HTMLElement>('.fx-shelf[data-shelf]')?.dataset.shelf;
+    if (!slug || !mq.matches) return;
+    show(slug, 0);
+    const page = pages().find((p) => p.slug === slug);
+    const i = page ? within(page, ITEMS).findIndex((item) => item === el || item.contains(el)) : -1;
+    if (i > 0) show(slug, cuts.filter((c) => c <= i).length - 1);
+  });
 
   // Swipe sideways to flick pages (vertical swipes still scroll).
   let sx = 0, sy = 0, swiping = false;

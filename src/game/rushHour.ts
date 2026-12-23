@@ -32,6 +32,8 @@ export const RUSH = {
   bonus: 0.5,
   /** The meter keeps growing this long after the last shuffle. */
   shuffleWindowMs: 20_000,
+  /** Meter fills (%) where the flames on it catch a little higher. */
+  warmAt: [50, 80],
   /** Ticks further apart than this (a stalled tab) only count this much. */
   maxTickMs: 2_000,
 };
@@ -193,5 +195,8 @@ export function tickRush(s: GameState, now = Date.now(), visible = true): void {
   const before = Math.floor(rushMeter(s, now) * 100);
   r.meterMs += grow;
   if (r.meterMs >= rushBuildMs(s)) { startRush(s, now); return; }
-  if (Math.floor(rushMeter(s, now) * 100) !== before) s.markChanged();
+  const after = Math.floor(rushMeter(s, now) * 100);
+  if (after === before) return;
+  if (RUSH.warmAt.some((p) => before < p && after >= p)) s.events.emit('rushHour', { phase: 'warm' });
+  s.markChanged();
 }

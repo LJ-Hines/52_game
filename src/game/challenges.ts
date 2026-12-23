@@ -229,7 +229,7 @@ export function giveUpChallenge(s: GameState, now = Date.now()): void {
   s.pit.active = null;
   s.pit.failed += 1;
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
-  s.events.emit('challenge', { phase: 'fail', tableId: a.tableId });
+  s.events.emit('challenge', { phase: 'fail', tableId: a.tableId, quit: true });
   s.markChanged();
 }
 

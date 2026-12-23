@@ -1,6 +1,10 @@
 import { tipCap, forceHotCall } from '../../game/floorManager';
 import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
+import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
+import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
+import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
+import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -9,7 +13,9 @@ import { h } from '../../utils/dom';
 import { boxTag } from '../tagBox';
 import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
-import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
+import { isSfxEnabled, previewCue, setSfxEnabled } from '../../game/gameAudio';
+import { CUES, CUE_IDS } from '../../game/cues';
+import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { PaneFront, shelf } from '../paneKit';
@@ -109,8 +115,59 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
   }) as HTMLInputElement;
   const audio = paper('SOUND',
-    h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser. No audio files.'),
+    h('p', {}, 'Shuffles, payouts, bells, card riffles and the Rush Hour crowd.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
+  );
+
+  const musicSwitch = h('input', {
+    type: 'checkbox',
+    onChange: (e) => setMusicOn((e.target as HTMLInputElement).checked),
+  }) as HTMLInputElement;
+  const trackRows = TRACKS.map((t) => {
+    const box = h('input', {
+      type: 'checkbox',
+      onChange: (e) => setTrackOn(t.id, (e.target as HTMLInputElement).checked),
+    }) as HTMLInputElement;
+    const note = h('i', { class: 'fx-paper__playing', aria: { label: 'playing now' } }, '♪');
+    return { t, box, note, el: h('label', { class: 'fx-paper__toggle' }, box, h('span', {}, t.name), note) };
+  });
+  const musicVolume = h('input', {
+    type: 'range', min: '0', max: '100', step: '5', value: String(getMusicVolume()),
+    class: 'fx-paper__range',
+    aria: { label: 'Music volume' },
+    onInput: (e) => setMusicVolume(Number((e.target as HTMLInputElement).value)),
+  });
+  const trackList = h('div', { class: 'fx-paper__tracks', role: 'group', aria: { label: 'Tracks' } }, ...trackRows.map((r) => r.el));
+  const music = paper('MUSIC',
+    h('p', { class: 'fx-paper__tip' }, 'Tick one track to loop it, or a few to have them take turns.'),
+    h('label', { class: 'fx-paper__toggle' }, musicSwitch, h('span', {}, 'Music')),
+    trackList,
+    h('label', { class: 'fx-paper__volume' }, h('span', {}, 'VOLUME'), musicVolume),
+  );
+  const syncMusic = (): void => {
+    musicSwitch.checked = isMusicOn();
+    trackList.classList.toggle('is-off', !isMusicOn());
+    const playing = playingTrack();
+    for (const { t, box, note } of trackRows) {
+      box.checked = isTrackOn(t.id);
+      note.hidden = playing !== t.id;
+    }
+  };
+  syncMusic();
+
+  const popupToggle = (kind: PopupKind, label: string): HTMLElement =>
+    h('label', { class: 'fx-paper__toggle' },
+      h('input', {
+        type: 'checkbox',
+        checked: popupOn(kind),
+        onChange: (e) => setPopupOn(kind, (e.target as HTMLInputElement).checked),
+      }),
+      h('span', {}, label));
+  const popups = paper('POP-UPS',
+    h('p', {}, 'The weekly recap is always in the Hall of Fame too.'),
+    popupToggle('news', 'Bubbles for achievements, unlocks and more'),
+    popupToggle('weekly', 'Weekly recap, every Monday'),
+    popupToggle('pool', 'Shared shuffle milestones'),
   );
 
   const scaleNote = h('p', { class: 'fx-paper__fine' }, '');
@@ -185,13 +242,20 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   );
 
   /**
-   * Dev / test shortcuts. Visible while we're balancing the casino floor +
-   * late game — lets you skip the grind to verify mid/late game UX. Remove
-   * this section (or gate it behind `import.meta.env.DEV`) before release.
+   * Dev / test shortcuts: skip the grind to verify mid/late game UX. Only on
+   * the page once the code has been entered (see game/devTools.ts).
    */
   const dev = paper('DEV / TEST',
-    h('p', {}, 'Temporary testing controls. These cheat the run; remove before release.'),
+    h('p', {}, 'Testing controls. These cheat the run.'),
     h('div', { class: 'fx-paper__btns' },
+        h('button', {
+          class: 'fx-paper__btn is-danger', type: 'button',
+          onClick: () => {
+            setDevTools(false);
+            syncDev();
+            pager.show('paperwork');
+          },
+        }, 'HIDE THESE BUTTONS'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
@@ -329,8 +393,35 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'PREVIEW 50K UNIQUE PARTY'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => showPoolMilestone(1_000_000, 1_000_000, state.shuffleArchive.uniqueCount),
+          onClick: () => {
+            // The real board's top three, or made-up names if it can't be read.
+            const mine = state.shuffleArchive.uniqueCount;
+            const show = (): void => {
+              const real = cachedBoard()?.players;
+              if (real) { showPoolMilestone(1_000_000, 1_000_000, mine, real, myPublicId(state.profile.clientId)); return; }
+              const { snap, myId } = sampleWeekly(state.profile.displayName);
+              showPoolMilestone(1_000_000, 1_000_000, mine,
+                snap.last.players.map((p) => ({ ...p, lifetime: 0, shuffles: p.unique })), myId);
+            };
+            void fetchBoard().then(show, show);
+          },
         }, 'PREVIEW 1 MILLION POP-UP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // Only the news: nothing is earned.
+            state.events.emit('achievement', { id: 'shuffle_master', tier: 1 });
+            const mission = state.daily.objectives[0];
+            if (mission) state.events.emit('dailyComplete', { id: mission.id, reward: 5000 });
+          },
+        }, 'PREVIEW NEWS BUBBLES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            const { snap, myId } = sampleWeekly(state.profile.displayName);
+            showWeeklyRecap(snap, myId);
+          },
+        }, 'PREVIEW WEEKLY RECAP'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
@@ -359,12 +450,54 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     ),
   );
 
+  /** Every moment's sound on a button (they play even with sound effects off). */
+  const soundCheck = paper('SOUND CHECK',
+    h('p', {}, 'Hear each sound without waiting for its moment.'),
+    h('div', { class: 'fx-paper__btns' },
+      ...CUE_IDS.map((id) => btn(CUES[id].name.toUpperCase(), () => previewCue(id)))),
+  );
+
+  // ── Code box: opens the Back Room ──────────────────────────────────
+  const codeNote = h('p', { class: 'fx-paper__fine', role: 'status' }, '');
+  const codeInput = h('input', {
+    type: 'text', maxLength: 20, class: 'fx-paper__input',
+    autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go',
+    aria: { label: 'Code' },
+    onInput: () => { codeNote.textContent = ''; },
+  });
+  const codeForm = h('form', { class: 'fx-paper__code' },
+    codeInput, h('button', { class: 'fx-paper__btn', type: 'submit' }, 'ENTER'));
+  codeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!codeInput.value.trim()) return;
+    if (!isDevCode(codeInput.value)) {
+      codeNote.textContent = "That code doesn't open anything.";
+      return;
+    }
+    codeInput.value = '';
+    codeInput.blur(); // puts the phone keyboard away
+    setDevTools(true);
+    syncDev();
+    pager.show('dev');
+    // On phones the pager has already turned to it.
+    if (!root.classList.contains('has-pager')) devShelf.scrollIntoView({ block: 'start' });
+  });
+  const code = paper('ENTER CODE', codeForm, codeNote);
+
+  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, music, code, popups, display, save], layout: 'free' });
+  const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
+  /** Put the Back Room on the page, or take it off (the phone pager follows). */
+  const syncDev = (): void => {
+    if (devToolsOn()) paperwork.after(devShelf);
+    else devShelf.remove();
+  };
+
   const root = h('div', { class: 'view fx-pane view--stats' },
     front.el,
     shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, display, save], layout: 'free' }),
-    shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
+    paperwork,
   );
+  syncDev();
 
   function sync(): void {
     for (const { line, el } of cells) {
@@ -389,10 +522,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   sync();
   const off = state.events.on('change', sync);
   const offScale = onUiZoomChange(syncScale);
+  const offMusic = onMusicChange(syncMusic);
   const pager = phonePager(root, {
     id: 'stats',
     shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], dev: ['⚙', 'BACK ROOM'] },
   });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); pager.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); pager.off(); };
   return root;
 }

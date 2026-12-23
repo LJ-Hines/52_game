@@ -160,7 +160,7 @@ export function abandonTrial(s: GameState): void {
   if (!a) return;
   s.trials.active = null;
   s.events.emit('toast', { message: `${TRIALS[a.id].name} abandoned. Try it again any time.`, variant: 'info' });
-  s.events.emit('trial', { phase: 'fail', id: a.id });
+  s.events.emit('trial', { phase: 'fail', id: a.id, quit: true });
   s.markChanged();
 }
 
