@@ -6,7 +6,7 @@ import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
-import { RUSH_UPGRADES, rushUpgradeCost, type RushUpgradeId } from './rushHour';
+import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -98,13 +98,15 @@ export class Purchases {
     return true;
   }
 
-  /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth). */
-  canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean } {
+  /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth).
+   *  Locked until the Floor Manager is hired. */
+  canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
     const st = this.state;
     const lvl = st.rush.levels[id];
     const maxed = lvl >= RUSH_UPGRADES[id].max;
     const cost = rushUpgradeCost(id, Math.min(lvl, RUSH_UPGRADES[id].max - 1));
-    return { ok: !maxed && st.cash >= cost, cost, maxed };
+    const locked = !rushUnlocked(st);
+    return { ok: !locked && !maxed && st.cash >= cost, cost, maxed, locked };
   }
   buyRush(id: RushUpgradeId): boolean {
     const c = this.canBuyRush(id);

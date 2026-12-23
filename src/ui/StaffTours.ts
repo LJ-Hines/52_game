@@ -3,13 +3,15 @@
  *
  * Same spotlight tour as the opening one (Tutorial.ts), in the manager's
  * voice, showing what the hire just unlocked:
- *   Floor Manager (2 tables): tip jars, growing every table, missions.
+ *   Floor Manager (2 tables): tip jars, popularity and Rush Hour,
+ *     their Shop upgrades, growing every table, missions.
  *   Pit Boss (6 tables): the table ×2 payouts, upgrading full tables,
  *     Lucky Charms in the Manage tab, challenges.
  * The ? in the top bar doesn't replay them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
 import { TIPS, LESSONS } from '../game/floorManager';
+import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { TABLE_TUNING } from '../game/tables';
 import { STAFF_ROLES } from '../game/visitors';
@@ -45,6 +47,35 @@ function floorSteps(): TutorialStep[] {
         'tables fill theirs faster. Sit at a table and tap TIP JAR to empty it ' +
         'into your cash. When a jar is full it glows, and I\'ll wave at you from ' +
         'the floor.',
+    },
+    {
+      id: 'fm-popularity',
+      target: '.fx-stage',
+      showTop: true,
+      placement: 'bottom',
+      scene: 'floor',
+      action: 'wall',
+      settleMs: 900,
+      padding: 4,
+      title: 'New: Popularity',
+      body:
+        'The bar on the back wall fills while you keep shuffling. When it\'s ' +
+        `full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} ` +
+        `for ${RUSH.durationMs / 1000} seconds.`,
+    },
+    {
+      id: 'fm-crowd',
+      target: '.fx-tab[data-tab="shop"]',
+      placement: 'bottom',
+      scene: 'floor',
+      action: 'fit',
+      settleMs: 700,
+      padding: 4,
+      title: 'New in the Shop',
+      body:
+        `Three upgrades for the crowd are on sale now. ${RUSH_UPGRADES.boost.name} makes Rush ` +
+        `Hour pay more, ${RUSH_UPGRADES.length.name} makes it last longer, and ${RUSH_UPGRADES.buzz.name} ` +
+        'fills the popularity bar faster.',
     },
     {
       id: 'fm-grow',

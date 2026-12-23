@@ -11,7 +11,7 @@ import {
   TRIALS, TRIAL_IDS, TRIAL_TIERS, TRIAL_MS, activeTrial, canStartTrial, startTrial, abandonTrial,
   trialGoal, roman, type TrialId,
 } from '../../game/trials';
-import { staffKnown } from '../../game/mysteries';
+import { rushKnown, staffKnown, trialReward } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
@@ -43,10 +43,10 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     const maxed = done >= TRIAL_TIERS;
     const tier = running ? a!.tier : done;
     const rows: HTMLElement[] = [];
-    if (done > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, def.reward(done))));
+    if (done > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, trialReward(state, id, done))));
     if (!maxed) {
       rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, 'GOAL'), h('b', {}, `Earn ${formatMoney(trialGoal(id, tier))} in ${clock(TRIAL_MS)}`)));
-      rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, done ? 'NEXT' : 'REWARD'), h('b', {}, def.reward(done + 1))));
+      rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, done ? 'NEXT' : 'REWARD'), h('b', {}, trialReward(state, id, done + 1))));
     }
     let foot: HTMLElement;
     if (maxed) {
@@ -90,7 +90,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     also: ['trial'],
     key: () => {
       const a = activeTrial(state);
-      return JSON.stringify([state.trials.done, a?.id ?? null, a?.tier ?? null,
+      return JSON.stringify([state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
     render: () => [shelf({

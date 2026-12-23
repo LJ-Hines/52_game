@@ -12,11 +12,13 @@
  */
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
 import { LESSONS, type Lesson } from './floorManager';
+import { rushUnlocked } from './rushHour';
 import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { TRIALS, type TrialId } from './trials';
 import { STAFF_ROLES, staffTablesNeeded, type StaffRole } from './visitors';
 
 /** What a secret is called until it's unlocked. */
@@ -48,6 +50,21 @@ export function staffKnown(s: GameState, role: StaffRole): boolean {
 }
 export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
+}
+
+/** Popularity and Rush Hour: also known to anyone who had one before they
+ *  moved to the Floor Manager. */
+export function rushKnown(s: GameState): boolean {
+  return staffKnown(s, 'floor') || s.rush.count > 0 || rushUnlocked(s);
+}
+
+/** What the popularity meter reads until the Floor Manager unlocks it.
+ *  `short` fits the tag in a phone's top bar. */
+export function popularityLock(s: GameState, short = false): string {
+  if (short && rushKnown(s)) return 'POPULARITY LOCKED';
+  const need = staffTablesNeeded(s, 'floor');
+  const when = s.tables.length < need ? `AT ${need} TABLES` : short ? 'HIRE MANAGER' : 'HIRE FLOOR MANAGER';
+  return `${rushKnown(s) ? 'POPULARITY' : MYSTERY_NAME} ${when}`;
 }
 
 /** Decks bought towards Multi-Hand, e.g. [2, 5]. */
@@ -92,6 +109,9 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'straight':
     case 'full_house':
     case 'lucky_slot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
+    case 'rush_boost':
+    case 'rush_length':
+    case 'rush_buzz': return rushKnown(s) ? null : staffHint(s, 'floor');
     default: return lockReason ? `${lockReason} ${FIND_OUT}.` : 'Keep playing to find out what this is.';
   }
 }
@@ -115,6 +135,9 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'mission':
     case 'weekly':
     case 'tips': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
+    case 'warm':
+    case 'rushStart':
+    case 'rushEnd': return rushKnown(s) ? null : staffHint(s, 'floor');
     case 'hotCall':
     case 'hotClaim': return hotTablesKnown(s) ? null : lessonHint(s, 'hot');
     case 'betSpin':
@@ -129,6 +152,12 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'cashout': return staffKnown(s, 'casino') ? null : staffHint(s, 'casino');
     default: return null;
   }
+}
+
+/** A Back Room challenge's reward, without naming anything still secret. */
+export function trialReward(s: GameState, id: TrialId, tiers: number): string {
+  if (id === 'skeleton_crew' && !rushKnown(s)) return 'A mystery bonus. Hire the Floor Manager to see it';
+  return TRIALS[id].reward(tiers);
 }
 
 /** A trophy's reward line, without naming anything still secret. */

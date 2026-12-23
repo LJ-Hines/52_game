@@ -35,6 +35,7 @@ import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
 import { compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { phonePager } from '../phonePager';
 
@@ -347,7 +348,8 @@ export function ShopPanel(deps: Deps): HTMLElement {
     shelves: {
       tables: ['▣', 'TABLE'],
       speed: ['⚡', 'SPEED'],
-      rush: ['★', 'RUSH'],
+      // (Read each time the bar is drawn: a secret until the Floor Manager.)
+      get rush(): [string, string] { return rushKnown(state) ? ['★', 'RUSH'] : [MYSTERY_ICON, MYSTERY_NAME]; },
       bag: ['♣', 'CHARMS'],
       boosters: ['×', 'BOOSTERS'],
       rebirth: ['↻', 'REBIRTH'],

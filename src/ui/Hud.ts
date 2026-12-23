@@ -16,7 +16,8 @@ import type { GameState } from '../game/state';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
-import { rushActive, rushGrowing, rushMeter } from '../game/rushHour';
+import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
+import { popularityLock } from '../game/mysteries';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
@@ -93,7 +94,7 @@ export class Hud {
     this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
-    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', title: 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.' }, '');
+    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
     this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, '');
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
@@ -238,13 +239,19 @@ export class Hud {
     if (!this.streakPill.hidden) setText(this.streakPill, `HOT STREAK ${Math.ceil((c.hotStreakUntil - now) / 1000)}S`);
 
     const rush = rushActive(state, now);
+    const locked = !rushUnlocked(state);
     setText(this.rushPill, rush
       ? `RUSH HOUR ${Math.max(0, Math.ceil((state.rush.until - now) / 1000))}S`
+      : locked ? popularityLock(state, true)
       : `POPULARITY ${Math.floor(rushMeter(state, now) * 100)}%`);
     // The lamp warms from dark to a glowing orange as the crowd builds.
-    this.rushPill.style.setProperty('--heat', String(Math.round(rushMeter(state, now) * 20) * 5));
+    this.rushPill.style.setProperty('--heat', String(locked && !rush ? 0 : Math.round(rushMeter(state, now) * 20) * 5));
     this.rushPill.classList.toggle('is-on', rush);
-    this.rushPill.classList.toggle('is-paused', !rush && !rushGrowing(now));
+    this.rushPill.classList.toggle('is-paused', !rush && (locked || !rushGrowing(now)));
+    const rushTip = locked && !rush
+      ? 'Hire the Floor Manager to unlock this.'
+      : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.';
+    if (this.rushPill.title !== rushTip) this.rushPill.title = rushTip;
 
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;

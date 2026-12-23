@@ -23,7 +23,7 @@ import {
 } from '../game/consumables';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
-import { MYSTERY_ICON, MYSTERY_NAME, shopMystery } from '../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -270,7 +270,8 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       id: `rush_${id}`, icon: def.icon, title: def.name,
       effect, desc: def.desc,
       price: c.cost, currency: 'cash',
-      state: c.maxed ? 'maxed' : stateFrom(c.ok, true),
+      state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
+      lockReason: 'Hire the Floor Manager',
       pips: { current: lvl, max: def.max },
     });
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });
@@ -301,7 +302,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
   return [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
     { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain and new tables.', items: speedItems },
-    { slug: 'rush', title: 'Rush Hour', blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
+    { slug: 'rush', title: rushKnown(state) ? 'Rush Hour' : MYSTERY_NAME, blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];
 }

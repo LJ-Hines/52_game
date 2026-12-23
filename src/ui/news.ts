@@ -11,7 +11,7 @@ import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
-import { rewardText } from '../game/mysteries';
+import { rewardText, trialReward } from '../game/mysteries';
 import { popupOn, onPopupChange } from '../game/popups';
 import type { Purchases } from '../game/purchase';
 import { rushBonus, rushDurationMs } from '../game/rushHour';
@@ -163,7 +163,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: def.icon, rank: won ? 3 : 2,
       go: 'CHALLENGES',
       text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: out of time`,
-      sub: won ? def.reward(state.trials.done[id]) : 'Try again whenever you like',
+      sub: won ? trialReward(state, id, state.trials.done[id]) : 'Try again whenever you like',
       to: { view: 'challenges', find: card(id) },
     });
   }));

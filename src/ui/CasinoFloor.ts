@@ -17,7 +17,7 @@
  * No DOM work per frame except one drawImage; the RAF loop only runs
  * while the floor is visible.
  */
-import { MYSTERY_NAME, newTablesKnown, staffKnown } from '../game/mysteries';
+import { MYSTERY_NAME, newTablesKnown, popularityLock, staffKnown } from '../game/mysteries';
 import { tipCap, tipsFull, HOT } from '../game/floorManager';
 import type { GameState, TableState } from '../game/state';
 import type { Purchases } from '../game/purchase';
@@ -31,7 +31,7 @@ import {
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal } from '../game/challenges';
-import { rushActive, rushGrowing, rushMeter, rushBonus } from '../game/rushHour';
+import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { trialTableClosed } from '../game/trials';
 import { h } from '../utils/dom';
 
@@ -1438,12 +1438,14 @@ export class CasinoFloor {
     const st = this.deps.state;
     const wall = Date.now();
     const on = rushActive(st, wall);
-    const frac = rushMeter(st, wall);
+    // Locked until the Floor Manager is hired: an empty bar that says how.
+    const locked = !on && !rushUnlocked(st);
+    const frac = locked ? 0 : rushMeter(st, wall);
     // No shuffle for a while: the bar goes grey and asks for one.
     const paused = !on && !rushGrowing(wall);
     const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = FLOOR_Y - 11;
     g.fillStyle = '#000'; g.fillRect(x0 - 2, y - 1, w + 4, hgt + 2);
-    g.fillStyle = on ? '#fff1c4' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
+    g.fillStyle = on ? '#fff1c4' : locked ? '#6e6058' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
     g.fillStyle = '#140b07'; g.fillRect(x0, y + 1, w, hgt - 2);
     const fw = Math.round((w - 2) * frac);
     // The bar catches fire from FLAMES_FROM: taller the fuller it gets, full
@@ -1471,8 +1473,9 @@ export class CasinoFloor {
     }
     const label = on
       ? `RUSH HOUR!  ${Math.max(0, Math.ceil((st.rush.until - wall) / 1000))}S`
+      : locked ? popularityLock(st)
       : `POPULARITY ${Math.floor(frac * 100)}%${paused ? '  SHUFFLE TO GROW' : ''}`;
-    this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : '#fff3e0', '#000');
+    this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : locked ? '#b5a596' : '#fff3e0', '#000');
   }
 
   /** The moment a rush starts: a wave of heat rolls up the floor from the door. */
