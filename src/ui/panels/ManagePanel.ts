@@ -8,8 +8,8 @@
  * With the Casino Manager the office has three pages (header buttons):
  *   CASH OUT       the cash-out desk (progress to the next chip, what
  *                  resets and what you keep)
- *   TALENT BOARD   the platinum skill tree on his whiteboard
- *                  (TalentBoard.ts), plus switches for owned automation
+ *   TALENT LEDGER  the platinum skill tree in his open ledger
+ *                  (TalentLedger.ts), plus switches for owned automation
  *   LUCKY CHARMS   the Pit Boss's charms
  *
  * Rebuilds only when something on screen changes (never mid-click).
@@ -27,7 +27,7 @@ import {
   computeAngelEffects,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
-import { TalentBoard, talentBoardKey, talentsReady, selectTalent } from '../TalentBoard';
+import { TalentLedger, talentLedgerKey, talentsReady, selectTalent } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
@@ -57,7 +57,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const plat = state.platinumUnlocked;
   const pages = plat ? segmented<OfficePage>('Back Office pages', [
     { id: 'cash', label: 'CASH OUT' },
-    { id: 'talents', label: 'TALENT BOARD' },
+    { id: 'talents', label: 'TALENT LEDGER' },
     { id: 'charms', label: 'LUCKY CHARMS' },
   ], openOfficePage) : null;
   const front = PaneFront({
@@ -65,7 +65,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     tools: [pages?.el ?? null],
     title: 'THE BACK OFFICE',
     sub: plat
-      ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Board.'
+      ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
       : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. Cashing out opens with the Casino Manager.',
     purses: plat
       ? [
@@ -221,9 +221,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
       h('div', { class: 'fx-desk__count' },
         h('b', {}, `CASH-OUTS: ${state.angel.cashOuts ?? 0}`),
         h('span', {}, state.angel.angelsBanked > 0
-          ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Board.`
-          : 'Platinum buys permanent talents on the Talent Board.'),
-        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT BOARD ▶')),
+          ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Ledger.`
+          : 'Platinum buys permanent talents on the Talent Ledger.'),
+        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
         h('div', {}, h('b', {}, 'RESETS'), h('span', {}, 'Cash, tables, decks, charms, shop upgrades, consumables')),
         h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, hand upgrades, the hand collection, archive' + (FEATURES.chips ? ', chips' : ''))),
@@ -234,7 +234,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      plat ? [page, pending(), state.staff.casino, talentBoardKey(state)] : 0,
+      plat ? [page, pending(), state.staff.casino, talentLedgerKey(state)] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
@@ -269,7 +269,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function talentPage(): HTMLElement[] {
     const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
     return [
-      TalentBoard({ state, purchases }),
+      TalentLedger({ state, purchases }),
       ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: 'Switch the automation talents you own on or off.', body: autoToggles(owned), layout: 'free' })] : []),
     ];
   }
@@ -297,7 +297,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       const boxes = state.pit.boxes;
       pages?.sync(page, {
         cash: pending() > 0 ? `CASH OUT (+${formatShort(pending())} ♛)` : 'CASH OUT',
-        talents: ready ? `TALENT BOARD (${ready} READY)` : 'TALENT BOARD',
+        talents: ready ? `TALENT LEDGER (${ready} READY)` : 'TALENT LEDGER',
         charms: boxes ? `LUCKY CHARMS (${boxes} BOX${boxes === 1 ? '' : 'ES'})` : 'LUCKY CHARMS',
       });
       const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
@@ -344,7 +344,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       const id = pick.dataset.talent!;
       selectTalent(id);
       view.refresh();
-      // The board was redrawn: keep keyboard focus on the same talent.
+      // The page was redrawn: keep keyboard focus on the same talent.
       host.querySelector<HTMLElement>(`[data-talent="${id}"]`)?.focus({ preventScroll: true });
       return;
     }
@@ -367,7 +367,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       )) {
         purchases.cashOut();
         saveSystem.save();
-        // Straight to the board: there are chips to spend.
+        // Straight to the ledger: there are chips to spend.
         openOfficePage('talents');
       }
     }

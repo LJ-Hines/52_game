@@ -59,7 +59,7 @@ function duties(role: StaffRole): [string, string][] {
   return [
     ['CASHING OUT', `Close the casino and start a new run with platinum chips. The longer the run, the more you get: 1 chip after 30 minutes, up to ${PLATINUM_MAX} after 12 hours.`],
     ['PLATINUM CHIPS', `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all payouts for good, even once it's spent.`],
-    ['TALENT BOARD', 'My whiteboard in the MANAGE tab. Spend platinum on permanent talents that make every new run stronger.'],
+    ['TALENT LEDGER', 'The big book in the MANAGE tab. Spend platinum on permanent talents that make every new run stronger.'],
   ];
 }
 

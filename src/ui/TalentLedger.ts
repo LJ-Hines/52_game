@@ -1,15 +1,15 @@
 /**
- * TalentBoard — the Casino Manager's whiteboard: the platinum skill tree.
+ * TalentLedger — the Casino Manager's open ledger: the platinum skill tree.
  *
- * Talents (ANGEL_UPGRADES) are drawn as marker-pen circles joined by lines,
- * from House Edge at the top down through the tiers. Click one to read it on
- * the sticky note, then LEARN it with platinum chips. Talents are kept
- * through every cash-out.
+ * Left page: talents (ANGEL_UPGRADES) inked as circles joined by lines, from
+ * House Edge at the top down through the tiers. Right page: the entry for the
+ * talent you picked, where you LEARN it with platinum chips. Same green-ruled
+ * paper as the Stats page. Talents are kept through every cash-out.
  *
  *   ring + line colours   green = full · blue = open · grey dashes = locked
  *   yellow highlighter    you can afford the next level now
  *
- * ManagePanel rebuilds it when `talentBoardKey()` changes.
+ * ManagePanel rebuilds it when `talentLedgerKey()` changes.
  */
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
@@ -44,19 +44,19 @@ function effectLines(state: GameState, def: AngelUpgradeDef, lvl: number): { now
   return { now: lvl > 0 ? at(lvl) : null, next: lvl < def.maxLevel ? at(lvl + 1) : null };
 }
 
-/** The talent shown on the sticky note (kept while you switch tabs). */
+/** The talent on the right page (kept while you switch tabs). */
 let selected: string = ROOT;
 
 export function selectTalent(id: string): void {
   if (ANGEL_UPGRADES[id]) selected = id;
 }
 
-/** Everything on the board that can change, for ManagePanel's rebuild check. */
-export function talentBoardKey(state: GameState): unknown {
+/** Everything in the ledger that can change, for ManagePanel's rebuild check. */
+export function talentLedgerKey(state: GameState): unknown {
   return [selected, state.angel.angelsBanked, state.angel.levels];
 }
 
-export function TalentBoard({ state, purchases }: { state: GameState; purchases: Purchases }): HTMLElement {
+export function TalentLedger({ state, purchases }: { state: GameState; purchases: Purchases }): HTMLElement {
   const levels = state.angel.levels;
   const stateOf = (d: AngelUpgradeDef): NodeState => {
     if (perkLevel(levels, d.id) >= d.maxLevel) return 'full';
@@ -64,8 +64,8 @@ export function TalentBoard({ state, purchases }: { state: GameState; purchases:
     return purchases.canBuyAngelUpgrade(d.id).ok ? 'ready' : 'open';
   };
 
-  // ── Marker lines ─────────────────────────────────────────────────────
-  // Drawn in "tier" units and stretched to the board, so they follow the
+  // ── Inked lines ─────────────────────────────────────────────────────
+  // Drawn in "tier" units and stretched to the page, so they follow the
   // circles at any size.
   const lines = DEFS.flatMap((d) => (d.after ?? []).map((a) => {
     const from = ANGEL_UPGRADES[a.id]!;
@@ -77,7 +77,7 @@ export function TalentBoard({ state, purchases }: { state: GameState; purchases:
       : perkLevel(levels, a.id) >= a.level ? 'open' : 'locked';
     return `<path class="is-${kind}" d="M${x1} ${y1} C${x1 + wob} ${y1 + 0.62} ${x2 - wob} ${y2 - 0.66} ${x2} ${y2}"/>`;
   }));
-  const ink = h('div', { class: 'fx-wb__ink', aria: { hidden: 'true' } });
+  const ink = h('div', { class: 'fx-tl__ink', aria: { hidden: 'true' } });
   ink.innerHTML = `<svg viewBox="0 0 ${TALENT_COLS} ${TALENT_TIERS}" preserveAspectRatio="none">${lines.join('')}</svg>`;
 
   // ── Talents ──────────────────────────────────────────────────────────
@@ -86,53 +86,57 @@ export function TalentBoard({ state, purchases }: { state: GameState; purchases:
     const st = stateOf(d);
     const status = st === 'full' ? 'fully learned' : st === 'locked' ? 'locked' : st === 'ready' ? 'ready to learn' : 'open';
     return h('button', {
-      class: `fx-wb__node is-${st}${lvl > 0 ? ' is-owned' : ''}${d.id === ROOT ? ' is-root' : ''}`, type: 'button',
+      class: `fx-tl__node is-${st}${lvl > 0 ? ' is-owned' : ''}${d.id === ROOT ? ' is-root' : ''}`, type: 'button',
       style: { '--col': d.at.col, '--tier': d.at.tier },
       dataset: { talent: d.id },
       aria: { pressed: String(d.id === selected), label: `${d.name}, level ${lvl} of ${d.maxLevel}, ${status}` },
     },
-      h('span', { class: 'fx-wb__ring' },
+      h('span', { class: 'fx-tl__ring' },
         h('i', {}, d.icon ?? '♛'),
         h('em', {}, st === 'full' ? '✓' : `${lvl}/${d.maxLevel}`)),
       h('b', {}, shortName(d)),
     );
   };
 
-  // ── Sticky note: the picked talent ───────────────────────────────────
+  // ── Right page: the picked talent's entry ────────────────────────────
   const def = ANGEL_UPGRADES[selected] ?? ANGEL_UPGRADES[ROOT]!;
   const lvl = perkLevel(levels, def.id);
   const st = stateOf(def);
   const buy = purchases.canBuyAngelUpgrade(def.id);
   const cost = angelUpgradeCost(def, lvl);
   const fx = effectLines(state, def, lvl);
-  const note = h('aside', { class: `fx-wb__note is-${st}`, aria: { live: 'polite' } },
+  const row = (label: string, value: string): HTMLElement =>
+    h('div', { class: 'fx-tl__row' }, h('span', {}, label), h('i', {}), h('b', {}, value));
+  const entry = h('div', { class: `fx-tl__entry is-${st}`, aria: { live: 'polite' } },
     h('h4', {}, def.name),
-    h('small', {}, `Level ${lvl} of ${def.maxLevel}`),
+    row('Level', `${lvl} of ${def.maxLevel}`),
     h('p', {}, def.desc),
-    h('dl', {},
-      fx.now ? [h('dt', {}, 'Now'), h('dd', {}, fx.now)] : null,
-      fx.next ? [h('dt', {}, lvl > 0 ? 'Next' : 'Gives'), h('dd', {}, fx.next)] : null),
-    st === 'full' ? h('div', { class: 'fx-wb__say' }, '✓ Fully learned. Yours for good.')
-      : st === 'locked' ? h('div', { class: 'fx-wb__say' }, `🔒 ${buy.reason ?? 'Locked'}`)
-        : h('button', { class: 'fx-wb__learn', type: 'button', disabled: !buy.ok, dataset: { learn: def.id } },
+    fx.now ? h('p', { class: 'fx-tl__fx' }, h('span', {}, 'Now'), h('b', {}, fx.now)) : null,
+    fx.next ? h('p', { class: 'fx-tl__fx' }, h('span', {}, lvl > 0 ? 'Next' : 'Gives'), h('b', {}, fx.next)) : null,
+    st === 'full' ? h('div', { class: 'fx-tl__stamp' }, 'PAID IN FULL')
+      : st === 'locked' ? h('div', { class: 'fx-tl__say' }, `🔒 ${buy.reason ?? 'Locked'}`)
+        : h('button', { class: 'fx-tl__learn', type: 'button', disabled: !buy.ok, dataset: { learn: def.id } },
           `${buy.ok ? 'LEARN ·' : 'NEED'} ${cost} CHIP${cost === 1 ? '' : 'S'}`),
   );
 
-  const banked = state.angel.angelsBanked;
   const got = DEFS.reduce((n, d) => n + Math.min(d.maxLevel, perkLevel(levels, d.id)), 0);
   const all = DEFS.reduce((n, d) => n + d.maxLevel, 0);
-  return h('div', { class: 'fx-wb' },
-    h('div', { class: 'fx-wb__board' },
-      h('div', { class: 'fx-wb__head' },
-        h('h3', {}, 'The Master Plan'),
-        h('span', { class: 'fx-wb__chips' }, h('b', {}, `♛ ${formatShort(banked)}`), ` ${banked === 1 ? 'chip' : 'chips'} to spend`),
-        h('span', { class: 'fx-wb__count' }, `${got}/${all} learned`)),
-      h('div', { class: 'fx-wb__body' },
-        h('div', { class: 'fx-wb__tree', style: { '--tiers': TALENT_TIERS, '--cols': TALENT_COLS } }, ink, ...DEFS.map(node)),
-        note),
+  return h('div', { class: 'fx-tl' },
+    // On the desk around the book.
+    h('div', { class: 'fx-tl__lamp', aria: { hidden: 'true' } }),
+    h('div', { class: 'fx-tl__pen', aria: { hidden: 'true' } }),
+    h('div', { class: 'fx-tl__chips', aria: { hidden: 'true' } }, h('i', {}), h('i', {}), h('i', {})),
+    h('div', { class: 'fx-tl__book' },
+      h('div', { class: 'fx-tl__page is-left' },
+        h('h3', { class: 'fx-tl__title' }, 'TALENTS'),
+        h('div', { class: 'fx-tl__tree', style: { '--tiers': TALENT_TIERS, '--cols': TALENT_COLS } }, ink, ...DEFS.map(node))),
+      h('div', { class: 'fx-tl__page is-right' },
+        h('div', { class: 'fx-tl__account' },
+          h('h3', { class: 'fx-tl__title' }, 'PLATINUM ACCOUNT'),
+          row('Chips to spend', `♛ ${formatShort(state.angel.angelsBanked)}`),
+          row('Levels learned', `${got} of ${all}`)),
+        entry),
     ),
-    h('div', { class: 'fx-wb__tray', aria: { hidden: 'true' } },
-      h('i', { class: 'is-black' }), h('i', { class: 'is-blue' }), h('i', { class: 'is-green' }), h('i', { class: 'is-red' }), h('i', { class: 'is-eraser' })),
   );
 }
 

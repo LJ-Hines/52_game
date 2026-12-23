@@ -30,10 +30,10 @@ export interface AngelUpgradeDef {
    * level 1 unlocks combos at 3× cap. Sum across all upgrades.
    */
   comboCapBonusPerLevel?: number;
-  /** Talents above it on the board. It opens once ANY of them reaches
+  /** Talents above it in the tree. It opens once ANY of them reaches
    *  `level` (the top talent has none). */
   after?: readonly { id: string; level: number }[];
-  /** Where it's drawn on the Casino Manager's whiteboard. */
+  /** Where it's drawn in the Casino Manager's ledger. */
   at: { tier: number; col: number };
   /** What the upgrade does at a level (for "now → next" lines). */
   describe?: (lvl: number) => string;
@@ -54,11 +54,11 @@ export const HOT_STREAK_PER_LEVEL = 0.20;
 const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(0)}K` : `$${n}`;
 
 /**
- * The talent tree, drawn on the Casino Manager's whiteboard (TalentBoard.ts).
+ * The talent tree, drawn in the Casino Manager's ledger (TalentLedger.ts).
  *
  * House Edge sits at the top; filling all 5 levels opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
- * board, columns 0–4 across it. Ids are what saves store, so keep them.
+ * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
  *   tier 0                       House Edge
  *   tier 1            Seed Money            Faster Deals
@@ -73,7 +73,7 @@ export const TALENT_COLS = 5;
 export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.freeze({
   house_edge: {
     id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 0, col: 2 },
-    desc: '+10% cash from every shuffle, on every table, in every run from now on. Fill all 5 levels to open the rest of the board.',
+    desc: '+10% cash from every shuffle, on every table, in every run from now on. Fill all 5 levels to open the rest of the tree.',
     maxLevel: 5, baseCost: 1, costMult: 1,
     incomeMultPerLevel: 0.10,
   },

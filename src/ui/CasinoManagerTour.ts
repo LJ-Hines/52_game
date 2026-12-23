@@ -1,13 +1,13 @@
 /**
  * The Casino Manager's walkthrough — runs once, straight after he's hired.
  * He opens the Back Office and explains cashing out, platinum chips and the
- * Talent Board, spotlighting each. "SHOW ME AGAIN" in his briefing (click him
+ * Talent Ledger, spotlighting each. "SHOW ME AGAIN" in his briefing (click him
  * on the floor) replays it.
  */
 import type { GameState } from '../game/state';
 import { ANGEL_CONFIG, ANGEL_UPGRADES, PLATINUM_LADDER_MIN, PLATINUM_MAX } from '../game/angelPrestige';
 import { Tutorial, CM_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
-import { selectTalent } from './TalentBoard';
+import { selectTalent } from './TalentLedger';
 
 const runTime = (min: number): string => min < 60 ? `${min} minutes` : `${min / 60} hour${min === 60 ? '' : 's'}`;
 
@@ -71,25 +71,25 @@ function steps(state: GameState): TutorialStep[] {
       body:
         `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all your payouts, ` +
         'for good, even after you spend it. And you should spend it. That\'s ' +
-        'what my whiteboard is for.',
+        'what my ledger is for.',
     },
     {
-      id: 'cm-board',
-      target: '.fx-wb__board',
+      id: 'cm-ledger',
+      target: '.fx-tl__book',
       placement: 'bottom',
       view: 'manage',
       office: 'talents',
       settleMs: 200,
       padding: 2,
-      title: 'New: The Talent Board',
+      title: 'New: The Talent Ledger',
       body:
-        'I\'ve drawn up a plan. Every circle is a talent you learn with platinum ' +
+        'I\'ve written up a plan. Every circle is a talent you learn with platinum ' +
         'chips. You keep talents through every cash-out, so each new run starts ' +
         'stronger and goes faster than the last.',
     },
     {
       id: 'cm-edge',
-      target: '.fx-wb__node.is-root',
+      target: '.fx-tl__node.is-root',
       placement: 'auto',
       view: 'manage',
       office: 'talents',
@@ -97,9 +97,9 @@ function steps(state: GameState): TutorialStep[] {
       title: 'Start With House Edge',
       body:
         `+${edgePct}% cash per level, ${edge.maxLevel} levels, 1 chip each: +${edgePct * edge.maxLevel}% in all. ` +
-        'Fill it and the board branches: Seed Money to start runs with cash, or ' +
-        'Faster Deals to speed up Auto-Shuffle. Click a circle to read it on the ' +
-        'sticky note, then press LEARN.',
+        'Fill it and the page branches: Seed Money to start runs with cash, or ' +
+        'Faster Deals to speed up Auto-Shuffle. Click a circle to read its ' +
+        'entry, then press LEARN.',
     },
     {
       id: 'cm-done',
