@@ -16,6 +16,7 @@ import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
 export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
+import { type MilestonesSeen, loadMilestonesSeen } from './milestones';
 import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
@@ -313,6 +314,10 @@ export interface StateSnapshot {
   nextCasinoId?: number;
   /** Shuffle archive — uniqueCount + bounded record list. */
   shuffleArchive?: ShuffleArchive;
+  /** Unique-shuffle milestones already celebrated. */
+  milestonesSeen?: MilestonesSeen;
+  /** stats.totalShuffles when this run began. */
+  runShufflesFrom?: number;
   /** Persistent best combo (we track lifetime best). */
   combo?: { bestChain: number };
   /** Today's daily-hands progress + the seeded objectives. */
@@ -502,6 +507,13 @@ export class GameState {
     return ECONOMY.initialMaxLines + tier * 5;
   }
 
+  /** `stats.totalShuffles` (all-time) when this run began. */
+  runShufflesFrom = 0;
+  /** Decks shuffled since the last cash-out. */
+  get runShuffles(): number {
+    return Math.max(0, this.stats.totalShuffles - this.runShufflesFrom);
+  }
+
   stats: Stats = {
     totalShuffles: 0,
     totalLinesBought: 0,
@@ -558,6 +570,7 @@ export class GameState {
 
   /** ===== Unique-shuffle / archive pillar ===== */
   shuffleArchive: ShuffleArchive = emptyArchive();
+  milestonesSeen: MilestonesSeen = { own: 0, pool: 0 };
   /** In-memory dedupe set, persisted as compact array. Not on this class
    *  directly because we want to (de)serialize separately. */
   hashLRU: HashLRU = new HashLRU();
@@ -665,6 +678,7 @@ export class GameState {
     this.floorOpenTableId = null;
     this.cash = SEED_MONEY[Math.min(SEED_MONEY.length - 1, lv('seed_money'))] ?? 0;
     this.stats.runMoney = 0;
+    this.runShufflesFrom = this.stats.totalShuffles;
     this.stats.totalLinesBought = 0;
     // Achievements + unique-shuffle archive persist.
     // maxLines is derived from achievementTiers['shuffle_master'] — survives
@@ -781,6 +795,8 @@ export class GameState {
       gameRailTab: this.gameRailTab,
       shopSubTab: this.shopSubTab,
       shuffleArchive: this.shuffleArchive,
+      milestonesSeen: { ...this.milestonesSeen },
+      runShufflesFrom: this.runShufflesFrom,
       combo: { bestChain: this.combo.bestChain },
       daily: this.daily,
       weekly: this.weekly,
@@ -868,6 +884,12 @@ export class GameState {
     if (snap.shuffleArchive) {
       this.shuffleArchive = snap.shuffleArchive;
     }
+    this.milestonesSeen = loadMilestonesSeen(snap.milestonesSeen, this.shuffleArchive.uniqueCount);
+    // Shuffles weren't counted per run before: a save that has cashed out
+    // starts its count now; one that hasn't is still on its first run.
+    this.runShufflesFrom = typeof snap.runShufflesFrom === 'number'
+      ? snap.runShufflesFrom
+      : this.angel.cashOuts > 0 ? this.stats.totalShuffles : 0;
     if (snap.combo) {
       this.combo = { count: 0, lastClickAt: 0, bestChain: snap.combo.bestChain ?? 0 };
     }

@@ -139,7 +139,7 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     },
     live: () => {
       const a = state.shuffleArchive;
-      front.setPurse(0, formatShort(a.uniqueCount), `${formatShort(a.observed)} shuffles observed in total`);
+      front.setPurse(0, formatShort(a.uniqueCount), `${a.uniqueCount.toLocaleString('en-US')} found, all time`);
       front.setPurse(1, `+${formatMoney(a.bestScore)}`);
       front.setPurse(2, String(a.records.length));
       filters.sync(filter, {

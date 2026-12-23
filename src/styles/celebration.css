@@ -209,3 +209,53 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 @keyframes rf-coin-in { 0% { opacity: 0; transform: translateY(calc(-60vh / var(--ui-zoom, 1))) rotate(-30deg); } 100% { opacity: 1; transform: none; } }
 @keyframes rf-coin-spin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.15); } }
 @media (prefers-reduced-motion: reduce) { .rf-cel__coin { animation: none; } }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Unique-shuffle milestones (ui/MilestoneParty.ts). A smaller party: no
+   flash or shake, and everything but the cards lets clicks through, so
+   the player can keep shuffling.
+   ═══════════════════════════════════════════════════════════════════════ */
+.ms-party { position: fixed; inset: 0; z-index: 190; overflow: hidden; pointer-events: none; animation: rf-fade-in .25s ease-out both; }
+.ms-party.is-leaving, .ms-pool.is-leaving { opacity: 0; transition: opacity .35s ease-in; animation: none; }
+.ms-party__glow {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 62% 46% at 50% 36%, rgba(30, 18, 4, .93) 0 45%, rgba(30, 18, 4, 0) 100%);
+}
+.ms-party__stage {
+  position: absolute; z-index: 2; left: 50%; top: 36%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  width: max-content; max-width: calc(100% - 24px); text-align: center;
+  pointer-events: auto; cursor: pointer;
+}
+.ms-party .rf-cel__card { width: clamp(44px, calc(6vw / var(--ui-zoom, 1)), 74px); }
+.ms-party .rf-cel__pip { font-weight: 700; font-size: clamp(28px, calc(4vw / var(--ui-zoom, 1)), 46px); }
+.ms-party .rf-cel__sub { animation-delay: .9s; }
+.ms-party__title {
+  font-family: var(--font-title); font-size: clamp(16px, calc(2.6vw / var(--ui-zoom, 1)), 32px); line-height: 1.2;
+  color: #ffd66e; text-shadow: 3px 3px 0 #5a3a05, 0 0 18px rgba(255, 200, 80, .6);
+  animation: rf-slam .6s .1s cubic-bezier(.2, 1.5, .35, 1) both;
+}
+.ms-party .rf-cel__sub { max-width: calc(100% - 24px); text-wrap: balance; }
+.ms-party__next { font-family: var(--font-title); font-size: 8px; letter-spacing: .15em; color: #8fe0ee; animation: rf-rise .5s 1.1s ease-out both; }
+.ms-party.is-reduced * { animation: none !important; }
+
+.ms-pool {
+  position: fixed; inset: 0; z-index: 190; display: grid; place-items: center; padding: 14px; pointer-events: none;
+  font-family: var(--font-body); font-size: 20px; line-height: 1.1; color: var(--text);
+}
+.ms-pool > .fx-modal__card { max-width: 400px; pointer-events: auto; padding-bottom: 14px; animation: fx-wb-in .2s steps(4) both; }
+.ms-pool__body { display: grid; gap: 18px; padding: 8px 12px 0; text-align: center; }
+.ms-pool__num { font-family: var(--font-title); font-size: 24px; font-weight: normal; line-height: 1.3; color: #ffd23a; text-shadow: 2px 2px 0 #000; }
+.ms-pool__mine { font-size: 28px; font-weight: normal; line-height: 1; }
+.ms-pool__body span { font-size: 18px; color: var(--text-muted); }
+.ms-pool__ok { margin-inline: 12px; }
+@media (max-width: 600px) { .ms-pool > .fx-modal__card { max-width: 320px; } .ms-pool__num { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .ms-pool > .fx-modal__card { animation: none; } }
+
+/* Progress to the next milestone: HUD plaque and the shared pool. */
+.ms-next { font-style: normal; font-size: 15px; color: #8fd0dc; white-space: nowrap; }
+.ms-bar { display: block; height: 4px; margin-top: 3px; background: #2c3a48; box-shadow: 0 0 0 1px #1a0e06; }
+.ms-bar > i { display: block; height: 100%; background: #5fb7c9; }
+.fx-pool .ms-bar { width: min(420px, 100%); height: 12px; margin: 8px 0 2px; background: #0b0d14; border: 2px solid var(--fx-wood-edge, #1a0e06); }
+.fx-pool .ms-bar > i { background: var(--fx-brass, #f0c674); }
+@media (max-width: 600px) { .fx-hud .ms-next { font-size: 12px; } .fx-hud .ms-bar { height: 3px; margin-top: 1px; } }
