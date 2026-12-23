@@ -299,3 +299,36 @@ card was one tier ahead of what it paid; the text now matches the payout.
 | Biggest earner at 72 h (table 1) | Full House 83–90% | Three of a Kind 34%, One Pair 24% |
 
 Three of a Kind leads late because the bot now picks its +100% charm.
+
+---
+
+## v8 — Dearer Seed Money, bigger Challenge rewards (Dec 2026)
+
+**Seed Money** costs 1, 2, 4, 7 and 12 platinum a level (was 1 each, 5 in
+all). Levels already owned are kept.
+
+`sim-campaign` cashes out at 2 platinum, so every run after the first lasts
+the 60 minutes the platinum clock asks for. What changes is how soon it's
+back at 10 tables (one campaign each; the bot buys the first talent it can
+afford):
+
+| Run | v6 (before the shared curve) | v7, Seed Money 1 each | v8 |
+|---|---:|---:|---:|
+| 2 | 39 min | 30 min | 31 min |
+| 3 | 30 min | 26 min | 27 min |
+| 4 | 27 min | 24 min | 24 min |
+| 5 | 21 min | 18 min | 17 min |
+| 6 | at once | at once | 8 min |
+| 9 | at once | at once | 4 min |
+
+A bot that saves for Seed Money before anything else is at 11 min on run 10.
+Run 2 can't change: the first cash-out's 5 chips all go on House Edge, so no
+Seed Money is owned yet. It's quick because Hand Upgrades and achievements
+survive a cash-out.
+
+**Challenges tab rewards** (`TRIAL_REWARD`) doubled, per tier beaten: club
+hands +20%, every hand +10%, Auto-Shuffle 10% faster, Rush Hour +10 s. They
+are worked out from tiers beaten, so earned ones went up too. With a bot
+that is credited with a tier once its income would plausibly beat it (5 tiers
+in the first run), the Casino Manager comes at ~10 h, against ~12 h with
+the old rewards and ~15 h without playing challenges.

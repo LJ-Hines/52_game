@@ -150,7 +150,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     id: 'seed_money', name: 'Seed Money', icon: '$',
     at: { tier: 1, col: 1 }, after: [{ id: 'house_edge', level: 5 }],
     desc: 'Every run starts with cash in the till, so the first tables come straight away.',
-    maxLevel: 5, baseCost: 1, costMult: 1,
+    // Dec 2026: was 1 chip a level. Later levels are worth far more ($50B
+    // buys the first 10 tables outright), so they cost far more.
+    maxLevel: 5, baseCost: 1, costMult: 1, costs: [1, 2, 4, 7, 12],
     describe: (l) => l ? `Start runs with ${money(SEED_MONEY[l]!)}` : 'Start runs with $0',
   },
   staff_contracts: {
