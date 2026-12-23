@@ -2,7 +2,8 @@
  * The guided "NEXT STEP" path — a light hand-hold through the first hours.
  *
  * One ordered list of steps, from the first SHUFFLE presses through Multi-Hand
- * and Auto-Shuffle, then table by table up to hiring the Pit Boss. The goal
+ * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables) and
+ * the Casino Manager (10 tables). The goal
  * card shows the first step that isn't done yet, with a progress bar.
  *
  * Every step is read straight from the save (nothing extra is stored), so
@@ -172,17 +173,9 @@ function steps(s: GameState): StepDef[] {
   openTable(2, 'A second table with its own decks, Multi-Hand and ×2. Buy it in the Shop or click the empty spot on the floor.');
   out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
     text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
-    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars, missions and the ×2 payouts.',
+    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars and missions.',
     pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
   }) });
-  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
-    const cost = p.doublerCostFor('Full House', t1(st).id);
-    return {
-      text: `Buy a ×2 payout for Table 1 (${formatMoney(cost)})`,
-      hint: 'The Floor Manager unlocked these. One per table: Flush, Straight or Full House ×2, all the same price. Full House usually pays best.',
-      pct: cashPct(st, cost), link: 'shop',
-    };
-  } });
   out.push({ id: 'mh_t2', done: (st) => st.tables.length < 2 || (st.tables[1]?.multiHand ?? 0) >= 1, view: (st, p) => {
     const t = st.tables[1]!;
     const cost = p.multiHandCostFor(t.id);
@@ -195,8 +188,8 @@ function steps(s: GameState): StepDef[] {
   } });
   for (let n = 4; n <= pitAt; n++) {
     openTable(n, n === pitAt
-      ? `At ${pitAt} tables a Pit Boss applies for the job. They bring challenges, reward boxes and the jackpot.`
-      : 'Give each new table Multi-Hand and a ×2 too: they pay for themselves fast.');
+      ? `At ${pitAt} tables a Pit Boss applies for the job. They bring the ×2 payouts, challenges and Lucky Charms.`
+      : 'Give each new table Multi-Hand too: it pays for itself fast.');
     if (n === 5) {
       out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {
         const max = ECONOMY.autoShuffleSpeedMaxTier;
@@ -210,10 +203,30 @@ function steps(s: GameState): StepDef[] {
     hint: 'A job applicant walks onto the floor. If you miss them, they come back a few minutes later.',
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
+  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+    const cost = p.doublerCostFor('Full House', t1(st).id);
+    return {
+      text: `Buy a ×2 payout for Table 1 (${formatMoney(cost)})`,
+      hint: 'The Pit Boss unlocked these. One per table: Flush, Straight or Full House ×2, all the same price. Full House usually pays best.',
+      pct: cashPct(st, cost), link: 'shop',
+    };
+  } });
   out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
     text: 'Click the Pit Boss and win a challenge',
     hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
+  }) });
+  // ── On to the Casino Manager ──
+  const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
+  for (let n = Math.max(pitAt + 1, 4); n <= casinoAt; n++) {
+    openTable(n, n === casinoAt
+      ? `At ${casinoAt} tables a Casino Manager applies. They open cashing out for platinum chips.`
+      : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
+  }
+  out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
+    text: 'Hire the Casino Manager: click the job applicant',
+    hint: 'A job applicant walks onto the floor. If you miss them, they come back a few minutes later.',
+    pct: st.visitor?.kind === 'applicant_casino' ? 1 : 0.5, link: null,
   }) });
   return out;
 }

@@ -60,11 +60,7 @@ export const ECONOMY = Object.freeze({
 
   /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
   comboUnlockPrice: 50_000,
-  /** Table ×2 payouts (Flush, Straight or Full House, one per table). Dec
-   *  2026: all three unlock when the Floor Manager is hired and share one
-   *  price (was Flush/Straight $140K, Full House $1M). Scaled per table like
-   *  its decks. */
-  tableDoublerPrice: 1_000_000,
+  /* Table ×2 payout prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
   /** Offline auto-shuffle catch-up (beta — generous but bounded) */
   offlineMaxWallMs: 12 * 60 * 60 * 1000, // 12h

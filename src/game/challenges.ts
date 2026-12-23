@@ -1,7 +1,7 @@
 /**
  * Pit Boss challenges, reward boxes, the jackpot and Lucky Charms.
  *
- *   Hire the Pit Boss (8 tables) → click him → he offers 3 challenges (all
+ *   Hire the Pit Boss (6 tables) → click him → he offers 3 challenges (all
  *   the same difficulty, each on a table) → pick one and he walks to that
  *   table → hit the goal before time runs out → a reward box → open it (a
  *   spinning case strip) → a Lucky Charm, or (BOX.jackpotChance) the

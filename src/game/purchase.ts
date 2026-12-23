@@ -45,6 +45,7 @@ import {
   tableUpgradeCost,
   newTableCost,
   tableDeckPriceMult,
+  TABLE_TUNING,
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, type TableDoubler } from './state';
@@ -199,7 +200,7 @@ export class Purchases {
   /** ×2 payout upgrade: one per table — Flush, Straight OR Full House. */
   doublerCostFor(hand: TableDoubler, tableId: number = this.state.activeTableId): number {
     void hand; // every ×2 costs the same (they differ only in which hand pays)
-    return Math.ceil(ECONOMY.tableDoublerPrice * tableDeckPriceMult(this.ordinal(tableId), 0));
+    return Math.ceil(TABLE_TUNING.doublerBase * tableDeckPriceMult(this.ordinal(tableId), 0));
   }
   canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
@@ -230,7 +231,7 @@ export class Purchases {
     const n = luckyExtra(st, tableId);
     if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
     const cost = luckySlotCost(n);
-    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
+    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (6 tables)', locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }

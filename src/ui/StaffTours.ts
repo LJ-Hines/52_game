@@ -1,0 +1,168 @@
+/**
+ * Staff walkthroughs — each runs once, straight after that manager is hired.
+ *
+ * Same spotlight tour as the opening one (Tutorial.ts), in the manager's
+ * voice, showing what the hire just unlocked:
+ *   Floor Manager (2 tables): tip jars, growing every table, missions.
+ *   Pit Boss (6 tables): the table ×2 payouts, upgrading full tables,
+ *     Lucky Charms in the Manage tab, challenges.
+ * The ? in the top bar doesn't replay them; clicking a manager on the floor
+ * gives the same facts as a refresher.
+ */
+import { TIPS, LESSONS } from '../game/floorManager';
+import { LUCKY_SLOTS } from '../game/challenges';
+import { TABLE_TUNING } from '../game/tables';
+import { STAFF_ROLES } from '../game/visitors';
+import { formatMoney } from '../utils/format';
+import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
+
+function floorSteps(): TutorialStep[] {
+  return [
+    {
+      id: 'fm-hello',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      action: 'fit',
+      settleMs: 600,
+      title: 'Your Floor Manager',
+      body:
+        '"Thanks for the job, boss. I\'ll be at my post in the top-left corner ' +
+        'of the floor. I\'ve opened a few new things for you. Let me show you ' +
+        'around."',
+    },
+    {
+      id: 'fm-tips',
+      target: '.fx-tv__act--tip',
+      placement: 'bottom',
+      scene: 'table',
+      settleMs: 900,
+      padding: 6,
+      title: 'New: Tip Jars',
+      body:
+        `Every table has a tip jar now. ${Math.round(TIPS.rate * 100)}% of each ` +
+        'shuffle\'s value drops into it, on top of your payout, and busier ' +
+        'tables fill theirs faster. Sit at a table and tap TIP JAR to empty it ' +
+        'into your cash. When a jar is full it glows, and I\'ll wave at you from ' +
+        'the floor.',
+    },
+    {
+      id: 'fm-grow',
+      target: '.fx-qs',
+      placement: 'right',
+      scene: 'table',
+      padding: 4,
+      title: 'Grow Every Table',
+      body:
+        'Each table earns from its decks and its Multi-Hand (hands per deck), ' +
+        'and every table buys its own. Kit out each new table the same way: ' +
+        'pick it with ◀ TABLE ▶ here in the Quick Shop. At ' +
+        `${STAFF_ROLES.pit.tablesNeeded} tables a Pit Boss applies, and he ` +
+        'brings ×2 payouts for your tables.',
+    },
+    {
+      id: 'fm-missions',
+      target: '.fx-msn',
+      placement: 'left',
+      scene: 'floor',
+      settleMs: 700,
+      padding: 4,
+      title: 'New: Missions',
+      body:
+        'I\'ll hand you three daily missions and three tougher weekly ones. ' +
+        'They live in this window. Finish one for a cash bonus.',
+    },
+    {
+      id: 'fm-next',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      title: 'More Soon',
+      body:
+        `"At ${LESSONS.hot} tables I'll start calling hot tables, and at ` +
+        `${LESSONS.visitors} the guests start coming. Click me on the floor any ` +
+        'time for a refresher. Now, back to work!"',
+    },
+  ];
+}
+
+function pitSteps(): TutorialStep[] {
+  return [
+    {
+      id: 'pb-hello',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      action: 'fit',
+      settleMs: 600,
+      title: 'Your Pit Boss',
+      body:
+        `"${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious. ` +
+        'I\'ll be under the 52 CLUB sign. I\'ve brought a few things with me. ' +
+        'Let me walk you through them."',
+    },
+    {
+      id: 'pb-doublers',
+      target: '.fx-qs',
+      placement: 'right',
+      scene: 'table',
+      settleMs: 900,
+      padding: 4,
+      title: 'New: ×2 Payouts',
+      body:
+        'Every table can now buy one ×2 payout: Flush ×2, Straight ×2 or Full ' +
+        'House ×2. They all cost the same ' +
+        `(${formatMoney(TABLE_TUNING.doublerBase)} on Table 1, more on later ` +
+        'tables), so pick the hand that table scores most. Full Houses ' +
+        'usually pay the most. Every table buys its own.',
+    },
+    {
+      id: 'pb-upgrade',
+      target: '.fx-tv__head',
+      placement: 'bottom',
+      scene: 'table',
+      padding: 6,
+      title: 'Full Tables Level Up',
+      body:
+        'Fill a table to 52 decks and BUY DECK turns into UPGRADE. The table ' +
+        'goes up a level and earns more for good, and you pick a table charm ' +
+        'that boosts one hand. It starts again from 1 deck, but keeps its ' +
+        'level, charm, Multi-Hand and ×2.',
+    },
+    {
+      id: 'pb-charms',
+      target: '.fx-tab[data-tab="manage"]',
+      placement: 'bottom',
+      scene: 'floor',
+      settleMs: 700,
+      padding: 4,
+      title: 'New: Lucky Charms',
+      body:
+        'Beat my challenges and you win reward boxes with Lucky Charms inside: ' +
+        '+2% up to +10% on a table\'s payouts. Put them on any table in the new ' +
+        `MANAGE tab, full or not. Each table holds ${LUCKY_SLOTS}; Lucky Slots ` +
+        'in the Shop add more.',
+    },
+    {
+      id: 'pb-next',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      title: 'Challenges',
+      body:
+        '"Click me on the floor and I\'ll offer three challenges, each on one ' +
+        'of your tables. Hit the goal before the clock runs out. I also run ' +
+        'the jackpot: it builds from every shuffle and can drop from any ' +
+        'reward box. Good luck, boss."',
+    },
+  ];
+}
+
+/** Start the Floor Manager's walkthrough (no-op if this browser saw it). */
+export function startFloorManagerTour(): void {
+  new Tutorial(floorSteps(), FM_TOUR_FLAG_KEY).start();
+}
+/** Start the Pit Boss's walkthrough (no-op if this browser saw it). */
+export function startPitBossTour(): void {
+  new Tutorial(pitSteps(), PB_TOUR_FLAG_KEY).start();
+}

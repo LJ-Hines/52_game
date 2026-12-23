@@ -158,7 +158,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     at: { tier: 2, col: 0 }, after: [{ id: 'seed_money', level: 1 }],
     desc: 'Your staff sign on again by themselves each run: no applicants to wait for. Higher levels bring the Floor Manager and Pit Boss in at fewer tables.',
     maxLevel: 4, baseCost: 1, costMult: 1,
-    describe: (l) => l ? `Rehired automatically · Floor Manager at ${l >= 2 ? 1 : 2} table${l >= 2 ? '' : 's'} · Pit Boss at ${8 - Math.max(0, l - 1)} tables` : 'Staff apply for the job each run',
+    describe: (l) => l ? `Rehired automatically · Floor Manager at ${l >= 2 ? 1 : 2} table${l >= 2 ? '' : 's'} · Pit Boss at ${6 - Math.max(0, l - 1)} tables` : 'Staff apply for the job each run',
   },
   head_start: {
     id: 'head_start', name: 'Head Start', icon: '▶',

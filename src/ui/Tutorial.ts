@@ -14,8 +14,9 @@
 import { uiZoom } from './uiScale';
 
 const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
-/** The Floor Manager's walkthrough (FloorManagerTour.ts), once per browser. */
+/** The staff walkthroughs (StaffTours.ts), each once per browser. */
 export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
+export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
 
 /** The Casino Manager's walkthrough (CasinoManagerTour.ts), once per browser. */
 export const CM_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
@@ -291,6 +292,7 @@ export class Tutorial {
     try {
       localStorage.removeItem(TUTORIAL_FLAG_KEY);
       localStorage.removeItem(FM_TOUR_FLAG_KEY);
+      localStorage.removeItem(PB_TOUR_FLAG_KEY);
       localStorage.removeItem(CM_TOUR_FLAG_KEY);
     } catch { /* ignore */ }
   }
@@ -458,7 +460,9 @@ export class Tutorial {
     const step = this.steps[this.idx];
     if (!step) return;
 
-    const target = step.target ? document.querySelector(step.target) : null;
+    const found = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    // A hidden target (e.g. a tab folded into the phone menu) counts as missing.
+    const target = found && found.getClientRects().length > 0 ? found : null;
     const padding = step.padding ?? 8;
 
     // Centered (no spotlight) when target is missing or placement is 'center'

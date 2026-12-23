@@ -58,14 +58,14 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 
 /** Compute the unlock state for a given shop item against the current save. */
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
-  // ---- The table ×2 payouts come with the Floor Manager (Dec 2026) ----
+  // ---- The table ×2 payouts come with the Pit Boss (Dec 2026) ----
   if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
-    return state.staff.floor
+    return state.staff.pit
       ? { ok: true, badge: '', reason: '' }
       : {
           ok: false,
-          badge: 'HIRE THE FLOOR MANAGER',
-          reason: 'Hire the Floor Manager (he applies at 2 tables) to unlock the ×2 payouts.',
+          badge: 'HIRE THE PIT BOSS',
+          reason: 'Hire the Pit Boss (he applies at 6 tables) to unlock the ×2 payouts.',
         };
   }
 
