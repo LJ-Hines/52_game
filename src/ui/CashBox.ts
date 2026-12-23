@@ -15,8 +15,8 @@
  * the average" rule would never see a big win again. As tuned, about 1
  * shuffle in 100 is big (1 in 30 with only a few decks).
  *
- * LAST SHUFFLE flashes in the colour of that shuffle's best hand, and keeps
- * the colour until the next one.
+ * LAST SHUFFLE flashes in the colour of the hand type that earned the most
+ * in that shuffle, and keeps the colour until the next one.
  *
  * Nothing here changes the size of the top bar, and all motion is
  * transform / opacity (plus one short text-colour blink).
@@ -58,9 +58,6 @@ const COVERED = '.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel, .ms-party, .
 
 /** Fast shuffling recolours the box every time but flashes it no quicker. */
 const FLASH_GAP_MS = 400;
-/** Lowest to highest. */
-const HANDS: HandType[] = ['One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush',
-  'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'];
 
 const ROLL_MS = 420;
 /** Every digit is a strip of 0-9 four times over, resting on the last set, so
@@ -170,7 +167,7 @@ export class CashBox {
     });
     document.body.appendChild(this.sky);
     this.offs.push(state.events.on('shuffleBatch', (b) => {
-      if (b.totalGained > 0 || b.lineCount > 0) this.showLast(b.totalGained);
+      if (b.totalGained > 0 || b.lineCount > 0) this.showLast(b.totalGained, b.topHand);
       if (!(b.totalGained > 0)) return;
       this.measure(b.totalGained);
       this.learn(b.totalGained);
@@ -181,7 +178,7 @@ export class CashBox {
       this.size = d.size;
       this.lastBig = this.lastCoins = -Infinity;
       this.fromShuffles += d.amount;
-      this.showLast(d.amount);
+      this.showLast(d.amount, 'Full House');
       state.cash += d.amount;
       state.markChanged();
     };
@@ -237,31 +234,19 @@ export class CashBox {
     this.avg += (amount - this.avg) * LEARN;
   }
 
-  private showLast(amount: number): void {
+  private showLast(amount: number, topHand: HandType | null): void {
     const text = '+' + formatMoney(amount);
     if (this.lastEl.textContent !== text) {
       this.lastEl.textContent = text;
       this.last.style.setProperty('--len', String(text.length));
     }
-    const best = this.bestHand();
-    this.last.style.setProperty('--hand', best ? handColor(best) : '');
+    this.last.style.setProperty('--hand', topHand ? handColor(topHand) : '');
     if (!(amount > 0) || document.hidden) return;
     replayClass(this.lastEl, 'is-tick');
     const now = performance.now();
     if (now - this.lastFlash < FLASH_GAP_MS) return;
     this.lastFlash = now;
     replayClass(this.last, 'is-flash');
-  }
-
-  /** The highest hand on any table that took part in the last shuffle. */
-  private bestHand(): HandType | null {
-    const { tables } = this.state;
-    const at = Math.max(...tables.map((t) => t.lastShuffleAt));
-    let best = -1;
-    if (at > 0) for (const t of tables) {
-      if (t.lastShuffleAt === at && t.lastBestHand) best = Math.max(best, HANDS.indexOf(t.lastBestHand));
-    }
-    return HANDS[best] ?? null;
   }
 
   private celebrate(amount: number, size: WinSize): void {

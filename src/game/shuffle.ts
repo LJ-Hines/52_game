@@ -71,6 +71,26 @@ import { submitScores } from './onlineLeaderboard';
  * Shuffle engine — performs a "tick" shuffle across one or all lines,
  * scoring hands, updating stats, emitting rich events for UI animation.
  */
+/** What each hand type paid during one shuffle. */
+type PaidBy = Partial<Record<HandType, number>>;
+
+/** `times`: how many decks this one stands for (big floors shuffle a sample). */
+function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
+  for (const hd of hands) {
+    if (hd.score > 0) paid[hd.type] = (paid[hd.type] ?? 0) + hd.score * times;
+  }
+  return paid;
+}
+
+/** The hand type that paid the most in total, or null if nothing paid. */
+function topPaid(paid: PaidBy): HandType | null {
+  let top: HandType | null = null;
+  for (const type of Object.keys(paid) as HandType[]) {
+    if (!top || paid[type]! > paid[top]!) top = type;
+  }
+  return top;
+}
+
 export class ShuffleEngine {
   /** Rolling per-shuffle line totals (last 20). Used to scale fly animation size. */
   readonly cashFlyHistory: number[] = [];
@@ -264,6 +284,7 @@ export class ShuffleEngine {
     }
 
     let totalGained = 0;
+    const paidBy: PaidBy = {};
     const batchOutcomes: { score: number; bestHand: HandType; cards: ReadonlyArray<Card>; lineId: number; archived: ShuffleRecord | null }[] = [];
 
     // Every table on the floor shuffles. Queued consumables (Lucky Cut,
@@ -307,6 +328,7 @@ export class ShuffleEngine {
         const applyConsumables = manual && i === 0 && table.id === state.activeTableId;
         const out = this._shuffleLine(line, comboMult, { applyConsumables, table, ctx, detectOpts });
         sampleGain += line.lastScore;
+        addPaid(paidBy, out.hands, N / k);
         for (const sh of out.hands) {
           if (sh.cardCount !== 5) continue;
           const r = HAND_RANK[sh.type] ?? 0;
@@ -367,6 +389,7 @@ export class ShuffleEngine {
         totalGained,
         lineCount: shuffledCount,
         manual,
+        topHand: topPaid(paidBy),
       });
       state.markChanged();
     }
@@ -377,7 +400,7 @@ export class ShuffleEngine {
     const line = this.state.lines.find((l) => l.id === lineId);
     if (!line) return;
     this.state.ensureDailyFresh();
-    this._shuffleLine(line, 1, { table: this.state.activeTable });
+    const { hands } = this._shuffleLine(line, 1, { table: this.state.activeTable });
     this.state.cash += line.lastScore;
     this.state.activeTable.earned += line.lastScore;
     this.state.stats.runMoney += line.lastScore;
@@ -389,6 +412,7 @@ export class ShuffleEngine {
       totalGained: line.lastScore,
       lineCount: 1,
       manual: false,
+      topHand: topPaid(addPaid({}, hands)),
     });
     this.state.markChanged();
   }
@@ -413,6 +437,7 @@ export class ShuffleEngine {
       totalGained: 0,
       lineCount: 1,
       manual: false,
+      topHand: null,
     });
     this.state.events.emit('toast', {
       message: '↻  RE-CUT — Line 1 reshuffled (no payout)',

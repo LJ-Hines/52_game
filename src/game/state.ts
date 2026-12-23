@@ -364,6 +364,8 @@ export type GameEvents = {
     lineCount: number;
     /** True when the player pressed shuffle (or otherwise used manual combo path). */
     manual: boolean;
+    /** The hand type that paid the most in total, all tables together. */
+    topHand: HandType | null;
   };
   purchase: { kind: string; cost: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
