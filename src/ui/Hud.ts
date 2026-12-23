@@ -3,8 +3,8 @@
  *
  * Built once and updated in place on every `change`, so it never swaps
  * DOM nodes under the player's cursor:
- *   neon 52! sign · LED cash window (CashBox.ts) · stat plaques
- *   (last shuffle / lifetime / unique / chips† / platinum‡) · indicator
+ *   neon 52! sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
+ *   (lifetime / unique / chips† / platinum‡) · indicator
  *   lamps (view, auto, buffs, saved) · ?   (the pinned achievement lives on
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
  * Chasing marquee bulbs run along the top and bottom edges (CSS).
@@ -21,15 +21,10 @@ import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 
-import { replayClass } from './replayClass';
 import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
-}
-/** (Re)start a one-shot CSS animation class without a forced style flush. */
-function flash(el: HTMLElement, cls: string): void {
-  replayClass(el, cls);
 }
 
 interface Deps {
@@ -41,8 +36,6 @@ export class Hud {
   readonly el: HTMLElement;
   /** Replay-the-tutorial button (App moves it to the page foot on phones). */
   helpBtn!: HTMLElement;
-  private lastGain = 0;
-  private readonly gainEl: HTMLElement;
   private readonly lifetimeEl: HTMLElement;
   private readonly uniqueEl: HTMLElement;
   /** Progress to the next unique-shuffle milestone. */
@@ -74,7 +67,6 @@ export class Hud {
         h('span', { class: 'fx-hud__plate' }, h('small', {}, label), h('span', { class: 'fx-hud__val' }, valueEl, extra ?? null)));
 
     this.cashBox = new CashBox(state);
-    this.gainEl = h('b', {}, '+$0');
     this.lifetimeEl = h('b', {}, '$0');
     this.uniqueEl = h('b', {}, '0');
     this.uniqueNext = h('em', { class: 'ms-next' }, '');
@@ -106,7 +98,6 @@ export class Hud {
       ),
       this.cashBox.el,
       h('div', { class: 'fx-hud__stats' },
-        stat('LAST SHUFFLE', '+', 'gain', this.gainEl),
         stat('LIFETIME', '$', 'life', this.lifetimeEl),
         (this.uniqueStat = stat('UNIQUE', '✦', 'unique', this.uniqueEl, this.uniqueNext)),
         (this.chipsStat = stat('CHIPS', '♟', 'chips', this.chipsEl)),
@@ -122,10 +113,6 @@ export class Hud {
       h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, this.uniqueBar));
 
     this.offs.push(attachMarquee(this.el));
-    this.offs.push(state.events.on('shuffleBatch', (b) => {
-      if (b.totalGained > 0 || b.lineCount > 0) this.lastGain = b.totalGained;
-      if (b.totalGained > 0 && !document.hidden) flash(this.gainEl, 'is-tick');
-    }));
     this.offs.push(state.events.on('change', () => this.refresh()));
     this.timer = window.setInterval(() => this.refreshSaved(), 1000);
     this.refresh();
@@ -140,7 +127,6 @@ export class Hud {
   refresh(): void {
     const { state } = this.deps;
     this.cashBox.refresh();
-    setText(this.gainEl, '+' + formatMoney(this.lastGain));
     setText(this.lifetimeEl, formatMoney(state.stats.lifetimeMoney));
     const unique = state.shuffleArchive.uniqueCount;
     const goal = ownMilestones(unique);

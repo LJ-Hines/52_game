@@ -1,24 +1,26 @@
 /**
- * CashBox — the CASH window in the top bar, and what happens when it fills.
+ * CashBox — the CASH window in the top bar, and the LAST SHUFFLE box under it.
  *
- *   everyday   the digits roll up like a till; a small "+$X" sits beside them
- *   good       coins fly in from the table and the box hops
- *   big        a shower of coins, then the whole window turns gold and shows
- *              "+$X" full size before the total rolls up behind it
+ * The total always follows the real number at once: every gain rolls the
+ * digits up, every purchase drops them. The extras are decoration on top and
+ * never hold the number back:
  *
- * Good and big are measured against how much payouts usually vary. With many
- * tables the ups and downs even out and nothing ever pays 3x the average, so
- * a plain "times the average" rule would never see a big win again. As tuned,
- * about 1 shuffle in 100 is big (1 in 30 with only a few decks).
+ *   good win   now and then, coins fly in from the table and the box hops
+ *   big win    a shower of coins, and the window turns gold for a moment:
+ *              BIG WIN and the amount; it lifts on the spinning total
  *
- * Gains that land close together are added up and shown as one, about once a
- * second, so Auto-Shuffle ticks along calmly. Spending shows at once.
+ * Good and big are measured against recent shuffles, so they grow with the
+ * player, and against how much payouts usually vary. With many tables the ups
+ * and downs even out and nothing ever pays 3x the average, so a plain "times
+ * the average" rule would never see a big win again. As tuned, about 1
+ * shuffle in 100 is big (1 in 30 with only a few decks).
+ *
  * Nothing here changes the size of the top bar, and all motion is
  * transform / opacity.
  */
 import type { GameState } from '../game/state';
 import { h } from '../utils/dom';
-import { formatShort, formatFull } from '../utils/format';
+import { formatFull, formatMoney, formatShort } from '../utils/format';
 import { replayClass } from './replayClass';
 import { uiZoom } from './uiScale';
 
@@ -39,26 +41,21 @@ const REWARD_GOOD = 3;
 const REWARD_BIG = 25;
 /** How fast the average and the swing follow new payouts. */
 const LEARN = 0.05;
-/** Gains closer together than this are shown as one. */
-const GATHER_MS = 900;
-/** Big wins are kept special: at most one gold window this often. */
+/** Kept special: at most one gold window, and one flight of coins, this often. */
 const BIG_GAP_MS = 5000;
-/** How long the gold window covers the total (matches fx-cash-win). */
-const WIN_MS = 1500;
-/** The total rolls just before the gold window lifts, so you see it land. */
-const WIN_ROLL_MS = 1250;
+const COINS_GAP_MS = 4000;
 const COIN_MS = 520;
 const COIN_STAGGER_MS = 45;
-/** Coins per size: by hand, and on Auto-Shuffle. */
-const COINS_MANUAL = [0, 2, 6, 14] as const;
-const COINS_AUTO = [0, 0, 4, 12] as const;
+const COINS = { good: 6, big: 14 };
 const MAX_COINS = 24;
 /** Pop-ups and tours: no coins across them. */
 const COVERED = '.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel, .ms-party, .ms-pool, .fx-pop';
 
 const ROLL_MS = 420;
-/** Every digit is a strip of 0-9 three times over, so it can roll on past 9. */
-const STRIP = '0123456789'.repeat(3).split('').join('\n');
+/** Every digit is a strip of 0-9 four times over, resting on the last set, so
+ *  rolls that overlap (fast shuffling) still have digits to show. */
+const STRIP = '0123456789'.repeat(4).split('').join('\n');
+const REST = 30;
 
 const reducedMotion = (): boolean =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -89,14 +86,25 @@ class Reels {
       if (!cell.strip) return;
       const from = Number(cell.ch), to = Number(ch);
       cell.ch = ch;
-      cell.strip.style.transform = `translateY(${-to}em)`;
-      if (!roll) { cell.strip.getAnimations?.().forEach((a) => a.cancel()); return; }
-      // Always upwards; later digits take a little longer to settle.
-      cell.strip.animate(
-        [{ transform: `translateY(${-from}em)` }, { transform: `translateY(${-(to > from ? to : to + 10)}em)` }],
-        { duration: ROLL_MS + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)' },
-      );
+      cell.strip.style.transform = `translateY(${-(REST + to)}em)`;
+      if (roll) this.turn(cell.strip, i, to > from ? to - from : to - from + 10);
+      else cell.strip.getAnimations?.().forEach((a) => a.cancel());
     });
+  }
+
+  /** One full turn of every digit, landing back where it is. */
+  spin(): void {
+    this.cells.forEach((c, i) => { if (c.strip) this.turn(c.strip, i, 10); });
+  }
+
+  /** Roll upwards into place from `by` digits back. Added on top of any roll
+   *  still going, so a new gain mid-roll carries on smoothly. */
+  private turn(strip: HTMLElement, i: number, by: number): void {
+    strip.animate(
+      [{ transform: `translateY(${by}em)` }, { transform: 'translateY(0)' }],
+      // Later digits take a little longer to settle.
+      { duration: ROLL_MS + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)', composite: 'add' },
+    );
   }
 }
 
@@ -104,69 +112,71 @@ export class CashBox {
   readonly el: HTMLElement;
   private readonly reels = new Reels();
   private readonly coin = h('span', { class: 'fx-coin', aria: { hidden: 'true' } }, '$');
-  private readonly plus = h('span', { class: 'fx-hud__plus', aria: { hidden: 'true' } });
-  private readonly win = h('span', { class: 'fx-hud__win', aria: { hidden: 'true' } });
+  private readonly winAmount = h('b', {});
+  private readonly win = h('span', { class: 'fx-hud__win', aria: { hidden: 'true' } },
+    this.winAmount, h('small', {}, 'BIG WIN'));
+  private readonly lastEl = h('b', {}, '+$0');
+  private readonly cash: HTMLElement;
   private readonly sky = h('div', { class: 'fx-coins', aria: { hidden: 'true' } });
   private readonly offs: (() => void)[] = [];
 
   /** Cash the last time we looked, to spot any gain (tips and jackpots too). */
   private seen: number;
-  /** Gained but not on the display yet. */
-  private held = 0;
-  /** Of that, what the next showing will announce. */
-  private gathered = 0;
+  /** The best win since the last look. */
   private size: WinSize = 1;
-  private manual = false;
   /** Running average shuffle payout, and how far payouts usually sit from it. */
   private avg = 0;
   private swing = 0;
   /** Of the gain about to be noticed, the part shuffles paid. */
   private fromShuffles = 0;
 
-  private gatherTimer: number | null = null;
-  private rollTimer: number | null = null;
-  private lastShown = -Infinity;
   private lastBig = -Infinity;
+  private lastCoins = -Infinity;
   private flying = 0;
 
   constructor(private readonly state: GameState) {
     this.seen = state.cash;
-    this.el = h('div', { class: 'fx-hud__cash', title: 'Cash' },
+    this.cash = h('div', { class: 'fx-hud__cash', title: 'Cash' },
       this.coin,
       h('small', { class: 'fx-tagbox__tag' }, 'CASH'),
       h('span', { class: 'fx-hud__led' }, this.reels.el),
-      this.plus,
       this.win,
     );
-    this.el.addEventListener('animationend', (e) => {
-      (e.target as HTMLElement).classList.remove('is-on', 'is-hop', 'is-slam');
+    this.el = h('div', { class: 'fx-hud__money' },
+      this.cash,
+      h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
+        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastEl),
+    );
+    this.cash.addEventListener('animationend', (e) => {
+      (e.target as HTMLElement).classList.remove('is-hop', 'is-slam');
+      if (e.target !== this.win) return;
+      this.win.classList.remove('is-on');
+      if (!reducedMotion()) this.reels.spin();
     });
     document.body.appendChild(this.sky);
     this.offs.push(state.events.on('shuffleBatch', (b) => {
+      if (b.totalGained > 0 || b.lineCount > 0) this.showLast(b.totalGained);
       if (!(b.totalGained > 0)) return;
       this.measure(b.totalGained);
       this.learn(b.totalGained);
       this.fromShuffles += b.totalGained;
-      if (b.manual) this.manual = true;
     }));
     const demo = (e: Event): void => {
       const d = (e as CustomEvent<CashDemo>).detail;
       this.size = d.size;
-      this.manual = true;
-      this.lastBig = -Infinity;
+      this.lastBig = this.lastCoins = -Infinity;
       this.fromShuffles += d.amount;
+      this.showLast(d.amount);
       state.cash += d.amount;
       state.markChanged();
     };
     document.addEventListener(CASH_DEMO_EVENT, demo);
     this.offs.push(() => document.removeEventListener(CASH_DEMO_EVENT, demo));
-    this.paint(false);
+    this.reels.show(formatShort(state.cash), false);
   }
 
   destroy(): void {
     for (const off of this.offs) off();
-    if (this.gatherTimer !== null) window.clearTimeout(this.gatherTimer);
-    if (this.rollTimer !== null) window.clearTimeout(this.rollTimer);
     this.sky.remove();
   }
 
@@ -175,28 +185,20 @@ export class CashBox {
     const cash = this.state.cash;
     const gain = cash - this.seen;
     this.seen = cash;
-    this.el.title = formatFull(cash);
-    if (gain > 0 && Number.isFinite(gain)) {
-      // Money that isn't from a shuffle (a jackpot, a mission, a tip jar) has
-      // to be worth a good few shuffles to count as more than small change.
-      const other = gain - this.fromShuffles;
-      if (this.avg > 0 && other > gain * 0.01) {
-        this.grow(other >= this.avg * REWARD_BIG ? 3 : other >= this.avg * REWARD_GOOD ? 2 : 1);
-      }
-      this.fromShuffles = 0;
-      if (document.hidden || !this.el.isConnected) { this.settle(); return; }
-      this.held += gain;
-      this.gathered += gain;
-      if (this.gatherTimer === null) {
-        const wait = Math.max(0, this.lastShown + GATHER_MS - performance.now());
-        if (wait > 0) this.gatherTimer = window.setTimeout(() => this.showGain(), wait);
-        else this.showGain();
-      }
-      return;
+    this.cash.title = formatFull(cash);
+    const up = gain > 0 && Number.isFinite(gain);
+    // Money that isn't from a shuffle (a jackpot, a mission, a tip jar) has
+    // to be worth a good few shuffles to count as more than small change.
+    const other = gain - this.fromShuffles;
+    if (up && this.avg > 0 && other > gain * 0.01) {
+      this.grow(other >= this.avg * REWARD_BIG ? 3 : other >= this.avg * REWARD_GOOD ? 2 : 1);
     }
+    const size = this.size;
+    this.size = 1;
     this.fromShuffles = 0;
-    // Spent some: say so now, still keeping back what hasn't landed.
-    if (gain !== 0) this.paint(false);
+    const show = up && !document.hidden && this.el.isConnected;
+    this.reels.show(formatShort(cash), show && !reducedMotion());
+    if (show && size > 1) this.celebrate(gain, size);
   }
 
   private measure(amount: number): void {
@@ -220,85 +222,42 @@ export class CashBox {
     this.avg += (amount - this.avg) * LEARN;
   }
 
-  /** Straight to the real number, no show. */
-  private settle(): void {
-    if (this.gatherTimer !== null) { window.clearTimeout(this.gatherTimer); this.gatherTimer = null; }
-    if (this.rollTimer !== null) { window.clearTimeout(this.rollTimer); this.rollTimer = null; }
-    this.held = this.gathered = 0;
-    this.size = 1;
-    this.manual = false;
-    this.paint(false);
+  private showLast(amount: number): void {
+    const text = '+' + formatMoney(amount);
+    if (this.lastEl.textContent !== text) this.lastEl.textContent = text;
+    if (amount > 0 && !document.hidden) replayClass(this.lastEl, 'is-tick');
   }
 
-  private paint(roll: boolean): void {
-    this.reels.show(formatShort(Math.max(0, this.state.cash - this.held)), roll);
-  }
-
-  private showGain(): void {
-    this.gatherTimer = null;
-    if (document.hidden) { this.settle(); return; }
+  private celebrate(amount: number, size: WinSize): void {
     const now = performance.now();
-    const amount = this.gathered, manual = this.manual;
-    let size = this.size;
-    if (size === 3 && now - this.lastBig < BIG_GAP_MS) size = 2;
-    this.gathered = 0;
-    this.size = 1;
-    this.manual = false;
-    this.lastShown = now;
-
-    const label = '+$' + formatShort(amount);
-    const still = reducedMotion();
-    const coins = still ? 0 : this.throwCoins((manual ? COINS_MANUAL : COINS_AUTO)[size], size === 3);
-    const land = coins > 0 ? COIN_MS - 60 : 0;
-    if (size === 3) {
+    const big = size === 3 && now - this.lastBig >= BIG_GAP_MS;
+    if (big) {
       this.lastBig = now;
-      // Nothing else is announced until the gold window has lifted.
-      this.lastShown = now + land + WIN_MS - GATHER_MS;
-    }
-    this.later(land, () => {
-      if (!still) {
-        replayClass(this.coin, 'is-flip');
-        if (size > 1) replayClass(this.el, size === 3 ? 'is-slam' : 'is-hop');
-      }
-      if (size < 3) {
-        this.plus.textContent = label;
-        this.plus.classList.toggle('is-good', size === 2);
-        replayClass(this.plus, 'is-on');
-        this.land(amount, !still);
-        return;
-      }
-      this.plus.classList.remove('is-on');
-      this.win.textContent = label;
+      const text = '+' + formatMoney(amount);
+      this.winAmount.textContent = text;
       // Long amounts shrink to fit the window.
-      this.win.style.setProperty('--len', String(label.length));
+      this.win.style.setProperty('--len', String(text.length));
       replayClass(this.win, 'is-on');
-      this.later(still ? 0 : WIN_ROLL_MS, () => this.land(amount, !still));
-    });
-  }
-
-  private land(amount: number, roll: boolean): void {
-    this.held = this.gathered > 0 ? Math.max(0, this.held - amount) : 0;
-    this.paint(roll);
-  }
-
-  private later(ms: number, fn: () => void): void {
-    if (ms <= 0) { fn(); return; }
-    // Steps of one showing follow each other, and showings never overlap.
-    this.rollTimer = window.setTimeout(() => { this.rollTimer = null; fn(); }, ms);
+    }
+    if (reducedMotion() || (!big && now - this.lastCoins < COINS_GAP_MS)) return;
+    this.lastCoins = now;
+    replayClass(this.cash, big ? 'is-slam' : 'is-hop');
+    if (!big) replayClass(this.coin, 'is-flip');
+    this.throwCoins(big);
   }
 
   /** Coins from the table to the box. Only on the Game tab, with nothing open
    *  over it. A big win's coins land all along the box's bottom edge, clear of
-   *  the amount. Returns how many went. */
-  private throwCoins(want: number, big: boolean): number {
-    const n = Math.min(want, MAX_COINS - this.flying);
+   *  the amount. */
+  private throwCoins(big: boolean): void {
+    const n = Math.min(big ? COINS.big : COINS.good, MAX_COINS - this.flying);
     const stage = n > 0 ? document.querySelector('.fx-stage') : null;
-    if (!stage || document.querySelector(COVERED)) return 0;
+    if (!stage || document.querySelector(COVERED)) return;
     const from = stage.getBoundingClientRect(), to = this.coin.getBoundingClientRect();
     const top = Math.max(from.top, to.bottom), bottom = Math.min(from.bottom, window.innerHeight);
-    if (bottom - top < 40 || to.bottom < 0) return 0;
+    if (bottom - top < 40 || to.bottom < 0) return;
     const z = uiZoom();
-    const box = this.el.getBoundingClientRect();
+    const box = this.cash.getBoundingClientRect();
     for (let i = 0; i < n; i++) {
       const x0 = (from.left + from.width * (0.3 + Math.random() * 0.4)) / z;
       const y0 = (top + (bottom - top) * (0.35 + Math.random() * 0.35)) / z;
@@ -319,6 +278,5 @@ export class CashBox {
       fly.onfinish = done;
       fly.oncancel = done;
     }
-    return n;
   }
 }

@@ -121,7 +121,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     padding: 6,
     title: 'The Top Bar',
     body:
-      'The gold coin is your CASH. Beside it: what the last shuffle paid, ' +
+      'The gold coin is your CASH. Below it: what the last shuffle paid, ' +
       'lifetime earnings and unique shuffles. The tags on the right show ' +
       'where you are, auto-shuffle speed and when the game last saved.',
   },

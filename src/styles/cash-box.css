@@ -1,5 +1,5 @@
 /* =====================================================================
-   cash-box.css — the CASH window's rolling digits, the small "+$X", the
+   cash-box.css — the CASH window's rolling digits, the LAST SHUFFLE box, the
    gold window for a big win, and the coins that fly in (ui/CashBox.ts).
    Flat colours and hard edges; transform and opacity only.
    ===================================================================== */
@@ -26,40 +26,42 @@
   70% { transform: scale(1.02) rotate(-.4deg); }
 }
 
-/* ---------- Small "+$X" beside the total ---------- */
-.fx-hud__plus {
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  margin-top: -.5em;
-  z-index: 2;
-  pointer-events: none;
+/* ---------- LAST SHUFFLE, under the cash ---------- */
+.fx-hud__money { display: grid; gap: 9px; min-width: 0; }
+.fx-hud__last {
+  --tag: #8fe0b0;
+  position: relative;
+  padding: 5px 12px 3px;
+  /* Clear of the heading tag, which sits at the left. */
+  text-align: right;
+  background: #0b0705;
+  border: 3px solid var(--fx-wood-edge);
+  box-shadow: inset 0 0 0 2px #2f6b48, 3px 3px 0 rgba(0, 0, 0, .5);
+}
+.fx-hud__last > .fx-tagbox__tag { top: -8px; left: 6px; padding: 3px 5px 2px; }
+.fx-hud__last > b {
+  display: inline-block;
   font-size: 22px;
+  font-weight: normal;
   line-height: 1;
   color: #8fe0b0;
-  white-space: nowrap;
   text-shadow: 2px 2px 0 #000;
-  opacity: 0;
 }
-.fx-hud__plus.is-good { color: #fff1c4; }
-.fx-hud__plus.is-on { animation: fx-cash-plus .85s linear; }
-@keyframes fx-cash-plus {
-  0%   { transform: translateY(8px); opacity: 0; }
-  12%  { transform: none; opacity: 1; }
-  80%  { transform: none; opacity: 1; }
-  100% { transform: translateX(-10px); opacity: 0; }
-}
+.fx-hud__last > b.is-tick { animation: fx-last-tick .3s ease-out; }
+@keyframes fx-last-tick { 0% { transform: translateY(-3px); opacity: .55; } }
 
 /* ---------- Big win: the whole window turns gold ---------- */
 .fx-hud__win {
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   pointer-events: none;
   /* VT323 is about .4em a character: long amounts shrink to fit. */
-  font-size: min(46px, calc(560px / var(--len, 8)));
+  font-size: min(40px, calc(360px / var(--len, 8)));
   line-height: 1;
   white-space: nowrap;
   color: #1a0e06;
@@ -68,13 +70,20 @@
   opacity: 0;
 }
 .fx-hud__cash > .fx-tagbox__tag { z-index: 4; }
-.fx-hud__win.is-on { animation: fx-cash-win 1.5s linear; }
+.fx-hud__win.is-on { animation: fx-cash-win 1.8s linear; }
 @keyframes fx-cash-win {
   0%   { transform: scaleY(.1); opacity: 1; }
   7%   { transform: none; }
   88%  { transform: none; opacity: 1; }
   100% { transform: scaleY(0); opacity: 1; }
 }
+
+/* BIG over WIN, in the title face. */
+.fx-hud__win > small { width: min-content; font-family: var(--font-title); font-size: 16px; line-height: 1.1; white-space: normal; text-align: center; }
+.fx-hud__win > b { font-weight: normal; }
+/* The words flash twice as it lands. */
+.fx-hud__win.is-on > small { animation: fx-cash-words .3s steps(1) 2; }
+@keyframes fx-cash-words { 0% { opacity: 1; } 50% { opacity: 0; } }
 
 /* ---------- Coins in the air: over the game, under news and pop-ups ---------- */
 .fx-coins { position: fixed; inset: 0; z-index: 75; overflow: hidden; pointer-events: none; }
@@ -91,15 +100,16 @@
   will-change: transform;
 }
 
-@media (max-width: 860px) {
-  .fx-hud__win { font-size: min(36px, calc(400px / var(--len, 8))); }
-}
 @media (max-width: 600px) {
-  .fx-hud__plus { right: 6px; font-size: 15px; }
-  .fx-hud__win { font-size: min(32px, calc(400px / var(--len, 8))); }
+  .fx-hud__money { gap: 7px; }
+  .fx-hud__last { padding: 2px 8px 1px; border-width: 2px; }
+  .fx-hud__last > b { font-size: 17px; }
+  .fx-hud__win { gap: 8px; font-size: min(28px, calc(290px / var(--len, 8))); }
+  .fx-hud__win > small { font-size: 8px; }
   .fx-coins__coin { left: -9px; top: -9px; width: 18px; height: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-hud__plus.is-on, .fx-hud__win.is-on { animation-name: fx-cash-still; }
+  .fx-hud__last > b.is-tick, .fx-hud__win.is-on > small { animation: none; }
+  .fx-hud__win.is-on { animation-name: fx-cash-still; }
   @keyframes fx-cash-still { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
 }
