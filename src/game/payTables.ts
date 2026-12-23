@@ -9,7 +9,7 @@
  *
  * Steps per hand: -1 = cut (×0.9), 0 = normal, +n = ×(1 + 0.1n).
  * Free points = cuts − points placed. Pay tables reset on a cash-out
- * unless Pay Table Contracts (platinum, after 6 cash-outs) is owned.
+ * unless Pay Table Contracts (a platinum talent) is owned.
  */
 import type { GameState } from './state';
 import type { HandType } from '../core/types';

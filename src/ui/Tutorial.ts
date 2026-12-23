@@ -17,6 +17,11 @@ const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
 /** The Floor Manager's walkthrough (FloorManagerTour.ts), once per browser. */
 export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
 
+/** The Casino Manager's walkthrough (CasinoManagerTour.ts), once per browser. */
+export const CM_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
+/** Pages of the Manage tab (see ManagePanel). */
+export type OfficePage = 'cash' | 'talents' | 'charms';
+
 export interface TutorialStep {
   id: string;
   /** CSS selector of the element to highlight. Null = centered popup. */
@@ -25,6 +30,9 @@ export interface TutorialStep {
   body: string;
   /** Where to place the popup relative to the target. Defaults to 'auto'. */
   placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center';
+  /** Open the Manage tab (on one of its pages) for this step. */
+  view?: 'manage';
+  office?: OfficePage;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
   /** Which part of the Game tab must be showing: the casino floor, or
@@ -44,6 +52,8 @@ export interface TourEventDetail {
   end?: boolean;
   scene?: 'floor' | 'table';
   action?: 'wall' | 'fit' | 'shuffle';
+  view?: 'manage';
+  office?: OfficePage;
 }
 export const TOUR_EVENT = 'fx:tour';
 function tourEvent(detail: TourEventDetail): void {
@@ -281,6 +291,7 @@ export class Tutorial {
     try {
       localStorage.removeItem(TUTORIAL_FLAG_KEY);
       localStorage.removeItem(FM_TOUR_FLAG_KEY);
+      localStorage.removeItem(CM_TOUR_FLAG_KEY);
     } catch { /* ignore */ }
   }
 
@@ -366,8 +377,8 @@ export class Tutorial {
 
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
-    if (step.scene || step.action) {
-      tourEvent({ ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    if (step.scene || step.action || step.view) {
+      tourEvent({ ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
@@ -376,7 +387,10 @@ export class Tutorial {
     const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
     if (tgt) {
       const r = tgt.getBoundingClientRect();
-      if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
+      // Manage scrolls inside its own frame (and under the phone header), so
+      // being on screen isn't enough there: always line the target up.
+      if (step.view) tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' });
+      else if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
     }
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {

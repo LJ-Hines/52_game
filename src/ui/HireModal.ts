@@ -9,7 +9,7 @@
  *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
  *   Casino Manager (all 12 tables): opens the Back Office (Manage tab) and
- *     platinum chips.
+ *     platinum chips, and walks you through them (CasinoManagerTour).
  *
  * StaffBriefModal (bottom): click a hired manager on the floor and they go
  * over everything they do again — plus what's happening right now.
@@ -21,7 +21,9 @@ import {
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
-import { Tutorial, FM_TOUR_FLAG_KEY } from './Tutorial';
+import { ANGEL_CONFIG, PLATINUM_MAX } from '../game/angelPrestige';
+import { Tutorial, FM_TOUR_FLAG_KEY, CM_TOUR_FLAG_KEY } from './Tutorial';
+import { startCasinoManagerTour } from './CasinoManagerTour';
 import { startFloorManagerTour } from './FloorManagerTour';
 
 interface Deps {
@@ -54,8 +56,9 @@ function duties(role: StaffRole): [string, string][] {
     ];
   }
   return [
-    ['THE BACK OFFICE', 'Opens the MANAGE tab, where you cash out your run.'],
-    ['PLATINUM CHIPS', 'Cashing out turns your lifetime earnings into platinum: a permanent boost to every payout, and the currency for platinum upgrades.'],
+    ['CASHING OUT', `Close the casino and start a new run with platinum chips. The longer the run, the more you get: 1 chip after 30 minutes, up to ${PLATINUM_MAX} after 12 hours.`],
+    ['PLATINUM CHIPS', `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all payouts for good, even once it's spent.`],
+    ['TALENT BOARD', 'My whiteboard in the MANAGE tab. Spend platinum on permanent talents that make every new run stronger.'],
   ];
 }
 
@@ -101,6 +104,8 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       hireStaff(state, role);
       // The Floor Manager shows you around instead (once per browser).
       if (role === 'floor' && !Tutorial.hasSeenKey(FM_TOUR_FLAG_KEY)) { close(); startFloorManagerTour(); return; }
+      // So does the Casino Manager, in the Back Office.
+      if (role === 'casino' && !Tutorial.hasSeenKey(CM_TOUR_FLAG_KEY)) { close(); startCasinoManagerTour(state); return; }
       welcome();
     },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
@@ -137,7 +142,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     }, 'GOT IT') as HTMLButtonElement;
     foot.replaceChildren(ok);
     if (role === 'casino') {
-      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for platinum chips', variant: 'success' });
+      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for chips, spend them on talents', variant: 'success' });
     } else if (role === 'pit') {
       state.events.emit('toast', { message: '🎯 NEW TAB · MANAGE — your Lucky Charms live here', variant: 'success' });
     }
@@ -290,6 +295,12 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
       class: 'fx-modal__cancel fx-hire__no', type: 'button',
       onClick: () => { close(); onGoTable(id); },
     }, `GO TO TABLE ${id}`));
+  }
+  if (role === 'casino') {
+    foot.append(h('button', {
+      class: 'fx-modal__cancel fx-hire__no', type: 'button',
+      onClick: () => { close(); startCasinoManagerTour(state, true); },
+    }, 'SHOW ME AGAIN'));
   }
   foot.append(ok);
 

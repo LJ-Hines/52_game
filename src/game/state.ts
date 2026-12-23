@@ -188,7 +188,7 @@ export interface AngelState {
   angelsBanked: number;
   angelsLifetime: number;
   levels: Record<string, number>;
-  /** Cash-outs done, ever (opens the head-start platinum upgrades). */
+  /** Cash-outs done, ever (shown on the cash-out desk). */
   cashOuts?: number;
   /** Biggest jackpot of the run that was last cashed out (Jackpot Seed). */
   lastJackpotPeak?: number;

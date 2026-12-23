@@ -15,6 +15,8 @@ import {
 } from './economy';
 import {
   ANGEL_UPGRADES,
+  talentOpen,
+  talentNeeds,
   angelUpgradeCost,
 } from './angelPrestige';
 import {
@@ -590,22 +592,8 @@ export class Purchases {
     const st = this.state;
     const lvl = st.angel.levels[id] ?? 0;
     if (lvl >= def.maxLevel) return { ok: false, cost: 0, reason: 'Maxed' };
-    if (def.cashOuts && (st.angel.cashOuts ?? 0) < def.cashOuts) {
-      const have = st.angel.cashOuts ?? 0;
-      return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Unlocks after ${def.cashOuts} cash-out${def.cashOuts === 1 ? '' : 's'} (${have}/${def.cashOuts})`, locked: true };
-    }
-    if (def.requires) {
-      const have = st.angel.levels[def.requires.id] ?? 0;
-      if (have < def.requires.level) {
-        const reqDef = ANGEL_UPGRADES[def.requires.id];
-        const reqName = reqDef?.name ?? def.requires.id;
-        return {
-          ok: false,
-          cost: angelUpgradeCost(def, lvl),
-          reason: `Requires ${reqName} (Lv ${def.requires.level})`,
-          locked: true,
-        };
-      }
+    if (!talentOpen(st.angel.levels, def)) {
+      return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
     const cost = angelUpgradeCost(def, lvl);
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };

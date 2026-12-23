@@ -1,0 +1,190 @@
+/* =====================================================================
+   Talent Board — the Casino Manager's whiteboard (TalentBoard.ts).
+   White enamel in an aluminium frame, marker-pen talents and lines, a
+   sticky note for the talent you picked, and a pen tray underneath.
+   ===================================================================== */
+.fx-wb {
+  --pen: #23272e;
+  --pen-blue: #1f5fbf;
+  --pen-green: #1d8a4a;
+  --pen-red: #c8323c;
+  --pen-faint: #69727d;
+  --enamel: #f6f8f7;
+  --ring: 84px;
+  --tier-h: 146px;
+  font-family: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  color: var(--pen);
+  max-width: 1240px;
+  width: 100%;
+  margin: 0 auto;
+}
+.fx-wb__board {
+  padding: 16px 20px 20px;
+  background:
+    linear-gradient(115deg, transparent 0 18%, rgba(255, 255, 255, .9) 18% 24%, transparent 24% 27%, rgba(255, 255, 255, .9) 27% 29%, transparent 29%),
+    /* Old marker that never quite wiped off */
+    radial-gradient(ellipse 30% 8% at 78% 22%, rgba(31, 95, 191, .07), transparent),
+    radial-gradient(ellipse 26% 7% at 20% 74%, rgba(200, 50, 60, .06), transparent),
+    var(--enamel);
+  border: 3px solid #000;
+  box-shadow:
+    inset 0 0 0 4px #dfe5ea, inset 0 0 0 9px #a9b3bd, inset 0 0 0 11px #6d7884, inset 6px 8px 0 11px rgba(40, 50, 60, .12),
+    5px 5px 0 rgba(0, 0, 0, .55);
+}
+.fx-wb__head { display: flex; align-items: baseline; gap: 4px 22px; flex-wrap: wrap; padding: 8px 10px 0; }
+.fx-pane .fx-wb__head h3 {
+  font-family: inherit; font-size: 36px; font-weight: normal; line-height: 1.1;
+  padding-bottom: 2px;
+  border-bottom: 4px solid var(--pen-red);
+  border-radius: 0 0 60% 8px / 0 0 6px 4px;
+}
+.fx-wb__chips { font-size: 24px; color: var(--pen-blue); }
+.fx-wb__chips b { font-weight: normal; font-size: 30px; }
+.fx-wb__count { margin-left: auto; font-size: 20px; color: var(--pen-faint); }
+
+.fx-wb__body { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 22px; align-items: start; }
+
+/* ---------- The tree ---------- */
+.fx-wb__tree { position: relative; height: calc(var(--tiers) * var(--tier-h)); margin-top: 8px; }
+.fx-wb__ink, .fx-wb__ink svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fx-wb__ink path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-width: 4px; stroke: #aab2ba; }
+.fx-wb__ink path.is-locked { stroke-width: 3px; stroke-dasharray: 3 9; }
+.fx-wb__ink path.is-open { stroke: var(--pen-blue); }
+.fx-wb__ink path.is-done { stroke: var(--pen-green); stroke-width: 5px; }
+
+.fx-wb__node {
+  position: absolute;
+  /* The circle's centre sits 36% down its tier (RING_Y in TalentBoard.ts). */
+  top: calc((var(--tier) + .36) * var(--tier-h) - var(--ring) / 2);
+  left: calc(var(--col) * 100% / var(--cols));
+  width: calc(100% / var(--cols));
+  display: grid; justify-items: center; gap: 3px;
+  padding: 0; border: 0; background: none;
+  color: inherit; font-family: inherit;
+  cursor: pointer;
+}
+.fx-wb__ring {
+  position: relative;
+  display: grid; place-items: center;
+  width: var(--ring); height: var(--ring);
+  background: var(--enamel);
+  border: 4px solid var(--pen-blue);
+  /* Lopsided, like a circle drawn in one go */
+  border-radius: 48% 52% 55% 45% / 52% 46% 54% 48%;
+}
+.fx-wb__node:nth-child(3n) .fx-wb__ring { border-radius: 54% 46% 47% 53% / 47% 54% 46% 53%; }
+.fx-wb__node:nth-child(3n + 1) .fx-wb__ring { border-radius: 46% 54% 50% 50% / 55% 48% 52% 45%; }
+.fx-wb__ring i { font-style: normal; font-size: 38px; line-height: 1; color: var(--pen-blue); }
+.fx-wb__ring em {
+  position: absolute; right: -12px; bottom: -5px;
+  min-width: 32px; padding: 1px 5px;
+  font-style: normal; font-size: 18px; line-height: 1.15; text-align: center;
+  color: var(--pen); background: var(--enamel);
+  border: 2px solid currentColor; border-radius: 9px 7px 10px 6px;
+}
+.fx-wb__node b {
+  max-width: 100%; padding: 0 5px;
+  font-weight: normal; font-size: 20px; line-height: 1.05; text-align: center;
+  background: var(--enamel);
+}
+.fx-wb__node.is-locked { color: var(--pen-faint); }
+.fx-wb__node.is-locked .fx-wb__ring { border: 3px dashed #9aa3ad; }
+.fx-wb__node.is-locked .fx-wb__ring i { color: #8b949e; }
+.fx-wb__node.is-locked .fx-wb__ring em { color: var(--pen-faint); }
+.fx-wb__node.is-owned .fx-wb__ring { background: #e3effc; }
+.fx-wb__node.is-full .fx-wb__ring { border-color: var(--pen-green); background: #dff3e6; }
+.fx-wb__node.is-full .fx-wb__ring :is(i, em) { color: var(--pen-green); }
+/* Highlighter swipe on what you can afford now */
+.fx-wb__node.is-ready b { background: linear-gradient(176deg, transparent 8%, #ffe94d 12% 88%, transparent 92%); }
+.fx-wb__node.is-ready .fx-wb__ring { box-shadow: 0 0 0 5px rgba(255, 233, 77, .85); animation: fx-wb-ready 1.6s ease-in-out infinite; }
+@keyframes fx-wb-ready { 50% { box-shadow: 0 0 0 9px rgba(255, 233, 77, .55); } }
+.fx-wb__node:hover .fx-wb__ring { transform: rotate(-3deg) scale(1.05); }
+.fx-wb__node[aria-pressed='true'] .fx-wb__ring { outline: 3px solid var(--pen-red); outline-offset: 7px; }
+.fx-app .fx-wb__node:focus-visible { outline: none; }
+.fx-app .fx-wb__node:focus-visible .fx-wb__ring { outline: 4px solid var(--pen); outline-offset: 6px; }
+.fx-wb__node.is-flash .fx-wb__ring { animation: fx-wb-flash .5s ease-out; }
+@keyframes fx-wb-flash { 0% { transform: scale(1.35) rotate(6deg); } 100% { transform: none; } }
+
+/* ---------- Sticky note ---------- */
+.fx-wb__note {
+  position: sticky; top: 12px;
+  display: grid; gap: 8px;
+  margin-top: 26px; padding: 20px 18px 18px;
+  color: #33280a;
+  background: linear-gradient(175deg, #fff3a0, #ffe469);
+  box-shadow: 3px 5px 0 rgba(40, 30, 0, .28);
+  transform: rotate(1.2deg);
+}
+.fx-wb__note h4 { margin: 0; font-weight: normal; font-size: 27px; line-height: 1.05; }
+.fx-wb__note small { font-size: 18px; color: #6a5614; }
+.fx-pane .fx-wb__note p { font-size: 19px; line-height: 1.2; }
+.fx-wb__note dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 19px; line-height: 1.15; }
+.fx-wb__note dt { color: #6a5614; }
+.fx-wb__note dd { margin: 0; color: #14418a; }
+.fx-wb__say { font-size: 20px; line-height: 1.15; padding-top: 8px; border-top: 2px dashed #b89a2c; }
+.fx-wb__learn {
+  padding: 12px 10px 10px;
+  font-family: var(--font-title) !important; font-size: 12px !important;
+  color: #fff !important; background: var(--pen-green);
+  border: 3px solid #000; cursor: pointer;
+  box-shadow: inset 0 3px 0 #54c983, inset 0 -4px 0 #11592e, 0 3px 0 #000;
+}
+.fx-wb__learn:not(:disabled):hover { filter: brightness(1.1); }
+.fx-wb__learn:not(:disabled):active { transform: translateY(3px); box-shadow: inset 0 3px 0 #54c983; }
+.fx-wb__learn:disabled { cursor: not-allowed; color: #4d3f0e !important; background: #dcc55a; box-shadow: none; border-color: #8a7422; }
+
+/* ---------- Pen tray ---------- */
+.fx-wb__tray {
+  display: flex; align-items: flex-end; gap: 14px;
+  height: 20px; margin: 0 7%; padding: 0 22px 6px;
+  background: linear-gradient(180deg, transparent 0 9px, #c3ccd4 9px 12px, #8a96a3 12px);
+  border-bottom: 3px solid #000;
+}
+.fx-wb__tray i { width: 58px; height: 9px; border: 2px solid #000; background: linear-gradient(90deg, var(--c) 0 30%, #fff 30%); }
+.fx-wb__tray .is-black { --c: #23272e; }
+.fx-wb__tray .is-blue { --c: #1f5fbf; }
+.fx-wb__tray .is-green { --c: #1d8a4a; }
+.fx-wb__tray .is-red { --c: #c8323c; }
+.fx-wb__tray .is-eraser { margin-left: auto; width: 66px; height: 14px; background: linear-gradient(180deg, #4a5563 0 60%, #d9d2c0 60%); }
+
+/* ---------- Cash-out desk → board ---------- */
+.fx-desk__go {
+  margin-left: auto; padding: 9px 12px 8px;
+  font-family: var(--font-title) !important; font-size: 9px !important;
+  color: var(--fx-ink) !important; background: var(--fx-mint);
+  border: 3px solid #000; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); cursor: pointer;
+}
+
+/* ---------- Narrow: the note goes under the tree and sticks there ---------- */
+@media (max-width: 1000px) {
+  /* Flex, not grid: a sticky grid item can't leave its own row. */
+  .fx-wb__body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .fx-wb__note { position: sticky; top: auto; bottom: 8px; margin: 0; padding: 12px 14px; gap: 5px; transform: none; z-index: 2; }
+}
+@media (max-width: 600px) {
+  .fx-wb { --ring: 54px; --tier-h: 124px; }
+  .fx-wb__board { padding: 14px 12px 16px; scroll-margin-top: 250px; }
+  .fx-pane .fx-wb__head h3 { font-size: 28px; }
+  .fx-wb__chips { font-size: 20px; }
+  .fx-wb__chips b { font-size: 24px; }
+  .fx-wb__count { margin-left: 0; font-size: 17px; }
+  .fx-wb__ring { border-width: 3px; }
+  .fx-wb__ring i { font-size: 25px; }
+  .fx-wb__ring em { right: -10px; min-width: 26px; padding: 0 3px; font-size: 15px; }
+  .fx-wb__node b { font-size: 16px; padding: 0 1px; }
+  .fx-wb__note { grid-template-columns: 1fr auto; align-items: baseline; margin-inline: -4px; padding: 10px 12px; box-shadow: 0 -3px 0 rgba(40, 30, 0, .18), 2px 4px 0 rgba(40, 30, 0, .28); }
+  .fx-wb__note > :not(h4, small) { grid-column: 1 / -1; }
+  .fx-wb__note h4 { font-size: 22px; }
+  .fx-wb__learn { padding: 9px 8px 7px; }
+  .fx-pane .fx-wb__note p, .fx-wb__note dl { font-size: 17px; }
+  .fx-wb__tray i { width: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-wb__node.is-ready .fx-wb__ring, .fx-wb__node.is-flash .fx-wb__ring { animation: none; }
+  .fx-wb__node:hover .fx-wb__ring { transform: none; }
+}
+/* Phones scroll the page itself, but .fx-main is still a scroll box there,
+   which would trap the sticky note. */
+@media (max-width: 860px) {
+  body.fx-body .fx-main--pane:has(.fx-wb) { overflow: visible; }
+}
