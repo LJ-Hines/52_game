@@ -442,7 +442,7 @@ export class GameState {
   get manageUnlocked(): boolean {
     return this.staff.pit || this.platinumUnlocked;
   }
-  /** Platinum + cashing out: the Casino Manager (12 tables), or already earned. */
+  /** Platinum + cashing out: the Casino Manager (10 tables), or already earned. */
   /** Platinum a cash-out would bank now: set by how long this run has
    *  lasted (30 min → 1 … 12 h → 5), once the Casino Manager is hired. */
   get platinumPending(): number {

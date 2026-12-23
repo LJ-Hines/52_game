@@ -2,8 +2,9 @@
  * Visitors — NPCs who walk into the casino and offer the player something.
  *
  * Job applicants walk in once the player owns 2 tables (Floor Manager:
- * missions, tip jars, hot tables, and the random visitors below) and all
- * 12 tables (Casino Manager: unlocks the Manage tab and platinum);
+ * missions, tip jars, hot tables, and the random visitors below), 6 tables
+ * (Pit Boss: challenges, Lucky Charms and the table ×2 payouts) and 10
+ * tables (Casino Manager: platinum and cashing out);
  * clicking one offers to hire them.
  *
  * The High Roller: click him and he offers a wager —
@@ -42,8 +43,8 @@ export const STAFF_ROLES: Record<StaffRole, {
   applicant: VisitorKind;
 }> = {
   floor: { title: 'Floor Manager', tablesNeeded: 2, post: 'left', applicant: 'applicant_floor' },
-  pit: { title: 'Pit Boss', tablesNeeded: 8, post: 'centre', applicant: 'applicant_pit' },
-  casino: { title: 'Casino Manager', tablesNeeded: 12, post: 'right', applicant: 'applicant_casino' },
+  pit: { title: 'Pit Boss', tablesNeeded: 6, post: 'centre', applicant: 'applicant_pit' },
+  casino: { title: 'Casino Manager', tablesNeeded: 10, post: 'right', applicant: 'applicant_casino' },
 };
 export const STAFF_ORDER: StaffRole[] = ['floor', 'pit', 'casino'];
 
@@ -92,7 +93,7 @@ export const APPLICANT_RETRY_MS = 3 * 60_000;
 const nextApplicantAt: Record<StaffRole, number> = { floor: 0, pit: 0, casino: 0 };
 
 /** Tables a role needs: fewer for the Floor Manager and Pit Boss with
- *  Staff Contracts LV2+ (the Casino Manager always needs a full floor). */
+ *  Staff Contracts LV2+ (the Casino Manager always needs 10). */
 export function staffTablesNeeded(state: GameState, role: StaffRole): number {
   const extra = Math.max(0, (state.angel.levels['staff_contracts'] ?? 0) - 1);
   const base = STAFF_ROLES[role].tablesNeeded;
@@ -231,7 +232,7 @@ export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpaw
     return;
   }
   if (opts.canSpawn === false) return;
-  // Job applicants arrive once the floor is big enough (4 / 12 tables).
+  // Job applicants arrive once the floor is big enough (2 / 6 / 10 tables).
   const role = openRole(state);
   if (role && now >= nextApplicantAt[role]) {
     spawnVisitor(state, STAFF_ROLES[role].applicant, now);

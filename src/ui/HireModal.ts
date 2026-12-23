@@ -8,7 +8,8 @@
  *
  *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
- *   Casino Manager (all 12 tables): opens the Back Office (Manage tab) and
+ *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
+ *   Casino Manager (10 tables): opens the Back Office (Manage tab) and
  *     platinum chips.
  *
  * StaffBriefModal (bottom): click a hired manager on the floor and they go
@@ -21,8 +22,8 @@ import {
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
-import { Tutorial, FM_TOUR_FLAG_KEY } from './Tutorial';
-import { startFloorManagerTour } from './FloorManagerTour';
+import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY } from './Tutorial';
+import { startFloorManagerTour, startPitBossTour } from './StaffTours';
 
 interface Deps {
   state: GameState;
@@ -31,9 +32,9 @@ interface Deps {
 }
 
 const PITCH: Record<StaffRole, string> = {
-  floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals, look after the tips and open up the ×2 payouts for your tables, and there\'s more I can do as the place grows."',
-  pit: '"Eight tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables."',
-  casino: '"All twelve tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
+  floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
+  pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables. I\'ll open up the ×2 payouts too."',
+  casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
 };
 
 /** What each manager does, as [heading, text] pairs. */
@@ -42,7 +43,6 @@ function duties(role: StaffRole): [string, string][] {
     return [
       ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show on the right. Finish one for a cash bonus.'],
       ['TIP JARS', `Every table gets a tip jar. ${Math.round(TIPS.rate * 100)}% of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
-      ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
       ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
     ];
   }
@@ -50,6 +50,7 @@ function duties(role: StaffRole): [string, string][] {
     return [
       ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
       ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 1% of every shuffle and shows on the top-left board.'],
+      ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
       ['LUCKY CHARMS', `Each charm adds +2% (Common) up to +10% (Legendary) to a table's payouts. Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop).`],
     ];
   }
@@ -99,8 +100,9 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     onClick: () => {
       decided = true;
       hireStaff(state, role);
-      // The Floor Manager shows you around instead (once per browser).
+      // The Floor Manager and Pit Boss show you around instead (once per browser).
       if (role === 'floor' && !Tutorial.hasSeenKey(FM_TOUR_FLAG_KEY)) { close(); startFloorManagerTour(); return; }
+      if (role === 'pit' && !Tutorial.hasSeenKey(PB_TOUR_FLAG_KEY)) { close(); startPitBossTour(); return; }
       welcome();
     },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;

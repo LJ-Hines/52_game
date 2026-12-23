@@ -1,9 +1,9 @@
 /**
  * ManagePanel — "The Back Office".
  *
- *   Lucky Charms (Pit Boss, 8 tables): reward boxes to open, your charms,
+ *   Lucky Charms (Pit Boss, 6 tables): reward boxes to open, your charms,
  *     and which table each one is on (luckySlots per table).
- *   Cash out + platinum (Casino Manager, 12 tables): locked until then.
+ *   Cash out + platinum (Casino Manager, 10 tables): locked until then.
  *
  *   storefront header: pending / banked platinum, income multiplier
  *   Cash Out shelf: the big cash-out desk (progress to the next chip,
@@ -12,6 +12,7 @@
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
+import { staffTablesNeeded } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -237,7 +238,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       h('span', { aria: { hidden: 'true' } }, '🔒'),
       h('div', {},
         h('b', {}, 'CASH OUT & PLATINUM'),
-        h('span', {}, `Hire the Casino Manager (12 tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
+        h('span', {}, `Hire the Casino Manager (${staffTablesNeeded(state, 'casino')} tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
     );
   }
 
