@@ -36,7 +36,7 @@ import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal, type WelcomeBackSummary } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
-import { ECONOMY } from './game/economy';
+import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
 import { attachGameAudio } from './game/gameAudio';
@@ -81,7 +81,9 @@ installExitFlush(state);
 // The cash is also already added — the WelcomeBackModal is a celebratory
 // reveal, not the actual transfer.
 let offlineSummary: WelcomeBackSummary | null = null;
-const SHOW_MODAL_THRESHOLD_MS = 2 * 60 * 1000;
+/** Trips long enough for the Welcome Back pop-up are held to the Night Safe's cap. */
+const awayCap = (ms: number): number =>
+  ms >= ECONOMY.awayMinMs ? awayCashCap(state.shop.nightSafeTier) : Infinity;
 if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
   const delta = Date.now() - state.lastSaveAt;
   const interval = autoIntervalMs(state);
@@ -93,22 +95,19 @@ if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
     achievements.silent = true;
     let result;
     try {
-      result = engine.catchUpOffline(delta, interval, {
-        maxMs: ECONOMY.offlineMaxWallMs,
-        maxShuffles: ECONOMY.offlineMaxShuffles,
-      });
+      result = engine.catchUpOffline(delta, interval, awayCap(delta));
     } finally {
       achievements.silent = false;
     }
     if (result.simulated > 0) {
-      if (delta >= SHOW_MODAL_THRESHOLD_MS) {
+      if (delta >= ECONOMY.awayMinMs) {
         // Stash for after the App mounts so the modal appears on top of
         // a populated game (cleaner than a modal over a blank canvas).
         offlineSummary = result;
       } else {
         // Quick AFK — just toast it.
         queueMicrotask(() => state.events.emit('toast', {
-          message: `OFFLINE: +$${Math.round(result.earnings).toLocaleString()} (${result.simulated} shuffles)`,
+          message: `OFFLINE: +$${Math.round(result.earnings).toLocaleString()} (${result.simulated.toLocaleString()} shuffles)`,
           variant: 'info',
         }));
       }
@@ -217,15 +216,12 @@ document.addEventListener('visibilitychange', () => {
   achievements.silent = true;
   let result;
   try {
-    result = engine.catchUpOffline(away, interval, {
-      maxMs: ECONOMY.offlineMaxWallMs,
-      maxShuffles: ECONOMY.offlineMaxShuffles,
-    });
+    result = engine.catchUpOffline(away, interval, awayCap(away));
   } finally {
     achievements.silent = false;
   }
   state.markChanged();
-  if (result.simulated > 0 && away >= SHOW_MODAL_THRESHOLD_MS && document.querySelector('.fx-app')) {
+  if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     document.body.appendChild(WelcomeBackModal({ state, summary: result }));
   }
   saveNow();

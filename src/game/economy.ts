@@ -62,12 +62,19 @@ export const ECONOMY = Object.freeze({
   comboUnlockPrice: 50_000,
   /* Table ×2 payout prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
-  /** Offline auto-shuffle catch-up (beta — generous but bounded) */
-  offlineMaxWallMs: 12 * 60 * 60 * 1000, // 12h
-  /** High enough that 12h at top Auto Speed (~0.7s) is capped by time, not
-   *  shuffles (was 20k ≈ 4h of value). Offline time is estimated from a
-   *  sample, so this costs nothing to raise. */
-  offlineMaxShuffles: 100_000,
+  /** Time away (Auto-Shuffle keeps going, with no limit on time or shuffles).
+   *  Every shuffle counts, but the cash it brings in is capped per return.
+   *  The Night Safe (shop) raises the cap ×10 a level, up to $1T. Each level
+   *  costs half its new cap, so one trip away can't pay for the next level. */
+  awayCashCapBase: 1_000_000,
+  awayCashCapGrowth: 10,
+  nightSafeMaxTier: 6,
+  nightSafePriceShare: 0.5,
+  /** Hand Upgrades only learn from the first 2 hours of a trip:
+   *  they multiply income for good, so a week away would skip the game. */
+  awayHandUpgradeMs: 2 * 60 * 60 * 1000,
+  /** Trips shorter than this (a quick tab switch) aren't "away": no pop-up, no cap. */
+  awayMinMs: 2 * 60 * 1000,
 
   /** Debug / dev starting cash (0 for real progression) */
   debugStartingMoney: 0,
@@ -100,6 +107,16 @@ export function speedUpgradeCost(currentTier: number): number {
     ECONOMY.autoShuffleSpeedUpgradeBasePrice *
     Math.pow(ECONOMY.autoShuffleSpeedUpgradeGrowth, currentTier),
   );
+}
+
+/** Most cash one trip away can bring in, at this Night Safe level. */
+export function awayCashCap(nightSafeTier: number): number {
+  return ECONOMY.awayCashCapBase * Math.pow(ECONOMY.awayCashCapGrowth, nightSafeTier);
+}
+
+/** Price of the next Night Safe level (0 → 1, 1 → 2, …). */
+export function nightSafeCost(currentTier: number): number {
+  return Math.ceil(awayCashCap(currentTier + 1) * ECONOMY.nightSafePriceShare);
 }
 
 /** Compute auto-shuffle interval after N speed upgrades + angel velocity levels. */
