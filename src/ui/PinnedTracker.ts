@@ -9,6 +9,7 @@ import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
 
 export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () => void }): { el: HTMLElement; refresh: () => void } {
+  const tier = h('span', { class: 'fx-pinned__tier' }, '');
   const name = h('span', { class: 'fx-pinned__name' }, '');
   const fill = h('span', { class: 'fx-pinned__fill' });
   const meta = h('span', { class: 'fx-pinned__meta' }, '');
@@ -20,9 +21,8 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
   },
     h('span', { class: 'fx-cardtag' }, 'CURRENT', h('br'), 'ACHIEVEMENT'),
     h('i', { class: 'fx-pinned__cup', aria: { hidden: 'true' } }, '★'),
-    name,
-    h('span', { class: 'fx-pinned__bar' }, fill),
-    meta,
+    // Same stack as the NEXT STEP card: small label, white text, bar.
+    h('span', { class: 'fx-pinned__body' }, tier, name, meta, h('span', { class: 'fx-pinned__bar' }, fill)),
   );
 
   function refresh(): void {
@@ -30,7 +30,8 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     const def = id ? ACHIEVEMENTS[id] : null;
     const set = (n: HTMLElement, t: string): void => { if (n.textContent !== t) n.textContent = t; };
     if (!def) {
-      set(name, 'PIN AN ACHIEVEMENT');
+      set(tier, '');
+      set(name, 'Pin an achievement');
       fill.style.width = '0%';
       set(meta, '');
       return;
@@ -55,11 +56,10 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       ...setInputs(state),
     });
     const pct = prog.complete ? 100 : Math.min(100, Math.floor((prog.current / Math.max(1, prog.target)) * 100));
-    set(name, def.name.toUpperCase());
+    set(name, def.name);
     if (fill.style.width !== pct + '%') fill.style.width = pct + '%';
-    set(meta, prog.complete
-      ? 'COMPLETE'
-      : `${formatShort(prog.current)} / ${formatShort(prog.target)} · T${prog.tier}/${prog.totalTiers}`);
+    set(tier, prog.complete ? 'COMPLETE' : `TIER ${prog.tier} OF ${prog.totalTiers}`);
+    set(meta, prog.complete ? '' : `${formatShort(prog.current)} / ${formatShort(prog.target)}`);
   }
   refresh();
   return { el, refresh };

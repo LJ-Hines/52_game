@@ -332,6 +332,7 @@ body.fx-body::before { display: none; }
 .fx-pill--buff { color: var(--fx-bar-text); background: #3a1608; box-shadow: inset 0 0 0 1px var(--fx-bar); }
 .fx-pill--buff::before { background: #ffb347; box-shadow: 0 0 8px #ff9a3c; animation: fx-lamp-blink .8s steps(1) infinite; will-change: opacity; }
 @keyframes fx-lamp-blink { 50% { opacity: .35; } }
+.fx-pill--rush.is-paused { opacity: .6; }
 .fx-pill.is-error { background: var(--accent-crimson); color: var(--text); }
 .fx-pill.is-error::before { background: #ff3b3b; box-shadow: 0 0 6px #ff3b3b; }
 
@@ -364,7 +365,10 @@ body.fx-body::before { display: none; }
   border: 2px solid var(--fx-wood-edge);
   box-shadow: inset 0 -4px 0 var(--fx-brass-dk), inset 0 2px 0 var(--fx-brass-hi), 0 0 10px rgba(240, 198, 116, .35);
 }
-.fx-pinned__name { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
+.fx-pinned__body { display: grid; gap: 4px; min-width: 0; }
+.fx-pinned__tier { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
+.fx-pinned__name, .fx-pinned__meta { font-size: 16px; line-height: 1.05; color: var(--text); overflow-wrap: anywhere; }
+.fx-pinned__tier:empty, .fx-pinned__meta:empty { display: none; }
 .fx-pinned__bar { position: relative; display: block; height: 8px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); overflow: hidden; }
 .fx-pinned__fill { display: block; height: 100%; background: var(--fx-brass); }
 /* Shine sweeps across on its own layer (transform only, no repaint). */
@@ -380,7 +384,6 @@ body.fx-body::before { display: none; }
   pointer-events: none;
 }
 @keyframes fx-bar-shine { 0%, 60% { transform: translateX(-60px); } 100% { transform: translateX(260px); } }
-.fx-pinned__meta { font-size: 16px; color: var(--text-dim); }
 .fx-hud__help {
   width: 36px;
   height: 36px;
@@ -3205,9 +3208,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 .fx-goalstack .fx-pinned__cup,
 .fx-goalstack .fx-goal__star { grid-row: 1 / span 3; align-self: center; width: 24px; height: 24px; font-size: 14px; }
-.fx-goalstack .fx-pinned__name { font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-goalstack .fx-pinned__bar { height: 7px; }
-.fx-goalstack .fx-pinned__meta { font-size: 16px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-goalstack .fx-goal__body { display: grid; gap: 4px; min-width: 0; }
 .fx-goalstack .fx-goal__text { font-size: 16px; line-height: 1.05; }
 .fx-goalstack .fx-goal__bar { height: 7px; }
@@ -3220,7 +3221,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 @media (max-width: 860px) {
   .fx-goalstack { max-width: none; gap: 6px; }
-  .fx-goalstack .fx-pinned__meta { white-space: normal; }
 }
 
 /* ═══ Table switcher (click the table title) ═══════════════════════════ */
@@ -3747,6 +3747,26 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   color: var(--fx-brass) !important;
   text-decoration: underline;
 }
+/* Phones: small tiles, three to a row: [icon price] over the name. */
+@media (max-width: 860px) {
+  .fx-qs__rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fx-qs__item {
+    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-areas: "icon price" "name name";
+    align-content: start;
+    column-gap: 4px;
+    row-gap: 4px;
+    min-height: 58px;
+    padding: 5px 5px 7px 7px;
+  }
+  .fx-qs__icon { width: 20px; height: 20px; font-size: 12px; border-width: 1px; }
+  .fx-qs__price { justify-self: end; font-size: 15px; }
+  .fx-qs__name { font-size: 16px; }
+  .fx-qs__eff { display: none; }
+  /* A locked tile has no price: say why it's locked instead. */
+  .fx-qs__item.is-locked { grid-template-areas: "icon name" "eff eff"; }
+  .fx-qs__item.is-locked .fx-qs__eff { display: block; font-size: 14px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .fx-qs.has-ready .fx-win__bar h3, .fx-qs__item.is-new, .fx-qs__item.is-bought { animation: none; }
 }
@@ -4147,6 +4167,10 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
   /* A tile pop-up or open menu covers the bar. */
   .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
+}
+
+@media (max-width: 600px) {
+  .fx-goalstack :is(.fx-goal__step, .fx-pinned__tier) { letter-spacing: 0; line-height: 1.3; }
 }
 
 /* Goal cards: a title tab on the top edge says what each card is. */

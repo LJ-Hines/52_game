@@ -16,7 +16,7 @@ import type { GameState } from '../game/state';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
-import { rushActive, rushMeter } from '../game/rushHour';
+import { rushActive, rushGrowing, rushMeter } from '../game/rushHour';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
 import { FEATURES } from '../game/features';
 
@@ -86,7 +86,7 @@ export class Hud {
     this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
-    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', title: 'Rush Hour: keep the game open to fill the popularity meter' }, '');
+    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', title: 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.' }, '');
     this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, '');
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
@@ -224,6 +224,7 @@ export class Hud {
       ? `RUSH HOUR ${Math.max(0, Math.ceil((state.rush.until - now) / 1000))}S`
       : `POPULARITY ${Math.floor(rushMeter(state, now) * 100)}%`);
     this.rushPill.classList.toggle('is-on', rush);
+    this.rushPill.classList.toggle('is-paused', !rush && !rushGrowing(now));
 
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;
