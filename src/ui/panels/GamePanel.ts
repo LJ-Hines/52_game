@@ -184,7 +184,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     visitorChip.hidden = !show;
     if (!show || !v) return;
     const secs = Math.max(0, Math.ceil((v.leaveAt - Date.now()) / 1000));
-    const text = `${VISITOR_NAMES[v.kind].toUpperCase()} IS HERE` + (v.phase === 'waiting' ? ` · ${secs}S` : '');
+    const text = `${VISITOR_NAMES[v.kind].toUpperCase()} IS HERE` + (v.phase === 'waiting' && !applicantRole(v.kind) ? ` · ${secs}S` : '');
     if (visitorText.textContent !== text) visitorText.textContent = text;
   }
 

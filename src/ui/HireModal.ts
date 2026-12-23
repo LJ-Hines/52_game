@@ -3,8 +3,9 @@
  *
  *   HIRE      → they join the staff and walk to their post on the floor,
  *               then the window shows how they work (GOT IT closes it)
- *   NOT NOW   → they leave; another applicant tries again in a few minutes
- *   Esc / backdrop → "maybe later": they keep waiting on the floor
+ *   There's no way to turn an applicant down (Dec 2026, the person's ask):
+ *   no NOT NOW, and Esc / backdrop don't close the pitch. Applicants also
+ *   wait on the floor until they're hired (visitors.ts).
  *
  *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
@@ -17,7 +18,7 @@
  */
 import type { GameState } from '../game/state';
 import {
-  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, declineApplicant, introVisitor, type StaffRole,
+  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
 } from '../game/visitors';
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { LUCKY_SLOTS } from '../game/challenges';
@@ -114,13 +115,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     ),
     dutyList(),
   ));
-  foot.append(
-    h('button', {
-      class: 'fx-modal__cancel fx-hire__no', type: 'button',
-      onClick: () => { decided = true; declineApplicant(state, role); close(); },
-    }, 'NOT NOW'),
-    hire,
-  );
+  foot.append(hire);
 
   // Step 2: hired — how they work.
   function welcome(): void {
@@ -147,9 +142,12 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   }
 
   backdrop.appendChild(card);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  // Before HIRE there's no way out: the applicant must be hired.
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop && decided) close(); });
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (decided) close();
   };
   window.addEventListener('keydown', onKey);
   requestAnimationFrame(() => hire.focus());
