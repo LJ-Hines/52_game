@@ -1,0 +1,305 @@
+/* =====================================================================
+   Phones: tabs show one screenful at a time (src/ui/phonePager.ts).
+   The room's front shrinks to a sign, its numbers and one row of filters;
+   a bar at the bottom flicks between shelves. Desktop shows none of this.
+   ===================================================================== */
+.fx-pager, .fx-paged__info, .fx-paged__about, .fx-tabs__step { display: none; }
+
+@media (max-width: 600px) {
+  .fx-paged .fx-off { display: none !important; }
+  .fx-paged { touch-action: pan-y pinch-zoom; }
+  .fx-app:has(.fx-paged) { gap: 7px; padding-bottom: 6px; }
+  .fx-app:has(.fx-paged) .fx-main { margin-inline: -8px; }
+  .fx-app:has(.fx-paged.has-pager) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  /* The ? tour button is on the Game tab; here it would only add a scroll. */
+  .fx-app:has(.fx-paged) .fx-foot { display: none; }
+  body.fx-body .fx-main--pane > .view.fx-paged:is(.fx-shop, .fx-pane) { gap: 8px; min-height: 0; padding: 0 0 8px !important; }
+  .fx-paged > :is(.fx-shop__shelves, .fx-pane__host, .fx-shelf) { margin-inline: 8px !important; }
+  .fx-paged :is(.fx-pane__host, .fx-shop__shelves) { gap: 8px; }
+
+  /* ---------- Front: sign, numbers, filters, one line each ---------- */
+  .fx-paged :is(.fx-front, .fx-shop__front) { gap: 6px; padding: 7px 0; }
+  .fx-paged :is(.fx-front__awning, .fx-shop__awning) { display: none; }
+  .fx-paged :is(.fx-front__row, .fx-shop__frontrow) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0 8px; }
+  .fx-paged :is(.fx-front__bar, .fx-shop__bar) { padding: 0 8px; gap: 6px; }
+  .fx-paged :is(.fx-front__sign, .fx-shop__sign) { max-width: none; padding: 7px 40px 6px 10px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-brass-dk); cursor: pointer; }
+  .fx-paged :is(.fx-front__sign, .fx-shop__sign)::before, .fx-paged :is(.fx-front__sign, .fx-shop__sign)::after { display: none; }
+  .fx-paged :is(.fx-front__title, .fx-shop__sign-title) { font-size: 12px; letter-spacing: 1px; line-height: 1.2; }
+  .fx-paged__info {
+    display: grid; place-items: center;
+    position: absolute; top: 50%; right: 7px; width: 22px; height: 22px; margin-top: -11px;
+    border-radius: 50%; border: 2px solid #000; background: var(--fx-brass); color: #4a2a06;
+    font-family: var(--font-title); font-size: 9px; cursor: pointer;
+  }
+  .fx-paged__info::after { content: ''; position: absolute; inset: -9px; }
+  /* Descriptions wait behind the sign's (i): they drop over the page. */
+  .fx-paged :is(.fx-front__sub, .fx-shop__sign-sub), .fx-paged .fx-shelf__sign > p { display: none; }
+  .fx-paged :is(.fx-front, .fx-shop__front):has(.is-info) { z-index: 5; }
+  .fx-paged .is-info > .fx-paged__about {
+    display: grid; gap: 8px;
+    position: absolute; top: calc(100% + 2px); left: -2px; right: -2px; z-index: 5;
+    padding: 10px 12px 12px; background: #140d0a; border: 2px solid #000;
+    box-shadow: inset 0 0 0 1px var(--fx-brass-dk), 0 8px 18px rgba(0, 0, 0, .7);
+    font-size: 18px; line-height: 1.1; color: var(--text-muted);
+  }
+  .fx-paged__about p:empty { display: none; }
+  .fx-paged__about p + p { color: var(--fx-brass); }
+
+  .fx-paged .fx-front__purses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+  .fx-paged .fx-front__purse { gap: 5px; padding: 4px 2px 3px 4px; border-width: 2px; box-shadow: none; min-width: 0; }
+  .fx-paged .fx-front__purse > span:last-child { min-width: 0; }
+  .fx-paged .fx-front__purse small { font-family: var(--font-body); font-size: 14px; letter-spacing: 0; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-paged .fx-front__purse b { font-size: 19px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-paged .fx-front__coin { flex: none; width: 18px; height: 18px; font-size: 7px; border-width: 2px; box-shadow: none; }
+  /* The pinned header already shows the cash. */
+  .fx-paged .fx-shop__wallet:not(:has(.fx-shop__purse--chips:not([hidden]))) { display: none; }
+
+  .fx-paged :is(.fx-front__filters, .fx-shop__filters) { display: flex; flex-wrap: nowrap; gap: 5px; width: 100%; }
+  .fx-paged :is(.fx-front__filter, .fx-shop__filter) {
+    flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 4px 3px 3px; border-width: 2px;
+    font-family: var(--font-body); font-size: 17px; letter-spacing: 0; line-height: .95;
+  }
+
+  /* ---------- Shelves ---------- */
+  .fx-paged .fx-shelf { gap: 7px; }
+  .fx-paged .fx-shelf__plank { display: none; }
+  .fx-paged .fx-shelf__sign { gap: 4px 8px; align-items: center; }
+  .fx-paged .fx-shelf__sign h3 { font-size: 9px; letter-spacing: 0; padding: 6px 8px 5px; border-width: 2px; }
+  .fx-paged .fx-shelf__sign[data-part]:not([data-part=''])::after {
+    content: attr(data-part); margin-left: auto; padding: 1px 7px 0;
+    font-size: 18px; line-height: 1.1; color: var(--fx-brass-hi); background: #140d0a; border: 2px solid var(--fx-wood-edge);
+  }
+  .fx-paged.view .fx-shelf__count { font-family: var(--font-body); font-size: 17px; letter-spacing: 0; line-height: 1; }
+  /* The table picker already names the table. */
+  .fx-paged .fx-shelf__sign:has(.fx-tpick) h3 { display: none; }
+  .fx-paged .fx-shelf__sign .fx-tpick { order: -1; }
+  .fx-paged .fx-shelf__sign .fx-tpick { margin: 0; }
+
+  /* Three tiles to a row, names in the readable face */
+  .fx-paged.fx-compact .fx-shelf__items, .fx-paged.fx-compact .fx-hrows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) { gap: 3px; padding: 3px 3px 5px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window { height: 32px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__icon { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 21px; line-height: 1; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__tag, .fx-prod__badge, .fx-prod__stamp, .fx-prod__stack) {
+    position: absolute; inset: 50% 4px auto auto; transform: translateY(-50%); margin: 0;
+    padding: 2px 4px 1px; font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: 1;
+  }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__tag::before { display: none; }
+  /* The green tag and lit frame say READY; a stamp replaces the tier badge. */
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__ribbon,
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window:has(.fx-prod__stamp) .fx-prod__badge,
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window:has(.fx-prod__badge, .fx-prod__stamp) .fx-prod__pips { display: none; }
+  .fx-paged.fx-compact .fx-prod.is-buy:not(.fx-pop) .fx-prod__tag { color: #08301c; background: #5cf09a; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__stack { inset: 2px 4px auto auto; transform: none; font-size: 13px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips { left: 5px; bottom: 2px; gap: 1px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips span { width: 4px; height: 4px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title,
+  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) h3 { font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: .9; overflow-wrap: break-word; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { display: grid; align-content: center; min-height: 20px; padding: 0 2px; }
+  .fx-paged .fx-archive__more { display: none; }
+
+  /* Challenges: only four, so goal and reward fit on the tile */
+  .fx-paged.fx-compact .fx-shelf--trials .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__title { min-height: 0; padding-top: 2px; }
+  .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__rows { display: grid; gap: 2px; }
+  .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row { display: block; padding: 2px 4px; line-height: 1; }
+  .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row span { margin-right: 6px; }
+  .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row b { font-size: 15px; line-height: 1; }
+
+  /* Hand sets: how many you've found, and the share, show on the tile */
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 4px; padding: 5px 5px 5px 8px; }
+  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__id, .fx-urow__id) { flex-direction: row; gap: 5px; min-height: 30px; text-align: left; }
+  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__emblem, .fx-urow__emblem) { width: 25px; height: 25px; font-size: 15px; border-width: 2px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__prog { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; align-items: end; margin-top: auto; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums { display: block; line-height: 1; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums b { font-size: 17px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums span { display: none; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__sub { display: block; line-height: 1; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__sub em { font-size: 14px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__togo { display: none; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { grid-column: 1 / -1; grid-row: 2; }
+
+  /* Upgrades: all twelve on one page, a row of four per group. Each tile:
+     emblem and tier, name, bar, what it pays. */
+  .fx-paged.view--upgrades .fx-pane__host { gap: 6px; }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) { gap: 3px; }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) .fx-shelf__sign h3 {
+    padding: 0; border: 0; background: none; box-shadow: none; color: var(--acc); font-size: 8px; line-height: 12px;
+  }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) .fx-shelf__count { margin-left: auto; font-size: 14px; line-height: 12px; }
+  .fx-paged.fx-compact .fx-urows { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 3px; padding: 4px 4px 3px 6px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { display: grid; justify-items: start; gap: 3px; min-height: 0; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 18px; height: 18px; font-size: 12px; border-width: 1px; box-shadow: none; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) h3 { font-size: 13px; line-height: 12px; letter-spacing: -.2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: 4px; right: 4px; padding: 0 4px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 15px; line-height: 16px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__prog { margin-top: auto; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__bar { height: 6px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-urow.is-tierup:not(.fx-pop)::after { padding: 3px 4px 2px; font-size: 8px; line-height: 1.2; letter-spacing: 0; border-width: 2px; white-space: nowrap; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays { display: block; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { display: block; font-size: 17px; line-height: 15px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays :is(small, span) { display: none; }
+
+  /* Progress boards */
+  .fx-paged :is(.fx-cprog, .fx-uprog) { gap: 10px; padding: 9px; }
+  .fx-paged :is(.fx-cprog__found, .fx-uprog__tiers) { font-size: 34px; }
+  .fx-paged .fx-uprog { gap: 7px; padding: 7px 9px; }
+  .fx-paged .fx-uprog__count { grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; }
+  .fx-paged .fx-uprog__count small { grid-column: 1 / -1; }
+  .fx-paged .fx-uprog__tiers { font-size: 26px; }
+  .fx-paged .fx-uprog__badges { gap: 4px; }
+  .fx-paged :is(.fx-cprog__stones, .fx-cprog__track, .fx-uprog__mid) { gap: 5px; }
+
+  /* Hall of Fame */
+  .fx-paged .fx-podium__step--1 .fx-podium__block { height: 54px; }
+  .fx-paged .fx-podium__step--2 .fx-podium__block { height: 40px; }
+  .fx-paged .fx-podium__step--3 .fx-podium__block { height: 28px; }
+
+  .fx-paged .fx-podium { gap: 6px; }
+  .fx-paged .fx-podium__medal { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
+  .fx-paged .fx-podium__step { gap: 2px; }
+  .fx-paged .fx-ranks__row { padding-block: 3px; }
+
+  /* Back Office */
+  .fx-paged .fx-desk { gap: 8px; padding: 9px; }
+  .fx-paged .fx-desk__main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
+  .fx-paged .fx-desk__chip { width: 44px; height: 44px; font-size: 20px; }
+  .fx-paged .fx-desk__copy { gap: 3px; }
+  .fx-paged .fx-desk__big { font-size: 11px; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
+  .fx-paged .fx-desk__btn { grid-column: 1 / -1; padding-block: 11px 10px; }
+  .fx-paged .fx-desk__count { padding: 5px 8px; gap: 4px 10px; align-items: center; }
+  .fx-paged .fx-desk__count .fx-desk__go { order: 1; margin-left: auto; }
+  .fx-paged .fx-desk__count span { display: none; }
+  .fx-paged .fx-desk__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fx-paged .fx-desk__lists > div { padding: 5px 7px; align-content: start; }
+  .fx-paged .fx-lucky { gap: 7px; }
+  .fx-paged .fx-lucky__cols { gap: 7px; }
+  .fx-paged .fx-lucky__cap { font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: 1; margin-bottom: 4px; }
+  .fx-paged .fx-lucky__list { max-height: none; overflow: visible; padding: 0; }
+  .fx-paged .fx-lucky__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fx-paged .fx-ltable { gap: 4px; padding: 5px; border-width: 2px; }
+  .fx-paged .fx-lucky__boxes { padding-block: 5px; }
+  .fx-paged .fx-lucky__boxes.is-empty { display: none; }
+  .fx-paged .fx-lucky__top:not(:has(button)) { display: none; }
+  .fx-paged .fx-lucky__top > * { flex: 1 1 auto; }
+  .fx-paged .fx-lucky__auto { padding-block: 8px 7px; }
+  /* The CASH OUT button above already names this page. */
+  .fx-paged:has(.fx-front__bar) .fx-shelf--office:first-child > .fx-shelf__sign { display: none; }
+
+  /* The Ledger */
+  .fx-paged .fx-ledger__line { min-height: 22px; font-size: 18px; line-height: 1.1; }
+  .fx-paged .fx-shelf--dev .fx-paper__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fx-paged .fx-shelf--dev .fx-paper__btn { padding: 7px 3px; font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: .95; }
+  .fx-paged .fx-shelf--dev .fx-paper { gap: 6px; padding: 7px; }
+  .fx-paged .fx-shelf--dev .fx-paper > p { display: none; }
+  .fx-paged .fx-paper p { font-size: 16px; line-height: 1; }
+
+  /* ---------- The bar ---------- */
+  .fx-paged.has-pager > .fx-pager {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; gap: 5px;
+    padding: 8px 8px calc(9px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #1a0f0a, #0d0705);
+    border-top: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
+  }
+  .fx-app:has(.fx-pop) .fx-paged > .fx-pager { z-index: 0; }
+  /* The room's frame is drawn over its contents: not over a pop-up, though. */
+  body.fx-body .fx-main--pane:has(> .view.fx-paged .fx-pop)::after { display: none; }
+  .fx-pager button { cursor: pointer; border: 2px solid var(--fx-wood-edge); touch-action: manipulation; }
+  .fx-pager__arrow {
+    min-height: 50px; font-size: 16px; color: var(--fx-bar-text); background: var(--fx-bar);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk);
+  }
+  .fx-pager__arrow:active { transform: translateY(2px); }
+  .fx-pager__tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+  .fx-pager__tab {
+    position: relative; display: grid; align-content: center; justify-items: center; gap: 3px;
+    min-width: 0; padding: 2px 0; color: #d8c4a8; background: #3a2216;
+    font-family: var(--font-body); font-size: 13px; line-height: 1; letter-spacing: -.3px; white-space: nowrap;
+  }
+  .fx-pager__tab i { font-style: normal; font-size: 17px; line-height: 1; }
+  .fx-pager__tab.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  /* More than one page in this section: a segment each, the current one lit. */
+  .fx-pager__tab.is-split { background: #8b9486; box-shadow: none; }
+  .fx-pager__tab.is-split > * { position: relative; z-index: 1; }
+  .fx-pager__tab.is-split::before {
+    content: ''; position: absolute; top: 0; bottom: 0; z-index: 0;
+    left: calc(100% / var(--parts) * var(--part)); width: calc(100% / var(--parts));
+    background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk);
+    transition: left .15s ease-out;
+  }
+  .fx-pager__tab.is-ready::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; background: #5cf09a; border: 1px solid #000; }
+  .fx-pager__count { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; color: var(--fx-brass-hi); }
+  .fx-pager__count small { font-family: var(--font-title); font-size: 9px; color: var(--text-dim); }
+}
+
+/* The menu bar under the heading: slimmer, with an arrow each side that
+   steps straight to the next tab. */
+@media (max-width: 600px) {
+  .fx-tabs { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 5px; }
+  .fx-tabs__step {
+    display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
+    font-size: 14px; color: var(--fx-bar-text); background: var(--fx-bar);
+    border: 2px solid var(--fx-wood-edge);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+  }
+  .fx-tabs__step:active { transform: translateY(2px); }
+  .fx-tabs .fx-tabs__toggle { min-height: 36px; padding: 4px 10px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk); }
+  .fx-tabs .fx-tabs__label { text-align: center; }
+  .fx-tabs :is(.fx-tabs__burger, .fx-tabs__caret) { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-pager__tab.is-split::before { transition: none; } }
+
+/* Shorter phones (or the browser's bars showing): squeeze the page, never
+   the pinned header, so the menu bar sits in the same spot on every tab. */
+@media (max-width: 600px) and (max-height: 760px) {
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop, .fx-trial) { gap: 2px; padding: 2px 3px 4px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window { height: 25px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__icon { font-size: 17px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__tag, .fx-prod__badge, .fx-prod__stamp) { padding: 1px 3px 0; border-width: 1px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { min-height: 15px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__meter-bar { height: 5px; }
+  .fx-paged.fx-compact .fx-shelf__items { gap: 4px 5px; }
+  .fx-paged :is(.fx-front__filter, .fx-shop__filter) { min-height: 30px; }
+  .fx-paged :is(.fx-front, .fx-shop__front) { gap: 5px; padding: 6px 0 2px !important; }
+  .fx-paged :is(.fx-front__sign, .fx-shop__sign) { padding-block: 5px 4px; }
+  /* The boards repeat numbers shown right above, and tiers on the next page. */
+  .fx-paged :is(.fx-cprog__count, .fx-uprog__count, .fx-uprog__sets) { display: none; }
+  .fx-paged .fx-front__purse { padding-block: 2px 1px; }
+  .fx-paged .fx-front__purse small { font-size: 13px; line-height: 12px; }
+  .fx-paged .fx-front__purse b { font-size: 18px; line-height: 16px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 2px; padding: 3px 5px 4px 7px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__id { min-height: 24px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__emblem { width: 21px; height: 21px; font-size: 13px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) h3 { font-size: 15px; line-height: 12px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums b { font-size: 16px; line-height: 13px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__prog { gap: 2px 4px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { height: 6px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-hrows { gap: 5px; }
+  .fx-paged.view--upgrades .fx-pane__host { gap: 4px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 2px; padding-block: 3px 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { gap: 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 16px; height: 16px; font-size: 11px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: 2px; }
+  .fx-paged .fx-ledger__line { min-height: 20px; }
+  /* Its TALENT LEDGER button is also in the row of buttons above. */
+  .fx-paged .fx-desk__count { display: none; }
+  .fx-paged .fx-desk { gap: 6px; padding: 7px; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-prod__meter-text) { font-size: 15px; }
+}
+/* Shortest: upgrade tiles drop the emblem and put the tier beside the pay. */
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { display: none; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: auto; bottom: 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 14px; line-height: 13px; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged .fx-cprog__sets { display: none; }
+}
+@media (max-width: 380px) {
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 15px; line-height: 13px; letter-spacing: -.3px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 2px; padding: 0 2px; }
+}

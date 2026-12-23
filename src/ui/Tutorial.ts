@@ -14,6 +14,14 @@
 import { uiZoom } from './uiScale';
 
 const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
+/** The staff walkthroughs (StaffTours.ts), each once per browser. */
+export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
+export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
+
+/** The Casino Manager's walkthrough (CasinoManagerTour.ts), once per browser. */
+export const CM_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
+/** Pages of the Manage tab (see ManagePanel). */
+export type OfficePage = 'cash' | 'talents' | 'charms';
 
 export interface TutorialStep {
   id: string;
@@ -23,6 +31,9 @@ export interface TutorialStep {
   body: string;
   /** Where to place the popup relative to the target. Defaults to 'auto'. */
   placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center';
+  /** Open the Manage tab (on one of its pages) for this step. */
+  view?: 'manage';
+  office?: OfficePage;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
   /** Which part of the Game tab must be showing: the casino floor, or
@@ -42,8 +53,12 @@ export interface TourEventDetail {
   end?: boolean;
   scene?: 'floor' | 'table';
   action?: 'wall' | 'fit' | 'shuffle';
+  view?: 'manage';
+  office?: OfficePage;
 }
 export const TOUR_EVENT = 'fx:tour';
+/** At this width and under, panels stack below the stage. */
+const PHONE_W = 860;
 function tourEvent(detail: TourEventDetail): void {
   document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail }));
 }
@@ -252,28 +267,47 @@ export class Tutorial {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 
-  constructor(private readonly steps: TutorialStep[]) {}
+  /** @param flagKey localStorage key that marks this tour as seen (the
+   *  opening tour by default; mini-tours such as the Floor Manager's pass
+   *  their own). */
+  constructor(private readonly steps: TutorialStep[], private readonly flagKey = TUTORIAL_FLAG_KEY) {}
+
+  private seen(): boolean {
+    try { return localStorage.getItem(this.flagKey) === '1'; } catch { return false; }
+  }
+  private markMine(): void {
+    try { localStorage.setItem(this.flagKey, '1'); } catch { /* ignore */ }
+  }
 
   static hasSeen(): boolean {
     try { return localStorage.getItem(TUTORIAL_FLAG_KEY) === '1'; }
+    catch { return false; }
+  }
+  static hasSeenKey(key: string): boolean {
+    try { return localStorage.getItem(key) === '1'; }
     catch { return false; }
   }
   static markSeen(): void {
     try { localStorage.setItem(TUTORIAL_FLAG_KEY, '1'); } catch { /* ignore */ }
   }
   static clearSeen(): void {
-    try { localStorage.removeItem(TUTORIAL_FLAG_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(TUTORIAL_FLAG_KEY);
+      localStorage.removeItem(FM_TOUR_FLAG_KEY);
+      localStorage.removeItem(PB_TOUR_FLAG_KEY);
+      localStorage.removeItem(CM_TOUR_FLAG_KEY);
+    } catch { /* ignore */ }
   }
 
   /** Force-show even if previously seen. Used by a "Replay tutorial" button. */
   forceStart(): void {
-    Tutorial.clearSeen();
+    try { localStorage.removeItem(this.flagKey); } catch { /* ignore */ }
     this.start();
   }
 
   start(): void {
     if (this.active) return;
-    if (Tutorial.hasSeen()) return;
+    if (this.seen()) return;
     if (this.steps.length === 0) return;
     this.idx = 0;
     tourEvent({ start: true });
@@ -300,7 +334,7 @@ export class Tutorial {
 
   finish(): void {
     if (!this.active) return;
-    Tutorial.markSeen();
+    this.markMine();
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
     this.unmount();
@@ -347,15 +381,19 @@ export class Tutorial {
 
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
-    if (step.scene || step.action) {
-      tourEvent({ ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    if (step.scene || step.action || step.view) {
+      tourEvent({ ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    this.reveal(step);
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {
       if (ms > 0) this.timers.push(window.setTimeout(() => this.reposition(), ms));
     }
+    // Sitting down at a table makes a phone page much longer, which pushes
+    // the target away again: line it up once more when the scene is in.
+    if (step.scene) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
     this.popup.innerHTML = '';
@@ -413,12 +451,32 @@ export class Tutorial {
     this.reposition();
   }
 
+  /** Scroll the step's target into view if it's off-screen (phones: the
+   *  Quick Shop sits below the stage). */
+  private reveal(step: TutorialStep): void {
+    const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    if (!tgt || tgt.getClientRects().length === 0) return;
+    const r = tgt.getBoundingClientRect();
+    // Manage scrolls inside its own frame (and under the phone header), so
+    // being on screen isn't enough there: always line the target up.
+    if (step.view) { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
+    // Phones: a panel goes right under the pinned header, so its top stays
+    // readable above the popup.
+    const besideOnly = step.placement === 'left' || step.placement === 'right';
+    if (besideOnly && window.innerWidth <= PHONE_W) {
+      const header = document.querySelector('.fx-top')?.getBoundingClientRect().bottom ?? 0;
+      window.scrollBy(0, r.top - Math.max(0, header) - (step.padding ?? 8) - 4);
+    } else if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
+  }
+
   private reposition(): void {
     if (!this.popup || !this.spotlight || !this.overlay || !this.active) return;
     const step = this.steps[this.idx];
     if (!step) return;
 
-    const target = step.target ? document.querySelector(step.target) : null;
+    const found = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    // A hidden target (e.g. a tab folded into the phone menu) counts as missing.
+    const target = found && found.getClientRects().length > 0 ? found : null;
     const padding = step.padding ?? 8;
 
     // Centered (no spotlight) when target is missing or placement is 'center'
@@ -454,6 +512,8 @@ export class Tutorial {
     const margin = 16;
 
     let placement = step.placement ?? 'auto';
+    // No room beside a panel on a phone: the popup goes to the bottom.
+    if ((placement === 'left' || placement === 'right') && viewportW <= PHONE_W) placement = 'bottom';
     if (placement === 'auto') {
       const spaceBelow = viewportH - (sTop + sHeight);
       const spaceAbove = sTop;

@@ -20,6 +20,7 @@
  * whether it upgrades full tables and buys new tables. No prestige.
  */
 import './sim-shim';
+import { staffTablesNeeded } from '../src/game/visitors';
 import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
@@ -128,6 +129,11 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
     lastRate = Math.max(1e-9, (st.cash - cash0) / dt);
     ach.checkAll();
+    // Staff join as soon as they apply: the Floor Manager at 2 tables, the
+    // Pit Boss at 6 (he unlocks the ×2 payouts). Flags only: the bot doesn't
+    // empty tip jars, claim missions or play challenges.
+    if (!st.staff.floor && st.tables.length >= staffTablesNeeded(st, 'floor')) { st.staff.floor = true; mark('hire Floor Manager', 0); }
+    if (!st.staff.pit && st.tables.length >= staffTablesNeeded(st, 'pit')) { st.staff.pit = true; mark('hire Pit Boss', 0); }
     for (const [id, tier] of Object.entries(st.achievementTiers)) {
       if ((id === 'shuffle_master' || id === 'line_collector') && tier > (tierSeen[id] ?? 0)) {
         tierSeen[id] = tier;

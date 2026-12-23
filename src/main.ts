@@ -24,6 +24,8 @@ import './styles/floor.css';
 import './styles/floor-theme.css';
 import './styles/celebration.css';
 import './styles/pit.css';
+import './styles/talents.css';
+import './styles/phone-pager.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine } from './game/shuffle';
@@ -263,7 +265,8 @@ requestAnimationFrame((n) => { lastTickMs = n; requestAnimationFrame(tick); });
 setInterval(() => {
   tickVisitors(state, Date.now(), { canSpawn: !document.hidden });
   if (!document.hidden) tickFloorManager(state);
-  // Rush Hour: the popularity meter only fills while the game is on screen.
+  // Rush Hour: the popularity meter only fills while the game is on
+  // screen, for 20 s after the last shuffle.
   tickRush(state, Date.now(), !document.hidden);
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);

@@ -30,6 +30,9 @@ interface Deps {
 
 const TABLE_LIMIT = 4;
 const GLOBAL_LIMIT = 3;
+/** Phones show small tiles, three to a row, so two full rows of each fit. */
+const TILE_LIMIT = 6;
+const TILE_MQ = '(max-width: 860px)';
 /** How long a row glows after it becomes affordable. */
 const PULSE_MS = 2400;
 
@@ -38,6 +41,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
   let tableItems: Item[] = [];
   let globalItems: Item[] = [];
 
+  const tiles = window.matchMedia(TILE_MQ);
   const picker = TablePicker(state, purchases);
   const count = h('span', { class: 'fx-qs__count' }, '');
   const list = h('div', { class: 'fx-qs__list' });
@@ -67,10 +71,13 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
     const byPrice = (a: Item, b: Item): number => a.price - b.price;
     const shelves = cashShelves(state, purchases, actions);
     const shelf = (slug: string): Item[] => (shelves.find((s) => s.slug === slug)?.items ?? []).filter(open);
-    tableItems = shelf('tables').sort(byPrice).slice(0, TABLE_LIMIT);
-    // Rush Hour gets one row at most (its cheapest), so it doesn't crowd
-    // out Auto-Shuffle and new tables.
-    globalItems = [...shelf('speed'), ...shelf('rush').sort(byPrice).slice(0, 1)].sort(byPrice).slice(0, GLOBAL_LIMIT);
+    tableItems = shelf('tables').sort(byPrice).slice(0, tiles.matches ? TILE_LIMIT : TABLE_LIMIT);
+    // Rush Hour gets one row (its cheapest), or on phones whatever tiles are
+    // left, so it doesn't crowd out Auto-Shuffle and new tables.
+    const speed = shelf('speed');
+    const limit = tiles.matches ? TILE_LIMIT : GLOBAL_LIMIT;
+    const rushRows = tiles.matches ? Math.max(1, limit - speed.length) : 1;
+    globalItems = [...speed, ...shelf('rush').sort(byPrice).slice(0, rushRows)].sort(byPrice).slice(0, limit);
 
     const now = Date.now();
     const first = lastTable === null;
@@ -148,6 +155,9 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
     live,
   });
 
+  const onTiles = (): void => { lr.refresh(); };
+  tiles.addEventListener('change', onTiles);
+
   // Drop the pulse class once it has played.
   const pulseTimer = window.setInterval(() => { if (readySince.size) lr.refresh(); }, 600);
 
@@ -165,6 +175,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     lr.off();
+    tiles.removeEventListener('change', onTiles);
     window.clearInterval(pulseTimer);
   };
   return root;

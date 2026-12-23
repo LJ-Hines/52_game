@@ -26,6 +26,7 @@ import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { formatMoney, formatShort } from '../../utils/format';
 
 /**
@@ -383,7 +384,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
         if (!list.length) continue;
         const tiers = list.reduce((n, r) => n + r.tier, 0);
         out.push(shelf({
-          slug: `ws-${grp.id}`, title: grp.title, blurb: grp.blurb,
+          slug: `ws-${grp.id}`, page: 'ws-rows', title: grp.title, blurb: grp.blurb,
           badge: `${tiers} TIERS`,
           body: h('div', { class: 'fx-urows' }, ...list.map(urow)),
           layout: 'free',
@@ -408,8 +409,16 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     });
   });
   const offCompact = compactCards(root, { card: '.fx-urow', key: 'rowId' });
+  const pager = phonePager(root, {
+    id: 'upgrades',
+    shelves: {
+      'ws-rows': ['⚡', 'UPGRADES'],
+      'ws-progress': ['▲', 'PROGRESS'],
+    },
+    first: 'ws-rows',
+  });
   (root as { __cleanup?: () => void }).__cleanup = () => {
-    view.off(); offTier(); offCompact();
+    view.off(); offTier(); offCompact(); pager.off();
     if (paintTimer !== null) window.clearTimeout(paintTimer);
   };
   return root;

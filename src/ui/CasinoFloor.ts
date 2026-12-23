@@ -30,7 +30,7 @@ import {
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal } from '../game/challenges';
-import { rushActive, rushMeter, rushBonus } from '../game/rushHour';
+import { rushActive, rushGrowing, rushMeter, rushBonus } from '../game/rushHour';
 import { trialTableClosed } from '../game/trials';
 import { h } from '../utils/dom';
 
@@ -875,7 +875,7 @@ export class CasinoFloor {
       const jp = Math.floor(st.pit.jackpot);
       this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
     } else {
-      this.drawScoreboard(now, 'spare', 'JACKPOT AT 8 TABLES', 0, '');
+      this.drawScoreboard(now, 'spare', `JACKPOT AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`, 0, '');
     }
 
     this.drawPopularity(now);
@@ -1428,6 +1428,8 @@ export class CasinoFloor {
     const wall = Date.now();
     const on = rushActive(st, wall);
     const frac = rushMeter(st, wall);
+    // No shuffle for a while: the bar goes grey and asks for one.
+    const paused = !on && !rushGrowing(wall);
     const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = FLOOR_Y - 11;
     g.fillStyle = '#000'; g.fillRect(x0 - 2, y - 1, w + 4, hgt + 2);
     g.fillStyle = on ? '#fff1c4' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
@@ -1435,8 +1437,8 @@ export class CasinoFloor {
     const fw = Math.round((w - 2) * frac);
     if (fw > 0) {
       const blink = on && !this.reduced && Math.floor(now / 250) % 2 === 0;
-      const hi = on ? (blink ? '#fff1a0' : '#ffd23a') : frac > 0.9 ? '#ffb347' : '#c95a26';
-      const lo = on ? '#f0a020' : frac > 0.9 ? '#e07a2a' : '#8a3a1a';
+      const hi = on ? (blink ? '#fff1a0' : '#ffd23a') : paused ? '#6e6058' : frac > 0.9 ? '#ffb347' : '#c95a26';
+      const lo = on ? '#f0a020' : paused ? '#544841' : frac > 0.9 ? '#e07a2a' : '#8a3a1a';
       for (let i = 0; i < fw; i += 4) {
         g.fillStyle = (i / 4) % 2 ? lo : hi;
         g.fillRect(x0 + 1 + i, y + 2, Math.min(4, fw - i), hgt - 4);
@@ -1444,7 +1446,7 @@ export class CasinoFloor {
     }
     const label = on
       ? `RUSH HOUR!  ${Math.max(0, Math.ceil((st.rush.until - wall) / 1000))}S`
-      : `POPULARITY ${Math.floor(frac * 100)}%`;
+      : `POPULARITY ${Math.floor(frac * 100)}%${paused ? '  SHUFFLE TO GROW' : ''}`;
     this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : '#fff3e0', '#000');
   }
 

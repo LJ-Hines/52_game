@@ -1,17 +1,20 @@
 /**
  * ManagePanel — "The Back Office".
  *
- *   Lucky Charms (Pit Boss, 8 tables): reward boxes to open, your charms,
+ *   Lucky Charms (Pit Boss, 6 tables): reward boxes to open, your charms,
  *     and which table each one is on (luckySlots per table).
- *   Cash out + platinum (Casino Manager, 12 tables): locked until then.
+ *   Cash out + platinum (Casino Manager, 10 tables): locked until then.
  *
- *   storefront header: pending / banked platinum, income multiplier
- *   Cash Out shelf: the big cash-out desk (progress to the next chip,
- *     what resets and what you keep)
- *   Platinum Upgrades shelf: product cards bought with platinum
+ * With the Casino Manager the office has three pages (header buttons):
+ *   CASH OUT       the cash-out desk (progress to the next chip, what
+ *                  resets and what you keep)
+ *   TALENT LEDGER  the platinum skill tree in his open ledger
+ *                  (TalentLedger.ts), plus switches for owned automation
+ *   LUCKY CHARMS   the Pit Boss's charms
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
+import { staffTablesNeeded } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -19,14 +22,14 @@ import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
-  ANGEL_UPGRADES,
   PLATINUM_MAX,
   nextPlatinumAtMs,
-  angelUpgradeCost,
   computeAngelEffects,
-  type AngelUpgradeDef,
 } from '../../game/angelPrestige';
-import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { phonePager } from '../phonePager';
+import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
+import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
 import { RewardBoxModal } from '../RewardBoxModal';
@@ -38,11 +41,14 @@ interface Deps {
   saveSystem: SaveSystem;
 }
 
-const ICON: Record<string, string> = {
-  marketing: '♛', operations: '⚙', velocity: '⚡', combo_unlock: '✦', combo_amp: '✚',
-};
-
-const pctText = (x: number): string => `${Math.round(x * 1000) / 10}%`;
+/** The page showing (kept while you visit other tabs). */
+let page: OfficePage = 'cash';
+const PAGE_EVENT = 'fx:office-page';
+/** Turn the office to a page, whether or not the Manage tab is open. */
+export function openOfficePage(to: OfficePage): void {
+  page = to;
+  document.dispatchEvent(new Event(PAGE_EVENT));
+}
 
 export function ManagePanel(deps: Deps): HTMLElement {
   const { state, purchases, saveSystem } = deps;
@@ -50,11 +56,17 @@ export function ManagePanel(deps: Deps): HTMLElement {
   // Platinum opens with the Casino Manager; before that the office only
   // holds the Pit Boss's Lucky Charms.
   const plat = state.platinumUnlocked;
+  const pages = plat ? segmented<OfficePage>('Back Office pages', [
+    { id: 'cash', label: 'CASH OUT' },
+    { id: 'talents', label: 'TALENT LEDGER' },
+    { id: 'charms', label: 'LUCKY CHARMS' },
+  ], openOfficePage) : null;
   const front = PaneFront({
     theme: 'office',
+    tools: [pages?.el ?? null],
     title: 'THE BACK OFFICE',
     sub: plat
-      ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips that boost every payout forever.'
+      ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
       : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. Cashing out opens with the Casino Manager.',
     purses: plat
       ? [
@@ -88,59 +100,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const m = Math.ceil(ms / 60_000);
     return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
   };
-
-  function effectLine(def: AngelUpgradeDef, lvl: number): string {
-    const max = lvl >= def.maxLevel;
-    if (def.describe) {
-      if (def.maxLevel === 1) return def.describe(max ? 1 : 1);
-      return max ? `${def.describe(lvl)} (max)` : `${def.describe(lvl)} → ${def.describe(lvl + 1)}`;
-    }
-    if (def.incomeMultPerLevel) {
-      const now = def.incomeMultPerLevel * lvl, next = def.incomeMultPerLevel * (lvl + 1);
-      return max ? `+${pctText(now)} income (max)` : `+${pctText(now)} → +${pctText(next)} income`;
-    }
-    if (def.autoIntervalCutPerLevel) {
-      const c = def.autoIntervalCutPerLevel;
-      const now = 1 - Math.pow(1 - c, lvl), next = 1 - Math.pow(1 - c, lvl + 1);
-      return max ? `−${pctText(now)} wait (max)` : `−${pctText(now)} → −${pctText(next)} auto wait`;
-    }
-    if (def.comboCapBonusPerLevel) {
-      const cap = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime).comboCap;
-      return max ? `Combo cap ×${cap.toFixed(0)}` : `Combo cap ×${cap.toFixed(0)} → ×${(cap + def.comboCapBonusPerLevel).toFixed(0)}`;
-    }
-    return `Level ${lvl} → ${lvl + 1}`;
-  }
-
-  function upgradeCard(def: AngelUpgradeDef): HTMLElement {
-    const lvl = state.angel.levels[def.id] ?? 0;
-    const c = purchases.canBuyAngelUpgrade(def.id);
-    const maxed = lvl >= def.maxLevel;
-    const st = maxed ? 'maxed' : c.locked ? 'locked' : c.ok ? 'buy' : 'poor';
-    const cost = maxed ? 0 : angelUpgradeCost(def, lvl);
-    const pips = def.maxLevel <= 12
-      ? h('div', { class: 'fx-prod__pips' }, ...Array.from({ length: def.maxLevel }, (_, i) => h('span', { class: i < lvl ? 'on' : '' })))
-      : null;
-    let foot: HTMLElement;
-    if (st === 'maxed') foot = h('div', { class: 'fx-prod__sold' }, '★ FULLY UPGRADED');
-    else if (st === 'locked') foot = h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), c.reason ?? 'Locked');
-    else if (st === 'buy') foot = h('button', { class: 'fx-prod__buy', type: 'button', dataset: { buy: def.id } }, h('b', {}, 'BUY'), h('span', {}, `♛ ${cost}`));
-    else foot = h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '♛'),
-      `Need ${cost} platinum (you have ${formatShort(state.angel.angelsBanked)})`);
-    return h('article', { class: `fx-prod is-${st}`, dataset: { id: def.id } },
-      h('div', { class: 'fx-prod__window' },
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, def.icon ?? ICON[def.id] ?? '♛'),
-        pips,
-        !maxed ? h('span', { class: 'fx-prod__tag' }, `♛ ${cost}`) : null,
-        st === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,
-        maxed ? h('span', { class: 'fx-prod__stamp' }, 'MAXED') : null,
-        def.maxLevel > 12 ? h('span', { class: 'fx-prod__stack' }, `LV ${lvl}/${def.maxLevel}`) : null,
-      ),
-      h('h3', { class: 'fx-prod__title' }, def.name),
-      h('p', { class: 'fx-prod__effect' }, effectLine(def, lvl)),
-      h('p', { class: 'fx-prod__desc' }, def.desc),
-      foot,
-    );
-  }
 
   // ── Lucky Charms ─────────────────────────────────────────────────────
   const rarityRank = (c: LuckyCharm): number => RARITY_ORDER.indexOf(c.rarity);
@@ -237,7 +196,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       h('span', { aria: { hidden: 'true' } }, '🔒'),
       h('div', {},
         h('b', {}, 'CASH OUT & PLATINUM'),
-        h('span', {}, `Hire the Casino Manager (12 tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
+        h('span', {}, `Hire the Casino Manager (${staffTablesNeeded(state, 'casino')} tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
     );
   }
 
@@ -260,16 +219,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
         h('button', { class: 'fx-desk__btn', type: 'button', disabled: p <= 0, dataset: { cashout: '1' } },
           p > 0 ? `CASH OUT · +${formatShort(p)} ♛` : 'NOT YET'),
       ),
-      (() => {
-        const n = state.angel.cashOuts ?? 0;
-        const next = Object.values(ANGEL_UPGRADES).filter((d) => d.cashOuts && d.cashOuts > n).sort((a, b) => a.cashOuts! - b.cashOuts!)[0];
-        return h('div', { class: 'fx-desk__count' },
-          h('b', {}, `CASH-OUTS: ${n}`),
-          h('span', {}, next ? `Next unlock at ${next.cashOuts}: ${next.name}` : 'Every head start is unlocked.'));
-      })(),
+      h('div', { class: 'fx-desk__count' },
+        h('b', {}, `CASH-OUTS: ${state.angel.cashOuts ?? 0}`),
+        h('span', {}, state.angel.angelsBanked > 0
+          ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Ledger.`
+          : 'Platinum buys permanent talents on the Talent Ledger.'),
+        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
         h('div', {}, h('b', {}, 'RESETS'), h('span', {}, 'Cash, tables, decks, charms, shop upgrades, consumables')),
-        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, Lucky Charms (they come off the tables), achievements, hand upgrades, the hand collection, archive' + (FEATURES.chips ? ', chips' : ''))),
+        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, hand upgrades, the hand collection, archive' + (FEATURES.chips ? ', chips' : ''))),
       ),
     );
   }
@@ -277,20 +235,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      plat ? [pending(), state.angel.angelsBanked, state.angel.levels,
-        Object.keys(ANGEL_UPGRADES).map((id) => purchases.canBuyAngelUpgrade(id).ok)] : 0,
+      plat ? [page, pending(), state.staff.casino, talentLedgerKey(state)] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
-    render: () => [
-      shelf({
-        slug: 'lucky', title: 'Lucky Charms',
-        blurb: `Won from Pit Boss reward boxes. Each adds +2% (Common) up to +10% (Legendary) to one table's payouts. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one to a table).`,
-        badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
-        body: charmsBoard(), layout: 'free',
-      }),
-      ...(plat ? officeShelves() : [shelf({ slug: 'office', title: 'Cash Out', body: lockedOffice(), layout: 'free' })]),
-    ],
+    render: () => {
+      if (plat && page === 'cash') return cashPage();
+      if (plat && page === 'talents') return talentPage();
+      return [charmsShelf(), ...(plat ? [] : [shelf({ slug: 'office', title: 'Cash Out', body: lockedOffice(), layout: 'free' })])];
+    },
     live: () => {
       if (!plat) {
         const on = state.pit.charms.filter((c) => c.tableId !== null).length;
@@ -303,34 +256,22 @@ export function ManagePanel(deps: Deps): HTMLElement {
     },
   });
 
-  function officeShelves(): HTMLElement[] {
-    const defs = (sh: 'boost' | 'start' | 'perk'): AngelUpgradeDef[] => Object.values(ANGEL_UPGRADES).filter((d) => (d.shelf ?? 'boost') === sh);
-    const ready = (list: AngelUpgradeDef[]): string | null => {
-      const n = list.filter((d) => purchases.canBuyAngelUpgrade(d.id).ok).length;
-      return n ? `${n} READY` : null;
-    };
+  function charmsShelf(): HTMLElement {
+    return shelf({
+      slug: 'lucky', title: 'Lucky Charms',
+      blurb: `Won from Pit Boss reward boxes. Each adds +2% (Common) up to +10% (Legendary) to one table's payouts. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one to a table).`,
+      badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
+      body: charmsBoard(), layout: 'free',
+    });
+  }
+  function cashPage(): HTMLElement[] {
+    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: everything resets, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
+  }
+  function talentPage(): HTMLElement[] {
     const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
     return [
-      shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: everything resets, platinum stays for good.', body: cashDesk(), layout: 'free' }),
-      shelf({
-        slug: 'office', title: 'Platinum Upgrades',
-        blurb: 'Permanent upgrades bought with banked platinum.',
-        badge: ready(defs('boost')),
-        body: defs('boost').map(upgradeCard),
-      }),
-      shelf({
-        slug: 'office', title: 'Run Head Starts',
-        blurb: `Each cash-out unlocks the next one to buy with platinum, so every run starts faster. Cash-outs so far: ${state.angel.cashOuts ?? 0}.`,
-        badge: ready(defs('start')),
-        body: defs('start').map(upgradeCard),
-      }),
-      ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: 'Switch the Automation Desk jobs you own on or off.', body: autoToggles(owned), layout: 'free' })] : []),
-      shelf({
-        slug: 'office', title: 'Casino Perks',
-        blurb: 'Extras for the Pit Boss, the jackpot and hot tables.',
-        badge: ready(defs('perk')),
-        body: defs('perk').map(upgradeCard),
-      }),
+      TalentLedger({ state, purchases }),
+      ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: 'Switch the automation talents you own on or off.', body: autoToggles(owned), layout: 'free' })] : []),
     ];
   }
 
@@ -353,6 +294,13 @@ export function ManagePanel(deps: Deps): HTMLElement {
   }
   function liveOffice(): void {
     {
+      const ready = talentsReady(purchases);
+      const boxes = state.pit.boxes;
+      pages?.sync(page, {
+        cash: pending() > 0 ? `CASH OUT (+${formatShort(pending())} ♛)` : 'CASH OUT',
+        talents: ready ? `TALENT LEDGER (${ready} READY)` : 'TALENT LEDGER',
+        charms: boxes ? `LUCKY CHARMS (${boxes} BOX${boxes === 1 ? '' : 'ES'})` : 'LUCKY CHARMS',
+      });
       const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
       front.setPurse(0, formatShort(pending()));
       front.setPurse(1, formatShort(state.angel.angelsBanked), `Lifetime: ${formatShort(state.angel.angelsLifetime)}`);
@@ -390,11 +338,30 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (!document.querySelector('.fx-case')) document.body.appendChild(RewardBoxModal({ state }));
       return;
     }
-    const buy = t.closest<HTMLElement>('[data-buy]');
-    if (buy) {
-      if (purchases.buyAngelUpgrade(buy.dataset.buy!)) {
-        const id = buy.dataset.buy!;
-        requestAnimationFrame(() => host.querySelector(`.fx-prod[data-id="${id}"]`)?.classList.add('is-flash'));
+    const go = t.closest<HTMLElement>('[data-page]');
+    if (go) { openOfficePage(go.dataset.page as OfficePage); return; }
+    const pick = t.closest<HTMLElement>('[data-talent]');
+    if (pick) {
+      const id = pick.dataset.talent!;
+      selectTalent(id);
+      view.refresh();
+      // The page was redrawn: keep keyboard focus on the same talent.
+      host.querySelector<HTMLElement>(`[data-talent="${id}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+    if (t.closest('[data-talent-more]')) {
+      toggleTalentEntry();
+      view.refresh();
+      host.querySelector<HTMLElement>('[data-talent-more]')?.focus({ preventScroll: true });
+      return;
+    }
+    const learn = t.closest<HTMLButtonElement>('[data-learn]');
+    if (learn && !learn.disabled) {
+      const id = learn.dataset.learn!;
+      if (purchases.buyAngelUpgrade(id)) {
+        host.querySelector(`[data-talent="${id}"]`)?.classList.add('is-flash');
+        // LEARN is drawn twice (page and phone slip): focus the one showing.
+        [...host.querySelectorAll<HTMLElement>('[data-learn]:not(:disabled)')].find((b) => b.offsetParent)?.focus({ preventScroll: true });
       }
       return;
     }
@@ -404,15 +371,19 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (p > 0 && confirm(
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
         'This resets your run (cash, tables, decks, shop upgrades).\n' +
-        'Achievements, hand upgrades and lifetime stats are kept.',
+        'Platinum, talents, achievements, hand upgrades and lifetime stats are kept.',
       )) {
         purchases.cashOut();
         saveSystem.save();
+        // Straight to the ledger: there are chips to spend.
+        openOfficePage('talents');
       }
     }
   });
 
-  const offCompact = compactCards(root);
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
+  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: ['♛', 'CASH OUT'] } });
+  const onPage = (): void => { view.refresh(); root.scrollTop = 0; pager.reset(); };
+  document.addEventListener(PAGE_EVENT, onPage);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); pager.off(); document.removeEventListener(PAGE_EVENT, onPage); };
   return root;
 }

@@ -22,6 +22,7 @@ import {
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
 import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 
 type Filter = 'all' | 'progress' | 'done';
 
@@ -32,7 +33,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     { id: 'all', label: 'ALL' },
     { id: 'progress', label: 'IN PROGRESS' },
     { id: 'done', label: 'MASTERED' },
-  ], (f) => { filter = f; view.refresh(true); });
+  ], (f) => { filter = f; view.refresh(true); pager.reset(); });
 
   const front = PaneFront({
     theme: 'trophy',
@@ -200,6 +201,18 @@ export function AchievementsPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); };
+  const pager = phonePager(root, {
+    id: 'achievements',
+    shelves: {
+      'trophy-general': ['★', 'GENERAL'],
+      'trophy-hand': ['♛', 'HANDS'],
+      'trophy-flush': ['♠', 'FLUSH'],
+      'trophy-set': ['▤', 'SETS'],
+      'trophy-casino': ['◆', 'CASINO'],
+      'trophy-staff': ['♟', 'STAFF'],
+      'trophy-moment': ['✦', 'MOMENTS'],
+    },
+  });
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); pager.off(); };
   return root;
 }

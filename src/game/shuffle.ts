@@ -18,7 +18,7 @@ import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
-import { rushMult } from './rushHour';
+import { noteRushShuffle, rushMult } from './rushHour';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore } from './trials';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
@@ -229,6 +229,7 @@ export class ShuffleEngine {
     // _tickDaily reset both reference the same set of objectives.
     state.ensureDailyFresh();
     const manual = opts.manual !== false; // default true
+    noteRushShuffle();
     if (manual) trackHotSpree(state);
     let comboMult = 1;
     // The chain only runs once the Shuffle Chain is bought in the Pro Shop.
@@ -236,7 +237,7 @@ export class ShuffleEngine {
       const windowMs = isHotStreakActive(state.consumables)
         ? HOT_STREAK_COMBO_WINDOW_MS
         : COMBO_CONFIG.WINDOW_MS;
-      // Cap: ×2 base, raised by platinum upgrades and Combo Chainer tiers.
+      // Cap: ×2 base, raised by platinum talents and Combo Chainer tiers.
       const angelEff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
       const cap = effectiveComboCap(angelEff.comboCap, state.achievementTiers['combo_chainer'] ?? 0);
       const bestBefore = state.combo.bestChain;

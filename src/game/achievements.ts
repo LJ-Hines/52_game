@@ -293,7 +293,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       return `Find ${fmtGoal(tiers[t]!)} straights`;
     },
     rewardHint: (t) =>
-      t === 0 ? 'Unlocks Straight ×2 & Chip Straight ×2' : `+${t * 5}% straight value`,
+      t === 0 ? 'Unlocks Chip Straight ×2' : `+${t * 5}% straight value`,
   },
   full_house_hunter: {
     id: 'full_house_hunter',

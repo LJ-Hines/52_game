@@ -27,6 +27,7 @@ import type { HandType, Suit } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
 
@@ -369,10 +370,16 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   });
 
   const offCompact = compactCards(root, { card: '.fx-hrow', key: 'hand' });
+  const pager = phonePager(root, {
+    id: 'hands',
+    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-ladder': ['♣', 'HAND SETS'] },
+    first: 'album-ladder',
+  });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off();
     offFound();
     offCompact();
+    pager.off();
     if (countRaf !== null) cancelAnimationFrame(countRaf);
     if (flashRaf !== null) cancelAnimationFrame(flashRaf);
     if (paintTimer !== null) window.clearTimeout(paintTimer);

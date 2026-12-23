@@ -15,6 +15,8 @@ import {
 } from './economy';
 import {
   ANGEL_UPGRADES,
+  talentOpen,
+  talentNeeds,
   angelUpgradeCost,
 } from './angelPrestige';
 import {
@@ -43,6 +45,7 @@ import {
   tableUpgradeCost,
   newTableCost,
   tableDeckPriceMult,
+  TABLE_TUNING,
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, type TableDoubler } from './state';
@@ -196,8 +199,8 @@ export class Purchases {
 
   /** ×2 payout upgrade: one per table — Flush, Straight OR Full House. */
   doublerCostFor(hand: TableDoubler, tableId: number = this.state.activeTableId): number {
-    const base = hand === 'Full House' ? ECONOMY.fullHouseUpgradePrice : ECONOMY.flushStraightUpgradePrice;
-    return Math.ceil(base * tableDeckPriceMult(this.ordinal(tableId), 0));
+    void hand; // every ×2 costs the same (they differ only in which hand pays)
+    return Math.ceil(TABLE_TUNING.doublerBase * tableDeckPriceMult(this.ordinal(tableId), 0));
   }
   canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
@@ -228,7 +231,7 @@ export class Purchases {
     const n = luckyExtra(st, tableId);
     if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
     const cost = luckySlotCost(n);
-    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (8 tables)', locked: true };
+    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (6 tables)', locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -590,22 +593,8 @@ export class Purchases {
     const st = this.state;
     const lvl = st.angel.levels[id] ?? 0;
     if (lvl >= def.maxLevel) return { ok: false, cost: 0, reason: 'Maxed' };
-    if (def.cashOuts && (st.angel.cashOuts ?? 0) < def.cashOuts) {
-      const have = st.angel.cashOuts ?? 0;
-      return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Unlocks after ${def.cashOuts} cash-out${def.cashOuts === 1 ? '' : 's'} (${have}/${def.cashOuts})`, locked: true };
-    }
-    if (def.requires) {
-      const have = st.angel.levels[def.requires.id] ?? 0;
-      if (have < def.requires.level) {
-        const reqDef = ANGEL_UPGRADES[def.requires.id];
-        const reqName = reqDef?.name ?? def.requires.id;
-        return {
-          ok: false,
-          cost: angelUpgradeCost(def, lvl),
-          reason: `Requires ${reqName} (Lv ${def.requires.level})`,
-          locked: true,
-        };
-      }
+    if (!talentOpen(st.angel.levels, def)) {
+      return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
     const cost = angelUpgradeCost(def, lvl);
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };

@@ -11,6 +11,7 @@ import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { PaneFront, shelf } from '../paneKit';
+import { phonePager } from '../phonePager';
 
 interface Deps {
   state: GameState;
@@ -303,6 +304,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'GIVE 3 REWARD BOXES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // A 12-hour run pays the most platinum (needs the Casino Manager).
+            state.runStartedAt -= 12 * 3600_000;
+            state.events.emit('toast', { message: 'TEST · run is 12 hours older: 5 platinum ready to cash out', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'AGE RUN 12 HOURS (5 ♛)'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => document.dispatchEvent(new CustomEvent(ROYAL_CELEBRATE_EVENT, {
             detail: { suit: (['Spades', 'Hearts', 'Diamonds', 'Clubs'] as const)[Math.floor(Math.random() * 4)] },
           })),
@@ -341,8 +351,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
 
   const root = h('div', { class: 'view fx-pane view--stats' },
     front.el,
-    shelf({ slug: 'ledger', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    shelf({ slug: 'ledger', title: 'Paperwork', body: [profile, audio, display, save], layout: 'free' }),
+    shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
+    shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, display, save], layout: 'free' }),
     shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
   );
 
@@ -369,6 +379,10 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   sync();
   const off = state.events.on('change', sync);
   const offScale = onUiZoomChange(syncScale);
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); };
+  const pager = phonePager(root, {
+    id: 'stats',
+    shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], dev: ['⚙', 'BACK ROOM'] },
+  });
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); pager.off(); };
   return root;
 }

@@ -7,6 +7,10 @@
  *   every table, and every table pays ×(1 + bonus) for RUSH.durationMs.
  *   Then the crowd heads home and the meter starts filling again.
  *
+ *   The meter only grows for RUSH.shuffleWindowMs after the last shuffle, by
+ *   hand or by Auto-Shuffle. Each shuffle restarts that window (it doesn't
+ *   stack); once it runs out the meter holds where it is until the next one.
+ *
  *   The meter only fills while the tab is visible (never offline), and it
  *   doesn't fill during a rush. It's kept in the save, so a reload carries
  *   on where it left off.
@@ -26,6 +30,8 @@ export const RUSH = {
   durationMs: 30_000,
   /** Every table pays ×(1 + bonus) during a rush. */
   bonus: 0.5,
+  /** The meter keeps growing this long after the last shuffle. */
+  shuffleWindowMs: 20_000,
   /** Ticks further apart than this (a stalled tab) only count this much. */
   maxTickMs: 2_000,
 };
@@ -128,6 +134,20 @@ export function rushUpgradeCost(id: RushUpgradeId, level: number): number {
 }
 
 let lastTick = 0;
+/** When any table last shuffled, by hand or automatically (not saved: after
+ *  a reload the meter waits for the first shuffle). */
+let lastShuffleAt = 0;
+/** The meter was growing at the last tick. */
+let wasGrowing = false;
+
+/** Every shuffle calls this: the meter may grow for another full window. */
+export function noteRushShuffle(now = Date.now()): void { lastShuffleAt = now; }
+
+/** Is the popularity meter growing, i.e. was there a shuffle recently? */
+export function rushGrowing(now = Date.now()): boolean {
+  return now < lastShuffleAt + RUSH.shuffleWindowMs;
+}
+
 /** startedAt of the last rush whose end has been announced. */
 let endedFor = 0;
 
@@ -148,7 +168,8 @@ export function startRush(s: GameState, now = Date.now()): void {
 
 /**
  * Advance the meter and end a finished rush. Call about once a second with
- * `visible` = the game is on screen. Only visible time fills the meter.
+ * `visible` = the game is on screen. Only visible time within the window
+ * after the last shuffle fills the meter.
  */
 export function tickRush(s: GameState, now = Date.now(), visible = true): void {
   const dt = lastTick ? Math.max(0, Math.min(RUSH.maxTickMs, now - lastTick)) : 0;
@@ -160,13 +181,17 @@ export function tickRush(s: GameState, now = Date.now(), visible = true): void {
     // (A rush that ended while the game was closed just ends quietly.)
     if (now - r.until < 10_000) {
       s.events.emit('rushHour', { phase: 'end' });
-      s.events.emit('toast', { message: 'The Rush Hour crowd heads home. Popularity starts building again.', variant: 'info' });
+      s.events.emit('toast', { message: 'The Rush Hour crowd heads home. Keep shuffling to build popularity again.', variant: 'info' });
     }
     s.markChanged();
   }
-  if (!visible || !dt) return;
+  const growing = rushGrowing(now);
+  if (growing !== wasGrowing) { wasGrowing = growing; s.markChanged(); }
+  // The part of this tick that fell inside the window.
+  const grow = Math.min(dt, lastShuffleAt + RUSH.shuffleWindowMs - (now - dt));
+  if (!visible || grow <= 0) return;
   const before = Math.floor(rushMeter(s, now) * 100);
-  r.meterMs += dt;
+  r.meterMs += grow;
   if (r.meterMs >= rushBuildMs(s)) { startRush(s, now); return; }
   if (Math.floor(rushMeter(s, now) * 100) !== before) s.markChanged();
 }
