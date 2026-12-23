@@ -54,14 +54,15 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   const JP_COLOR = '#ffd23a';
   const item = (r: Prize, win = false, amount?: number): HTMLElement => {
     if (r === 'jackpot') {
-      return h('div', { class: `fx-case__item is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
+      return h('div', { class: `fx-case__item fx-tagbox is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
+        boxTag('JACKPOT'),
         h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
-        h('b', {}, 'JACKPOT'),
-        h('small', {}, amount !== undefined ? formatMoney(amount) : formatMoney(state.pit.jackpot)),
+        h('b', {}, formatMoney(amount ?? state.pit.jackpot)),
       );
     }
     const d = RARITIES[r];
-    return h('div', { class: `fx-case__item is-${r}${win ? ' is-win' : ''}`, style: { '--rc': d.color } },
+    return h('div', { class: `fx-case__item fx-tagbox is-${r}${win ? ' is-win' : ''}`, style: { '--rc': d.color } },
+      boxTag(d.label.toUpperCase()),
       h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
       h('b', {}, d.name),
       h('small', {}, `+${Math.round(d.bonus * 100)}%`),
@@ -114,13 +115,14 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       }
     }
     const strip = h('div', { class: 'fx-case__strip' }, ...items);
-    const windowEl = h('div', { class: 'fx-case__window' }, strip, h('span', { class: 'fx-case__marker', aria: { hidden: 'true' } }));
+    const viewEl = h('div', { class: 'fx-case__view' }, strip);
+    const windowEl = h('div', { class: 'fx-case__window' }, viewEl, h('span', { class: 'fx-case__marker', aria: { hidden: 'true' } }));
     stage.replaceChildren(windowEl);
     result.replaceChildren(h('p', { class: 'fx-case__hint' }, 'Click to skip'));
     foot.replaceChildren();
     // Land the winner under the marker, a little off-centre so it feels real.
     requestAnimationFrame(() => {
-      const view = windowEl.clientWidth;
+      const view = viewEl.clientWidth;
       const jitter = (Math.random() - 0.5) * (ITEM_W * 0.6);
       const endX = -(WIN_INDEX * ITEM_W + ITEM_W / 2 - view / 2 + jitter);
       const done = (): void => {
