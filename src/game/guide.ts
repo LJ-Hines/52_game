@@ -200,7 +200,7 @@ function steps(s: GameState): StepDef[] {
   }
   out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
     text: 'Hire the Pit Boss: click the job applicant',
-    hint: 'A job applicant walks onto the floor. If you miss them, they come back a few minutes later.',
+    hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
   out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
@@ -225,7 +225,7 @@ function steps(s: GameState): StepDef[] {
   }
   out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
     text: 'Hire the Casino Manager: click the job applicant',
-    hint: 'A job applicant walks onto the floor. If you miss them, they come back a few minutes later.',
+    hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_casino' ? 1 : 0.5, link: null,
   }) });
   return out;

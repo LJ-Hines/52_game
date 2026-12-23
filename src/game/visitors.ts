@@ -87,7 +87,7 @@ export const VISITOR_NAMES: Record<VisitorKind, string> = {
   applicant_casino: 'Job Applicant',
 };
 
-/** After a "not now" or being ignored, the next applicant comes this much later. */
+/** After an applicant leaves (e.g. the floor was reset), the next one comes this much later. */
 export const APPLICANT_RETRY_MS = 3 * 60_000;
 /** Earliest time the next applicant for each role may walk in. */
 const nextApplicantAt: Record<StaffRole, number> = { floor: 0, pit: 0, casino: 0 };
@@ -146,12 +146,6 @@ export function introVisitor(state: GameState, now = Date.now()): boolean {
   // The next one comes on the usual 5–7 minute clock from here.
   nextRandomAt = now + VISITOR_TUNING.minGapMs + Math.random() * (VISITOR_TUNING.maxGapMs - VISITOR_TUNING.minGapMs);
   return true;
-}
-
-/** "Not now": the applicant walks out; another tries again later. */
-export function declineApplicant(state: GameState, role: StaffRole, now = Date.now()): void {
-  nextApplicantAt[role] = now + APPLICANT_RETRY_MS;
-  dismissVisitor(state);
 }
 
 /** DOM event the UI fires to jump to the Game tab when someone walks in. */
@@ -221,7 +215,8 @@ export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpaw
   const v = state.visitor;
   if (v) {
     if (v.phase === 'arriving' && now - v.phaseAt >= VISITOR_TUNING.walkMs) setPhase(state, 'waiting', now);
-    else if (v.phase === 'waiting' && now >= v.leaveAt) setPhase(state, 'leaving', now);
+    // Job applicants wait as long as it takes: they can't be turned away.
+    else if (v.phase === 'waiting' && now >= v.leaveAt && !applicantRole(v.kind)) setPhase(state, 'leaving', now);
     else if (v.phase === 'leaving' && now - v.phaseAt >= VISITOR_TUNING.walkMs) {
       const role = applicantRole(v.kind);
       if (role) nextApplicantAt[role] = Math.max(nextApplicantAt[role], now + APPLICANT_RETRY_MS);
