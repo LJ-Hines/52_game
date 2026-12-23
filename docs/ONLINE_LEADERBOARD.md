@@ -27,7 +27,7 @@ a board, because they come out almost the same as unique shuffles.
 ## Milestones
 
 `src/ui/MilestoneParty.ts` reads the board every 10 minutes while the game is on
-screen and shows a pop-up when the pool passes 1 million, then 5M, 10M, 50M and so on
+screen and shows a pop-up when the pool passes 1 million, 10M, 100M, 500M, 1 billion, then every billion after that
 (`src/game/milestones.ts`). Each player sees each one once (`milestonesSeen` in the
 save), even if they open the game after it happened, once they have 1,000 unique
 shuffles of their own.

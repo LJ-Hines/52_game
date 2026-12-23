@@ -12,7 +12,7 @@
  */
 import type { GameState } from '../game/state';
 import {
-  milestones, milestoneShort, milestoneName, OWN_FIRST, POOL_FIRST, POOL_MIN_OWN,
+  ownMilestones, poolMilestones, milestoneShort, milestoneName, POOL_MIN_OWN,
 } from '../game/milestones';
 import {
   cachedBoard, cachedWeekly, fetchBoard, fetchWeekly, myPublicId, sortedFor, type OnlinePlayer,
@@ -54,14 +54,14 @@ export function attachMilestones(state: GameState): void {
     if (document.querySelector(BUSY)) return;
 
     const seen = state.milestonesSeen;
-    const own = milestones(state.shuffleArchive.uniqueCount, OWN_FIRST).last;
+    const own = ownMilestones(state.shuffleArchive.uniqueCount).last;
     if (own > seen.own) {
       seen.own = own;
       showOwnMilestone(own);
       return;
     }
     const total = cachedBoard()?.totals.unique ?? 0;
-    const pool = milestones(total, POOL_FIRST).last;
+    const pool = poolMilestones(total).last;
     if (joined && pool > seen.pool) {
       // Switched off, it still counts as seen, so it doesn't turn up late.
       seen.pool = pool;
@@ -117,7 +117,7 @@ export function showOwnMilestone(n: number): void {
         })),
       h('div', { class: 'ms-party__title' }, 'UNIQUE SHUFFLES'),
       h('div', { class: 'rf-cel__sub' }, `You've dealt ${milestoneName(n)} decks nobody has ever seen before.`),
-      h('div', { class: 'ms-party__next' }, `NEXT: ${milestoneShort(milestones(n, OWN_FIRST).next)}`),
+      h('div', { class: 'ms-party__next' }, `NEXT: ${milestoneShort(ownMilestones(n).next)}`),
     ),
   );
   document.body.appendChild(root);
