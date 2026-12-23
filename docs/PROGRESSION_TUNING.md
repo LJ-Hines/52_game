@@ -231,3 +231,71 @@ to ~20.
 | Pit Boss / Casino Manager | 8 / 12 tables | **6 / 10 tables** | Person's ask. Staff Contracts still takes up to 3 off the Pit Boss. |
 
 Sim (eager, 72h, one run each, doublerBase $1M / $20M / $50M / $100M): first ×2 lands 0 / 12 / 30 / 72 min after the Pit Boss (~3h); Table 6's ×2 at 3.9 / 7.9 / 10.8 / 13.6h; Table 12 at 43.3 / 44.2 / 46.2 / 45.3h. Picked $50M. `sim-economy` hires the Floor Manager and Pit Boss as soon as they apply.
+
+---
+
+## v7 — Hand Upgrades climb together, achievement bonuses paid (Dec 2026)
+
+### One curve for every Hand Upgrade row
+
+Each row used to have its own curve, so after 1M shuffles Full House paid
+×305 and One Pair ×1.9, and Full House was 83–90% of late income. Now after
+S deck shuffles every row's multiplier is about
+
+    (1 + S / 6000) ^ 0.75        (HAND_CURVE in src/game/handUpgrades.ts)
+
+A row is defined by how many of the 2,598,960 hands it covers and its step
+size (`valueGrowth`); the targets follow from those:
+
+    targetGrowth  = valueGrowth ^ (1 / 0.75)
+    initialTarget = hits per shuffle × 6000 × (targetGrowth − 1)
+
+The hit rate cancels out when the passed targets are added up, so rows only
+differ in step size. The exponent is 0.75 for every row, under the limit of
+1 set in v5.
+
+| Row | Step | First tier at | After 100K shuffles | After 1M |
+|---|---:|---:|---:|---:|
+| One Pair | ×1.05 | 8,180 hits | ×8.6 (tier 44) | ×45 (tier 78) |
+| Two Pair | ×1.08 | 1,480 | ×8.0 (27) | ×43 (49) |
+| Three of a Kind | ×1.10 | 825 | ×8.1 (22) | ×45 (40) |
+| Straight | ×1.20 | 311 | ×7.4 (11) | ×46 (21) |
+| Flush (per suit) | ×1.30 | 59 | ×8.2 (8) | ×39 (14) |
+| Full House | ×1.35 | 204 | ×8.2 (7) | ×37 (12) |
+| Four of a Kind | ×1.45 | 44 | ×6.4 (5) | ×41 (10) |
+| Straight Flush | ×1.70 | 4 | ×8.4 (4) | ×41 (7) |
+| Royal Flush | ×2.42 | 1 | ×5.9 (2) | ×34 (4) |
+
+Hits are the average number for that many shuffles.
+
+- **Pair Master** stays a flat +$ per pair: the row multiplier no longer
+  scales it. Scaled, a pair ($6 + $10) would outpay Two Pair ($12) for good.
+- **Royal Court** needs Royal Flush tier 5 (was 10). Both are ~160 Royals.
+- **Old saves** are converted once on load (`toSharedCurve`): the row's hits
+  are replayed on the new curve and it keeps the higher of its old and new
+  multiplier. Rows that were ahead (Full House, Four of a Kind, Straight
+  Flush) stay ahead on those saves.
+
+### Achievement bonuses that were never paid
+
+Rich Player (+5% a tier on everything), Unique Finder (+2% on everything),
+Straight Shooter, Full House Hunter and Razor Edge (+5% on their hand) and
+Quad Hunter (+10%) showed a bonus the engine never applied. The card text and
+the payout now both come from `src/game/achievementBonuses.ts`. Pair Master's
+card was one tier ahead of what it paid; the text now matches the payout.
+
+### Sim results (eager bot; the curve was fitted with these bonuses paid)
+
+| | Before | After |
+|---|---|---|
+| Auto-Shuffle (median of 14) | 29.1 min | 32.2 min |
+| Table 2 (median of 14) | 79.7 min | 78.2 min |
+| Table 6, Pit Boss (median of 14) | 3.2 h | 2.9 h |
+| 10 tables, Casino Manager (campaign) | 14.9–15.2 h (3 runs) | 14.8 h (2 runs) |
+| 10 tables on the second run (campaign) | 42–50 min (3 runs) | 29 min (2 runs) |
+| Table 12 | 44.7–45.2 h (3 runs) | 47.4 h (1 run) |
+| Avg income 12–24 h | $36–38M/s | $36M/s |
+| Avg income 48–72 h | $270–281M/s | $230M/s |
+| Biggest earner at 72 h (table 1) | Full House 83–90% | Three of a Kind 34%, One Pair 24% |
+
+Three of a Kind leads late because the bot now picks its +100% charm.

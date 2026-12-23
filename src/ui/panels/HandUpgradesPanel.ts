@@ -24,6 +24,8 @@ import {
 import { computeAngelEffects } from '../../game/angelPrestige';
 import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
+import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '../../game/achievementBonuses';
+import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -38,11 +40,9 @@ import { formatMoney, formatShort } from '../../utils/format';
  * number for each. We pre-resolve them per row at the call site instead;
  * this base context carries the rest of the (per-row-invariant) state.
  */
-function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult'> {
+function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult' | 'achievementMult'> {
   const angel = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
-  const pmTier = state.achievementTiers['pair_master'] ?? 0;
-  const pmTable = [0, 2, 4, 6, 8, 10];
-  const pairMasterBonus = pmTable[Math.min(pmTier, 5)] ?? 0;
+  const pairMasterBonus = pairMasterDollars(state.achievementTiers['pair_master'] ?? 0);
   const flushBonusBySuit = {
     Spades:   state.flushMaster.Spades.completed   ? 100 : 0,
     Hearts:   state.flushMaster.Hearts.completed   ? 100 : 0,
@@ -65,18 +65,20 @@ function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult'
  *  them per-row here rather than precomputing all 9 hand types up-front. */
 function ctxForRow(
   state: GameState,
-  base: Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult'>,
+  base: Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult' | 'achievementMult'>,
   rowId: string,
 ): RowValueContext {
   const meta = handTypeForRow(rowId);
   if (!meta) {
-    return { ...base, chipBoosterMult: 1, casinoBonusMult: 1 };
+    return { ...base, chipBoosterMult: 1, casinoBonusMult: 1, achievementMult: 1 };
   }
   const casinoOwnerTier = state.achievementTiers['casino_owner'] ?? 0;
   return {
     ...base,
     chipBoosterMult: chipBoosterMult(state.chipShop.handBoosters, meta.type),
     casinoBonusMult: charmMult(state.activeTable.charms, meta.type, casinoOwnerTier),
+    achievementMult: achievementPayoutMult(state)
+      * (achievementHandMults(state)[meta.type] ?? 1) * (setHandMults(state)[meta.type] ?? 1),
   };
 }
 
@@ -120,6 +122,9 @@ function bonusesFor(state: GameState, def: HandUpgradeRowDef, ctx: RowValueConte
   if (meta?.type === 'One Pair' && ctx.pairMasterBonus > 0) {
     out.push({ label: 'PAIR MASTER', value: `+$${ctx.pairMasterBonus}`, tip: 'Pair Master achievement', tone: 'gold' });
   }
+  if (ctx.achievementMult > 1.0001) {
+    out.push({ label: 'ACHIEVEMENTS', value: multText(ctx.achievementMult), tip: 'Payout bonuses from the Achievements tab', tone: 'gold' });
+  }
   if (ctx.chipBoosterMult > 1.0001) out.push({ label: 'CHIP BOOSTER', value: multText(ctx.chipBoosterMult), tip: 'Chip shop booster', tone: 'blue' });
   if (ctx.casinoBonusMult > 1.0001) {
     out.push({ label: `TABLE ${state.activeTableId} CHARM`, value: multText(ctx.casinoBonusMult), tip: 'Charm on the table you last sat at', tone: 'red' });
@@ -141,7 +146,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const front = PaneFront({
     theme: 'workshop',
     title: 'THE WORKSHOP',
-    sub: 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more for good. Rare hands tier up fast with big boosts; common hands slowly with small ones.',
+    sub: 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more for good. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.',
     purses: [
       { label: 'TOTAL TIERS', icon: '▲', tone: 'blue' },
       { label: 'TOP MULTIPLIER', icon: '×', tone: 'gold' },
@@ -456,7 +461,7 @@ export function HandUpgradesRail({ state }: Props): HTMLElement {
 function upgradeCard(
   def: HandUpgradeRowDef,
   state: GameState,
-  baseCtx: Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult'>,
+  baseCtx: Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult' | 'achievementMult'>,
   compact: boolean,
 ): HTMLElement {
   const st = ensureRow(state.handUpgrades, def.id);

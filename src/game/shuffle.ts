@@ -4,6 +4,7 @@ import { HAND_VALUES } from '../core/HandDetector';
 import type { Suit, HandType, HighlightedCard, ScoredHand } from '../core/types';
 import type { Card } from '../core/Card';
 import { computeAngelEffects } from './angelPrestige';
+import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
@@ -48,6 +49,9 @@ interface TickContext {
   bonusHands: number;
   /** Per-hand payout multipliers from completed set bonuses. */
   setMults: Partial<Record<HandType, number>>;
+  /** Payout bonuses from achievement tiers: per hand type, and on everything. */
+  achMults: Partial<Record<HandType, number>>;
+  achPayout: number;
   /** Rush Hour's multiplier for every table (1 when there's no rush). */
   rush: number;
   /** Challenge handicaps + permanent challenge rewards. */
@@ -91,6 +95,8 @@ export class ShuffleEngine {
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       bonusHands: state.lineCollectorBonusHands(),
       setMults: setHandMults(state),
+      achMults: achievementHandMults(state),
+      achPayout: achievementPayoutMult(state),
       rush: rushMult(state),
       trial: trialHandMods(state),
     };
@@ -105,9 +111,12 @@ export class ShuffleEngine {
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
     const setMults = ctx.setMults;
+    const achMults = ctx.achMults;
     const fullHouse2x = table.doubler === 'Full House';
     return {
-      pairMasterBonus: ctx.pairMasterBonus,
+      // Pair Master pays flat dollars, so take out the row multiplier the
+      // detector is about to apply (or a pair would outpay Two Pair).
+      pairMasterBonus: ctx.pairMasterBonus / getHandUpgradeMult(state.handUpgrades, 'One Pair'),
       flushBonusBySuit: ctx.flushBonusBySuit,
       // This table's ×2 upgrade (Flush / Straight here, Full House below).
       flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
@@ -116,21 +125,24 @@ export class ShuffleEngine {
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
       // …and Rush Hour (every table, while the crowd is in).
+      // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * luckyMult(this.state, table.id) * ctx.rush,
+        * luckyMult(this.state, table.id) * ctx.rush * ctx.achPayout,
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
       //   3) This table's charms — additive per charm of the matching
       //      hand type. The Casino Owner achievement boosts stacking
       //      efficiency at tiers 2/3/4 (+10/20/30%).
-      //   4) Completed set bonuses (Suit Master, Royal Court).
+      //   4) Completed set bonuses (Suit Master, Royal Court) and the
+      //      per-hand achievements (Straight Shooter, Quad Hunter …).
       improvementMult: (handType: HandType, cards: Card[]) =>
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
           * (setMults[handType] ?? 1)
+          * (achMults[handType] ?? 1)
           * (fullHouse2x && handType === 'Full House' ? 2 : 1)
           // 5) Challenges: the running handicap and beaten-tier rewards.
           * (trialMult ? trialMult(handType, cards) : 1),
@@ -957,9 +969,7 @@ export class ShuffleEngine {
   }
 
   private _pairMasterBonus(): number {
-    const tier = this.state.achievementTiers['pair_master'] ?? 0;
-    const table = [0, 2, 4, 6, 8, 10];
-    return table[Math.min(tier, 5)] ?? 0;
+    return pairMasterDollars(this.state.achievementTiers['pair_master'] ?? 0);
   }
 
   private _flushBonusBySuit(): Partial<Record<Suit, number>> {

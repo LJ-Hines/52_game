@@ -7,9 +7,10 @@
  * `valueGrowth` and target is multiplied by the row's `targetGrowth` for
  * the next tier.
  *
- * Growth rates are *per row* (not global), so the relative hand-scoring
- * order (Royal Flush > … > One Pair) stays roughly stable throughout the
- * game even though common hands hit far more often than rare ones.
+ * Every row climbs the same payout curve (see HAND_CURVE): common hands
+ * tier up often in small steps, rare hands seldom in big ones, and at any
+ * point in the game they have all been multiplied by about the same amount.
+ * That keeps the hand-scoring order (Royal Flush > … > One Pair) in place.
  *
  * Per the user spec for 52Game beta: rows = 12 (per-suit flushes + every
  * non-trivial hand category, including Pair / Two Pair / Straight).
@@ -30,6 +31,9 @@ export interface HandUpgradeRowState {
    * (see chipShop.ts). Optional in older saves; defaults to 0.
    */
   rebirthCount?: number;
+  /** Which payout curve this row's tier and target belong to. Missing on
+   *  rows saved before the shared curve; ensureRow converts those once. */
+  curve?: number;
 }
 
 /** Permanent multiplier from rebirths (kept here to avoid a circular import
@@ -47,18 +51,9 @@ export interface HandUpgradeRowDef {
   emblem: string;
   /** Initial target (lifetime hits to reach the next tier). */
   initialTarget: number;
-  /**
-   * Multiplier applied to the row's `target` each time it fills.
-   * Common hands use steeper growth so per-tier hit cost climbs harder;
-   * rare hands use gentler growth so each landed hand feels rewarding.
-   */
+  /** Multiplier applied to the row's `target` each time it fills. */
   targetGrowth: number;
-  /**
-   * Multiplier applied to the row's `valueMult` each time it fills.
-   * Common hands grow slowly per tier (so their per-hit value stays small
-   * even with massive volume); rare hands grow strongly per tier (so landing
-   * one feels like a big payout boost).
-   */
+  /** Multiplier applied to the row's `valueMult` each time it fills. */
   valueGrowth: number;
   /** Color hint mapped to a CSS variable for the row's bar/glow. */
   colorVar: string;
@@ -75,43 +70,70 @@ export const TARGET_GROWTH = 1.5;
 export const VALUE_GROWTH = 1.25;
 
 /**
- * Per-row progression curves.
+ * The payout curve every row shares. After S deck shuffles a row's
+ * multiplier is about (1 + S / shuffles) ^ exponent, whichever hand it is.
  *
- * Design philosophy: keep the hand-scoring order (Royal Flush > … > One Pair)
- * stable throughout the game by tying growth rates to hand rarity.
- *  - Rare hands  → low initial target, gentle targetGrowth, big valueGrowth
- *    (each one matters; tier-ups are chunky and exciting).
- *  - Common hands → high initial target, steep targetGrowth, tiny valueGrowth
- *    (volume drives bar progress but barely moves per-hit payout).
+ * How: a hand that turns up `rate` times per shuffle, whose tiers pay
+ * ×valueGrowth, gets targetGrowth = valueGrowth ^ (1 / exponent) and
+ * initialTarget = rate × shuffles × (targetGrowth − 1). Adding up the
+ * targets passed, the rate cancels out, so only the size of the steps
+ * differs: a pair is found ~860× as often as a Spade flush, needs ~860× the
+ * hits, and ends up in the same place.
  *
- * After many hits a row's multiplier is about hits^(ln valueGrowth / ln
- * targetGrowth). Keep that exponent under 1 for every row: above 1, each
- * hit is worth more than the last, so income runs away as decks pile up
- * and swings hard with rare-hand luck. Dec 2026 retune (exponent before →
- * after): Royal Flush 1.21 → 0.90, Straight Flush 1.58 → 0.90, Four of a
- * Kind 1.18 → 0.85. Only targetGrowth changed, so each tier-up still pays
- * the same chunky boost; they just come less often. Full House is 0.83.
+ * Keep the exponent under 1: above 1 each hit is worth more than the last
+ * and income runs away as decks pile up. Tuned with `npm run sim`; numbers
+ * in docs/PROGRESSION_TUNING.md.
  */
+export const HAND_CURVE = Object.freeze({ exponent: 0.75, shuffles: 6_000 });
+
+/** Bump when the curve changes and saved rows need converting. */
+const CURVE_VERSION = 2;
+
+/** Every distinct 5-card hand, and the 5-card windows scanned per deck. */
+const ALL_HANDS = 2_598_960;
+const WINDOWS_PER_DECK = 48;
+
+/** Build a row: `combos` is how many of the 2,598,960 hands are this one,
+ *  `valueGrowth` how much each tier-up multiplies its payout. */
+function row(
+  id: string, label: string, emblem: string, combos: number, valueGrowth: number,
+  colorVar: string, group: HandUpgradeGroup,
+): HandUpgradeRowDef {
+  const targetGrowth = Math.pow(valueGrowth, 1 / HAND_CURVE.exponent);
+  const rate = (WINDOWS_PER_DECK * combos) / ALL_HANDS;
+  const initialTarget = Math.max(1, Math.round(rate * HAND_CURVE.shuffles * (targetGrowth - 1)));
+  return { id, label, emblem, initialTarget, targetGrowth, valueGrowth, colorVar, group };
+}
+
+/** Step sizes: the rarer the hand, the bigger (and rarer) each tier-up. */
 export const HAND_UPGRADE_ROWS: Readonly<HandUpgradeRowDef[]> = Object.freeze([
-  { id: 'royal_flush',     label: 'Royal Flush',        emblem: '♛',  initialTarget: 1,    targetGrowth: 1.57, valueGrowth: 1.50, colorVar: '--hand-royal',          group: 'rare' },
-  { id: 'straight_flush',  label: 'Straight Flush',     emblem: '★',  initialTarget: 3,    targetGrowth: 1.80, valueGrowth: 1.70, colorVar: '--hand-straight-flush', group: 'rare' },
-  { id: 'four_kind',       label: 'Four of a Kind',     emblem: '4',  initialTarget: 10,   targetGrowth: 1.68, valueGrowth: 1.55, colorVar: '--hand-four',           group: 'rare' },
-  { id: 'full_house',      label: 'Full House',         emblem: '⌂',  initialTarget: 25,   targetGrowth: 1.50, valueGrowth: 1.40, colorVar: '--hand-full-house',     group: 'rare' },
-  { id: 'flush_spades',    label: 'Flush ♠',            emblem: '♠',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },
-  { id: 'flush_hearts',    label: 'Flush ♥',            emblem: '♥',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },
-  { id: 'flush_diamonds',  label: 'Flush ♦',            emblem: '♦',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },
-  { id: 'flush_clubs',     label: 'Flush ♣',            emblem: '♣',  initialTarget: 50,   targetGrowth: 1.55, valueGrowth: 1.30, colorVar: '--hand-flush',          group: 'flush' },
-  { id: 'straight',        label: 'Straight',           emblem: '⇒',  initialTarget: 80,   targetGrowth: 1.60, valueGrowth: 1.22, colorVar: '--hand-straight',       group: 'standard' },
-  { id: 'three_kind',      label: 'Three of a Kind',    emblem: '3',  initialTarget: 150,  targetGrowth: 1.70, valueGrowth: 1.16, colorVar: '--hand-three',          group: 'standard' },
-  { id: 'two_pair',        label: 'Two Pair',           emblem: '2P', initialTarget: 400,  targetGrowth: 1.85, valueGrowth: 1.10, colorVar: '--hand-two-pair',       group: 'standard' },
-  { id: 'one_pair',        label: 'One Pair',           emblem: 'P',  initialTarget: 1500, targetGrowth: 2.00, valueGrowth: 1.05, colorVar: '--hand-one-pair',       group: 'standard' },
+  row('royal_flush',    'Royal Flush',     '♛',  4,         2.42, '--hand-royal',          'rare'),
+  row('straight_flush', 'Straight Flush',  '★',  36,        1.70, '--hand-straight-flush', 'rare'),
+  row('four_kind',      'Four of a Kind',  '4',  624,       1.45, '--hand-four',           'rare'),
+  row('full_house',     'Full House',      '⌂',  3_744,     1.35, '--hand-full-house',     'rare'),
+  row('flush_spades',   'Flush ♠',         '♠',  1_277,     1.30, '--hand-flush',          'flush'),
+  row('flush_hearts',   'Flush ♥',         '♥',  1_277,     1.30, '--hand-flush',          'flush'),
+  row('flush_diamonds', 'Flush ♦',         '♦',  1_277,     1.30, '--hand-flush',          'flush'),
+  row('flush_clubs',    'Flush ♣',         '♣',  1_277,     1.30, '--hand-flush',          'flush'),
+  row('straight',       'Straight',        '⇒',  10_200,    1.20, '--hand-straight',       'standard'),
+  row('three_kind',     'Three of a Kind', '3',  54_912,    1.10, '--hand-three',          'standard'),
+  row('two_pair',       'Two Pair',        '2P', 123_552,   1.08, '--hand-two-pair',       'standard'),
+  row('one_pair',       'One Pair',        'P',  1_098_240, 1.05, '--hand-one-pair',       'standard'),
 ]);
+
+/** The rows' own curves before they shared one: [initialTarget,
+ *  targetGrowth]. Only used to work out how many hits an old save had. */
+const OLD_CURVES: Readonly<Record<string, readonly [number, number]>> = Object.freeze({
+  royal_flush: [1, 1.57], straight_flush: [3, 1.80], four_kind: [10, 1.68], full_house: [25, 1.50],
+  flush_spades: [50, 1.55], flush_hearts: [50, 1.55], flush_diamonds: [50, 1.55], flush_clubs: [50, 1.55],
+  straight: [80, 1.60], three_kind: [150, 1.70], two_pair: [400, 1.85], one_pair: [1500, 2.00],
+});
 
 /** Ordered list of groups for UI rendering. */
 export const HAND_UPGRADE_GROUPS: ReadonlyArray<{ id: HandUpgradeGroup; title: string; blurb: string }> = Object.freeze([
-  { id: 'rare',     title: 'Rare Hands',         blurb: 'Big per-hit boosts — landing one feels great.' },
-  { id: 'flush',    title: 'Flush Masters',      blurb: 'One row per suit. Volume drives the bar; per-hit grows steadily.' },
-  { id: 'standard', title: 'Bread & Butter',     blurb: 'Bulk income engine — slow per-tier growth, massive lifetime payout.' },
+  { id: 'rare',     title: 'Rare Hands',         blurb: 'Few tier-ups, but each one is a big boost.' },
+  { id: 'flush',    title: 'Flush Masters',      blurb: 'One row per suit, a solid boost every tier.' },
+  { id: 'standard', title: 'Bread & Butter',     blurb: 'Lots of tier-ups in small steps that keep pace with the rare hands.' },
 ]);
 
 const ROW_BY_ID: Readonly<Record<string, HandUpgradeRowDef>> = Object.freeze(
@@ -172,7 +194,7 @@ export function ensureRow(
   }
   let state = bag[rowId];
   if (!state) {
-    state = { progress: 0, target: def.initialTarget, valueMult: 1, tier: 0, rebirthCount: 0 };
+    state = { progress: 0, target: def.initialTarget, valueMult: 1, tier: 0, rebirthCount: 0, curve: CURVE_VERSION };
     bag[rowId] = state;
   } else {
     if (!Number.isFinite(state.target) || state.target < 1) state.target = def.initialTarget;
@@ -182,23 +204,36 @@ export function ensureRow(
     if (!Number.isFinite(state.rebirthCount as number) || (state.rebirthCount ?? 0) < 0) {
       state.rebirthCount = 0;
     }
-    // Saves from before the target fix: the Royal Flush row's target stayed
-    // at 1 forever, so every hit was a tier and doubled the payout. Rebuild
-    // the row from its hit count under the fixed rule.
-    if (state.tier >= 2 && state.target <= 1) {
-      const hits = state.tier + state.progress;
-      state.progress = 0;
-      state.target = def.initialTarget;
-      state.valueMult = 1;
-      state.tier = 0;
-      addHits(state, def, hits);
-    }
+    if (state.curve !== CURVE_VERSION) toSharedCurve(state, def);
   }
   return state;
 }
 
-/** Normalise every saved row (also rebuilds rows hit by the old stuck-
- *  target bug). Call once after loading a save. */
+/**
+ * Move a row saved under its own old curve onto the shared one: work out how
+ * many hits it had, replay them, and keep whichever multiplier is higher so
+ * no hand ever pays less than it did. (A row that kept its old multiplier
+ * carries on growing from there.)
+ */
+function toSharedCurve(st: HandUpgradeRowState, def: HandUpgradeRowDef): void {
+  const [first, growth] = OLD_CURVES[def.id] ?? [def.initialTarget, def.targetGrowth];
+  // A Royal Flush target stuck at 1 is an even older bug: every hit was a
+  // tier and grew the payout, so that multiplier isn't kept.
+  const stuck = st.tier >= 2 && st.target <= 1;
+  const passed = stuck ? st.tier : st.tier > 0 ? Math.max(st.tier, Math.round((st.target - first) / (growth - 1))) : 0;
+  const hits = passed + st.progress;
+  const kept = stuck ? 1 : st.valueMult;
+  st.progress = 0;
+  st.target = def.initialTarget;
+  st.valueMult = 1;
+  st.tier = 0;
+  st.curve = CURVE_VERSION;
+  addHits(st, def, hits);
+  st.valueMult = Math.max(st.valueMult, kept);
+}
+
+/** Normalise every saved row (and move old ones onto the shared curve).
+ *  Call once after loading a save. */
 export function repairRows(bag: Record<string, HandUpgradeRowState>): void {
   for (const id of Object.keys(bag)) if (ROW_BY_ID[id]) ensureRow(bag, id);
 }
@@ -215,8 +250,8 @@ function addHits(st: HandUpgradeRowState, def: HandUpgradeRowDef | undefined, de
   const events: TierUpEvent[] = [];
   while (st.progress >= st.target) {
     st.progress -= st.target;
-    // Always grow by at least 1: round(1 × 1.4) is 1, which used to leave
-    // the Royal Flush row tiering up (×2) on every single hit.
+    // Always grow by at least 1, or a small target could round back to
+    // itself and tier up on every single hit.
     st.target = Math.max(st.target + 1, Math.round(st.target * tg));
     st.valueMult *= vg;
     st.tier += 1;
@@ -312,6 +347,9 @@ export interface RowValueContext {
    *  this row's hand type (1 = none, 1.X = N matching casinos with
    *  efficiency bumps from the Casino Owner achievement). */
   casinoBonusMult: number;
+  /** Achievement and set bonuses on this row's hand type, times the
+   *  achievements' all-payouts bonus (1 = none). */
+  achievementMult: number;
 }
 
 /** Permanent per-hit value — HAND_VALUES × row tier mult × angel only.
@@ -339,7 +377,8 @@ export function rowCurrentValue(rowId: string, ctx: RowValueContext): number {
   let v = HAND_VALUES[meta.type] ?? 0;
 
   if (meta.type === 'One Pair' && ctx.pairMasterBonus > 0) {
-    v += ctx.pairMasterBonus;
+    // Flat dollars: the row's multiplier below doesn't scale them.
+    v += ctx.pairMasterBonus / effectiveRowMult(st);
   } else if (meta.type === 'Flush') {
     const suitBonus = (meta.suit && ctx.flushBonusBySuit[meta.suit]) || 0;
     v = (v + suitBonus) * (ctx.flushDoubler ? 2 : 1);
@@ -351,6 +390,7 @@ export function rowCurrentValue(rowId: string, ctx: RowValueContext): number {
   // in `_shuffleLine` so the displayed number is what actually lands.
   v *= ctx.chipBoosterMult;
   v *= ctx.casinoBonusMult;
+  v *= ctx.achievementMult;
 
   v *= effectiveRowMult(st);
   v *= ctx.angelIncomeMult;
