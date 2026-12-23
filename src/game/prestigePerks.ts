@@ -4,13 +4,14 @@
  * the desk once a second.
  */
 import { DOUBLER_PREFERENCE, type GameState, type TableDoubler } from './state';
+import type { CasinoBonusType } from './casinos';
 import type { Purchases } from './purchase';
 import { collectTips, tipsFull } from './floorManager';
 import { TABLE_DECK_COUNT } from './tables';
 import {
-  RARITIES, RARITY_ORDER, luckySlots, charmsOn, assignCharm, pitMode, currentOffer,
-  startChallenge, openBox, type LuckyCharm, type Rarity,
+  autoPlaceCharms, pitMode, currentOffer, startChallenge, openBox,
 } from './challenges';
+import { CHARM_TARGETS, RARITIES, RARITY_ORDER, charmText, type LuckyCharm, type Rarity } from './luckyCharms';
 import { Deck } from '../core/Deck';
 import { formatMoney } from '../utils/format';
 
@@ -34,8 +35,12 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
 export const AUTO_DECK_CASH_SHARE = 0.25;
 /** Shop Steward and Renovations spend up to this share on one purchase. */
 export const AUTO_BIG_CASH_SHARE = 0.5;
-/** The charm Renovations picks (Three of a Kind +100% pays the most). */
-const RENOVATION_CHARM = 'three_kind_25' as const;
+/** The type Renovations gives a table: the same as last time, or the one that
+ *  goes with its ×2 payout, or Pairs. */
+const DOUBLER_TYPE: Record<TableDoubler, CasinoBonusType> = { Flush: 'flush_10', Straight: 'straight_10', 'Full House': 'full_house' };
+function renovationType(t: GameState['tables'][number]): CasinoBonusType {
+  return t.charms.at(-1) ?? (t.doubler ? DOUBLER_TYPE[t.doubler] : 'one_pair');
+}
 const TOAST_GAP_MS = 30_000;
 let tipTally = { n: 0, amt: 0, at: 0 };
 
@@ -97,7 +102,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
       const prev = s.activeTableId;
       s.activeTableId = t.id;
       const c = purchases.canUpgradeTable();
-      const ok = c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && purchases.upgradeTable(RENOVATION_CHARM);
+      const ok = c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && purchases.upgradeTable(renovationType(t));
       s.activeTableId = prev;
       if (ok) { s.fillStartingDecks(t); changed = true; }
     }
@@ -142,23 +147,13 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
       if (res.kind === 'jackpot') {
         s.events.emit('toast', { message: `💰 JACKPOT! +${formatMoney(res.amount)} (Pit Boss opened the box)`, variant: 'success' });
       } else {
-        const placed = placeCharm(s, res.charm);
-        const d = RARITIES[res.charm.rarity];
-        s.events.emit('toast', { message: `${d.icon} ${d.label.toUpperCase()} CHARM · +${Math.round(d.bonus * 100)}%${placed ? ` · on Table ${placed}` : ''}`, variant: 'success' });
+        const placed = autoPlaceCharms(s, res.charm)[0];
+        s.events.emit('toast', { message: `♣ ${RARITIES[res.charm.rarity].label.toUpperCase()} CHARM · ${charmText(res.charm)}${placed ? ` · on Table ${placed.tableId}` : ''}`, variant: 'success' });
       }
     }
   }
 
   if (changed) s.markChanged();
-}
-
-/** Put a charm in an empty slot, busiest table first. Returns the table id. */
-function placeCharm(s: GameState, c: LuckyCharm): number | null {
-  const tables = s.tables.slice().sort((a, b) => b.bestShuffleGain - a.bestShuffleGain);
-  for (const t of tables) {
-    if (charmsOn(s, t.id).length < luckySlots(s, t.id) && assignCharm(s, c.id, t.id)) return t.id;
-  }
-  return null;
 }
 
 // ── Charm Forge ──────────────────────────────────────────────────────────
@@ -170,19 +165,26 @@ export function forgeOwned(s: GameState): boolean {
 export function forgeResult(r: Rarity): Rarity | null {
   return RARITY_ORDER[RARITY_ORDER.indexOf(r) + 1] ?? null;
 }
-/** Charms of a rarity that are free to forge (not on a table). */
+/** Charms of a rarity that are free to forge (not on a table), in the order
+ *  the forge takes them: three alike first, then oldest, all-hands ones last. */
 export function forgeable(s: GameState, r: Rarity): LuckyCharm[] {
-  return s.pit.charms.filter((c) => c.rarity === r && c.tableId === null).sort((a, b) => a.id - b.id);
+  const free = s.pit.charms.filter((c) => c.rarity === r && c.tableId === null);
+  const alike = (c: LuckyCharm): number => free.filter((x) => x.target === c.target).length;
+  const rank = (c: LuckyCharm): number => (c.target === 'All' ? 2 : alike(c) >= FORGE_COST ? 0 : 1);
+  const order = (c: LuckyCharm): number => (rank(c) === 0 ? CHARM_TARGETS.indexOf(c.target) : 0);
+  return free.sort((a, b) => rank(a) - rank(b) || order(a) - order(b) || a.id - b.id);
 }
-/** Melt three free charms of one rarity into one of the next rarity up. */
-export function forgeCharms(s: GameState, r: Rarity): LuckyCharm | null {
+/** Melt three free charms of one rarity into one of the next rarity up. It
+ *  is for the same hand or suit as one of the three. */
+export function forgeCharms(s: GameState, r: Rarity, rnd = Math.random): LuckyCharm | null {
   const next = forgeResult(r);
   if (!forgeOwned(s) || !next) return null;
   const melt = forgeable(s, r).slice(0, FORGE_COST);
   if (melt.length < FORGE_COST) return null;
   const gone = new Set(melt.map((c) => c.id));
   s.pit.charms = s.pit.charms.filter((c) => !gone.has(c.id));
-  const charm: LuckyCharm = { id: s.pit.nextCharmId++, rarity: next, tableId: null, at: Date.now() };
+  const target = melt[Math.floor(rnd() * melt.length)]!.target;
+  const charm: LuckyCharm = { id: s.pit.nextCharmId++, rarity: next, target, tableId: null, at: Date.now() };
   s.pit.charms.push(charm);
   s.events.emit('purchase', { kind: 'forge', cost: 0 });
   s.markChanged();

@@ -9,16 +9,18 @@ import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
-import { challengeBefore, challengeAfter, luckyMult, feedJackpot } from './challenges';
+import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
+import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
 import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
-import { ingestHands as ingestHandCollection, decodeHand, indexToCard } from './handCollection';
+import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
 import { SUIT_SYMBOL } from '../core/types';
 import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
+import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
@@ -135,6 +137,9 @@ export class ShuffleEngine {
     const trialMult = ctx.trial.mult;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
+    // Lucky Charms on this table, by hand and suit.
+    const lucky = luckyMults(this.state, table.id);
+    const mastered = Object.keys(state.handMastery).length > 0;
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
@@ -153,20 +158,23 @@ export class ShuffleEngine {
       // …and Rush Hour (every table, while the crowd is in).
       // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * luckyMult(this.state, table.id) * ctx.rush * ctx.achPayout,
+        * ctx.rush * ctx.achPayout,
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
-      //   3) This table's charms — additive per charm of the matching
-      //      hand type. The Casino Owner achievement boosts stacking
-      //      efficiency at tiers 2/3/4 (+10/20/30%).
+      //   3) This table's types (Flush Table, Spades Table …), added
+      //      together. The Casino Owner achievement makes them stronger
+      //      at tiers 2/3/4 (+10/20/30%).
       //   4) Completed set bonuses (Suit Master, Royal Court) and the
       //      per-hand achievements (Straight Shooter, Quad Hunter …).
       improvementMult: (handType: HandType, cards: Card[]) =>
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
-          * (charms.length ? charmMult(charms, handType, tier) : 1)
+          * (charms.length ? charmMult(charms, handType, tier, cards) : 1)
+          * (lucky ? lucky(handType, cards) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
+          // …and hands mastered by finishing collection laps.
+          * (mastered ? masteryMult(state, handType) : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
           * (fullHouse2x && handType === 'Full House' ? 2 : 1)
@@ -316,8 +324,9 @@ export class ShuffleEngine {
     let fortuneExtra = 0;
     for (const table of state.tables) {
       // Skeleton Crew (challenge): only the table you sit at plays.
-      if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; continue; }
+      if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; table.lastTopHand = null; continue; }
       let tableGain = 0;
+      const tablePaid: PaidBy = {};
       let bestRank = 0;
       let bestScore = -1;
       let bestHand: HandType | null = null;
@@ -340,6 +349,7 @@ export class ShuffleEngine {
         const out = this._shuffleLine(line, comboMult, { applyConsumables, table, ctx, detectOpts });
         sampleGain += line.lastScore;
         addPaid(paidBy, out.hands, N / k);
+        addPaid(tablePaid, out.hands);
         for (const sh of out.hands) {
           if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
           if (sh.cardCount !== 5) continue;
@@ -370,6 +380,7 @@ export class ShuffleEngine {
       totalGained += tableGain;
       shuffledCount += N;
       table.lastShuffleGain = tableGain;
+      table.lastTopHand = topPaid(tablePaid);
       table.earned += tableGain;
       if (tableGain > table.bestShuffleGain) table.bestShuffleGain = tableGain;
       if (state.staff.floor) addTips(table, tableGain, state);
@@ -692,6 +703,11 @@ export class ShuffleEngine {
     if (ingest.newKeys.length > 0) {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
+      }
+      // That was the last one: on to the next lap. The party and the rewards
+      // follow (ui/CollectionFinish.ts).
+      if (collectionComplete(state.handCollection)) {
+        finishLap(state);
       }
       // One concise toast for the highest-tier discovery in this shuffle —
       // surface only rare-tier finds so 1P/2P don't spam the player.

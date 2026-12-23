@@ -10,6 +10,7 @@
  * cashed out has seen the whole casino, so nothing turns back into a "?"
  * when a new run locks it again (it shows as a plain locked item instead).
  */
+import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
 import { LESSONS, type Lesson } from './floorManager';
 import { rushUnlocked } from './rushHour';
@@ -38,9 +39,8 @@ export function newTablesKnown(s: GameState): boolean {
   return veteran(s) || s.shop.autoShuffleUnlocked || s.tables.length > 1;
 }
 export function tableUpgradeKnown(s: GameState): boolean {
-  return veteran(s) || tier(s, 'casino_owner') > 0
-    || s.tables.some((t) => t.charms.length > 0 || t.lines.length >= TABLE_DECK_COUNT)
-    || s.staff.pit; // his tour explains it
+  return veteran(s) || tableUpgradesOpen(s.angel.levels) || tier(s, 'casino_owner') > 0
+    || s.tables.some((t) => t.charms.length > 0);
 }
 export function staffKnown(s: GameState, role: StaffRole): boolean {
   if (veteran(s) || s.staff[role]) return true;
@@ -78,9 +78,11 @@ export function staffHint(s: GameState, role: StaffRole): string {
   const more = s.tables.length < need ? ` They apply at ${need} tables.` : '';
   return `Hire the ${STAFF_ROLES[role].title} ${FIND_OUT}.${more}`;
 }
-function fillTableHint(s: GameState): string {
-  const most = Math.max(...s.tables.map((t) => t.lines.length));
-  return `Fill a table to ${TABLE_DECK_COUNT} decks ${FIND_OUT} (${most}/${TABLE_DECK_COUNT}).`;
+/** What stands between the player and upgrading full tables: the first
+ *  cash-out, then the Talent Ledger's first talent. */
+export function tableUpgradeHint(s: GameState): string {
+  if (tableUpgradeKnown(s)) return `Learn ${ANGEL_UPGRADES.table_upgrades!.name} in the Talent Ledger`;
+  return s.staff.casino ? `Cash out once ${FIND_OUT}.` : staffHint(s, 'casino');
 }
 /** Something the Floor Manager explains once you have enough tables. */
 function lessonHint(s: GameState, lesson: Lesson): string {
@@ -103,7 +105,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
   if (veteran(s)) return null;
   switch (id) {
     case 'line': return null; // on sale from the first minute; only ever capped
-    case 'table_upgrade': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'table_upgrade': return tableUpgradeKnown(s) ? null : tableUpgradeHint(s);
     case 'multi': return multiHandKnown(s) ? null : multiHandHint(s);
     case 'flush':
     case 'straight':
@@ -121,7 +123,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
 export function achievementMystery(s: GameState, id: string): string | null {
   if (tier(s, id) > 0) return null;
   switch (id) {
-    case 'casino_owner': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'casino_owner': return tableUpgradeKnown(s) ? null : tableUpgradeHint(s);
     case 'challenge_champion':
     case 'jackpot_baron': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'tip_collector': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
@@ -149,7 +151,7 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'charmBig':
     case 'jackpot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'table': return newTablesKnown(s) ? null : `Unlock Auto-Shuffle ${FIND_OUT}.`;
-    case 'tableUp': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'tableUp': return tableUpgradeKnown(s) ? null : tableUpgradeHint(s);
     case 'cashout': return staffKnown(s, 'casino') ? null : staffHint(s, 'casino');
     default: return null;
   }

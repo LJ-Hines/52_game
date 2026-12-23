@@ -10,7 +10,7 @@ import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
 import { CASH_DEMO_EVENT } from './CashBox';
 import { GamePanel } from './panels/GamePanel';
-import { ShopPanel, showWholeShop } from './panels/ShopPanel';
+import { ShopPanel } from './panels/ShopPanel';
 import { AchievementsPanel } from './panels/AchievementsPanel';
 import { HandUpgradesPanel } from './panels/HandUpgradesPanel';
 import { HandsPanel } from './panels/HandsPanel';
@@ -21,6 +21,7 @@ import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
+import { attachCollectionFinish } from './CollectionFinish';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { COMBO_CONFIG } from '../game/combo';
@@ -60,6 +61,7 @@ export class App {
     this.root = mount;
     attachToastManager(this.state, document.body);
     attachRoyalFlushCelebration(this.state);
+    attachCollectionFinish(this.state);
     attachMilestones(this.state);
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();
@@ -145,10 +147,6 @@ export class App {
   private _goTo(to: Destination): void {
     this._setMenuOpen(false);
     if (to.table !== undefined && this.state.floorMode) this.purchases.openTable(to.table);
-    if (to.shopTable !== undefined && this.state.activeTableId !== to.shopTable) {
-      if (this.state.floorOpenTableId !== null) this.purchases.openTable(to.shopTable);
-      else this.purchases.selectTable(to.shopTable);
-    }
     if (to.office) openOfficePage(to.office);
     this.setView(to.view);
     const { find } = to;
@@ -157,10 +155,7 @@ export class App {
     if (!look()) {
       // Folded away or filtered out: put it back on show.
       if (to.view === 'game') this.viewHost.querySelector<HTMLElement>('.fx-msn.is-minimized .fx-msn__toggle')?.click();
-      else {
-        if (to.view === 'shop') showWholeShop();
-        this.renderView();
-      }
+      else this.renderView();
     }
     // Two frames: the phone pager lays a new tab out on the first.
     requestAnimationFrame(() => requestAnimationFrame(() => {

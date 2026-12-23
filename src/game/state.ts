@@ -21,6 +21,7 @@ import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, 
 import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
+import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
@@ -33,6 +34,7 @@ import {
   emptyCollection,
   serializeCollection,
   loadCollection,
+  collectionComplete,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -44,7 +46,8 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import type { CasinoBonusType, CasinoSnapshot } from './casinos';
+import { TABLE_DECK_COUNT } from './tables';
+import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
 export interface LineState {
@@ -65,10 +68,12 @@ export interface TableState {
   /** Floor spot index (0..TABLE_SLOT_COUNT-1). */
   slot: number;
   lines: LineState[];
-  /** Charms picked on each upgrade, oldest first. Level = charms.length + 1. */
+  /** Types picked on each upgrade (Flush Table …), oldest first. Level = charms.length + 1. */
   charms: CasinoBonusType[];
   /** Transient — $ this table produced on the last shuffle batch. */
   lastShuffleGain: number;
+  /** Transient — the hand type that earned most of that gain. */
+  lastTopHand: HandType | null;
   /** Best single-batch yield this run (persisted). */
   bestShuffleGain: number;
   /** Total $ this table has made this run (persisted; the floor shows it). */
@@ -150,6 +155,7 @@ export function makeTable(id: number, slot: number): TableState {
     lines: [{ id: 0, deck, highlighted: {}, lastScore: 0 }],
     charms: [],
     lastShuffleGain: 0,
+    lastTopHand: null,
     bestShuffleGain: 0,
     earned: 0,
     lastBestHand: null,
@@ -276,6 +282,8 @@ export type ShopSubTab = 'cash' | 'chip';
 
 export interface StateSnapshot {
   version: number;
+  /** Saved since upgrading tables became a talent (see loadFromJSON). */
+  tableUpgradeTalent?: boolean;
   cash: number;
   lines: { cards: { suit: Suit; rank: string }[]; lastScore: number }[];
   stats: Stats;
@@ -302,6 +310,9 @@ export interface StateSnapshot {
   trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
+  collectionLaps?: number;
+  handMastery?: HandMastery;
+  collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
   fmLessons?: { hot?: boolean; visitors?: boolean };
@@ -447,8 +458,17 @@ export class GameState {
   trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
-  /** Per-table pay tables (hand → steps of 10%; -1 = cut). Table ids are
-   *  reused each run, so a kept pay table lands on the same table. */
+  /** Times the whole Hands collection was found (laps.ts). The first opens
+   *  pay tables. Kept for good. */
+  collectionLaps = 0;
+  /** Hands mastered with lap rewards: +10% each on every table, for good. */
+  handMastery: HandMastery = {};
+  /** The collection was just finished and its party hasn't been shown yet
+   *  (it may have happened while the player was away). */
+  collectionPartyDue = false;
+  /** Per-table pay tables (hand → steps of 10%; -1 = cut). Kept through
+   *  cash-outs: table ids are reused each run, so a pay table lands on the
+   *  same table when it's bought again. */
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
@@ -679,8 +699,6 @@ export class GameState {
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
     for (const t of this.tables) this.fillStartingDecks(t);
-    // Pay tables go with the tables unless Pay Table Contracts keep them.
-    if (lv('pay_keep') < 1) this.payTables = {};
     this.staff = { floor: false, pit: false, casino: false };
     // Lucky Charms are kept, but come off the tables (the tables are gone).
     for (const c of this.pit.charms) c.tableId = null;
@@ -784,6 +802,7 @@ export class GameState {
   toJSON(): StateSnapshot {
     return {
       version: SAVE_VERSION,
+      tableUpgradeTalent: true,
       cash: this.cash,
       // Decks live under `tables` now; `lines` stays in the shape for
       // older builds (they'll start with a fresh deck).
@@ -808,6 +827,9 @@ export class GameState {
       trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
+      collectionLaps: this.collectionLaps,
+      handMastery: this.handMastery,
+      collectionPartyDue: this.collectionPartyDue,
       missionsUnlocked: this.missionsUnlocked,
       visitorIntroDone: this.visitorIntroDone,
       fmLessons: { ...this.fmLessons },
@@ -956,6 +978,15 @@ export class GameState {
         this.handCollection = emptyCollection();
       }
     }
+    this.collectionLaps = Math.max(0, Math.floor(Number(snap.collectionLaps) || 0));
+    this.handMastery = loadMastery(snap.handMastery);
+    this.collectionPartyDue = snap.collectionPartyDue === true;
+    // Finished before laps existed (Dec 2026): that was the first one, and
+    // its party has been. The book starts again for Lap 2.
+    if (collectionComplete(this.handCollection)) {
+      this.collectionLaps += 1;
+      this.handCollection = emptyCollection();
+    }
 
     // Missions used to start only with Auto-Shuffle, and a locked save could
     // hold a placeholder set counted from zero (which would complete at
@@ -994,7 +1025,7 @@ export class GameState {
       this.tables = snap.tables.map((t, i) => ({
         ...makeTable(typeof t.id === 'number' ? t.id : i + 1, typeof t.slot === 'number' ? t.slot : i),
         lines: toLines(t.lines ?? []),
-        charms: Array.isArray(t.charms) ? [...t.charms] : [],
+        charms: Array.isArray(t.charms) ? t.charms.filter(isTableType) : [],
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
@@ -1010,7 +1041,7 @@ export class GameState {
       const t1 = makeTable(1, 0);
       t1.lines = toLines(snap.lines ?? []);
       if (Array.isArray(snap.casinos)) {
-        for (const c of snap.casinos) if (c && c.bonus) t1.charms.push(c.bonus);
+        for (const c of snap.casinos) if (c && isTableType(c.bonus)) t1.charms.push(c.bonus);
       }
       this.tables = [t1];
     }
@@ -1019,7 +1050,20 @@ export class GameState {
       : this.tables[0]!.id;
     this.floorOpenTableId = null;
     this.migrateGlobalTableUpgrades();
+    // Upgrading tables became a talent in Dec 2026. Anyone who could already
+    // do it (or was about to) keeps it, free.
+    if (snap.tableUpgradeTalent !== true && (this.angel.cashOuts > 0 || (this.achievementTiers['casino_owner'] ?? 0) > 0
+      || this.tables.some((t) => t.charms.length > 0 || t.lines.length >= TABLE_DECK_COUNT))) {
+      this.angel.levels['table_upgrades'] = 1;
+    }
+
+    // Pay Table Contracts kept pay tables through a cash-out. Everyone's are
+    // kept now (Dec 2026), so the talent is gone and its 2 chips come back.
+    if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
+    delete this.angel.levels['pay_keep'];
 
     this.lastSaveAt = snap.lastSaveAt;
   }
 }
+/** What the old Pay Table Contracts talent cost. */
+const PAY_KEEP_REFUND = 2;

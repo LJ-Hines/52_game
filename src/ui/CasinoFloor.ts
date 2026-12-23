@@ -6,7 +6,7 @@
  *     offscreen canvas, then blitted with nearest-neighbour scaling, so
  *     everything stays crisp at any zoom.
  *   • Each table shows its best hand from the last shuffle (5 tiny cards
- *     that flip), a 52-deck meter, its level (rim colour + charm pips)
+ *     that flip), a 52-deck meter, its level (rim colour + a square per upgrade)
  *     and cash popping up after every shuffle.
  *   • Drag / click empty floor to scroll, wheel or +/- to zoom, click a
  *     table to sit at it (opens the existing card view), click the
@@ -23,7 +23,9 @@ import type { GameState, TableState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import type { HandType, Suit } from '../core/types';
 import type { Card } from '../core/Card';
-import { CASINO_BONUSES, type CasinoBonusType } from '../game/casinos';
+import { tableUpgradesOpen } from '../game/angelPrestige';
+import { TYPE_BMP } from './typeEmblem';
+import { CASINO_BONUSES, tableTypeColor } from '../game/casinos';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from '../game/tables';
 import { formatShort } from '../utils/format';
 import { NEWS_LINES } from '../data/news';
@@ -82,8 +84,9 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2)):
     SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
   }
   TICKER_X1 = W - 14;
+  // Portrait: just above the first row's money plates, so they stay readable.
   STAFF_POST = PORTRAIT
-    ? { floor: { x: 52, y: FLOOR_Y + 34 }, pit: { x: AISLE_X, y: FLOOR_Y + 34 }, casino: { x: W - 64, y: FLOOR_Y + 34 } }
+    ? { floor: { x: 52, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 25 }, casino: { x: W - 70, y: FLOOR_Y + 25 } }
     : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: W - 26, y: 78 } };
   VISITOR_X = AISLE_X;
   VISITOR_START_Y = H - 4;
@@ -95,12 +98,7 @@ export const HAND_COLOR: Partial<Record<HandType, string>> = {
   'Straight': '#c98f6a', 'Flush': '#6fb0a6', 'Full House': '#b89ad3',
   'Four of a Kind': '#d4a5d5', 'Straight Flush': '#e85d75', 'Royal Flush': '#f0c674',
 };
-const CHARM_FELT: Record<CasinoBonusType, [string, string, string]> = {
-  flush_10:      ['#1f4c70', '#173a57', '#0f2a40'],
-  straight_10:   ['#6e2535', '#561c29', '#3c121c'],
-  three_kind_25: ['#4d2e6b', '#3b2353', '#28173a'],
-};
-const BASE_FELT: [string, string, string] = ['#1d5a4a', '#16463a', '#0e2a22'];
+const BASE_FELT: readonly [string, string, string] = ['#1d5a4a', '#16463a', '#0e2a22'];
 /** Rim by level: wood → bronze → silver → gold. */
 const RIMS: [string, string, string][] = [
   ['#a2724f', '#7a4d33', '#4a2c1c'],
@@ -164,6 +162,8 @@ const SUIT_BMP: Record<Suit, number[]> = {
   Clubs:    [0b01110, 0b01110, 0b11111, 0b00100, 0b01110],
 };
 const txtW = (s: string, sc = 1): number => (s.length * 4 - 1) * sc;
+/** Width of a table's LED plate (see drawPlate). */
+const plateW = (s: string): number => txtW(s) + 6;
 
 interface Deps {
   state: GameState;
@@ -180,10 +180,10 @@ interface Deps {
 
 type BoardKey = 'lifetime' | 'unique' | 'best' | 'spare';
 
-/** UPGRADE tag on a full table: top-right corner, above the rim. */
+/** UPGRADE tag on a full table: top-right corner, above the last-shuffle plate. */
 const TAG_TEXT = 'UPGRADE';
 const TAG_W = 7 * 4 - 1 + 6, TAG_H = 9;
-const tagRect = (x: number, y: number): { x: number; y: number } => ({ x: x + TW - TAG_W, y: y - TAG_H - 2 });
+const tagRect = (x: number, y: number): { x: number; y: number } => ({ x: x + TW - TAG_W, y: y - 2 * (TAG_H + 2) });
 
 /** Back-wall scoreboards, left to right: x of each board and the tab a
  *  click opens. The far-left and far-right boards sit between the lamps. */
@@ -386,7 +386,7 @@ export class CasinoFloor {
           tableId: t.id,
           text: '+$' + formatShort(gain),
           t0: now + i * 45 + 220,
-          col: (t.lastBestHand && HAND_COLOR[t.lastBestHand]) || '#f0c674',
+          col: (t.lastTopHand && HAND_COLOR[t.lastTopHand]) || '#f0c674',
           sc: ratio >= POP_HUGE ? 3 : ratio >= POP_BIG ? 2 : 1,
         });
       });
@@ -610,9 +610,13 @@ export class CasinoFloor {
     return Math.abs(wx - p.x) <= 8 && wy >= p.y - 34 && wy <= p.y + 3;
   }
 
+  private canTag(): boolean {
+    return tableUpgradesOpen(this.deps.state.angel.levels);
+  }
+
   /** The table whose UPGRADE tag is under the pointer, if any. */
   private tagAt(wx: number, wy: number): number | null {
-    if (!this.deps.onUpgradeTable) return null;
+    if (!this.deps.onUpgradeTable || !this.canTag()) return null;
     for (const t of this.deps.state.tables) {
       const p = SLOTS[t.slot];
       if (!p || t.lines.length < TABLE_DECK_COUNT) continue;
@@ -1024,6 +1028,16 @@ export class CasinoFloor {
     }
   }
 
+  /** A small LED plate sitting just above a table's top edge (`y`). */
+  private drawPlate(text: string, x: number, y: number, col: string): void {
+    const g = this.g;
+    const w = plateW(text), py = y - TAG_H - 2;
+    g.fillStyle = '#000'; g.fillRect(x - 1, py - 1, w + 2, TAG_H + 2);
+    g.fillStyle = '#1a0f08'; g.fillRect(x, py, w, TAG_H);
+    g.fillStyle = '#3a2412'; g.fillRect(x, py + TAG_H - 1, w, 1);
+    this.txt(text, x + 3, py + 2, col);
+  }
+
   private drawTable(t: TableState, now: number): void {
     const g = this.g;
     const st = this.deps.state;
@@ -1038,8 +1052,8 @@ export class CasinoFloor {
       if (called || t.boostUntil > wall) this.drawTableFire(x, y, now, called ? 1 : 0.7, t.id);
       else if (rushActive(st, wall)) this.drawTableFire(x, y, now, 0.55, t.id);
     }
-    const lastCharm = t.charms[lv - 1];
-    const felt = lastCharm ? CHARM_FELT[lastCharm] : BASE_FELT;
+    const lastType = t.charms[lv - 1];
+    const felt = lastType ? CASINO_BONUSES[lastType].felt : BASE_FELT;
     const rim = RIMS[Math.min(lv, RIMS.length - 1)]!;
 
     g.fillStyle = 'rgba(0,0,0,0.35)';
@@ -1063,17 +1077,27 @@ export class CasinoFloor {
     const label = hand ? hand.toUpperCase() : 'SHUFFLE TO DEAL';
     this.txt(label, x + TW / 2 - txtW(label) / 2, y + 25, (hand && HAND_COLOR[hand]) || '#8fbc9d');
 
+    // Its type's emblem, printed in both bottom corners of the felt
+    if (lastType) {
+      const bmp = TYPE_BMP[lastType];
+      g.fillStyle = tableTypeColor(lastType);
+      for (const ex of [x + 7, x + TW - 12]) {
+        for (let yy = 0; yy < 5; yy++) {
+          for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(ex + xx, y + 30 + yy, 1, 1);
+        }
+      }
+    }
+
     // 52-deck meter
     g.fillStyle = '#081812'; g.fillRect(x + 17, y + 33, 54, 4);
     g.fillStyle = t.lines.length >= TABLE_DECK_COUNT ? '#f0c674' : '#c9a14a';
     g.fillRect(x + 18, y + 34, Math.min(52, t.lines.length), 2);
 
-    // Charm pips
+    // One square per upgrade, in its type's colour
     for (let i = 0; i < Math.min(lv, 8); i++) {
-      const charm = t.charms[i]!;
       const px = x + 75 + (i % 2) * 4, py = y + 9 + Math.floor(i / 2) * 4;
       g.fillStyle = '#000'; g.fillRect(px - 1, py - 1, 5, 5);
-      g.fillStyle = HAND_COLOR[CASINO_BONUSES[charm].appliesTo] ?? '#fff'; g.fillRect(px, py, 3, 3);
+      g.fillStyle = tableTypeColor(t.charms[i]!); g.fillRect(px, py, 3, 3);
     }
 
     // Tip jar on the felt, left of the cards: fills with gold, sparkles when full.
@@ -1106,15 +1130,18 @@ export class CasinoFloor {
     this.txt(left, x + 5, y + TH + 1, lv ? rim[0] : '#e8c4a0');
     this.txt(right, x + TW - 5 - txtW(right), y + TH + 1, '#e8c4a0');
 
-    // Table earnings tracker: a small LED plate above the table's left edge.
+    // Two small LED plates above the table: all it has earned on the left,
+    // its last shuffle on the right in the colour of the hand type that
+    // earned the most (same rule as LAST SHUFFLE in the top bar).
     {
-      const txt = '$' + formatShort(t.earned);
-      const pw = txtW(txt) + 6, py = y - TAG_H - 2;
       const lit = t.lastShuffleAt > 0 && !this.reduced && now - t.lastShuffleAt < 260;
-      g.fillStyle = '#000'; g.fillRect(x - 1, py - 1, pw + 2, TAG_H + 2);
-      g.fillStyle = '#1a0f08'; g.fillRect(x, py, pw, TAG_H);
-      g.fillStyle = '#3a2412'; g.fillRect(x, py + TAG_H - 1, pw, 1);
-      this.txt(txt, x + 3, py + 2, lit ? '#fff1c4' : '#f0c674');
+      const total = '$' + formatShort(t.earned);
+      this.drawPlate(total, x, y, lit ? '#fff1c4' : '#f0c674');
+      if (t.lastShuffleAt > 0) {
+        const last = '+$' + formatShort(Math.max(0, t.lastShuffleGain));
+        const col = (t.lastTopHand && HAND_COLOR[t.lastTopHand]) || '#a89a8c';
+        this.drawPlate(last, x + TW - plateW(last), y, lit ? '#fff1c4' : col);
+      }
     }
 
     // Selected-table marker
@@ -1126,6 +1153,11 @@ export class CasinoFloor {
     }
 
     // Hot table: the Floor Manager's call (blinking), or a claimed ×2 bonus.
+    // A full table's UPGRADE tag takes the right of this row, so the label
+    // moves to the left edge there.
+    const isFull = t.lines.length >= TABLE_DECK_COUNT;
+    const labelX = (s: string): number => (isFull ? x : Math.round(x + TW / 2 - txtW(s) / 2));
+    let labelled = false;
     {
       const wall = Date.now();
       const called = st.hotCall && st.hotCall.tableId === t.id && wall < st.hotCall.until;
@@ -1135,10 +1167,12 @@ export class CasinoFloor {
         // A ring of pixel flames licks around the table (bigger while it's
         // being called out, smaller once the ×2 is running), with embers.
         const label = called ? 'HOT TABLE!' : `HOT X${HOT.mult} ${Math.ceil((t.boostUntil - wall) / 1000)}S`;
-        this.txtOut(label, Math.round(x + TW / 2 - txtW(label) / 2), y - 22, called ? (blink ? '#ffd23a' : '#ff8a3c') : '#ffb347', '#000');
+        labelled = true;
+        this.txtOut(label, labelX(label), y - 22, called ? (blink ? '#ffd23a' : '#ff8a3c') : '#ffb347', '#000');
       } else if (rushActive(st, wall)) {
         const label = `RUSH X${(1 + rushBonus(st)).toFixed(2).replace(/\.?0+$/, '')}`;
-        this.txtOut(label, Math.round(x + TW / 2 - txtW(label) / 2), y - 22, '#ffd23a', '#000');
+        labelled = true;
+        this.txtOut(label, labelX(label), y - 22, '#ffd23a', '#000');
       }
     }
 
@@ -1146,8 +1180,8 @@ export class CasinoFloor {
     {
       const a = st.pit.active;
       if (a && a.tableId === t.id) {
-        const full = t.lines.length >= TABLE_DECK_COUNT;
-        const bw = 58, bx = x + TW - bw, by = y - (full ? 24 : 12);
+        // Clear of the last-shuffle plate, and of the row above it if used.
+        const bw = 58, bx = x + TW - bw, by = y - (isFull || labelled ? 33 : 22);
         const frac = Math.max(0, Math.min(1, a.progress / a.target));
         g.fillStyle = '#000'; g.fillRect(bx - 1, by - 1, bw + 2, 10);
         g.fillStyle = '#12301f'; g.fillRect(bx, by, bw, 8);
@@ -1158,8 +1192,8 @@ export class CasinoFloor {
       }
     }
 
-    // UPGRADE tag once the table holds 52 decks.
-    if (t.lines.length >= TABLE_DECK_COUNT) {
+    // UPGRADE tag once the table holds 52 decks (and upgrading is unlocked).
+    if (isFull && this.canTag()) {
       const r = tagRect(x, y);
       const cost = this.deps.purchases.tableUpgradeCostFor(t.id);
       const can = st.cash >= cost;
@@ -1172,7 +1206,7 @@ export class CasinoFloor {
       g.fillStyle = can ? '#a8742a' : '#3d3530'; g.fillRect(r.x, ty + TAG_H - 1, TAG_W, 1);
       this.txt(TAG_TEXT, r.x + 3, ty + 2, can ? '#4a2a06' : '#c9b8a0');
       if (hot) {
-        const tip = can ? 'PICK A CHARM' : 'NEED $' + formatShort(cost);
+        const tip = can ? 'PICK A TYPE' : 'NEED $' + formatShort(cost);
         const tw = txtW(tip) + 6;
         const tx = Math.round(r.x + TAG_W - tw), tyy = ty - TAG_H - 3;
         g.fillStyle = '#000'; g.fillRect(tx - 1, tyy - 1, tw + 2, TAG_H + 2);

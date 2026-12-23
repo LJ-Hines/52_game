@@ -6,13 +6,15 @@
  * rays, the five cards slamming down one by one, a counting $1M bounty
  * and a canvas of confetti, chips and suit pips.
  *
- * Trigger: the `royal_flush` achievement claiming tier 1 (that only
+ * The collection's party is started by ui/CollectionFinish.ts.
+ *
+ * Royal Flush trigger: the `royal_flush` achievement claiming tier 1 (that only
  * happens once per save — achievement tiers survive cash-outs). The suit
  * comes from the `handDiscovered` event fired earlier in the same shuffle.
  */
 import type { GameState } from '../game/state';
 import type { Suit } from '../core/types';
-import { decodeHand, collectionTotals, HAND_TOTALS, TRACKED_HANDS } from '../game/handCollection';
+import { decodeHand, HAND_TOTALS, TRACKED_HANDS } from '../game/handCollection';
 import type { HandType } from '../core/types';
 import { cueNow } from '../game/gameAudio';
 import type { CueId } from '../game/cues';
@@ -20,8 +22,6 @@ import { h } from '../utils/dom';
 
 /** Dispatch on `document` to preview the celebration (dev button). */
 export const ROYAL_CELEBRATE_EVENT = '52:royal-celebrate';
-/** Dispatch on `document` to preview the collection-complete party. */
-export const COLLECTION_CELEBRATE_EVENT = '52:collection-celebrate';
 
 const SUIT_GLYPH: Record<Suit, string> = { Spades: '♠', Hearts: '♥', Diamonds: '♦', Clubs: '♣' };
 const RED: ReadonlySet<Suit> = new Set<Suit>(['Hearts', 'Diamonds']);
@@ -34,24 +34,10 @@ const queue: Array<() => void> = [];
 
 export function attachRoyalFlushCelebration(state: GameState): void {
   let lastSuit: Suit = 'Spades';
-  let collectionDone = (() => {
-    const c = collectionTotals(state.handCollection);
-    return c.discovered >= c.total;
-  })();
   state.events.on('handDiscovered', (ev) => {
     if (ev.type === 'Royal Flush') {
       const s = decodeHand(ev.index)[0]?.suit;
       if (s) lastSuit = s;
-    }
-    // The last missing hand just landed → the whole collection is done.
-    // (Discoveries stop once it is complete, so this fires once per save.)
-    if (!collectionDone) {
-      const c = collectionTotals(state.handCollection);
-      if (c.discovered >= c.total) {
-        collectionDone = true;
-        // Let the shuffle that found it finish (and the RF party, if any) first.
-        window.setTimeout(showCollectionCelebration, 0);
-      }
     }
   });
   state.events.on('achievement', (ev) => {
@@ -61,7 +47,6 @@ export function attachRoyalFlushCelebration(state: GameState): void {
     const suit = (e as CustomEvent<{ suit?: Suit }>).detail?.suit;
     showRoyalFlushCelebration(suit ?? lastSuit);
   });
-  document.addEventListener(COLLECTION_CELEBRATE_EVENT, () => showCollectionCelebration());
 }
 
 export function showRoyalFlushCelebration(suit: Suit = 'Spades'): void {
@@ -90,11 +75,12 @@ export function showRoyalFlushCelebration(suit: Suit = 'Spades'): void {
 }
 
 /** Every unique poker hand in the Hands collection has been found. */
-export function showCollectionCelebration(): void {
+export function showCollectionCelebration(lap: number, onGone?: () => void): void {
+  const first = lap <= 1;
   const total = TRACKED_HANDS.reduce((n, t) => n + HAND_TOTALS[t], 0);
   showCelebration({
     kicker: '★ EVERY HAND FOUND ★',
-    title: 'COLLECTION COMPLETE',
+    title: first ? 'COLLECTION COMPLETE' : `LAP ${lap} COMPLETE`,
     titleClass: 'is-long',
     centerpiece: h('div', { class: 'rf-cel__tiles' },
       ...TRACKED_HANDS.map((t, i) => h('div', {
@@ -105,10 +91,14 @@ export function showCollectionCelebration(): void {
         h('span', { class: 'rf-cel__tile-count' }, HAND_TOTALS[t].toLocaleString('en-US')),
       )),
     ),
-    sub: 'Every one of the 9 hand types, in every possible combination.',
+    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `Every hand found ${lap} times over. Lap ${lap + 1} starts now.`,
     counterLabel: 'UNIQUE HANDS', counterTo: total, counterPrefix: '',
-    footnote: 'The Hands tab is fully stamped. You have seen it all.',
-    ariaLabel: `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found.`,
+    footnote: first ? '☰ PAY TABLES UNLOCKED ON EVERY TABLE' : '+1 PAY TABLE POINT ON EVERY TABLE · 1 HAND TO MASTER',
+    unlock: true,
+    ariaLabel: first
+      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Pay tables are unlocked on every table.`
+      : `Lap ${lap} complete! One more pay table point on every table, and a hand to master.`,
+    onGone,
     redConfetti: true,
     sound: 'royal',
   });
@@ -145,9 +135,13 @@ interface CelebrationOpts {
   counterTo: number;
   counterPrefix: string;
   footnote: string;
+  /** The footnote is news: show it as a gold plate. */
+  unlock?: boolean;
   ariaLabel: string;
   redConfetti: boolean;
   sound: CueId;
+  /** Runs once the party has cleared. */
+  onGone?: () => void;
 }
 
 function showCelebration(o: CelebrationOpts): void {
@@ -174,7 +168,7 @@ function showCelebration(o: CelebrationOpts): void {
       h('div', { class: 'rf-cel__sub' }, o.sub),
       h('div', { class: 'rf-cel__bounty' },
         h('span', {}, o.counterLabel), amount),
-      h('div', { class: 'rf-cel__odds' }, o.footnote),
+      h('div', { class: 'rf-cel__odds' + (o.unlock ? ' is-unlock' : '') }, o.footnote),
       hint,
     ),
   );
@@ -215,6 +209,7 @@ function showCelebration(o: CelebrationOpts): void {
       cancelAnimationFrame(raf);
       root.remove();
       open = false;
+      o.onGone?.();
       // A celebration that was waiting its turn plays next.
       const next = queue.shift();
       if (next) window.setTimeout(next, 400);

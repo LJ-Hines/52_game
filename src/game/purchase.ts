@@ -21,7 +21,9 @@ import {
   talentOpen,
   talentNeeds,
   angelUpgradeCost,
+  tableUpgradesOpen,
 } from './angelPrestige';
+import { tableUpgradeHint } from './mysteries';
 import {
   CONSUMABLES,
   type ConsumableId,
@@ -41,7 +43,7 @@ import {
   shopUnlockState,
   type ShopUnlockId,
 } from './shopUnlocks';
-import { CASINO_BONUSES, type CasinoBonusType } from './casinos';
+import { CASINO_BONUSES, tableTypeName, tableTypeText, type CasinoBonusType } from './casinos';
 import {
   TABLE_DECK_COUNT,
   TABLE_SLOT_COUNT,
@@ -66,7 +68,7 @@ export class Purchases {
   canBuyLine(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
     // Each table has its own price ladder, scaled up for every table
-    // opened before it and for every charm it holds (see TABLE_TUNING).
+    // opened before it and for every upgrade it's had (see TABLE_TUNING).
     const cost = this.deckCost();
     if (st.lines.length > st.maxLines) {
       const smTier = st.achievementTiers['shuffle_master'] ?? 0;
@@ -84,7 +86,8 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(lineCost(t.lines.length - 1) * tableDeckPriceMult(ordinal, t.charms.length));
+    return Math.ceil(lineCost(t.lines.length - 1) * tableDeckPriceMult(ordinal, t.charms.length)
+      * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1));
   }
 
   buyLine(): boolean {
@@ -349,18 +352,19 @@ export class Purchases {
     return t ? tableUpgradeCost(t.charms.length) : 0;
   }
 
-  /** Upgrade the selected table: needs 52 decks + cash. */
-  canUpgradeTable(): { ok: boolean; cost: number; reason?: string } {
+  /** Upgrade the selected table: needs the talent, 52 decks and cash. */
+  canUpgradeTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const t = st.activeTable;
     const cost = tableUpgradeCost(t.charms.length);
+    if (!tableUpgradesOpen(st.angel.levels)) return { ok: false, cost, reason: tableUpgradeHint(st), locked: true };
     if (t.lines.length < TABLE_DECK_COUNT) {
       return { ok: false, cost, reason: `Table ${t.id} needs ${TABLE_DECK_COUNT} decks (has ${t.lines.length})` };
     }
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
-  /** Add a charm to the selected table and reset it to a single deck. */
+  /** Give the selected table a type (Flush Table …) and reset it to a single deck. */
   upgradeTable(bonus: CasinoBonusType): boolean {
     const def = CASINO_BONUSES[bonus];
     if (!def) return false;
@@ -377,7 +381,7 @@ export class Purchases {
     t.lastBestCards = [];
     st.events.emit('purchase', { kind: `table_upgrade_${bonus}`, cost: check.cost });
     st.events.emit('toast', {
-      message: `TABLE ${t.id} → LEVEL ${t.charms.length + 1} · ${def.label} charm · back to 1 deck`,
+      message: `TABLE ${t.id} → LEVEL ${t.charms.length + 1} · ${tableTypeName(bonus)}, ${tableTypeText(bonus)} · back to 1 deck`,
       variant: 'success',
     });
     st.markChanged();

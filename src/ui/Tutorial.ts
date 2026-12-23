@@ -20,6 +20,8 @@ export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
 
 /** The Casino Manager's walkthrough (CasinoManagerTour.ts), once per browser. */
 export const CM_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
+/** The pay table walkthrough (CollectionFinish.ts), once per browser. */
+export const PAY_TOUR_FLAG_KEY = '52game:pay-tour-seen-v1';
 /** Pages of the Manage tab (see ManagePanel). */
 export type OfficePage = 'cash' | 'talents' | 'charms';
 
@@ -46,6 +48,11 @@ export interface TutorialStep {
   /** One-off action when the step opens: zoom to the back wall, fit the
    *  floor, or press SHUFFLE. */
   action?: 'wall' | 'fit' | 'shuffle';
+  /** Table 1's pay table window is open for this step. */
+  payTable?: boolean;
+  /** The player can use the highlighted thing during this step. The tour
+   *  moves on by itself when this turns true (Next works too). */
+  tryIt?: () => boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
 }
@@ -58,6 +65,7 @@ export interface TourEventDetail {
   action?: 'wall' | 'fit' | 'shuffle';
   view?: 'manage';
   office?: OfficePage;
+  payTable?: boolean;
 }
 export const TOUR_EVENT = 'fx:tour';
 /** At this width and under, panels stack below the stage. */
@@ -297,6 +305,7 @@ export class Tutorial {
       localStorage.removeItem(FM_TOUR_FLAG_KEY);
       localStorage.removeItem(PB_TOUR_FLAG_KEY);
       localStorage.removeItem(CM_TOUR_FLAG_KEY);
+      localStorage.removeItem(PAY_TOUR_FLAG_KEY);
     } catch { /* ignore */ }
   }
 
@@ -382,8 +391,8 @@ export class Tutorial {
 
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
-    if (step.scene || step.action || step.view) {
-      tourEvent({ ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    if (step.scene || step.action || step.view || step.payTable) {
+      tourEvent({ ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
@@ -392,9 +401,19 @@ export class Tutorial {
     for (const ms of [60, settle, settle + 350]) {
       if (ms > 0) this.timers.push(window.setTimeout(() => this.reposition(), ms));
     }
+    if (step.tryIt && !step.tryIt()) {
+      const done = step.tryIt;
+      const poll = window.setInterval(() => {
+        if (!done()) return;
+        window.clearInterval(poll);
+        // A beat to see what it did.
+        this.timers.push(window.setTimeout(() => this.next(), 700));
+      }, 100);
+      this.timers.push(poll);
+    }
     // Sitting down at a table makes a phone page much longer, which pushes
     // the target away again: line it up once more when the scene is in.
-    if (step.scene) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
+    if (step.scene || step.payTable) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
     this.popup.innerHTML = '';
@@ -481,6 +500,7 @@ export class Tutorial {
     const padding = step.padding ?? 8;
 
     // Centered (no spotlight) when target is missing or placement is 'center'
+    this.overlay.style.clipPath = '';
     if (!target || step.placement === 'center') {
       this.spotlight.style.display = 'none';
       this.overlay.classList.add('tut-overlay--full');
@@ -505,6 +525,13 @@ export class Tutorial {
     this.spotlight.style.top = `${sTop / z}px`;
     this.spotlight.style.width = `${sWidth / z}px`;
     this.spotlight.style.height = `${sHeight / z}px`;
+    // Cut the target out of the overlay, so it can be clicked and nothing
+    // else can (the ring around it sits outside the hole).
+    if (step.tryIt) {
+      const [l, t, r, b] = [rect.left / z, rect.top / z, rect.right / z, rect.bottom / z];
+      this.overlay.style.clipPath =
+        `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
+    }
 
     // Measure the popup so we can place it relative to the spotlight
     const pRect = this.popup.getBoundingClientRect();

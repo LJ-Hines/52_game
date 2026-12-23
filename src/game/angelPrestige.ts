@@ -61,30 +61,38 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
 /**
  * The talent tree, drawn in the Casino Manager's ledger (TalentLedger.ts).
  *
- * House Edge sits at the top; filling all 5 levels opens Seed Money and
+ * Table Upgrades is the first thing anyone buys: it opens upgrading full
+ * tables, and House Edge below it. Filling House Edge opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
  * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
- *   tier 0                       House Edge
- *   tier 1            Seed Money            Faster Deals
- *   tier 2   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
- *   tier 3   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
- *   tier 4   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
- *   tier 5            Expansion   Renovate                 Pay Tables
+ *   tier 0                       Table Upgrades
+ *   tier 1                       House Edge
+ *   tier 2            Seed Money            Faster Deals
+ *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
+ *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
+ *   tier 5   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
+ *   tier 6            Expansion   Renovate
  */
-export const TALENT_TIERS = 6;
+export const TALENT_TIERS = 7;
 export const TALENT_COLS = 5;
 
 export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.freeze({
+  table_upgrades: {
+    id: 'table_upgrades', name: 'Table Upgrades', icon: '★', at: { tier: 0, col: 2 },
+    desc: 'Tables with 52 decks can be upgraded. An upgraded table earns more, and you pick a poker hand or a suit that pays extra there, like a Flush Table. Decks also cost 75% less. Works in every run.',
+    maxLevel: 1, baseCost: 1, costMult: 1,
+    describe: (l) => l ? 'Upgrade full tables · decks 75% off' : 'Full tables stop at 52 decks',
+  },
   house_edge: {
-    id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 0, col: 2 },
+    id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 1, col: 2 }, after: [{ id: 'table_upgrades', level: 1 }],
     desc: '+10% cash from every shuffle, on every table, in every run from now on. Fill all 5 levels to open the rest of the tree.',
     maxLevel: 5, baseCost: 1, costMult: 1,
     incomeMultPerLevel: 0.10,
   },
   marketing: {
     id: 'marketing', icon: '♛',
-    at: { tier: 2, col: 2 }, after: [{ id: 'seed_money', level: 1 }, { id: 'velocity', level: 1 }],
+    at: { tier: 3, col: 2 }, after: [{ id: 'seed_money', level: 1 }, { id: 'velocity', level: 1 }],
     name: 'Comps & Draws',
     desc: '+25% shuffle payouts per level, on top of House Edge.',
     maxLevel: 8,
@@ -96,7 +104,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   operations: {
     id: 'operations',
     icon: '⚙',
-    at: { tier: 3, col: 2 }, after: [{ id: 'marketing', level: 2 }],
+    at: { tier: 4, col: 2 }, after: [{ id: 'marketing', level: 2 }],
     name: 'Pit Crew',
     desc: '+25% income from every table per level. Multiplies with Comps & Draws.',
     maxLevel: 4,
@@ -108,7 +116,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   velocity: {
     id: 'velocity',
     icon: '⚡\uFE0E',
-    at: { tier: 1, col: 3 }, after: [{ id: 'house_edge', level: 5 }],
+    at: { tier: 2, col: 3 }, after: [{ id: 'house_edge', level: 5 }],
     name: 'Faster Deals',
     desc: '-8% auto-shuffle wait per level',
     maxLevel: 4,
@@ -125,7 +133,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   combo_unlock: {
     id: 'combo_unlock',
     icon: '✦',
-    at: { tier: 2, col: 3 }, after: [{ id: 'velocity', level: 1 }],
+    at: { tier: 3, col: 3 }, after: [{ id: 'velocity', level: 1 }],
     name: 'Combo Mastery',
     desc: 'Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +5% per shuffle.',
     maxLevel: 1,
@@ -140,7 +148,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   combo_amp: {
     id: 'combo_amp',
     icon: '✚',
-    at: { tier: 3, col: 3 }, after: [{ id: 'combo_unlock', level: 1 }],
+    at: { tier: 4, col: 3 }, after: [{ id: 'combo_unlock', level: 1 }],
     name: 'Combo Amplifier',
     desc: '+1 to manual combo cap per level. Stacks on top of Combo Mastery.',
     maxLevel: 4,
@@ -152,7 +160,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
 
   hand_memory: {
     id: 'hand_memory', name: 'Card Memory', icon: '▲',
-    at: { tier: 4, col: 3 }, after: [{ id: 'combo_amp', level: 1 }, { id: 'operations', level: 1 }],
+    at: { tier: 5, col: 3 }, after: [{ id: 'combo_amp', level: 1 }, { id: 'operations', level: 1 }],
     desc: 'Cashing out takes most of the tiers off every Hand Upgrade. Each level lets you keep more of them.',
     maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 2, 3, 4],
     describe: (l) => `Keep ${Math.round(HAND_KEEP[l]! * 100)}% of Hand Upgrade tiers at a cash-out`,
@@ -161,7 +169,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   // ── Run head starts and automation ───────────────────────────────────
   seed_money: {
     id: 'seed_money', name: 'Seed Money', icon: '$',
-    at: { tier: 1, col: 1 }, after: [{ id: 'house_edge', level: 5 }],
+    at: { tier: 2, col: 1 }, after: [{ id: 'house_edge', level: 5 }],
     desc: 'Every run starts with cash in the till, so the first tables come straight away.',
     // Dec 2026: was 1 chip a level. Later levels are worth far more ($50B
     // buys the first 10 tables outright), so they cost far more.
@@ -170,93 +178,86 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   },
   staff_contracts: {
     id: 'staff_contracts', name: 'Staff Contracts', icon: '✎',
-    at: { tier: 2, col: 0 }, after: [{ id: 'seed_money', level: 1 }],
+    at: { tier: 3, col: 0 }, after: [{ id: 'seed_money', level: 1 }],
     desc: 'Your staff sign on again by themselves each run: no applicants to wait for. Higher levels bring the Floor Manager and Pit Boss in at fewer tables.',
     maxLevel: 4, baseCost: 1, costMult: 1,
     describe: (l) => l ? `Rehired automatically · Floor Manager at ${l >= 2 ? 1 : 2} table${l >= 2 ? '' : 's'} · Pit Boss at ${6 - Math.max(0, l - 1)} tables` : 'Staff apply for the job each run',
   },
   head_start: {
     id: 'head_start', name: 'Head Start', icon: '▶',
-    at: { tier: 2, col: 1 }, after: [{ id: 'seed_money', level: 1 }],
+    at: { tier: 3, col: 1 }, after: [{ id: 'seed_money', level: 1 }],
     desc: 'LV1 keeps Auto-Shuffle through cash-outs. Each level after that opens every new table with more decks already on it.',
     maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 1, 1, 2],
     describe: (l) => l === 0 ? 'Auto-Shuffle resets each run' : l === 1 ? 'Auto-Shuffle kept' : `Auto-Shuffle kept · tables open with ${HEAD_START_DECKS[l]! + 1} decks`,
   },
   auto_tips: {
     id: 'auto_tips', name: 'Automation: Tip Runs', icon: '⛁',
-    at: { tier: 3, col: 0 }, after: [{ id: 'staff_contracts', level: 1 }],
+    at: { tier: 4, col: 0 }, after: [{ id: 'staff_contracts', level: 1 }],
     desc: 'The Floor Manager empties every full tip jar into your cash. Switch it on or off under Automation.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Full tip jars empty themselves' : 'You empty tip jars by hand',
   },
   auto_decks: {
     id: 'auto_decks', name: 'Automation: Deck Buyer', icon: '▤',
-    at: { tier: 4, col: 1 }, after: [{ id: 'table_deeds', level: 1 }],
+    at: { tier: 5, col: 1 }, after: [{ id: 'table_deeds', level: 1 }],
     desc: 'Buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Decks buy themselves' : 'You buy every deck',
   },
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
-    at: { tier: 4, col: 0 }, after: [{ id: 'auto_tips', level: 1 }],
+    at: { tier: 5, col: 0 }, after: [{ id: 'auto_tips', level: 1 }],
     desc: 'The Pit Boss starts a challenge as soon as his break ends, and opens your reward boxes for you.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Challenges start and boxes open by themselves' : 'You pick challenges and open boxes',
   },
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',
-    at: { tier: 5, col: 1 }, after: [{ id: 'auto_decks', level: 1 }],
+    at: { tier: 6, col: 1 }, after: [{ id: 'auto_decks', level: 1 }],
     desc: 'Buys the next table on the floor as soon as you can afford it.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'New tables buy themselves' : 'You buy every table',
   },
   auto_shop: {
     id: 'auto_shop', name: 'Automation: Shop Steward', icon: '✚',
-    at: { tier: 4, col: 2 }, after: [{ id: 'operations', level: 1 }],
+    at: { tier: 5, col: 2 }, after: [{ id: 'operations', level: 1 }],
     desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, Flush and Straight ×2, Lucky Slots) when one costs half your cash or less.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Shop upgrades buy themselves' : 'You buy shop upgrades',
   },
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
-    at: { tier: 5, col: 2 }, after: [{ id: 'auto_shop', level: 1 }],
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, choosing the charm for you (Three of a Kind +100%, which pays the most). The table restarts at 1 deck, as usual.',
+    at: { tier: 6, col: 2 }, after: [{ id: 'auto_shop', level: 1 }],
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its ×2 payout the first time. The table restarts at 1 deck, as usual.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Full tables upgrade themselves' : 'You upgrade full tables',
   },
   table_deeds: {
     id: 'table_deeds', name: 'Table Deeds', icon: '▦',
-    at: { tier: 3, col: 1 }, after: [{ id: 'head_start', level: 1 }],
+    at: { tier: 4, col: 1 }, after: [{ id: 'head_start', level: 1 }],
     desc: 'Start every run with more tables already open on the floor.',
     maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 1, 1, 2],
     describe: (l) => `Start runs with ${1 + l} table${l ? 's' : ''}`,
-  },
-  pay_keep: {
-    id: 'pay_keep', name: 'Pay Table Contracts', icon: '☰',
-    at: { tier: 5, col: 4 }, after: [{ id: 'charm_forge', level: 1 }],
-    desc: 'Your tables keep their pay tables when you cash out, so you set them up once. (Pay tables unlock when the whole Hands collection is found.)',
-    maxLevel: 1, baseCost: 2, costMult: 1,
-    describe: (l) => l ? 'Pay tables kept through cash-outs' : 'Pay tables reset on cash-out',
   },
 
   // ── Casino perks ──────────────────────────────────────────────────────
   charm_forge: {
     id: 'charm_forge', name: 'Charm Forge', icon: '⚒',
-    at: { tier: 4, col: 4 }, after: [{ id: 'jackpot_seed', level: 1 }],
-    desc: 'Melt three Lucky Charms of one rarity into one of the next rarity up. The forge sits with your charms in the Back Office.',
+    at: { tier: 5, col: 4 }, after: [{ id: 'jackpot_seed', level: 1 }],
+    desc: 'Melt three Lucky Charms of one rarity into one of the next rarity up, for the same hand or suit as one of the three. The forge sits with your charms in the Back Office.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Forge open' : 'Forge locked',
   },
   jackpot_seed: {
     id: 'jackpot_seed', name: 'Jackpot Seed', icon: '♦',
-    at: { tier: 3, col: 4 }, after: [{ id: 'hot_streak', level: 1 }],
+    at: { tier: 4, col: 4 }, after: [{ id: 'hot_streak', level: 1 }],
     desc: "Each run's jackpot starts with a share of the biggest jackpot from the run before.",
     maxLevel: 3, baseCost: 1, costMult: 1,
     describe: (l) => `Jackpot starts at ${Math.round(l * JACKPOT_SEED_PER_LEVEL * 100)}% of last run's peak`,
   },
   hot_streak: {
     id: 'hot_streak', name: 'Hot Streak', icon: '♨',
-    at: { tier: 2, col: 4 }, after: [{ id: 'velocity', level: 1 }],
+    at: { tier: 3, col: 4 }, after: [{ id: 'velocity', level: 1 }],
     desc: 'The Floor Manager calls hot tables more often.',
     maxLevel: 3, baseCost: 1, costMult: 1,
     describe: (l) => l ? `Hot tables called ${Math.round(l * HOT_STREAK_PER_LEVEL * 100)}% sooner` : 'Hot tables at the usual pace',
@@ -274,6 +275,11 @@ export function talentNeeds(def: AngelUpgradeDef): string {
     const d = ANGEL_UPGRADES[a.id]!;
     return a.level > 1 ? `${d.name} ${a.level}/${d.maxLevel}` : d.name;
   }).join(' or ');
+}
+
+/** Can full tables be upgraded? The first talent opens it, for every run. */
+export function tableUpgradesOpen(levels: Record<string, number>): boolean {
+  return perkLevel(levels, 'table_upgrades') > 0;
 }
 
 /** Level of a platinum upgrade. */
