@@ -5,8 +5,8 @@
  *   the same difficulty, each on a table) → pick one and he walks to that
  *   table → hit the goal before time runs out → a reward box → open it (a
  *   spinning case strip) → a Lucky Charm, or (BOX.jackpotChance) the
- *   JACKPOT. Charms give a table +2% … +10% payout by rarity; assign them
- *   to tables in the Manage tab (LUCKY_SLOTS per table).
+ *   JACKPOT. Each charm lifts one poker hand or one suit on the table it is
+ *   put on (luckyCharms.ts); LUCKY_SLOTS per table, in the Manage tab.
  *
  *   The jackpot builds once the Pit Boss is hired: every table adds
  *   JACKPOT_RATE (1%) of each shuffle's value on top of the payout. It is
@@ -19,17 +19,9 @@
  */
 import type { GameState, TableState } from './state';
 import { autoIntervalMs } from './trials';
+import { RARITY_ORDER, charmFit, charmsOn, loadTarget, rollTarget, type LuckyCharm, type Rarity } from './luckyCharms';
 
-// ── Lucky Charms ─────────────────────────────────────────────────────────
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
-export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
-export const RARITIES: Record<Rarity, { label: string; bonus: number; color: string; name: string; icon: string }> = {
-  common:    { label: 'Common',    bonus: 0.02, color: '#b0c3d9', name: 'Four-Leaf Clover', icon: '♣' },
-  uncommon:  { label: 'Uncommon',  bonus: 0.04, color: '#4b8bff', name: 'Lucky Horseshoe',  icon: '∩' },
-  rare:      { label: 'Rare',      bonus: 0.06, color: '#9a5bff', name: 'Loaded Dice',      icon: '⚅' },
-  epic:      { label: 'Epic',      bonus: 0.08, color: '#e040d0', name: 'Shooting Star',    icon: '✦' },
-  legendary: { label: 'Legendary', bonus: 0.10, color: '#f0b232', name: 'Golden Crown',     icon: '♛' },
-};
+// ── Lucky Slots (the charms themselves are in luckyCharms.ts) ───────────
 /** Charms each table holds before any Lucky Slot upgrades. */
 export const LUCKY_SLOTS = 2;
 /** Lucky Slot upgrades: +1 charm on one table each, up to this many per
@@ -51,8 +43,6 @@ export function luckyExtra(s: GameState, tableId: number): number {
 export function luckySlots(s: GameState, tableId: number): number {
   return LUCKY_SLOTS + luckyExtra(s, tableId);
 }
-
-export interface LuckyCharm { id: number; rarity: Rarity; tableId: number | null; at: number }
 
 // ── Reward boxes + jackpot ───────────────────────────────────────────
 /** One kind of box. Rolls the jackpot first, then a charm by weight. */
@@ -321,22 +311,13 @@ export function openBox(s: GameState, rnd = Math.random): BoxResult | null {
     s.markChanged();
     return { kind: 'jackpot', amount };
   }
-  const charm: LuckyCharm = { id: s.pit.nextCharmId++, rarity: prize, tableId: null, at: Date.now() };
+  const charm: LuckyCharm = { id: s.pit.nextCharmId++, rarity: prize, target: rollTarget(rnd), tableId: null, at: Date.now() };
   s.pit.charms.push(charm);
   s.events.emit('purchase', { kind: 'box', cost: 0 });
   s.markChanged();
   return { kind: 'charm', charm };
 }
 
-export function charmsOn(s: GameState, tableId: number): LuckyCharm[] {
-  return s.pit.charms.filter((c) => c.tableId === tableId);
-}
-/** Payout multiplier from the Lucky Charms on a table. */
-export function luckyMult(s: GameState, tableId: number): number {
-  let b = 0;
-  for (const c of s.pit.charms) if (c.tableId === tableId) b += RARITIES[c.rarity].bonus;
-  return 1 + b;
-}
 export function assignCharm(s: GameState, charmId: number, tableId: number | null): boolean {
   const c = s.pit.charms.find((x) => x.id === charmId);
   if (!c) return false;
@@ -347,6 +328,25 @@ export function assignCharm(s: GameState, charmId: number, tableId: number | nul
   c.tableId = tableId;
   s.markChanged();
   return true;
+}
+
+/** Fill empty slots with free charms, best earner first: each charm goes to
+ *  the table where it adds the most money. `only` places just that charm.
+ *  Returns where each one went. */
+export function autoPlaceCharms(s: GameState, only?: LuckyCharm): { charm: LuckyCharm; tableId: number }[] {
+  const free = (only ? [only] : s.pit.charms).filter((c) => c.tableId === null);
+  const open = new Map(s.tables.map((t) => [t.id, luckySlots(s, t.id) - charmsOn(s, t.id).length]));
+  const options = free.flatMap((charm) => s.tables.map((t) => ({ charm, tableId: t.id, worth: Math.max(1, t.bestShuffleGain) * charmFit(s, charm, t) })))
+    .sort((a, b) => b.worth - a.worth);
+  const placed: { charm: LuckyCharm; tableId: number }[] = [];
+  for (const { charm, tableId } of options) {
+    const left = open.get(tableId) ?? 0;
+    if (charm.tableId !== null || left <= 0) continue;
+    if (!assignCharm(s, charm.id, tableId)) continue;
+    open.set(tableId, left - 1);
+    placed.push({ charm, tableId });
+  }
+  return placed;
 }
 
 /** Goal / progress number for display. */
@@ -389,7 +389,7 @@ export function loadPit(raw: unknown): PitState {
   if (Array.isArray(r.charms)) {
     p.charms = r.charms.filter((c): c is LuckyCharm => !!c && typeof c === 'object'
       && Number.isFinite(c.id) && RARITY_ORDER.includes(c.rarity))
-      .map((c) => ({ id: c.id, rarity: c.rarity, tableId: Number.isFinite(c.tableId as number) ? c.tableId : null, at: Number(c.at) || 0 }));
+      .map((c) => ({ id: c.id, rarity: c.rarity, target: loadTarget(c.target), tableId: Number.isFinite(c.tableId as number) ? c.tableId : null, at: Number(c.at) || 0 }));
   }
   p.nextCharmId = Math.max(Number(r.nextCharmId) || 1, ...p.charms.map((c) => c.id + 1), 1);
   return p;

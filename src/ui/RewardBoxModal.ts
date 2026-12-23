@@ -7,7 +7,9 @@
  * charm on a table.
  */
 import type { GameState } from '../game/state';
-import { BOX, RARITIES, RARITY_ORDER, openBox, rollPrize, prizeOdds, type LuckyCharm, type Prize } from '../game/challenges';
+import { BOX, openBox, rollPrize, prizeOdds } from '../game/challenges';
+import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, charmText, rollTarget, type CharmKind, type LuckyCharm } from '../game/luckyCharms';
+import { charmArt } from './art/charmArt';
 import { showJackpotCelebration } from './RoyalFlushCelebration';
 import { cueNow, spinTicks } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
@@ -74,7 +76,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   }
 
   const JP_COLOR = '#ffd23a';
-  const item = (r: Prize, win = false, amount?: number): HTMLElement => {
+  const item = (r: CharmKind | 'jackpot', win = false, amount?: number): HTMLElement => {
     if (r === 'jackpot') {
       return h('div', { class: `fx-case__item fx-tagbox is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
         boxTag('JACKPOT'),
@@ -82,12 +84,12 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
         h('b', {}, formatMoney(amount ?? state.pit.jackpot)),
       );
     }
-    const d = RARITIES[r];
-    return h('div', { class: `fx-case__item fx-tagbox is-${r}${win ? ' is-win' : ''}`, style: { '--rc': d.color } },
+    const d = RARITIES[r.rarity];
+    return h('div', { class: `fx-case__item fx-tagbox is-${r.rarity}${win ? ' is-win' : ''}`, style: { '--rc': d.color, '--hc': charmColor(r.target) } },
       boxTag(d.label.toUpperCase()),
-      h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
-      h('b', {}, d.name),
-      h('small', {}, `+${Math.round(d.bonus * 100)}%`),
+      charmArt(r.target),
+      h('b', {}, charmLabel(r.target)),
+      h('small', {}, charmPct(r)),
     );
   };
 
@@ -108,7 +110,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
         ...RARITY_ORDER.map((r) => h('span', { style: { '--rc': RARITIES[r].color } }, h('i', {}), `${RARITIES[r].label} ${Math.round(odds[r] * 100)}%`)),
       ),
     );
-    result.replaceChildren(h('p', {}, 'Inside: a Lucky Charm (+2% to +10% on a table\'s payouts), or the JACKPOT.'));
+    result.replaceChildren(h('p', {}, 'Inside: a Lucky Charm that makes one hand or one suit pay more on a table, or the JACKPOT.'));
     const open = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => spin() }, 'OPEN BOX') as HTMLButtonElement;
     foot.replaceChildren(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => close() }, 'LATER'), open);
     requestAnimationFrame(() => open.focus());
@@ -128,12 +130,12 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
     title.textContent = 'OPENING REWARD BOX…';
     const items: HTMLElement[] = [];
     for (let i = 0; i < STRIP_LEN; i++) {
-      if (i === WIN_INDEX) items.push(res.kind === 'jackpot' ? item('jackpot', true, res.amount) : item(res.charm.rarity, true));
+      if (i === WIN_INDEX) items.push(res.kind === 'jackpot' ? item('jackpot', true, res.amount) : item(res.charm, true));
       else {
         // Near misses: a jackpot tile often sits right next to the winner.
         const near = (i === WIN_INDEX - 1 || i === WIN_INDEX + 1) && res.kind !== 'jackpot' && Math.random() < 0.35;
-        const pz: Prize = near ? 'jackpot' : rollPrize();
-        items.push(item(pz, false, pz === 'jackpot' ? jpBefore : undefined));
+        const pz = near ? 'jackpot' : rollPrize();
+        items.push(pz === 'jackpot' ? item(pz, false, jpBefore) : item({ rarity: pz, target: rollTarget() }));
       }
     }
     const strip = h('div', { class: 'fx-case__strip' }, ...items);
@@ -191,16 +193,16 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       card.style.setProperty('--tier', d.color);
       title.textContent = `${d.label.toUpperCase()}!`;
       result.replaceChildren(
-        h('div', { class: `fx-case__won fx-tagbox is-${charm.rarity}`, style: { '--rc': d.color } },
+        h('div', { class: `fx-case__won fx-tagbox is-${charm.rarity}`, style: { '--rc': d.color, '--hc': charmColor(charm.target) } },
           boxTag(`${d.label.toUpperCase()} LUCKY CHARM`),
-          h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
+          charmArt(charm.target),
           h('div', {},
-            h('b', {}, d.name),
-            h('span', {}, `+${Math.round(d.bonus * 100)}% payouts on the table you put it on`),
+            h('b', {}, charmName(charm)),
+            h('span', {}, `${charmText(charm)} on the table you put it on`),
           ),
         ),
       );
-      state.events.emit('toast', { message: `${d.icon} ${d.label.toUpperCase()} · ${d.name} (+${Math.round(d.bonus * 100)}%) — put it on a table in MANAGE`, variant: 'success' });
+      state.events.emit('toast', { message: `♣ ${d.label.toUpperCase()} · ${charmText(charm)}. Put it on a table in MANAGE`, variant: 'success' });
     }
     const btns: HTMLElement[] = [];
     if (onManage && res.kind === 'charm') btns.push(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { close(); onManage(); } }, 'PUT ON A TABLE'));

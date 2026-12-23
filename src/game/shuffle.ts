@@ -9,7 +9,8 @@ import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
-import { challengeBefore, challengeAfter, luckyMult, feedJackpot } from './challenges';
+import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
+import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
 import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
@@ -135,6 +136,8 @@ export class ShuffleEngine {
     const trialMult = ctx.trial.mult;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
+    // Lucky Charms on this table, by hand and suit.
+    const lucky = luckyMults(this.state, table.id);
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
@@ -153,7 +156,7 @@ export class ShuffleEngine {
       // …and Rush Hour (every table, while the crowd is in).
       // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * luckyMult(this.state, table.id) * ctx.rush * ctx.achPayout,
+        * ctx.rush * ctx.achPayout,
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
@@ -166,6 +169,7 @@ export class ShuffleEngine {
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier) : 1)
+          * (lucky ? lucky(handType, cards) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
