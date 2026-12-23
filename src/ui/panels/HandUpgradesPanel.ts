@@ -384,7 +384,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
         if (!list.length) continue;
         const tiers = list.reduce((n, r) => n + r.tier, 0);
         out.push(shelf({
-          slug: `ws-${grp.id}`, title: grp.title, blurb: grp.blurb,
+          slug: `ws-${grp.id}`, page: 'ws-rows', title: grp.title, blurb: grp.blurb,
           badge: `${tiers} TIERS`,
           body: h('div', { class: 'fx-urows' }, ...list.map(urow)),
           layout: 'free',
@@ -412,12 +412,10 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const pager = phonePager(root, {
     id: 'upgrades',
     shelves: {
+      'ws-rows': ['⚡', 'UPGRADES'],
       'ws-progress': ['▲', 'PROGRESS'],
-      'ws-rare': ['♛', 'RARE'],
-      'ws-flush': ['♠', 'FLUSHES'],
-      'ws-standard': ['♣', 'STANDARD'],
     },
-    first: 'ws-rare',
+    first: 'ws-rows',
   });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off(); offTier(); offCompact(); pager.off();

@@ -3,8 +3,9 @@
  * one long scroll.
  *
  *   bar      pinned to the bottom: ◀ [a button per shelf] ▶
- *   pages    a shelf with more tiles than fit is cut into parts to suit the
- *            screen; ▶ steps through the parts, then on to the next shelf.
+ *   pages    shelves that share a `page` name show together; a page
+ *            with more tiles than fit is cut into parts to suit the
+ *            screen; ▶ steps through the parts, then on to the next page.
  *            Swiping left / right does the same.
  *   ⓘ sign   the room's description (and the shelf's) opens from its sign.
  *
@@ -39,9 +40,9 @@ export interface PhonePager {
 export function phonePager(root: HTMLElement, opts: {
   /** Names the tab, to remember its page. */
   id: string;
-  /** Bar button per shelf slug: [icon, short name]. */
+  /** Bar button per page (a shelf's `page` or slug): [icon, short name]. */
   shelves: Record<string, readonly [string, string]>;
-  /** Shelf to open on the first visit (default: the first). */
+  /** Page to open on the first visit (default: the first). */
   first?: string;
 }): PhonePager {
   const mq = window.matchMedia(COMPACT_CARDS_MQ);
@@ -77,8 +78,19 @@ export function phonePager(root: HTMLElement, opts: {
   const onSign = (): void => setInfo(!sign!.classList.contains('is-info'));
   sign?.addEventListener('click', onSign);
 
-  const shelves = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.fx-shelf[data-shelf]')];
-  const slugOf = (el: HTMLElement): string => el.dataset.shelf ?? '';
+  /** Shelves grouped into pages, in order. */
+  interface Page { slug: string; shelves: HTMLElement[] }
+  const pages = (): Page[] => {
+    const out: Page[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>('.fx-shelf[data-shelf]')) {
+      const slug = el.dataset.shelf!;
+      const same = out.find((p) => p.slug === slug);
+      if (same) same.shelves.push(el);
+      else out.push({ slug, shelves: [el] });
+    }
+    return out;
+  };
+  const within = <T extends HTMLElement>(p: Page, sel: string): T[] => p.shelves.flatMap((s) => [...s.querySelectorAll<T>(sel)]);
   const isOff = (el: Element, off: boolean): void => { el.classList.toggle('fx-off', off); };
   const box = (el: Element): DOMRect => el.getBoundingClientRect();
 
@@ -109,24 +121,22 @@ export function phonePager(root: HTMLElement, opts: {
   }
 
   function layout(): void {
-    const all = shelves();
-    const phone = mq.matches;
-    if (!phone || !all.length) {
+    const all = pages();
+    if (!mq.matches || !all.length) {
       for (const el of root.querySelectorAll('.fx-off')) isOff(el, false);
       root.classList.remove('has-pager');
       return;
     }
-    let cur = all.findIndex((s) => slugOf(s) === at.shelf);
-    if (cur < 0) { cur = 0; at.part = 0; at.shelf = slugOf(all[0]!); }
-    const shelf = all[cur]!;
-    all.forEach((s) => isOff(s, s !== shelf));
+    let cur = all.findIndex((p) => p.slug === at.shelf);
+    if (cur < 0) { cur = 0; at.part = 0; at.shelf = all[0]!.slug; }
+    const page = all[cur]!;
+    for (const p of all) for (const s of p.shelves) isOff(s, p !== page);
 
-    const items = [...shelf.querySelectorAll<HTMLElement>(ITEMS)];
+    const items = within(page, ITEMS);
     // A tile's pop-up is out of the flow, so keep the page as it was cut.
     if (!root.querySelector('.fx-pop')) {
-      for (const el of shelf.querySelectorAll('.fx-off')) isOff(el, false);
-      const lead = shelf.querySelector<HTMLElement>(FIRST_PART_ONLY);
-      const freed = lead ? lead.offsetHeight : 0;
+      for (const el of within(page, '.fx-off')) isOff(el, false);
+      const freed = within(page, FIRST_PART_ONLY)[0]?.offsetHeight ?? 0;
       const fit = (withBar: boolean): number[] => {
         root.classList.toggle('has-pager', withBar);
         return measure(items, window.innerHeight - window.scrollY - (withBar ? bar.offsetHeight : 0) - BOTTOM_GAP, freed);
@@ -138,23 +148,26 @@ export function phonePager(root: HTMLElement, opts: {
     const from = cuts[at.part]!;
     const to = cuts[at.part + 1] ?? items.length;
     items.forEach((el, i) => isOff(el, (i < from || i >= to) && !el.classList.contains('fx-pop')));
-    for (const el of shelf.querySelectorAll(FIRST_PART_ONLY)) isOff(el, from > 0);
-    for (const b of shelf.querySelectorAll('.fx-lucky__inv, .fx-lucky__tables')) {
+    for (const el of within(page, FIRST_PART_ONLY)) isOff(el, from > 0);
+    // A block (or a shelf sharing the page) with nothing left on this part goes too.
+    const holders = [...within(page, '.fx-lucky__inv, .fx-lucky__tables'), ...(page.shelves.length > 1 ? page.shelves : [])];
+    for (const b of holders) {
       const own = items.filter((el) => b.contains(el));
       isOff(b, own.length ? own.every((el) => el.classList.contains('fx-off')) : from > 0);
     }
 
-    const text = shelf.querySelector('.fx-shelf__sign > p')?.textContent ?? '';
+    const text = within(page, '.fx-shelf__sign > p').map((p) => p.textContent).join(' ');
     if (blurb.textContent !== text) blurb.textContent = text;
-    paintBar(all, cur, !!shelf.querySelector('[data-more]'));
+    paintBar(all, cur, within(page, '[data-more]').length > 0);
   }
 
-  function paintBar(all: HTMLElement[], cur: number, more: boolean): void {
+  function paintBar(all: Page[], cur: number, more: boolean): void {
     const part = cuts.length > 1 ? `${at.part + 1}/${cuts.length}${more ? '+' : ''}` : '';
-    all[cur]!.querySelector<HTMLElement>('.fx-shelf__sign')?.setAttribute('data-part', all.length > 1 ? part : '');
-    const model = all.map((s) => {
-      const [icon, name] = opts.shelves[slugOf(s)] ?? ['·', s.querySelector('h3')?.textContent ?? ''];
-      return { slug: slugOf(s), icon, name, ready: !!s.querySelector('.fx-prod.is-buy') };
+    all[cur]!.shelves.forEach((s) => s.querySelector('.fx-shelf__sign')
+      ?.setAttribute('data-part', all.length > 1 && all[cur]!.shelves.length === 1 ? part : ''));
+    const model = all.map((p) => {
+      const [icon, name] = opts.shelves[p.slug] ?? ['·', within(p, 'h3')[0]?.textContent ?? ''];
+      return { slug: p.slug, icon, name, ready: within(p, '.fx-prod.is-buy').length > 0 };
     });
     const key = JSON.stringify([model, cur, part]);
     if (key === barKey) return;
@@ -182,15 +195,15 @@ export function phonePager(root: HTMLElement, opts: {
   }
 
   function go(dir: 1 | -1): void {
-    const all = shelves();
-    const cur = Math.max(0, all.findIndex((s) => slugOf(s) === at.shelf));
+    const all = pages();
+    const cur = Math.max(0, all.findIndex((p) => p.slug === at.shelf));
     const part = at.part + dir;
     if (part >= 0 && part < cuts.length) { show(at.shelf, part); return; }
     // Past the last part of a list that has more to load: load it.
-    const more = dir > 0 ? all[cur]?.querySelector<HTMLElement>('[data-more]') : null;
+    const more = dir > 0 && all[cur] ? within(all[cur]!, '[data-more]')[0] : undefined;
     if (more) { at.part = part; more.click(); layout(); return; }
     const next = all[(cur + dir + all.length) % all.length];
-    if (next) show(slugOf(next), dir > 0 ? 0 : Number.MAX_SAFE_INTEGER);
+    if (next) show(next.slug, dir > 0 ? 0 : Number.MAX_SAFE_INTEGER);
   }
 
   // Swipe sideways to flick pages (vertical swipes still scroll).

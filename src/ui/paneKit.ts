@@ -73,7 +73,7 @@ export function PaneFront(o: {
 /** A shelf: coloured sign (+ optional badge and blurb), body, plank. */
 export function shelf(o: {
   slug: string;
-  /** Page name for phonePager, when two shelves share a slug. */
+  /** Page name for phonePager (default: the slug). Shelves with the same one share a page. */
   page?: string;
   title: string;
   blurb?: string;

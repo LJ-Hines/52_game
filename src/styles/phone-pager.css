@@ -119,12 +119,27 @@
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__togo { display: none; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { grid-column: 1 / -1; grid-row: 2; }
 
-  /* Upgrades: four to a page, so there's room for what each one pays */
-  .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 6px; padding-right: 6px; }
-  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { padding-right: 24px; }
-  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays { display: grid; column-gap: 7px; }
-  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 22px; }
-  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays span { grid-column: 1 / -1; font-size: 15px; line-height: 1; }
+  /* Upgrades: all twelve on one page, a row of four per group. Each tile:
+     emblem and tier, name, bar, what it pays. */
+  .fx-paged.view--upgrades .fx-pane__host { gap: 6px; }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) { gap: 3px; }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) .fx-shelf__sign h3 {
+    padding: 0; border: 0; background: none; box-shadow: none; color: var(--acc); font-size: 8px; line-height: 12px;
+  }
+  .fx-paged .fx-shelf:is(.fx-shelf--ws-rare, .fx-shelf--ws-flush, .fx-shelf--ws-standard) .fx-shelf__count { margin-left: auto; font-size: 14px; line-height: 12px; }
+  .fx-paged.fx-compact .fx-urows { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 3px; padding: 4px 4px 3px 6px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { display: grid; justify-items: start; gap: 3px; min-height: 0; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 18px; height: 18px; font-size: 12px; border-width: 1px; box-shadow: none; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) h3 { font-size: 13px; line-height: 12px; letter-spacing: -.2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: 4px; right: 4px; padding: 0 4px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 15px; line-height: 16px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__prog { margin-top: auto; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__bar { height: 6px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-urow.is-tierup:not(.fx-pop)::after { padding: 3px 4px 2px; font-size: 8px; line-height: 1.2; letter-spacing: 0; border-width: 2px; white-space: nowrap; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays { display: block; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { display: block; font-size: 17px; line-height: 15px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays :is(small, span) { display: none; }
 
   /* Progress boards */
   .fx-paged :is(.fx-cprog, .fx-uprog) { gap: 10px; padding: 9px; }
@@ -238,7 +253,53 @@
 }
 @media (prefers-reduced-motion: reduce) { .fx-pager__tab.is-split::before { transition: none; } }
 
-/* Short phones: give the page the status lamps' two rows too. */
-@media (max-width: 600px) and (max-height: 720px) {
-  .fx-app:has(.fx-paged) .fx-pill:not(.is-error, .fx-pill--buff) { display: none; }
+/* Shorter phones (or the browser's bars showing): squeeze the page, never
+   the pinned header, so the menu bar sits in the same spot on every tab. */
+@media (max-width: 600px) and (max-height: 760px) {
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop, .fx-trial) { gap: 2px; padding: 2px 3px 4px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window { height: 25px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__icon { font-size: 17px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) :is(.fx-prod__tag, .fx-prod__badge, .fx-prod__stamp) { padding: 1px 3px 0; border-width: 1px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { min-height: 15px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__meter-bar { height: 5px; }
+  .fx-paged.fx-compact .fx-shelf__items { gap: 4px 5px; }
+  .fx-paged :is(.fx-front__filter, .fx-shop__filter) { min-height: 30px; }
+  .fx-paged :is(.fx-front, .fx-shop__front) { gap: 5px; padding: 6px 0 2px !important; }
+  .fx-paged :is(.fx-front__sign, .fx-shop__sign) { padding-block: 5px 4px; }
+  /* The boards repeat numbers shown right above, and tiers on the next page. */
+  .fx-paged :is(.fx-cprog__count, .fx-uprog__count, .fx-uprog__sets) { display: none; }
+  .fx-paged .fx-front__purse { padding-block: 2px 1px; }
+  .fx-paged .fx-front__purse small { font-size: 13px; line-height: 12px; }
+  .fx-paged .fx-front__purse b { font-size: 18px; line-height: 16px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 2px; padding: 3px 5px 4px 7px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__id { min-height: 24px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__emblem { width: 21px; height: 21px; font-size: 13px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) h3 { font-size: 15px; line-height: 12px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums b { font-size: 16px; line-height: 13px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__prog { gap: 2px 4px; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { height: 6px; border-width: 1px; }
+  .fx-paged.fx-compact .fx-hrows { gap: 5px; }
+  .fx-paged.view--upgrades .fx-pane__host { gap: 4px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 2px; padding-block: 3px 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { gap: 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 16px; height: 16px; font-size: 11px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: 2px; }
+  .fx-paged .fx-ledger__line { min-height: 20px; }
+  /* Its TALENT LEDGER button is also in the row of buttons above. */
+  .fx-paged .fx-desk__count { display: none; }
+  .fx-paged .fx-desk { gap: 6px; padding: 7px; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-prod__meter-text) { font-size: 15px; }
+}
+/* Shortest: upgrade tiles drop the emblem and put the tier beside the pay. */
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { display: none; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { top: auto; bottom: 2px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 14px; line-height: 13px; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged .fx-cprog__sets { display: none; }
+}
+@media (max-width: 380px) {
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 15px; line-height: 13px; letter-spacing: -.3px; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 2px; padding: 0 2px; }
 }
