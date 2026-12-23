@@ -15,12 +15,17 @@
  * the average" rule would never see a big win again. As tuned, about 1
  * shuffle in 100 is big (1 in 30 with only a few decks).
  *
+ * LAST SHUFFLE flashes in the colour of that shuffle's best hand, and keeps
+ * the colour until the next one.
+ *
  * Nothing here changes the size of the top bar, and all motion is
- * transform / opacity.
+ * transform / opacity (plus one short text-colour blink).
  */
+import type { HandType } from '../core/types';
 import type { GameState } from '../game/state';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney, formatShort } from '../utils/format';
+import { handColor } from './handColors';
 import { replayClass } from './replayClass';
 import { uiZoom } from './uiScale';
 
@@ -50,6 +55,12 @@ const COINS = { good: 6, big: 14 };
 const MAX_COINS = 24;
 /** Pop-ups and tours: no coins across them. */
 const COVERED = '.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel, .ms-party, .ms-pool, .fx-pop';
+
+/** Fast shuffling recolours the box every time but flashes it no quicker. */
+const FLASH_GAP_MS = 400;
+/** Lowest to highest. */
+const HANDS: HandType[] = ['One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush',
+  'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'];
 
 const ROLL_MS = 420;
 /** Every digit is a strip of 0-9 four times over, resting on the last set, so
@@ -116,7 +127,9 @@ export class CashBox {
   private readonly win = h('span', { class: 'fx-hud__win', aria: { hidden: 'true' } },
     this.winAmount, h('small', {}, 'BIG WIN'));
   private readonly lastEl = h('b', {}, '+$0');
+  private readonly last: HTMLElement;
   private readonly cash: HTMLElement;
+  private lastFlash = -Infinity;
   private readonly sky = h('div', { class: 'fx-coins', aria: { hidden: 'true' } });
   private readonly offs: (() => void)[] = [];
 
@@ -144,11 +157,13 @@ export class CashBox {
     );
     this.el = h('div', { class: 'fx-hud__money' },
       this.cash,
-      h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
-        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastEl),
+      (this.last = h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
+        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastEl)),
     );
-    this.cash.addEventListener('animationend', (e) => {
-      (e.target as HTMLElement).classList.remove('is-hop', 'is-slam');
+    // Classes come off as each animation ends, so the next one always plays
+    // (replayClass can't restart one that is still on the element).
+    this.el.addEventListener('animationend', (e) => {
+      (e.target as HTMLElement).classList.remove('is-hop', 'is-slam', 'is-flip', 'is-tick', 'is-flash');
       if (e.target !== this.win) return;
       this.win.classList.remove('is-on');
       if (!reducedMotion()) this.reels.spin();
@@ -224,8 +239,29 @@ export class CashBox {
 
   private showLast(amount: number): void {
     const text = '+' + formatMoney(amount);
-    if (this.lastEl.textContent !== text) this.lastEl.textContent = text;
-    if (amount > 0 && !document.hidden) replayClass(this.lastEl, 'is-tick');
+    if (this.lastEl.textContent !== text) {
+      this.lastEl.textContent = text;
+      this.last.style.setProperty('--len', String(text.length));
+    }
+    const best = this.bestHand();
+    this.last.style.setProperty('--hand', best ? handColor(best) : '');
+    if (!(amount > 0) || document.hidden) return;
+    replayClass(this.lastEl, 'is-tick');
+    const now = performance.now();
+    if (now - this.lastFlash < FLASH_GAP_MS) return;
+    this.lastFlash = now;
+    replayClass(this.last, 'is-flash');
+  }
+
+  /** The highest hand on any table that took part in the last shuffle. */
+  private bestHand(): HandType | null {
+    const { tables } = this.state;
+    const at = Math.max(...tables.map((t) => t.lastShuffleAt));
+    let best = -1;
+    if (at > 0) for (const t of tables) {
+      if (t.lastShuffleAt === at && t.lastBestHand) best = Math.max(best, HANDS.indexOf(t.lastBestHand));
+    }
+    return HANDS[best] ?? null;
   }
 
   private celebrate(amount: number, size: WinSize): void {
