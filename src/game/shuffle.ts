@@ -316,8 +316,9 @@ export class ShuffleEngine {
     let fortuneExtra = 0;
     for (const table of state.tables) {
       // Skeleton Crew (challenge): only the table you sit at plays.
-      if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; continue; }
+      if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; table.lastTopHand = null; continue; }
       let tableGain = 0;
+      const tablePaid: PaidBy = {};
       let bestRank = 0;
       let bestScore = -1;
       let bestHand: HandType | null = null;
@@ -340,6 +341,7 @@ export class ShuffleEngine {
         const out = this._shuffleLine(line, comboMult, { applyConsumables, table, ctx, detectOpts });
         sampleGain += line.lastScore;
         addPaid(paidBy, out.hands, N / k);
+        addPaid(tablePaid, out.hands);
         for (const sh of out.hands) {
           if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
           if (sh.cardCount !== 5) continue;
@@ -370,6 +372,7 @@ export class ShuffleEngine {
       totalGained += tableGain;
       shuffledCount += N;
       table.lastShuffleGain = tableGain;
+      table.lastTopHand = topPaid(tablePaid);
       table.earned += tableGain;
       if (tableGain > table.bestShuffleGain) table.bestShuffleGain = tableGain;
       if (state.staff.floor) addTips(table, tableGain, state);

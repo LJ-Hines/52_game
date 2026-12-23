@@ -69,6 +69,8 @@ export interface TableState {
   charms: CasinoBonusType[];
   /** Transient — $ this table produced on the last shuffle batch. */
   lastShuffleGain: number;
+  /** Transient — the hand type that earned most of that gain. */
+  lastTopHand: HandType | null;
   /** Best single-batch yield this run (persisted). */
   bestShuffleGain: number;
   /** Total $ this table has made this run (persisted; the floor shows it). */
@@ -150,6 +152,7 @@ export function makeTable(id: number, slot: number): TableState {
     lines: [{ id: 0, deck, highlighted: {}, lastScore: 0 }],
     charms: [],
     lastShuffleGain: 0,
+    lastTopHand: null,
     bestShuffleGain: 0,
     earned: 0,
     lastBestHand: null,
