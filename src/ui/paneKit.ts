@@ -16,6 +16,7 @@
 import type { GameState } from '../game/state';
 import { MYSTERY_ICON, MYSTERY_NAME } from '../game/mysteries';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 
 export interface PurseSpec {
   label: string;
@@ -45,9 +46,10 @@ export function PaneFront(o: {
   const purses = (o.purses ?? []).map((p) => {
     const v = h('b', {}, '—');
     values.push(v);
-    return h('div', { class: `fx-front__purse fx-front__purse--${p.tone ?? 'gold'}` },
+    return h('div', { class: `fx-front__purse fx-tagbox fx-front__purse--${p.tone ?? 'gold'}` },
       h('span', { class: 'fx-front__coin', aria: { hidden: 'true' } }, p.icon),
-      h('span', {}, h('small', {}, p.label), v));
+      boxTag(p.label, 'small'),
+      h('span', {}, v));
   });
   const tools = (o.tools ?? []).filter(Boolean) as HTMLElement[];
   const el = h('header', { class: `fx-front fx-front--${o.theme}` },

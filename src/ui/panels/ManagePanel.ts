@@ -19,6 +19,7 @@ import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
+import { boxTag, tagBox } from '../tagBox';
 import { formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
@@ -123,8 +124,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const tables = state.tables.map((t) => {
       const on = charmsOn(state, t.id).sort(sortCharms);
       const bonus = luckyMult(state, t.id) - 1;
-      return h('div', { class: 'fx-ltable' + (on.length ? ' is-on' : '') },
-        h('div', { class: 'fx-ltable__head' }, h('b', {}, `TABLE ${t.id}`), h('span', {}, bonus > 0 ? `+${Math.round(bonus * 100)}% payouts` : 'no charms')),
+      return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : '') },
+        boxTag(`TABLE ${t.id}`),
+        h('div', { class: 'fx-ltable__head' }, h('span', {}, bonus > 0 ? `+${Math.round(bonus * 100)}% payouts` : 'no charms')),
         h('div', { class: 'fx-ltable__slots' },
           ...on.map((c) => charmChip(c, true)),
           ...Array.from({ length: Math.max(0, luckySlots(state, t.id) - on.length) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
@@ -141,9 +143,10 @@ export function ManagePanel(deps: Deps): HTMLElement {
     return h('div', { class: 'fx-lucky' },
       h('div', { class: 'fx-lucky__top' },
         boxes
-          ? h('div', { class: 'fx-lucky__boxes' },
+          ? h('div', { class: 'fx-lucky__boxes fx-tagbox' },
+            boxTag('REWARD BOXES'),
             h('i', { class: 'fx-boxicon is-gold', aria: { hidden: 'true' } }),
-            h('span', {}, `${boxes} reward box${boxes === 1 ? '' : 'es'} to open`),
+            h('span', {}, `${boxes} to open`),
             h('button', { class: 'fx-hire__yes', type: 'button', dataset: { openBoxes: '1' } }, 'OPEN'))
           : h('div', { class: 'fx-lucky__boxes is-empty' }, h('span', {}, 'No boxes to open. Beat a Pit Boss challenge to win one.')),
         free.length && openSlots
@@ -152,8 +155,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       ),
       forgeOwned(state) ? forgeBar() : null,
       h('div', { class: 'fx-lucky__cols' },
-        h('div', { class: 'fx-lucky__inv' },
-          h('small', { class: 'fx-lucky__cap' }, `NOT ON A TABLE (${free.length})`),
+        h('div', { class: 'fx-lucky__inv fx-tagbox fx-tagbox--mint' },
+          boxTag(`NOT ON A TABLE (${free.length})`),
           free.length
             ? h('div', { class: 'fx-lucky__list' }, ...free.map((c) => h('div', { class: 'fx-lucky__row' }, charmChip(c, false), tableOptions(c))))
             : h('p', { class: 'fx-lucky__none' }, state.pit.charms.length ? 'Every charm is on a table.' : 'No charms yet. Open a reward box to get one.'),
@@ -168,8 +171,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   /** Charm Forge: 3 free charms of a rarity → 1 of the next rarity. */
   function forgeBar(): HTMLElement {
-    return h('div', { class: 'fx-forge' },
-      h('b', { class: 'fx-forge__title' }, '⚒ CHARM FORGE'),
+    return h('div', { class: 'fx-forge fx-tagbox' },
+      boxTag('⚒ CHARM FORGE'),
       h('span', { class: 'fx-forge__hint' }, `${FORGE_COST} charms that aren't on a table → 1 of the next rarity`),
       h('div', { class: 'fx-forge__row' }, ...RARITY_ORDER.filter((r) => forgeResult(r)).map((r) => {
         const have = forgeable(state, r).length;
@@ -223,15 +226,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
         h('button', { class: 'fx-desk__btn', type: 'button', disabled: p <= 0, dataset: { cashout: '1' } },
           p > 0 ? `CASH OUT · +${formatShort(p)} ♛` : 'NOT YET'),
       ),
-      h('div', { class: 'fx-desk__count' },
-        h('b', {}, `CASH-OUTS: ${state.angel.cashOuts ?? 0}`),
+      h('div', { class: 'fx-desk__count fx-tagbox fx-tagbox--silver' },
+        boxTag(`CASH-OUTS: ${state.angel.cashOuts ?? 0}`),
         h('span', {}, state.angel.angelsBanked > 0
           ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Ledger.`
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
-        h('div', {}, h('b', {}, 'RESETS'), h('span', {}, `Cash, tables, decks, table charms, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        h('div', {}, h('b', {}, 'YOU KEEP'), h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table charms, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }

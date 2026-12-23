@@ -19,6 +19,7 @@ import { FEATURES } from '../../game/features';
 import { GameState, type ShopSubTab } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { h } from '../../utils/dom';
+import { boxTag } from '../tagBox';
 import { formatMoney } from '../../utils/format';
 import {
   HAND_BOOSTERS,
@@ -84,12 +85,14 @@ export function ShopPanel(deps: Deps): HTMLElement {
     h('div', { class: 'fx-shop__frontrow' },
       h('div', { class: 'fx-shop__sign' }, signTitle, signSub),
       h('div', { class: 'fx-shop__wallet', aria: { label: 'Your wallet' } },
-        h('div', { class: 'fx-shop__purse' },
+        h('div', { class: 'fx-shop__purse fx-tagbox' },
           h('span', { class: 'fx-shop__coin', aria: { hidden: 'true' } }, '$'),
-          h('span', {}, h('small', {}, 'CASH'), cashEl)),
-        h('div', { class: 'fx-shop__purse fx-shop__purse--chips', hidden: !FEATURES.chips },
+          boxTag('CASH', 'small'),
+          h('span', {}, cashEl)),
+        h('div', { class: 'fx-shop__purse fx-shop__purse--chips fx-tagbox fx-tagbox--plum', hidden: !FEATURES.chips },
           h('span', { class: 'fx-shop__coin fx-shop__coin--chip', aria: { hidden: 'true' } }, '♟'),
-          h('span', {}, h('small', {}, 'CHIPS'), chipsEl)),
+          boxTag('CHIPS', 'small'),
+          h('span', {}, chipsEl)),
       ),
     ),
     h('div', { class: 'fx-shop__bar' },

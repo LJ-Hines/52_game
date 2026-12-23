@@ -16,6 +16,7 @@ import {
   fmtGoal, goalText, type ChallengeOffer,
 } from '../game/challenges';
 import { h } from '../utils/dom';
+import { boxTag, tagBox } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -58,16 +59,17 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
   function boxesRow(): HTMLElement | null {
     const n = state.pit.boxes;
     if (!n || !onOpenBox) return null;
-    return h('div', { class: 'fx-pit__boxes' },
-      h('span', {}, `${n} unopened reward box${n === 1 ? '' : 'es'}`),
+    return h('div', { class: 'fx-pit__boxes fx-tagbox' },
+      boxTag('REWARD BOXES'),
+      h('span', {}, `${n} to open`),
       h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => { close(); onOpenBox(); } }, 'OPEN'),
     );
   }
 
   /** The jackpot, and the odds of a box paying it. */
   function jackpotRow(): HTMLElement {
-    return h('div', { class: 'fx-pit__jp' },
-      h('small', {}, 'JACKPOT'),
+    return h('div', { class: 'fx-pit__jp fx-tagbox fx-tagbox--gold' },
+      boxTag('JACKPOT'),
       h('b', {}, '$' + Math.floor(state.pit.jackpot).toLocaleString('en-US')),
       h('span', {}, `${Math.round(BOX.jackpotChance * 100)}% chance in every reward box`),
     );
@@ -75,7 +77,7 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
   function card(o: ChallengeOffer, i: number): HTMLElement {
     const def = CHALLENGES[o.defId];
     return h('button', {
-      class: 'fx-pit__card', type: 'button',
+      class: 'fx-pit__card fx-tagbox', type: 'button',
       style: { '--tier': BOX.color },
       onClick: () => {
         if (startChallenge(state, i)) {
@@ -83,8 +85,8 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
         }
       },
     },
+      boxTag(def.name.toUpperCase()),
       h('span', { class: 'fx-pit__icon', aria: { hidden: 'true' } }, def.icon),
-      h('b', { class: 'fx-pit__name' }, def.name.toUpperCase()),
       h('span', { class: 'fx-pit__table' }, `TABLE ${o.tableId}`),
       h('span', { class: 'fx-pit__goal' }, goalText(o)),
       h('span', { class: 'fx-pit__time' }, `in ${mmss(o.durationMs)}`),
@@ -130,7 +132,8 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
       liveSub = h('small', {}, `${mmss(a.endsAt - Date.now())} LEFT · TABLE ${a.tableId}`);
       body.replaceChildren(
         h('p', { class: 'fx-pit__quote' }, `"I'm at Table ${a.tableId}. ${goalText(a)} and the reward box is yours."`),
-        h('div', { class: 'fx-pit__live', style: { '--tier': BOX.color } },
+        h('div', { class: 'fx-pit__live fx-tagbox', style: { '--tier': BOX.color } },
+          boxTag(def.name.toUpperCase()),
           h('span', { class: 'fx-pit__icon', aria: { hidden: 'true' } }, def.icon),
           h('div', {},
             liveNum,
@@ -149,8 +152,10 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
       title.textContent = 'PIT BOSS · ON A BREAK';
       body.replaceChildren(
         h('p', { class: 'fx-pit__quote' }, '"Give me a minute to set up the next one, boss."'),
-        (liveSub = h('p', { class: 'fx-pit__next' }, `Next challenge in ${mmss(state.pit.cooldownUntil - Date.now())}`)),
-        h('p', { class: 'fx-pit__stats' }, `Challenges won: ${state.pit.completed} · lost: ${state.pit.failed}`),
+        tagBox('CHALLENGES', 'mint',
+          (liveSub = h('p', { class: 'fx-pit__next' }, `Next challenge in ${mmss(state.pit.cooldownUntil - Date.now())}`)),
+          h('p', { class: 'fx-pit__stats' }, `Won: ${state.pit.completed} · lost: ${state.pit.failed}`),
+        ),
         jackpotRow(),
         boxesRow() ?? '',
       );

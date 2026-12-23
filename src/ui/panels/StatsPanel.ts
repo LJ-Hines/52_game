@@ -5,6 +5,7 @@ import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../.
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
+import { boxTag } from '../tagBox';
 import { formatMoney, formatFull } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
@@ -68,7 +69,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const cells: { line: Line; el: HTMLElement }[] = [];
   const books = h('div', { class: 'fx-ledger' },
     ...groups.map((g) => h('div', { class: 'fx-ledger__page' },
-      h('h4', { class: 'fx-ledger__head' }, g.title),
+      boxTag(g.title, 'h4'),
       ...g.lines.map((line) => {
         const el = h('b', {}, '');
         cells.push({ line, el });
@@ -79,7 +80,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
 
   // ── Paperwork ──────────────────────────────────────────────────────
   const paper = (title: string, ...children: (Node | null)[]): HTMLElement =>
-    h('section', { class: 'fx-paper' }, h('h4', { class: 'fx-paper__title' }, title), ...children);
+    h('section', { class: 'fx-paper fx-tagbox' }, boxTag(title, 'h4'), ...children);
 
   const nameInput = h('input', {
     type: 'text',

@@ -20,11 +20,11 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
   const count = h('span', { class: 'fx-combo__count' }, '');
   const fill = h('i', {});
   const el = h('div', {
-    class: 'fx-combo is-idle',
+    class: 'fx-combo fx-tagbox is-idle',
     role: 'status',
     title: 'Shuffle chain: every SHUFFLE within 3 seconds of the last adds +5% to the payout.',
   },
-    h('b', { class: 'fx-combo__lbl' }, 'SHUFFLE CHAIN'),
+    h('b', { class: 'fx-tagbox__tag' }, 'SHUFFLE CHAIN'),
     mult,
     count,
     h('span', { class: 'fx-combo__bar', aria: { hidden: 'true' } }, fill),

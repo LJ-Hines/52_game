@@ -11,6 +11,7 @@ import { BOX, RARITIES, RARITY_ORDER, openBox, rollPrize, prizeOdds, type LuckyC
 import { showJackpotCelebration } from './RoyalFlushCelebration';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
+import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -78,7 +79,8 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       h('div', { class: 'fx-case__box' },
         h('i', { class: 'fx-boxicon fx-boxicon--big is-gold', aria: { hidden: 'true' } }),
       ),
-      h('div', { class: 'fx-case__odds' },
+      h('div', { class: 'fx-case__odds fx-tagbox' },
+        boxTag('ODDS'),
         h('span', { class: 'is-jp', style: { '--rc': JP_COLOR } }, h('i', {}), `JACKPOT ${formatMoney(state.pit.jackpot)} · ${Math.round(odds.jackpot * 100)}%`),
         ...RARITY_ORDER.map((r) => h('span', { style: { '--rc': RARITIES[r].color } }, h('i', {}), `${RARITIES[r].label} ${Math.round(odds[r] * 100)}%`)),
       ),
@@ -145,10 +147,10 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       card.style.setProperty('--tier', JP_COLOR);
       title.textContent = 'JACKPOT!';
       result.replaceChildren(
-        h('div', { class: 'fx-case__won is-jackpot', style: { '--rc': JP_COLOR } },
+        h('div', { class: 'fx-case__won fx-tagbox is-jackpot', style: { '--rc': JP_COLOR } },
+          boxTag('THE JACKPOT'),
           h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
           h('div', {},
-            h('small', {}, 'THE JACKPOT'),
             h('b', {}, '+' + formatMoney(res.amount)),
             h('span', {}, 'Paid straight into your cash. The meter starts again from zero.'),
           ),
@@ -162,10 +164,10 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       card.style.setProperty('--tier', d.color);
       title.textContent = `${d.label.toUpperCase()}!`;
       result.replaceChildren(
-        h('div', { class: `fx-case__won is-${charm.rarity}`, style: { '--rc': d.color } },
+        h('div', { class: `fx-case__won fx-tagbox is-${charm.rarity}`, style: { '--rc': d.color } },
+          boxTag(`${d.label.toUpperCase()} LUCKY CHARM`),
           h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, d.icon),
           h('div', {},
-            h('small', {}, `${d.label.toUpperCase()} LUCKY CHARM`),
             h('b', {}, d.name),
             h('span', {}, `+${Math.round(d.bonus * 100)}% payouts on the table you put it on`),
           ),

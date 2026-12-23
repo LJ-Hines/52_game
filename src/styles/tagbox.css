@@ -1,0 +1,191 @@
+/* =====================================================================
+   Boxes with a heading tag — the shared look (ui/tagBox.ts)
+   ---------------------------------------------------------------------
+   A wooden frame with a small coloured tag on its top edge. Every boxed
+   bit of information uses this; change the look here and they all follow.
+     .fx-tagbox         the frame          --tag  the tag's colour
+     .fx-tagbox__tag    the heading tag
+   Loaded last. Below the recipe are the per-component fits.
+   ===================================================================== */
+.fx-tagbox {
+  --tag: var(--fx-brass, #f0c674);
+  position: relative;
+  min-width: 0;
+  padding: 18px 12px 10px;
+  background: var(--fx-glass, #1a1411);
+  border: 3px solid var(--fx-wood-edge, #1a0e06);
+  box-shadow: var(--fx-frame-sm);
+}
+section.fx-tagbox { display: grid; gap: 4px; align-content: start; }
+.fx-tagbox--green  { --tag: #8fd16a; }
+.fx-tagbox--mint   { --tag: var(--fx-mint, #dfe9cf); }
+.fx-tagbox--plum   { --tag: #c9a6e6; }
+.fx-tagbox--silver { --tag: #c8d0d8; }
+.fx-tagbox--red    { --tag: #f0909c; }
+.fx-tagbox--gold   { --tag: #ffd23a; }
+
+.fx-tagbox__tag {
+  position: absolute;
+  z-index: 1;
+  top: -11px;
+  left: 8px;
+  max-width: calc(100% - 12px);
+  margin: 0;
+  padding: 5px 7px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-title);
+  font-size: 8px;
+  font-weight: normal;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-align: left;
+  text-shadow: none;
+  color: var(--fx-ink, #1c1410);
+  background: var(--tag, var(--fx-brass, #f0c674));
+  border: 2px solid var(--fx-wood-edge, #1a0e06);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+}
+/* A box you can press lights up its frame. */
+button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 0 0 7px color-mix(in srgb, var(--tag) 45%, transparent); }
+
+/* ---------- Goal cards (two-line tags) ---------- */
+.fx-goalstack .fx-cardtag--next { --tag: var(--fx-mint); }
+
+/* ---------- HUD: cash window; table view: shuffle value ---------- */
+.fx-hud__cash > .fx-tagbox__tag { top: -8px; left: 6px; padding: 3px 5px 2px; }
+.fx-tv__value > .fx-tagbox__tag { left: 50%; transform: translateX(-50%); max-width: none; }
+.fx-tv__mid.is-hot, .fx-tv__mid.is-rush { --tag: #ffb347; }
+.fx-tv__hot { --tag: #ffd23a; }
+.fx-tv__ch { --tag: #8fe0b0; }
+@media (min-width: 861px) { .fx-tv__ch { min-width: 168px; } }
+.fx-tv__mid { padding-top: 8px; }
+.fx-tv__value { padding-top: 12px; }
+.fx-tv__hot, .fx-tv__ch { padding-top: 12px; }
+
+/* ---------- Shuffle chain ---------- */
+.fx-combo.fx-tagbox { position: absolute; padding: 13px 12px 9px; background: linear-gradient(180deg, #1a0f08, #0d0704); }
+.fx-combo.is-idle { opacity: 1; }
+.fx-combo.is-max { box-shadow: var(--fx-frame-sm), 0 0 18px rgba(240, 198, 116, .45); }
+
+/* ---------- Plaques at the top of every tab ---------- */
+.fx-front__purse.fx-tagbox, .fx-shop__purse.fx-tagbox { --tag: var(--tok, var(--fx-brass)); padding: 0 16px 9px 11px; }
+/* Here the tag takes up width, so a short number never cuts its heading off. */
+@media (min-width: 601px) {
+  .fx-front__purse.fx-tagbox, .fx-shop__purse.fx-tagbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .fx-shop__purse[hidden] { display: none; }
+  :is(.fx-front__purse, .fx-shop__purse) > .fx-tagbox__tag { position: relative; grid-row: 1; grid-column: 1 / -1; justify-self: start; top: auto; left: -3px; max-width: none; margin-top: -11px; }
+}
+.fx-front__purses, .fx-shop__wallet { row-gap: 18px; }
+
+/* ---------- Side rail: missions ---------- */
+.fx-msn__body { gap: 20px; padding-top: 18px; }
+.fx-msn__set.fx-tagbox { display: grid; gap: 7px; padding: 28px 9px 10px; box-shadow: inset 0 0 0 2px var(--fx-wood), 2px 2px 0 rgba(0, 0, 0, .4); }
+.fx-msn__left { position: absolute; top: 11px; right: 10px; line-height: 1; }
+
+/* ---------- Pop-ups ---------- */
+.fx-duties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding: 8px 12px 0; }
+.fx-duties:not(:has(> .is-wide)) > :last-child:nth-child(odd),
+.fx-duties:has(> .is-wide) > :last-child:nth-child(even) { grid-column: 1 / -1; }
+.fx-duties p { font-size: 18px; line-height: 1.1; color: var(--text); }
+.fx-duties ul { margin: 0; padding: 0; list-style: none; }
+.fx-duties li { font-size: 19px; line-height: 1.25; }
+.fx-duties li.is-hot { color: #ff8a4c; }
+.fx-duties > .is-wide { grid-column: 1 / -1; }
+.fx-modal__choices { row-gap: 20px; padding-top: 8px; }
+.fx-modal__choice.fx-tagbox { padding: 18px 12px 11px; background: var(--fx-glass); box-shadow: var(--fx-frame-sm); }
+.fx-gamble .fx-modal__choice.fx-tagbox:disabled { box-shadow: var(--fx-frame-sm); }
+.fx-modal__choice .fx-modal__gain { font-family: var(--font-body); font-size: 24px; line-height: 1; }
+.fx-pit__body { gap: 20px; }
+.fx-pit__cards { gap: 20px 10px; }
+.fx-pit__card.fx-tagbox { --tag: var(--tier); padding: 20px 12px 13px; background: var(--fx-glass); box-shadow: var(--fx-frame-sm); }
+.fx-pit__card.fx-tagbox:hover, .fx-pit__card.fx-tagbox:focus-visible {
+  box-shadow: var(--fx-frame-sm), inset 0 0 0 7px color-mix(in srgb, var(--tier) 45%, transparent), 0 0 16px color-mix(in srgb, var(--tier) 55%, transparent);
+}
+.fx-pit__live.fx-tagbox { --tag: var(--tier); padding: 18px 14px 13px; }
+.fx-pit__jp.fx-tagbox { padding: 17px 14px 11px; box-shadow: var(--fx-frame-sm), 0 0 14px rgba(255, 210, 58, .25); }
+.fx-pit__boxes.fx-tagbox { padding: 15px 12px 10px; }
+.fx-pay__points { padding-top: 6px; }
+.fx-pay__points > .fx-tagbox { flex: 1 1 0; display: grid; padding: 16px 13px 9px; }
+.fx-case__odds.fx-tagbox { width: 100%; padding: 18px 14px 12px; }
+.fx-case__won.fx-tagbox { --tag: var(--rc); padding: 17px 16px 12px; }
+
+/* ---------- Back Office ---------- */
+.fx-desk { gap: 20px; }
+.fx-desk__count.fx-tagbox { padding: 15px 12px 10px; align-items: center; }
+.fx-desk__lists { gap: 20px 10px; }
+.fx-lucky { gap: 20px; }
+.fx-lucky__grid { gap: 18px 10px; padding-top: 8px; }
+.fx-ltable.fx-tagbox { padding: 15px 10px 10px; }
+.fx-ltable.is-on { box-shadow: var(--fx-frame-sm); }
+.fx-ltable:not(.is-on) { --tag: #a8a29e; }
+.fx-ltable__head { justify-content: flex-end; }
+.fx-lucky__inv.fx-tagbox { margin-top: 27px; }
+.fx-forge.fx-tagbox { margin: 0; }
+.fx-lucky__top { padding-top: 6px; }
+.fx-lucky__boxes.fx-tagbox { padding: 15px 12px 10px; box-shadow: var(--fx-frame-sm), 0 0 14px rgba(240, 198, 116, .2); }
+
+/* ---------- The Ledger: paper pages and settings ---------- */
+.fx-ledger { gap: 20px 12px; padding-top: 6px; }
+.fx-ledger__page { position: relative; --tag: #9db38c; padding-top: 16px; }
+.fx-shelf__free:has(> .fx-paper) { padding-top: 8px; row-gap: 20px; }
+.fx-paper.fx-tagbox { --tag: var(--acc, var(--fx-brass)); display: grid; gap: 10px; padding: 20px 14px 14px; }
+
+@media (max-width: 860px) {
+  .fx-combo.fx-tagbox { padding: 12px 10px 8px; }
+}
+@media (max-width: 600px) {
+  .fx-tagbox { padding: 14px 10px 8px; }
+
+  /* Bars and heads with no room for a long tag: it breaks onto two lines,
+     like the goal cards. */
+  .fx-shufbar > .fx-combo.fx-tagbox { position: relative; padding: 15px 9px 7px; }
+  .fx-shufbar > .fx-combo > .fx-tagbox__tag, .fx-tableview .fx-tv__value > .fx-tagbox__tag {
+    top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal;
+  }
+  .fx-tableview .fx-tv__value { padding: 15px 10px 3px; }
+  .fx-tableview .fx-tv__hot, .fx-tableview .fx-tv__ch { padding-top: 13px; }
+  /* A running challenge sits beside the value without covering ◀ FLOOR. */
+  .fx-tableview .fx-tv__ch { padding-inline: 8px; }
+  .fx-tableview .fx-tv__ch-icon { display: none; }
+  .fx-tableview .fx-tv__ch-txt b { font-size: 17px; }
+  .fx-hud__cash > .fx-tagbox__tag { padding: 2px 4px 1px; }
+
+  /* Plaques: three across, so a slim frame and the readable face. */
+  .fx-paged .fx-front__purses { gap: 5px; padding-top: 6px; }
+  .fx-paged .fx-front__purse.fx-tagbox { min-width: 0; padding: 9px 5px 3px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-wood-hi), inset 0 0 0 2px var(--fx-wood); }
+  .fx-paged .fx-front__purse > .fx-tagbox__tag { top: -8px; left: 3px; max-width: calc(100% - 4px); padding: 0 4px; border-width: 1px; font-family: var(--font-body); font-size: 13px; line-height: 13px; box-shadow: none; }
+
+  /* Pop-ups */
+  .fx-hire .fx-modal__card { gap: 12px; }
+  .fx-hire__body { flex-direction: row; align-items: flex-start; gap: 10px; }
+  .fx-hire__badge { width: 64px; height: 64px; }
+  .fx-hire__badge b { font-size: 18px; }
+  .fx-hire__badge span { display: none; }
+  .fx-hire__copy > p { font-size: 18px; }
+  .fx-duties { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 6px; }
+  .fx-duties p { font-size: 17px; line-height: 1; }
+  .fx-modal__choice.fx-tagbox { padding: 16px 10px 9px; }
+  .fx-pit__body { gap: 16px; }
+  .fx-pit__cards { gap: 16px; }
+  .fx-pit__card.fx-tagbox { padding: 15px 11px 9px; gap: 2px 10px; }
+  .fx-pit__card .fx-pit__icon { grid-row: span 4; }
+  .fx-pay__points > .fx-tagbox { padding: 13px 9px 7px; }
+  .fx-pay__points .fx-tagbox__tag { left: 3px; max-width: calc(100% - 4px); padding-inline: 4px; }
+
+  /* Tabs */
+  .fx-paged .fx-desk__lists { gap: 6px; padding-top: 8px; }
+  .fx-paged .fx-desk__lists > .fx-tagbox { padding: 12px 9px 7px; }
+  .fx-paged .fx-desk__count.fx-tagbox { padding: 11px 9px 7px; }
+  .fx-paged .fx-lucky { gap: 14px; }
+  .fx-paged .fx-lucky__cols { gap: 14px; }
+  .fx-paged .fx-lucky__inv.fx-tagbox { margin-top: 0; padding: 14px 8px 8px; }
+  .fx-paged .fx-lucky__grid { gap: 14px 6px; }
+  .fx-paged .fx-ltable.fx-tagbox { padding: 12px 7px 7px; }
+  .fx-paged .fx-shelf--dev .fx-paper.fx-tagbox { padding: 16px 9px 9px; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged .fx-desk__lists { padding-top: 5px; }
+  .fx-paged .fx-desk__lists > .fx-tagbox { padding: 9px 8px 4px; }
+}
