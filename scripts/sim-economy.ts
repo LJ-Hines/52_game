@@ -27,7 +27,8 @@ import { Purchases } from '../src/game/purchase';
 import { AchievementEngine } from '../src/game/achievementEngine';
 import { computeAutoInterval, lineCost } from '../src/game/economy';
 import { TABLE_DECK_COUNT, TABLE_TUNING, tableUpgradeCost, newTableCost, tableDeckPriceMult } from '../src/game/tables';
-import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
+import { boostShare, isSuitTarget } from '../src/game/boosts';
+import { CASINO_BONUSES, CASINO_BONUS_IDS, tableTypeName, type CasinoBonusType } from '../src/game/casinos';
 import type { HandType } from '../src/core/types';
 
 interface Policy {
@@ -42,8 +43,9 @@ interface Policy {
 const POLICIES: Policy[] = [
   { name: 'decks-only', upgradeTables: false, buyTables: false },
   { name: 'tables', upgradeTables: false, buyTables: true },
+  // Upgrading takes the first cash-out's talent, so this one starts with it.
   { name: 'upgrade', upgradeTables: true, buyTables: true },
-  { name: 'eager', upgradeTables: true, buyTables: true, tablesFirst: true },
+  { name: 'eager', upgradeTables: false, buyTables: true, tablesFirst: true },
 ];
 
 const CLICKS_PER_SEC = 0.7;
@@ -98,6 +100,8 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
   const ach = new AchievementEngine(st);
   ach.silent = true;
   eng.shuffleAll({ silent: true, manual: false });
+
+  if (policy.upgradeTables) st.angel.levels['table_upgrades'] = 1;
 
   let t = 0;
   let tickCarry = 0;
@@ -156,14 +160,16 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     if (st.activeTableId !== open[0]!.id) pur.selectTable(open[0]!.id);
   }
 
-  /** The charm whose hand type earns the most on that table. */
+  /** The table type that earns the most on that table. */
   function bestCharm(tableIdx: number): CasinoBonusType {
     const by = incomeShare(st, eng, tableIdx, 400);
     let best: CasinoBonusType = CASINO_BONUS_IDS[0]!;
     let bestGain = -1;
     for (const id of CASINO_BONUS_IDS) {
       const d = CASINO_BONUSES[id];
-      const gain = (by[d.appliesTo as HandType] ?? 0) * d.value;
+      // Suits get their share of every hand, a quarter on average.
+      const gain = d.value * (isSuitTarget(d.target) ? 0.25 : Object.entries(by)
+        .reduce((n, [hand, x]) => n + x * boostShare(d.target, hand as HandType, []), 0));
       if (gain > bestGain) { bestGain = gain; best = id; }
     }
     return best;
@@ -196,7 +202,7 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
               const charm = bestCharm(idx);
               pur.selectTable(id);
               const ok = pur.upgradeTable(charm);
-              if (ok) events[events.length] = { t, what: `  charm: ${CASINO_BONUSES[charm].label}`, cost: 0 };
+              if (ok) events[events.length] = { t, what: `  type: ${tableTypeName(charm)}`, cost: 0 };
               return ok;
             },
           });

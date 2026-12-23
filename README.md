@@ -64,13 +64,13 @@ No backend required.
 - ✅ Retro VT323 + Press Start 2P typography, midnight-atelier palette
 - ✅ Responsive card sizing for smaller viewports (desktop-first, but gracefully shrinks)
 
-## Casino floor (tables + charms)
+## Casino floor (tables + types)
 
 - Until Auto-Shuffle is bought, the Game tab is the classic card table.
 - Buying Auto-Shuffle pulls the camera back to a 3/4 top-down pixel **casino floor** (`src/ui/CasinoFloor.ts`, drawn on a canvas). Drag or click the floor to scroll, wheel or +/−/FIT to zoom, click a table to open its card view, **◀ FLOOR** to go back. SHUFFLE stays in the header.
 - **New Table** (shop, or click the "TABLE FOR SALE" spot) opens another table. Every table shuffles every time; New Deck buys into the selected table.
-- At **52 decks** a table can be **upgraded**: pick a charm (Flush +10%, Straight +10%, Three of a Kind +25%) that boosts that table only. The table resets to 1 deck, the charm stays for the run and stacks. This replaces the old "open a Casino" collapse.
-- Tables and charms reset on angel prestige. Old saves migrate: in-progress lines become Table 1 and each Casino becomes a charm on it.
+- At **52 decks** a table can be **upgraded**, once the Talent Ledger's first talent (Table Upgrades) is learned, so from the second run on. It goes back to 1 deck, gains a level (+×0.5 on everything) and becomes a **table type**: one of nine poker hands or four suits that pays extra there (Flush Table, Spades Table …). Types stack with each other and multiply with the ×2 payouts. Values, felts and names are in `src/game/casinos.ts`; what counts as a hand or suit is the shared rule in `src/game/boosts.ts`. `npx tsx scripts/sim-types.ts` shows what each type is worth.
+- Tables and their types reset on a cash-out. Old saves migrate: in-progress lines become Table 1 and each Casino becomes a type on it. Saves from before the talent get it free if they had already cashed out, upgraded or filled a table.
 - Prices are first-pass placeholders in `src/game/tables.ts`.
 
 ## Music
@@ -86,7 +86,7 @@ No backend required.
 
 ## Talent Ledger (platinum skill tree)
 
-- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). House Edge (+10% cash, 5 levels) opens the rest.
+- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Table Upgrades comes first, then House Edge (+10% cash, 5 levels) opens the rest.
 - Screen: `src/ui/TalentLedger.ts` + `src/styles/talents.css`, on the Manage tab's TALENT LEDGER page. Walkthrough: `src/ui/CasinoManagerTour.ts`.
 - Levels are saved by talent id and never reset. Levels owned from before the tree still work, and stay upgradable even if the talents above them were skipped.
 - `npx tsx scripts/sim-campaign.ts` plays run after run until every talent is bought.

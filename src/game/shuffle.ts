@@ -157,15 +157,15 @@ export class ShuffleEngine {
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
-      //   3) This table's charms — additive per charm of the matching
-      //      hand type. The Casino Owner achievement boosts stacking
-      //      efficiency at tiers 2/3/4 (+10/20/30%).
+      //   3) This table's types (Flush Table, Spades Table …), added
+      //      together. The Casino Owner achievement makes them stronger
+      //      at tiers 2/3/4 (+10/20/30%).
       //   4) Completed set bonuses (Suit Master, Royal Court) and the
       //      per-hand achievements (Straight Shooter, Quad Hunter …).
       improvementMult: (handType: HandType, cards: Card[]) =>
         getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
-          * (charms.length ? charmMult(charms, handType, tier) : 1)
+          * (charms.length ? charmMult(charms, handType, tier, cards) : 1)
           * (pay ? pay[handType] ?? 1 : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)

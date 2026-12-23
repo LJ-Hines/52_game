@@ -44,7 +44,8 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import type { CasinoBonusType, CasinoSnapshot } from './casinos';
+import { TABLE_DECK_COUNT } from './tables';
+import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
 export interface LineState {
@@ -65,7 +66,7 @@ export interface TableState {
   /** Floor spot index (0..TABLE_SLOT_COUNT-1). */
   slot: number;
   lines: LineState[];
-  /** Charms picked on each upgrade, oldest first. Level = charms.length + 1. */
+  /** Types picked on each upgrade (Flush Table …), oldest first. Level = charms.length + 1. */
   charms: CasinoBonusType[];
   /** Transient — $ this table produced on the last shuffle batch. */
   lastShuffleGain: number;
@@ -276,6 +277,8 @@ export type ShopSubTab = 'cash' | 'chip';
 
 export interface StateSnapshot {
   version: number;
+  /** Saved since upgrading tables became a talent (see loadFromJSON). */
+  tableUpgradeTalent?: boolean;
   cash: number;
   lines: { cards: { suit: Suit; rank: string }[]; lastScore: number }[];
   stats: Stats;
@@ -784,6 +787,7 @@ export class GameState {
   toJSON(): StateSnapshot {
     return {
       version: SAVE_VERSION,
+      tableUpgradeTalent: true,
       cash: this.cash,
       // Decks live under `tables` now; `lines` stays in the shape for
       // older builds (they'll start with a fresh deck).
@@ -994,7 +998,7 @@ export class GameState {
       this.tables = snap.tables.map((t, i) => ({
         ...makeTable(typeof t.id === 'number' ? t.id : i + 1, typeof t.slot === 'number' ? t.slot : i),
         lines: toLines(t.lines ?? []),
-        charms: Array.isArray(t.charms) ? [...t.charms] : [],
+        charms: Array.isArray(t.charms) ? t.charms.filter(isTableType) : [],
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
@@ -1010,7 +1014,7 @@ export class GameState {
       const t1 = makeTable(1, 0);
       t1.lines = toLines(snap.lines ?? []);
       if (Array.isArray(snap.casinos)) {
-        for (const c of snap.casinos) if (c && c.bonus) t1.charms.push(c.bonus);
+        for (const c of snap.casinos) if (c && isTableType(c.bonus)) t1.charms.push(c.bonus);
       }
       this.tables = [t1];
     }
@@ -1019,6 +1023,12 @@ export class GameState {
       : this.tables[0]!.id;
     this.floorOpenTableId = null;
     this.migrateGlobalTableUpgrades();
+    // Upgrading tables became a talent in Dec 2026. Anyone who could already
+    // do it (or was about to) keeps it, free.
+    if (snap.tableUpgradeTalent !== true && (this.angel.cashOuts > 0 || (this.achievementTiers['casino_owner'] ?? 0) > 0
+      || this.tables.some((t) => t.charms.length > 0 || t.lines.length >= TABLE_DECK_COUNT))) {
+      this.angel.levels['table_upgrades'] = 1;
+    }
 
     this.lastSaveAt = snap.lastSaveAt;
   }

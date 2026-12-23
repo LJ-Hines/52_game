@@ -10,7 +10,8 @@
  * old saves land on the right step and a player who skips ahead (a lucky
  * Royal Flush buys Auto-Shuffle early) never gets stuck on a step behind
  * them: everything before Auto-Shuffle counts as done once it's bought.
- * After a cash-out the run-scoped steps (tables, staff) simply come back.
+ * After a cash-out the run-scoped steps (tables, staff) simply come back,
+ * led by the first talent and joined by the first table upgrade.
  *
  * When every step is done the goal card falls back to the endless goal:
  * fill a table to 52 decks and upgrade it (see GamePanel.syncGoal).
@@ -20,12 +21,13 @@ import type { Purchases } from './purchase';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
-import { TABLE_SLOT_COUNT } from './tables';
+import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
+import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { staffTablesNeeded } from './visitors';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
-export type GuideLink = 'shop' | 'achievements' | null;
+export type GuideLink = 'shop' | 'achievements' | 'talents' | null;
 
 export interface GuideStep {
   id: string;
@@ -60,11 +62,50 @@ const pastEarly = (s: GameState): boolean => s.shop.autoShuffleUnlocked || s.tab
 const t1 = (s: GameState) => s.tables[0]!;
 const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.multiHand));
 
+/** The first table upgrade joins the path just before this table. */
+const FIRST_UPGRADE_BEFORE = 9;
+/** Once the talent is learned: fill a table and upgrade it. Shown until the
+ *  player has done it once. */
+function firstUpgrade(s: GameState): StepDef[] {
+  if (!tableUpgradesOpen(s.angel.levels)) return [];
+  const done = (st: GameState): boolean => (st.achievementTiers['casino_owner'] ?? 0) >= 1 || st.totalCharms() > 0;
+  const fullest = (st: GameState) => st.tables.reduce((a, b) => b.lines.length > a.lines.length ? b : a);
+  return [
+    { id: 'fill_52', done: (st) => done(st) || fullest(st).lines.length >= TABLE_DECK_COUNT, view: (st, p) => {
+      const t = fullest(st);
+      return {
+        text: `Fill Table ${t.id} to ${TABLE_DECK_COUNT} decks (${t.lines.length}/${TABLE_DECK_COUNT})`,
+        hint: `Then you can upgrade it. Next deck: ${formatMoney(p.deckCost(t.id))}.`,
+        pct: t.lines.length / TABLE_DECK_COUNT, link: 'shop',
+      };
+    } },
+    { id: 'upgrade_1', done, view: (st, p) => {
+      const t = fullest(st);
+      const cost = p.tableUpgradeCostFor(t.id);
+      return {
+        text: `Upgrade Table ${t.id} (${formatMoney(cost)}) and pick its type`,
+        hint: 'It earns more, and one poker hand or suit pays extra there: a Flush Table, a Spades Table and so on.',
+        pct: cashPct(st, cost), link: 'shop',
+      };
+    } },
+  ];
+}
+
 function steps(s: GameState): StepDef[] {
   const out: StepDef[] = [];
   const early = (id: string, done: (s: GameState) => boolean, view: StepDef['view']): void => {
     out.push({ id, done: (st) => pastEarly(st) || done(st), view });
   };
+
+  // ── After a cash-out: spend the first chip ──
+  if ((s.angel.cashOuts ?? 0) > 0) {
+    const def = ANGEL_UPGRADES.table_upgrades!;
+    out.push({ id: 'table_talent', done: (st) => tableUpgradesOpen(st.angel.levels) || st.angel.angelsBanked < def.baseCost, view: () => ({
+      text: `Learn ${def.name} in the Talent Ledger (1 platinum chip)`,
+      hint: 'The first talent in the book. It opens something new for every table that reaches 52 decks.',
+      pct: 1, link: 'talents',
+    }) });
+  }
 
   // ── First half hour: learn the loop, grow Table 1, save for Auto ──
   early('shuffle_25', (st) => st.stats.totalShuffles >= 25, (st) => ({
@@ -219,6 +260,7 @@ function steps(s: GameState): StepDef[] {
   // ── On to the Casino Manager ──
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
   for (let n = Math.max(pitAt + 1, 4); n <= casinoAt; n++) {
+    if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
     openTable(n, n === casinoAt
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');

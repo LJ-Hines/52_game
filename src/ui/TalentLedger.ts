@@ -2,7 +2,7 @@
  * TalentLedger — the Casino Manager's open ledger: the platinum skill tree.
  *
  * Left page: talents (ANGEL_UPGRADES) inked as circles joined by lines, from
- * House Edge at the top down through the tiers. Right page: the entry for the
+ * Table Upgrades at the top down through the tiers. Right page: the entry for the
  * talent you picked, where you LEARN it with platinum chips. Same green-ruled
  * paper as the Stats page. Talents are kept through every cash-out.
  *
@@ -23,7 +23,7 @@ import { h } from '../utils/dom';
 type NodeState = 'full' | 'ready' | 'open' | 'locked';
 
 const DEFS = Object.values(ANGEL_UPGRADES);
-const ROOT = 'house_edge';
+const ROOT = 'table_upgrades';
 /** Height of a talent's circle centre within its tier (0–1); matches the CSS. */
 const RING_Y = 0.36;
 

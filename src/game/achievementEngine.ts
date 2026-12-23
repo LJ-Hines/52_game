@@ -75,7 +75,7 @@ export class AchievementEngine {
         // maxLines is derived from achievementTiers (see GameState.maxLines
         // getter) — no field mutation needed here.
         this._toast(tier === 10
-          ? `SHUFFLE MASTER TIER 10 — tables can now reach 52 decks and be upgraded`
+          ? `SHUFFLE MASTER TIER 10 — tables can now reach 52 decks`
           : `SHUFFLE MASTER TIER ${tier} — max decks +5`);
         break;
       case 'line_collector':
@@ -122,7 +122,7 @@ export class AchievementEngine {
       case 'casino_owner':
         this._toast(tier === 1
           ? `CASINO OWNER — your first table upgrade!`
-          : `CASINO OWNER TIER ${tier} — charm stacking efficiency boosted`);
+          : `CASINO OWNER TIER ${tier} — every table type pays more`);
         break;
       case 'straight_shooter':
         this._toast(`STRAIGHT SHOOTER TIER ${tier} — straights pay ${bonusText('straight_shooter', tier)}`);

@@ -128,7 +128,7 @@ function bonusesFor(state: GameState, def: HandUpgradeRowDef, ctx: RowValueConte
   }
   if (ctx.chipBoosterMult > 1.0001) out.push({ label: 'CHIP BOOSTER', value: multText(ctx.chipBoosterMult), tip: 'Chip shop booster', tone: 'blue' });
   if (ctx.casinoBonusMult > 1.0001) {
-    out.push({ label: `TABLE ${state.activeTableId} CHARM`, value: multText(ctx.casinoBonusMult), tip: 'Charm on the table you last sat at', tone: 'red' });
+    out.push({ label: `TABLE ${state.activeTableId} TYPE`, value: multText(ctx.casinoBonusMult), tip: 'What the table you last sat at has been upgraded to', tone: 'red' });
   }
   return out;
 }

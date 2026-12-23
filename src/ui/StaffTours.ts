@@ -5,7 +5,7 @@
  * voice, showing what the hire just unlocked:
  *   Floor Manager (2 tables): tip jars, popularity and Rush Hour,
  *     their Shop upgrades, growing every table, missions.
- *   Pit Boss (6 tables): the table ×2 payouts, upgrading full tables,
+ *   Pit Boss (6 tables): the table ×2 payouts,
  *     Lucky Charms in the Manage tab, challenges.
  * The ? in the top bar doesn't replay them; clicking a manager on the floor
  * gives the same facts as a refresher.
@@ -147,19 +147,6 @@ function pitSteps(): TutorialStep[] {
         `(${formatMoney(TABLE_TUNING.doublerBase)} on Table 1, more on later ` +
         'tables), so pick the hand that table scores most. Full Houses ' +
         'usually pay the most. Every table buys its own.',
-    },
-    {
-      id: 'pb-upgrade',
-      target: '.fx-tv__head',
-      placement: 'bottom',
-      scene: 'table',
-      padding: 6,
-      title: 'Full Tables Level Up',
-      body:
-        'Fill a table to 52 decks and BUY DECK turns into UPGRADE. The table ' +
-        'goes up a level and earns more for good, and you pick a table charm ' +
-        'that boosts one hand. It starts again from 1 deck, but keeps its ' +
-        'level, charm, Multi-Hand and ×2.',
     },
     {
       id: 'pb-charms',

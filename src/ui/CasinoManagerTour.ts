@@ -89,13 +89,27 @@ function steps(state: GameState): TutorialStep[] {
         'stronger and goes faster than the last.',
     },
     {
-      id: 'cm-edge',
+      id: 'cm-first',
       target: '.fx-tl__node.is-root',
       placement: 'auto',
       view: 'manage',
       office: 'talents',
       padding: 10,
-      title: 'Start With House Edge',
+      title: 'Start With Table Upgrades',
+      body:
+        'The first talent costs 1 chip and changes every run after it. A table ' +
+        'with 52 decks can be upgraded: it earns more, and you pick what it ' +
+        'becomes, like a Flush Table, a Pair Table or a Spades Table. Decks ' +
+        'get 75% cheaper too, so tables fill sooner.',
+    },
+    {
+      id: 'cm-edge',
+      target: '.fx-tl__node[data-talent="house_edge"]',
+      placement: 'auto',
+      view: 'manage',
+      office: 'talents',
+      padding: 10,
+      title: 'Then House Edge',
       body:
         `+${edgePct}% cash per level, ${edge.maxLevel} levels, 1 chip each: +${edgePct * edge.maxLevel}% in all. ` +
         'Fill it and the page branches: Seed Money to start runs with cash, or ' +
@@ -110,9 +124,9 @@ function steps(state: GameState): TutorialStep[] {
       office: 'cash',
       title: 'When to Cash Out',
       body:
-        (ready >= edge.maxLevel
-          ? `"You have ${ready} chips waiting, enough to fill House Edge in one go. `
-          : `"Hold on for ${PLATINUM_MAX} chips and you can fill House Edge in one go. `) +
+        (ready > 1
+          ? `"You have ${ready} chips waiting: Table Upgrades, and ${ready - 1} level${ready === 2 ? '' : 's'} of House Edge. `
+          : '"One chip is enough for Table Upgrades. ') +
         'There\'s no rush: open more tables first if you like, and press CASH OUT ' +
         'when you\'re ready. Click me on the floor if you want this again."',
     },
@@ -121,7 +135,7 @@ function steps(state: GameState): TutorialStep[] {
 
 /** Start the walkthrough. Skipped if this browser has seen it, unless `replay`. */
 export function startCasinoManagerTour(state: GameState, replay = false): void {
-  selectTalent('house_edge');
+  selectTalent('table_upgrades');
   const tour = new Tutorial(steps(state), CM_TOUR_FLAG_KEY);
   if (replay) tour.forceStart(); else tour.start();
 }

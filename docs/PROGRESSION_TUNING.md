@@ -393,3 +393,58 @@ The chosen row is a profit on about 14 of 16 spins at 5 tables and 9 of 16 at 10
 **The Investor**: average return ×1.32, a loss 4 times in 10. **Card Shark**: a blind guess is right 1 time in 3; the speeds are not yet tested on people.
 
 **How often they come**: every 5 minutes (was 5 to 7). Valet Parking in the Shop takes off 30 s a level, four levels, down to 3 minutes. It costs $30M, $240M, $1.9B and $15.4B, which is about half of table 5, a bit over table 6, a bit under table 8, and between tables 9 and 10. It unlocks with visitors and resets at a cash-out. Six visitors taking turns means each one comes every 30 minutes, or every 18 with all four levels.
+
+---
+
+## v11 — Table upgrades start with the first cash-out (Dec 2026)
+
+Upgrading a full table now needs the first talent, **Table Upgrades** (1 chip),
+which sits above House Edge. Before, the first upgrade came ~2 h before the
+first cash-out, which then wiped it. A 5-chip first cash-out buys the talent and
+4 of House Edge's 5 levels.
+
+On its own the talent did nothing in run 2: no table reached 52 decks before the
+next cash-out. Two changes, both invisible in run 1:
+
+| Knob | Old | New |
+|---|---:|---:|
+| `upgradedDeckPrice` (deck prices once the talent is learned) | ×1 | **×0.25** |
+| `upgradeBase` | $5B | **$1B** |
+
+`sim-campaign.ts 2 6`, one campaign each, continuing from the same first run
+(hours to 10 tables; the bot always plays, so real runs differ):
+
+| Run | No upgrades, full deck price | New | First upgrade | Upgrades |
+|---|---:|---:|---:|---:|
+| 2 | 8.8 | 6.8 | 5.1 h | 1 |
+| 3 | 7.2 | 5.5 | 4.5 h | 1 |
+| 4 | 6.3 | 4.6 | 3.7 h | 1 |
+| 5 | 4.3 | 2.5 | 75 min | 8 |
+| 6 | 1.9 | 2.4 | 48 min | 9 |
+
+Run 1 is unchanged (14.8–15.3 h over three sims). Half-price decks put the first
+upgrade at 6.6 h of a 7.2 h run 2, too late to enjoy; $5B put it at 5.9 h of 6.8 h.
+
+### Table types
+
+13 types instead of 3. Common hands give a small steady bonus, rare ones a big
+streaky one, set so each is worth roughly +15–30% to a table (on top of its
+level). `sim-types.ts` on a save at the end of run 1, 30,000 decks:
+
+| Type | Pays | 2 hands | 6 hands | 6 hands with its own ×2 |
+|---|---:|---:|---:|---:|
+| Pairs | ×1.5 | +20% | +29% | |
+| Two Pairs | ×2.5 | +33% | +26% | |
+| Three of a Kind | ×3.5 | +26% | +21% | |
+| Straights | ×3 | +16% | +14% | +25% |
+| Flushes | ×2 | +16% | +13% | +23% |
+| Full Houses | ×3 | +19% | +15% | +29% |
+| Four of a Kind | ×10 | +26% | +22% | |
+| Straight Flushes (and Royals) | ×50 | +26% | +20% | |
+| Royal Flushes | ×250 | about +15%, noisy | | |
+| Any suit | ×2 | +30% | +25% | |
+
+Straights, Flushes and Full Houses are lower alone because they're the ones that
+stack with a ×2. A suit's bonus follows the cards: a hand with 2 spades of 5 gets
+2/5 of it. The old three types all went up (Flush was +50%, Straight +50%, Three
+of a Kind +100%), so nobody's upgraded table pays less.

@@ -6,6 +6,7 @@
  * (bought a deck, sat down, gave up) needs no telling, and nor do moments
  * with a party or pop-up of their own.
  */
+import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
@@ -182,7 +183,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       }
     }
     for (const t of state.tables) {
-      if (t.lines.length >= TABLE_DECK_COUNT) out.set(`table_upgrade:${t.id}`, { title: `Upgrade Table ${t.id}`, icon: '★', table: t.id });
+      if (t.lines.length >= TABLE_DECK_COUNT && tableUpgradesOpen(state.angel.levels)) out.set(`table_upgrade:${t.id}`, { title: `Upgrade Table ${t.id}`, icon: '★', table: t.id });
     }
     return out;
   };
