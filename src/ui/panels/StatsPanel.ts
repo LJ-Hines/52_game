@@ -4,6 +4,7 @@ import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
+import { handIndex } from '../../game/handCollection';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
@@ -227,7 +228,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       h('span', {}, label));
   const popups = paper('POP-UPS',
     h('p', {}, 'The weekly recap is always in the Hall of Fame too.'),
-    popupToggle('news', 'Bubbles for achievements, unlocks and more'),
+    popupToggle('news', 'Bubbles for achievements, rare hands and more'),
     popupToggle('weekly', 'Weekly recap, every Monday'),
     popupToggle('pool', 'Shared shuffle milestones'),
   );
@@ -471,6 +472,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
           onClick: () => {
             // Only the news: nothing is earned.
             state.events.emit('achievement', { id: 'shuffle_master', tier: 1 });
+            const royal = (['10', 'J', 'Q', 'K', 'A'] as const).map((rank) => ({ suit: 'Spades' as const, rank }));
+            state.events.emit('handDiscovered', { type: 'Royal Flush', index: handIndex(royal) });
             const mission = state.daily.objectives[0];
             if (mission) state.events.emit('dailyComplete', { id: mission.id, reward: 5000 });
           },

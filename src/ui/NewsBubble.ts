@@ -24,8 +24,6 @@ export interface Destination {
   find?: string;
   /** Sit at this table first; null for the casino floor. */
   table?: number | null;
-  /** Pick this table in the shop first. */
-  shopTable?: number;
   office?: OfficePage;
 }
 
@@ -35,7 +33,7 @@ export interface News {
   icon: string;
   text: string;
   sub?: string;
-  /** The button's label, e.g. "SHOP". */
+  /** The button's label, e.g. "TROPHIES". */
   go: string;
   to: Destination;
   /** Bigger news goes first, and pushes out smaller news when there's a pile. */
