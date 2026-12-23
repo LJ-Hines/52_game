@@ -21,6 +21,7 @@ import {
 } from '../../game/onlineLeaderboard';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { formatMoney, formatShort } from '../../utils/format';
 
 interface Deps {
@@ -54,7 +55,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
 
   const picker = segmented<OnlineBoard>('Board',
     BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })),
-    (k) => { active = k; view.refresh(true); });
+    (k) => { active = k; view.refresh(true); pager.show('board'); });
 
   const front = PaneFront({
     theme: 'fame',
@@ -89,6 +90,12 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     },
   });
 
+  const pager = phonePager(root, {
+    id: 'leaderboard',
+    shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'SHARED POOL'] },
+    first: 'board',
+  });
+
   let alive = true;
   const load = async (): Promise<void> => {
     try {
@@ -108,6 +115,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     alive = false;
     window.clearInterval(timer);
     view.off();
+    pager.off();
   };
   return root;
 }
@@ -128,6 +136,7 @@ function poolShelf(snap: OnlineSnapshot | null, status: Status): HTMLElement {
   }
   return shelf({
     slug: 'fame',
+    page: 'pool',
     title: 'Shared Shuffle Pool',
     blurb: 'Every player\'s unique shuffles added together. A deck has 52! possible orders, so the odds of two shuffles ever matching are effectively zero.',
     body,
@@ -177,7 +186,7 @@ function boardShelf(active: OnlineBoard, snap: OnlineSnapshot | null, status: St
     if (myIdx >= 50) rows.push(row(list[myIdx]!, myIdx + 1));
     if (rows.length) body.push(h('ol', { class: 'fx-ranks', start: 4 }, ...rows));
   }
-  return shelf({ slug: 'fame', title: BOARD_LABEL[active], blurb: BOARD_DESC[active], body, layout: 'free' });
+  return shelf({ slug: 'fame', page: 'board', title: BOARD_LABEL[active], blurb: BOARD_DESC[active], body, layout: 'free' });
 }
 
 function empty(title: string, text: string): HTMLElement {

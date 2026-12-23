@@ -16,7 +16,7 @@ import { HandsPanel } from './panels/HandsPanel';
 import { ArchivePanel } from './panels/ArchivePanel';
 import { LeaderboardPanel } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
-import { ManagePanel } from './panels/ManagePanel';
+import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
@@ -65,9 +65,13 @@ export class App {
     // The HUD updates itself in place on `change`; the tab strip is only
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
-    // The guided tour lives on the Game tab.
+    // Guided tours live on the Game tab, except for steps that open Manage.
     document.addEventListener(TOUR_EVENT, (e) => {
-      if ((e as CustomEvent<TourEventDetail>).detail?.start) this.setView('game');
+      const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
+      if (d.view === 'manage') {
+        if (d.office) openOfficePage(d.office);
+        this.setView('manage');
+      } else if (d.start || d.scene) this.setView('game');
     });
     // A visitor walking in from the dev button: show the Game tab.
     document.addEventListener(VISITOR_SHOW_EVENT, () => this.setView('game'));
@@ -150,7 +154,9 @@ export class App {
       this.tabsToggleLabel,
       h('span', { class: 'fx-tabs__caret', aria: { hidden: 'true' } }, '▾'));
     this.tabsEl = h('nav', { class: 'fx-tabs', aria: { label: 'Game sections' } },
+      this._tabStep(-1),
       this.tabsToggle,
+      this._tabStep(1),
       h('div', { class: 'fx-tabs__menu', id: 'fx-tabs-menu', role: 'tablist' },
         ...TABS.map((t) => h('button', {
           class: 'fx-tab',
@@ -189,6 +195,20 @@ export class App {
   private tabsToggle!: HTMLElement;
   private tabsToggleLabel!: HTMLElement;
   private _menuListeners = false;
+
+  /** Phones: an arrow beside the menu button that steps to the next open tab. */
+  private _tabStep(dir: 1 | -1): HTMLElement {
+    return h('button', {
+      class: 'fx-tabs__step', type: 'button',
+      aria: { label: dir > 0 ? 'Next section' : 'Previous section' },
+      onClick: () => {
+        this._setMenuOpen(false);
+        const open = TABS.filter((t) => t.id !== 'manage' || this.state.manageUnlocked);
+        const at = open.findIndex((t) => t.id === this.state.currentView);
+        this.setView(open[(at + dir + open.length) % open.length]!.id);
+      },
+    }, dir > 0 ? '▶' : '◀');
+  }
 
   private _setMenuOpen(open: boolean): void {
     this.tabsEl.classList.toggle('is-open', open);

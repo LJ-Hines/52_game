@@ -188,7 +188,7 @@ export interface AngelState {
   angelsBanked: number;
   angelsLifetime: number;
   levels: Record<string, number>;
-  /** Cash-outs done, ever (opens the head-start platinum upgrades). */
+  /** Cash-outs done, ever (shown on the cash-out desk). */
   cashOuts?: number;
   /** Biggest jackpot of the run that was last cashed out (Jackpot Seed). */
   lastJackpotPeak?: number;
@@ -442,7 +442,7 @@ export class GameState {
   get manageUnlocked(): boolean {
     return this.staff.pit || this.platinumUnlocked;
   }
-  /** Platinum + cashing out: the Casino Manager (12 tables), or already earned. */
+  /** Platinum + cashing out: the Casino Manager (10 tables), or already earned. */
   /** Platinum a cash-out would bank now: set by how long this run has
    *  lasted (30 min → 1 … 12 h → 5), once the Casino Manager is hired. */
   get platinumPending(): number {
@@ -738,7 +738,7 @@ export class GameState {
       t.multiHand = Math.max(t.multiHand, tier);
       if (dbl && !t.doubler) t.doubler = dbl;
     }
-    if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += ECONOMY.flushStraightUpgradePrice;
+    if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += 140_000 /* the old global Straight ×2 price */;
     shop.handsPerLineTier = 0;
     shop.flushUpgradeBought = false;
     shop.straightUpgradeBought = false;

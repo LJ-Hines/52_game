@@ -24,6 +24,8 @@ import './styles/floor.css';
 import './styles/floor-theme.css';
 import './styles/celebration.css';
 import './styles/pit.css';
+import './styles/talents.css';
+import './styles/phone-pager.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine } from './game/shuffle';

@@ -236,7 +236,7 @@ export class ShuffleEngine {
       const windowMs = isHotStreakActive(state.consumables)
         ? HOT_STREAK_COMBO_WINDOW_MS
         : COMBO_CONFIG.WINDOW_MS;
-      // Cap: ×2 base, raised by platinum upgrades and Combo Chainer tiers.
+      // Cap: ×2 base, raised by platinum talents and Combo Chainer tiers.
       const angelEff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
       const cap = effectiveComboCap(angelEff.comboCap, state.achievementTiers['combo_chainer'] ?? 0);
       const bestBefore = state.combo.bestChain;

@@ -3,24 +3,30 @@
  *
  *   HIRE      → they join the staff and walk to their post on the floor,
  *               then the window shows how they work (GOT IT closes it)
- *   NOT NOW   → they leave; another applicant tries again in a few minutes
- *   Esc / backdrop → "maybe later": they keep waiting on the floor
+ *   There's no way to turn an applicant down (Dec 2026, the person's ask):
+ *   no NOT NOW, and Esc / backdrop don't close the pitch. Applicants also
+ *   wait on the floor until they're hired (visitors.ts).
  *
  *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
- *   Casino Manager (all 12 tables): opens the Back Office (Manage tab) and
- *     platinum chips.
+ *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
+ *   Casino Manager (10 tables): opens the Back Office (Manage tab) and
+ *     platinum chips, and walks you through them (CasinoManagerTour).
  *
  * StaffBriefModal (bottom): click a hired manager on the floor and they go
  * over everything they do again — plus what's happening right now.
  */
 import type { GameState } from '../game/state';
 import {
-  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, declineApplicant, introVisitor, type StaffRole,
+  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
 } from '../game/visitors';
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
+import { ANGEL_CONFIG, PLATINUM_MAX } from '../game/angelPrestige';
+import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, CM_TOUR_FLAG_KEY } from './Tutorial';
+import { startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { startCasinoManagerTour } from './CasinoManagerTour';
 
 interface Deps {
   state: GameState;
@@ -30,8 +36,8 @@ interface Deps {
 
 const PITCH: Record<StaffRole, string> = {
   floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
-  pit: '"Eight tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables."',
-  casino: '"All twelve tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
+  pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables. I\'ll open up the ×2 payouts too."',
+  casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
 };
 
 /** What each manager does, as [heading, text] pairs. */
@@ -47,12 +53,14 @@ function duties(role: StaffRole): [string, string][] {
     return [
       ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
       ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 1% of every shuffle and shows on the top-left board.'],
+      ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
       ['LUCKY CHARMS', `Each charm adds +2% (Common) up to +10% (Legendary) to a table's payouts. Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop).`],
     ];
   }
   return [
-    ['THE BACK OFFICE', 'Opens the MANAGE tab, where you cash out your run.'],
-    ['PLATINUM CHIPS', 'Cashing out turns your lifetime earnings into platinum: a permanent boost to every payout, and the currency for platinum upgrades.'],
+    ['CASHING OUT', `Close the casino and start a new run with platinum chips. The longer the run, the more you get: 1 chip after 30 minutes, up to ${PLATINUM_MAX} after 12 hours.`],
+    ['PLATINUM CHIPS', `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all payouts for good, even once it's spent.`],
+    ['TALENT LEDGER', 'The big book in the MANAGE tab. Spend platinum on permanent talents that make every new run stronger.'],
   ];
 }
 
@@ -93,7 +101,16 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   // Step 1: the pitch.
   const hire = h('button', {
     class: 'fx-hire__yes', type: 'button',
-    onClick: () => { decided = true; hireStaff(state, role); welcome(); },
+    onClick: () => {
+      decided = true;
+      hireStaff(state, role);
+      // The Floor Manager and Pit Boss show you around instead (once per browser).
+      if (role === 'floor' && !Tutorial.hasSeenKey(FM_TOUR_FLAG_KEY)) { close(); startFloorManagerTour(); return; }
+      if (role === 'pit' && !Tutorial.hasSeenKey(PB_TOUR_FLAG_KEY)) { close(); startPitBossTour(); return; }
+      // So does the Casino Manager, in the Back Office.
+      if (role === 'casino' && !Tutorial.hasSeenKey(CM_TOUR_FLAG_KEY)) { close(); startCasinoManagerTour(state); return; }
+      welcome();
+    },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
   body.append(badge(), h('div', { class: 'fx-hire__copy' },
     h('p', {}, PITCH[role]),
@@ -103,13 +120,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     ),
     dutyList(),
   ));
-  foot.append(
-    h('button', {
-      class: 'fx-modal__cancel fx-hire__no', type: 'button',
-      onClick: () => { decided = true; declineApplicant(state, role); close(); },
-    }, 'NOT NOW'),
-    hire,
-  );
+  foot.append(hire);
 
   // Step 2: hired — how they work.
   function welcome(): void {
@@ -128,7 +139,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     }, 'GOT IT') as HTMLButtonElement;
     foot.replaceChildren(ok);
     if (role === 'casino') {
-      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for platinum chips', variant: 'success' });
+      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for chips, spend them on talents', variant: 'success' });
     } else if (role === 'pit') {
       state.events.emit('toast', { message: '🎯 NEW TAB · MANAGE — your Lucky Charms live here', variant: 'success' });
     }
@@ -136,9 +147,12 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   }
 
   backdrop.appendChild(card);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+  // Before HIRE there's no way out: the applicant must be hired.
+  backdrop.addEventListener('click', (e) => { if (e.target === backdrop && decided) close(); });
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key !== 'Escape') return;
+    e.preventDefault(); e.stopPropagation();
+    if (decided) close();
   };
   window.addEventListener('keydown', onKey);
   requestAnimationFrame(() => hire.focus());
@@ -281,6 +295,12 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
       class: 'fx-modal__cancel fx-hire__no', type: 'button',
       onClick: () => { close(); onGoTable(id); },
     }, `GO TO TABLE ${id}`));
+  }
+  if (role === 'casino') {
+    foot.append(h('button', {
+      class: 'fx-modal__cancel fx-hire__no', type: 'button',
+      onClick: () => { close(); startCasinoManagerTour(state, true); },
+    }, 'SHOW ME AGAIN'));
   }
   foot.append(ok);
 

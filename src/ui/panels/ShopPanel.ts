@@ -35,6 +35,7 @@ import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 
 interface Deps {
   state: GameState;
@@ -109,6 +110,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
     prefs.filter = f;
     savePrefs(prefs);
     sync(true);
+    pager.reset();
   }
 
   // ── Model ───────────────────────────────────────────────────────────
@@ -238,7 +240,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
       if (prefs.hideSold) items = items.filter((i) => i.state !== 'owned' && i.state !== 'maxed');
       if (!items.length) continue;
       const ready = s.items.filter((i) => i.state === 'buy').length;
-      nodes.push(h('section', { class: `fx-shelf fx-shelf--${s.slug}` },
+      nodes.push(h('section', { class: `fx-shelf fx-shelf--${s.slug}`, dataset: { shelf: s.slug } },
         h('div', { class: 'fx-shelf__sign' },
           h('h3', {}, s.title.toUpperCase()),
           ready ? h('span', { class: 'fx-shelf__count' }, `${ready} READY`) : null,
@@ -324,6 +326,18 @@ export function ShopPanel(deps: Deps): HTMLElement {
   sync(true);
   const off = state.events.on('change', () => sync());
   const offCompact = compactCards(root);
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); };
+  const pager = phonePager(root, {
+    id: 'shop',
+    shelves: {
+      tables: ['▣', 'TABLE'],
+      speed: ['⚡', 'SPEED'],
+      rush: ['★', 'RUSH'],
+      bag: ['♣', 'CHARMS'],
+      boosters: ['×', 'BOOSTERS'],
+      rebirth: ['↻', 'REBIRTH'],
+      utility: ['⚙', 'UTILITY'],
+    },
+  });
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); pager.off(); };
   return root;
 }

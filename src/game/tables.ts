@@ -43,11 +43,16 @@ export const TABLE_TUNING = {
    *  roughly one every 4–5 hours once they unlock). */
   deckPricePerCharm: 4,
   /** Table 2's price; each further table costs ×newTableGrowth. */
-  newTableBase: 250_000,
-  newTableGrowth: 3.95,             // Dec 2026: per-table Full House ×2 sped things up (3.72 → 12 tables at 33h); 3.95 puts it back at ≈ 43h
+  newTableBase: 2_000_000,          // Dec 2026: was $250K. Table 2 now costs more than Auto-Shuffle ($1M), so it's the next big buy after it
+  newTableGrowth: 3.2,              // Dec 2026: 3.95 → 3.2 with the $2M Table 2, keeps 12 tables at ≈ 43h (sim eager: T2 ~74 min, T8 ~4.6h)
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,
+  /** Table ×2 payouts (Flush, Straight or Full House, one per table) on
+   *  Table 1; later tables ×deckPriceStep each, like their decks. Dec 2026:
+   *  all three share this price and unlock when the Pit Boss is hired
+   *  (6 tables). Was Flush/Straight $140K and Full House $1M. */
+  doublerBase: 50_000_000,       // sim: first ×2 ~30 min after the Pit Boss, Table 6's ~11h in
   /** First upgrade of a table; each further upgrade of it ×upgradeGrowth. */
   upgradeBase: 5_000_000_000,
   upgradeGrowth: 6,

@@ -13,6 +13,7 @@ import {
 } from '../../game/uniqueShuffle';
 import { h, clearNode } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
+import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { formatMoney, formatShort } from '../../utils/format';
 import { Card } from '../../core/Card';
@@ -46,7 +47,7 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     { id: 'all', label: 'BY SCORE' },
     { id: 'bookmarked', label: 'BOOKMARKED' },
     { id: 'moments', label: 'MOMENTS' },
-  ], (f) => { filter = f; limit = PAGE; view.refresh(true); });
+  ], (f) => { filter = f; limit = PAGE; view.refresh(true); pager.reset(); });
 
   const front = PaneFront({
     theme: 'vault',
@@ -165,7 +166,8 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   });
 
   const offCompact = compactCards(root, { key: 'hash' });
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); };
+  const pager = phonePager(root, { id: 'archive', shelves: {} });
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }
 
