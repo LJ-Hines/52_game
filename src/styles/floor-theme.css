@@ -3308,6 +3308,14 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-tableview .fx-tv__mid { justify-self: center; }
   .fx-tableview .fx-tv__acts { justify-self: start; justify-content: flex-start; }
 }
+/* Mid-size panels (most computer screens): the title gets a row of its own,
+   with the value + timers and the buttons sharing the row below. */
+@container (min-width: 760.02px) and (max-width: 1240px) {
+  .fx-tableview .fx-tv__head { grid-template-columns: auto minmax(0, 1fr); }
+  .fx-tableview .fx-tv__left { grid-column: 1 / -1; }
+  .fx-tableview .fx-tv__mid { justify-self: start; }
+  .fx-tableview .fx-tv__acts { justify-self: end; justify-content: flex-end; align-self: center; }
+}
 .fx-tv__nav {
   flex: none; width: 30px; padding: 0; cursor: pointer;
   font-size: 12px; line-height: 1; color: var(--fx-bar-text);
