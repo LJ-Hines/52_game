@@ -196,6 +196,9 @@
 .fx-tl__learn:not(:disabled):active { transform: translateY(3px); box-shadow: inset 0 3px 0 #54c983; }
 .fx-tl__learn:disabled { cursor: not-allowed; color: #5c5038 !important; background: #d8cba6; box-shadow: none; border-color: #9a8c66; }
 
+/* The slip's one-line summary is for small screens only. */
+.fx-tl__bar { display: none; }
+
 /* ---------- Cash-out desk → ledger ---------- */
 .fx-desk__go {
   margin-left: auto; padding: 9px 12px 8px;
@@ -214,32 +217,56 @@
      stick to the bottom of the screen beside the tree. */
   .fx-tl__page.is-right { display: contents; }
   .fx-tl__page.is-left { order: 1; }
-  .fx-tl__entry h4 { padding-top: 0; }
+  /* Collapsed: just the summary line. The arrow opens the description. */
+  .fx-tl__bar { display: flex; align-items: center; gap: 8px; }
+  .fx-tl__entry > :not(.fx-tl__bar, p) { display: none; }
+  .fx-tl__entry:not(.is-expanded) > p { display: none; }
+  .fx-tl__entry > p { padding-inline: 6px; }
+  .fx-tl__more {
+    flex: 1; min-width: 0; min-height: 44px;
+    display: flex; align-items: center; gap: 10px;
+    padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer;
+  }
+  .fx-tl__more > i {
+    flex: 0 0 auto; display: grid; place-items: center; width: 34px; height: 38px;
+    font-style: normal; font-size: 16px; color: #2f4a2a;
+    background: #e2d7b4; border: 2px solid #9a8c66;
+  }
+  .fx-tl__more > span { min-width: 0; display: grid; gap: 2px; }
+  .fx-tl__more b { font-weight: normal; font-size: 20px; line-height: 1; color: var(--ink-red); }
+  .fx-tl__more small { margin-left: 8px; font-size: 18px; color: var(--ink-soft); }
+  .fx-tl__more em { font-style: normal; font-size: 19px; line-height: 1; color: var(--ink-blue); }
+  .fx-tl__entry.is-locked .fx-tl__more em { color: var(--ink-soft); }
+  .fx-tl__bar .fx-tl__learn { flex: 0 0 auto; display: grid; gap: 4px; margin: 0; padding: 8px 10px 9px; font-size: 9px !important; text-align: center; }
+  .fx-tl__done { flex: 0 0 auto; padding: 0 6px; font-family: var(--font-title); font-size: 9px; color: var(--ink-green); }
   .fx-tl__page.is-left::after { display: none; }
   .fx-tl__account { margin: 0; padding: 12px 14px 4px 40px; background: linear-gradient(90deg, transparent 27px, rgba(192, 57, 75, .55) 27px 29px, transparent 29px), var(--paper); }
   .fx-tl__entry {
     order: 2; top: auto; bottom: 6px; z-index: 2;
-    padding: 10px 12px 12px; gap: 5px;
+    padding: 7px; gap: 5px;
     --rule: 22px;
     background: #f8f2de; border: 3px solid #000;
     box-shadow: inset 0 0 0 2px #d8cba6, 0 -4px 0 rgba(40, 25, 5, .25);
   }
 }
 @media (max-width: 600px) {
-  .fx-tl { --ring: 50px; --tier-h: 120px; margin-inline: -8px; width: auto; }
+  .fx-tl { --ring: 27px; --tier-h: 84px; margin-inline: -8px; width: auto; }
   .fx-tl__book { padding: 8px 8px 10px; }
-  .fx-tl__page.is-left { padding: 10px 6px 14px 16px; background-position: -18px 0, 0 0, 0 0; }
+  .fx-tl__page.is-left { padding: 10px 14px 14px 16px; background-position: -18px 0, 0 0, 0 0; }
   .fx-tl__account { padding-left: 16px; background: var(--paper); }
-  .fx-tl__ring { border-width: 3px; }
-  .fx-tl__ring i { font-size: 24px; }
-  .fx-tl__ring em { right: -10px; min-width: 26px; padding: 0 2px; font-size: 16px; }
+  /* Small circles, but the whole cell (circle, count and name) is the button. */
+  .fx-tl__node { height: var(--tier-h); align-content: start; padding-top: 10px; margin-top: -10px; }
+  .fx-tl__ring, .fx-tl__node.is-locked .fx-tl__ring { border-width: 2px; }
+  .fx-tl__ring i { font-size: 15px; }
+  /* The count sits beside the circle: there's no room on its edge. */
+  .fx-tl__ring em { right: auto; left: calc(100% + 3px); bottom: 2px; min-width: 0; padding: 0 1px; font-size: 14px; border: 0; background: var(--paper) !important; }
   .fx-tl__node b { font-size: 15px; padding: 0 1px; }
+  .fx-tl__node.is-ready .fx-tl__ring { box-shadow: 0 0 0 3px rgba(255, 219, 60, .85); animation: none; }
+  .fx-tl__node[aria-pressed='true'] .fx-tl__ring { outline-width: 2px; outline-offset: 3px; }
+  .fx-tl__ink path, .fx-tl__ink path.is-done { stroke-width: 3px; }
+  .fx-tl__ink path.is-locked { stroke-width: 2px; stroke-dasharray: 2 6; }
   .fx-tl__entry { --rule: 20px; }
-  .fx-tl__entry h4 { font-size: 11px; }
-  .fx-pane .fx-tl__entry p, .fx-tl__say, .fx-tl__row { font-size: 19px; }
-  .fx-tl__entry .fx-tl__row { min-height: 0; }
-  .fx-tl__learn { margin-top: 3px; padding: 10px 8px 8px; }
-  .fx-tl__stamp { margin-top: 4px; padding: 6px 8px 4px; font-size: 10px; }
+  .fx-pane .fx-tl__entry p, .fx-tl__row { font-size: 19px; }
 }
 /* Phones scroll the page itself, but .fx-main is still a scroll box there,
    which would trap the entry slip. */

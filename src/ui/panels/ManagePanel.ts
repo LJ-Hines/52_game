@@ -27,7 +27,7 @@ import {
   computeAngelEffects,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
-import { TalentLedger, talentLedgerKey, talentsReady, selectTalent } from '../TalentLedger';
+import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
@@ -348,12 +348,19 @@ export function ManagePanel(deps: Deps): HTMLElement {
       host.querySelector<HTMLElement>(`[data-talent="${id}"]`)?.focus({ preventScroll: true });
       return;
     }
+    if (t.closest('[data-talent-more]')) {
+      toggleTalentEntry();
+      view.refresh();
+      host.querySelector<HTMLElement>('[data-talent-more]')?.focus({ preventScroll: true });
+      return;
+    }
     const learn = t.closest<HTMLButtonElement>('[data-learn]');
     if (learn && !learn.disabled) {
       const id = learn.dataset.learn!;
       if (purchases.buyAngelUpgrade(id)) {
         host.querySelector(`[data-talent="${id}"]`)?.classList.add('is-flash');
-        host.querySelector<HTMLElement>('[data-learn]:not(:disabled)')?.focus({ preventScroll: true });
+        // LEARN is drawn twice (page and phone slip): focus the one showing.
+        [...host.querySelectorAll<HTMLElement>('[data-learn]:not(:disabled)')].find((b) => b.offsetParent)?.focus({ preventScroll: true });
       }
       return;
     }

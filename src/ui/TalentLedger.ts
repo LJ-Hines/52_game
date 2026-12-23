@@ -47,13 +47,17 @@ function effectLines(state: GameState, def: AngelUpgradeDef, lvl: number): { now
 /** The talent on the right page (kept while you switch tabs). */
 let selected: string = ROOT;
 
+/** Small screens: the entry slip is open, showing the full description. */
+let expanded = false;
+export function toggleTalentEntry(): void { expanded = !expanded; }
+
 export function selectTalent(id: string): void {
   if (ANGEL_UPGRADES[id]) selected = id;
 }
 
 /** Everything in the ledger that can change, for ManagePanel's rebuild check. */
 export function talentLedgerKey(state: GameState): unknown {
-  return [selected, state.angel.angelsBanked, state.angel.levels];
+  return [selected, expanded, state.angel.angelsBanked, state.angel.levels];
 }
 
 export function TalentLedger({ state, purchases }: { state: GameState; purchases: Purchases }): HTMLElement {
@@ -107,7 +111,25 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
   const fx = effectLines(state, def, lvl);
   const row = (label: string, value: string): HTMLElement =>
     h('div', { class: 'fx-tl__row' }, h('span', {}, label), h('i', {}), h('b', {}, value));
-  const entry = h('div', { class: `fx-tl__entry is-${st}`, aria: { live: 'polite' } },
+  const price = `${cost} CHIP${cost === 1 ? '' : 'S'}`;
+  // Small screens: a one-line summary (name, what it gives, LEARN) with an
+  // arrow that opens the rest. Hidden on wide screens, where it all shows.
+  const bar = h('div', { class: 'fx-tl__bar' },
+    h('button', {
+      class: 'fx-tl__more', type: 'button', dataset: { talentMore: '1' },
+      aria: { expanded: String(expanded), label: `${def.name}: ${expanded ? 'hide' : 'show'} details` },
+    },
+      h('i', { aria: { hidden: 'true' } }, expanded ? '▼' : '▲'),
+      h('span', {},
+        h('b', {}, def.name, h('small', {}, `${lvl}/${def.maxLevel}`)),
+        h('em', {}, st === 'locked' ? `🔒 ${buy.reason ?? 'Locked'}` : fx.next ?? fx.now ?? ''))),
+    st === 'full' ? h('div', { class: 'fx-tl__done' }, '✓ LEARNED')
+      : st === 'locked' ? null
+        : h('button', { class: 'fx-tl__learn', type: 'button', disabled: !buy.ok, dataset: { learn: def.id } },
+          h('span', {}, buy.ok ? 'LEARN' : 'NEED'), h('span', {}, price)),
+  );
+  const entry = h('div', { class: `fx-tl__entry is-${st}${expanded ? ' is-expanded' : ''}`, aria: { live: 'polite' } },
+    bar,
     h('h4', {}, def.name),
     row('Level', `${lvl} of ${def.maxLevel}`),
     h('p', {}, def.desc),
@@ -116,7 +138,7 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
     st === 'full' ? h('div', { class: 'fx-tl__stamp' }, 'PAID IN FULL')
       : st === 'locked' ? h('div', { class: 'fx-tl__say' }, `🔒 ${buy.reason ?? 'Locked'}`)
         : h('button', { class: 'fx-tl__learn', type: 'button', disabled: !buy.ok, dataset: { learn: def.id } },
-          `${buy.ok ? 'LEARN ·' : 'NEED'} ${cost} CHIP${cost === 1 ? '' : 'S'}`),
+          `${buy.ok ? 'LEARN ·' : 'NEED'} ${price}`),
   );
 
   const got = DEFS.reduce((n, d) => n + Math.min(d.maxLevel, perkLevel(levels, d.id)), 0);
