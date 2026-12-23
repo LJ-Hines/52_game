@@ -78,6 +78,18 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   :is(.fx-front__purse, .fx-shop__purse) > .fx-tagbox__tag { position: relative; grid-row: 1; grid-column: 1 / -1; justify-self: start; top: auto; left: -3px; max-width: none; margin-top: -11px; }
 }
 .fx-front__purses, .fx-shop__wallet { row-gap: 18px; }
+/* A count that builds toward a total fills its box from the left. The fill is
+   a dark shade of the box's colour, so the pale number reads at any level;
+   --edge keeps it inside the frame. */
+.fx-front__purse.is-meter {
+  --edge: 5px;
+  --shade: color-mix(in srgb, var(--tok-dk) 72%, #000);
+  background:
+    linear-gradient(90deg, var(--shade) calc(100% - 3px), color-mix(in srgb, var(--tok) 45%, var(--shade)) 0) var(--edge) 0 / calc((100% - 2 * var(--edge)) * var(--fill, 0)) 100% no-repeat,
+    var(--fx-glass);
+  transition: background-size .4s steps(8);
+}
+.fx-front__purse.is-full { --shade: color-mix(in srgb, var(--tok-dk) 90%, #000); }
 
 /* ---------- Side rail: missions ---------- */
 .fx-msn__body { gap: 20px; padding-top: 18px; }
@@ -155,6 +167,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   /* Plaques: three across, so a slim frame and the readable face. */
   .fx-paged .fx-front__purses { gap: 5px; padding-top: 6px; }
   .fx-paged .fx-front__purse.fx-tagbox { min-width: 0; padding: 9px 5px 3px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-wood-hi), inset 0 0 0 2px var(--fx-wood); }
+  .fx-paged .fx-front__purse.is-meter { --edge: 2px; }
   .fx-paged .fx-front__purse > .fx-tagbox__tag { top: -8px; left: 3px; max-width: calc(100% - 4px); padding: 0 4px; border-width: 1px; font-family: var(--font-body); font-size: 13px; line-height: 13px; box-shadow: none; }
 
   /* Pop-ups */
@@ -189,3 +202,4 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-paged .fx-desk__lists { padding-top: 5px; }
   .fx-paged .fx-desk__lists > .fx-tagbox { padding: 9px 8px 4px; }
 }
+@media (prefers-reduced-motion: reduce) { .fx-front__purse.is-meter { transition: none; } }

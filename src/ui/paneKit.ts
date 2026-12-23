@@ -27,8 +27,11 @@ export interface PurseSpec {
 
 export interface PaneFrontHandle {
   el: HTMLElement;
-  /** Update purse `i` (text only changes when it differs). */
-  setPurse(i: number, value: string, title?: string): void;
+  /**
+   * Update purse `i` (text only changes when it differs). `fill` (0 to 1)
+   * fills the box behind the number, for counts that build toward a total.
+   */
+  setPurse(i: number, value: string, title?: string, fill?: number): void;
   setSub(text: string): void;
   setTitle(text: string): void;
 }
@@ -62,11 +65,19 @@ export function PaneFront(o: {
   );
   return {
     el,
-    setPurse(i, value, t) {
+    setPurse(i, value, t, fill) {
       const v = values[i];
       if (!v) return;
       if (v.textContent !== value) v.textContent = value;
       if (t !== undefined && v.title !== t) v.title = t;
+      if (fill === undefined) return;
+      const box = v.closest<HTMLElement>('.fx-front__purse')!;
+      const part = Math.max(0, Math.min(1, fill)) || 0;
+      // Anything found at all shows a sliver; only a finished count looks full.
+      const f = part <= 0 ? '0' : part >= 1 ? '1' : Math.max(.03, Math.min(.98, part)).toFixed(3);
+      if (box.style.getPropertyValue('--fill') !== f) box.style.setProperty('--fill', f);
+      box.classList.add('is-meter');
+      box.classList.toggle('is-full', part >= 1);
     },
     setSub(text) { if (sub.textContent !== text) sub.textContent = text; },
     setTitle(text) { if (title.textContent !== text) title.textContent = text; },
