@@ -5,6 +5,9 @@
  * Only for things that happen TO the player. What they just did themselves
  * (bought a deck, sat down, gave up) needs no telling, and nor do moments
  * with a party or pop-up of their own.
+ *
+ * Nothing about the shop makes a bubble: not what was bought, what can be
+ * afforded or what just unlocked. Those moments only make their sound.
  */
 import { ACHIEVEMENTS } from '../game/achievements';
 import { cue, hushed } from '../game/gameAudio';
@@ -27,30 +30,16 @@ import { cashShelves } from './shopItems';
 
 const card = (id: string): string => `.fx-prod[data-id="${id}"]`;
 
-/** The shop item each guided step is about, and (for the ones that are a
- *  single purchase) whether its bar is simply cash saved towards it. */
-function stepItem(id: string): { item: string; saving: boolean } | null {
-  if (id === 'deck_2') return { item: 'line', saving: true };
-  if (id === 'lc_1' || id === 'decks_10') return { item: 'line', saving: false };
-  if (id === 'chain') return { item: 'combo', saving: true };
-  if (id === 'auto') return { item: 'auto', saving: true };
-  if (id === 'doubler') return { item: 'full_house', saving: true };
-  if (id.startsWith('mh_')) return { item: 'multi', saving: true };
-  if (id.startsWith('speed_')) return { item: 'speed', saving: true };
-  if (id.startsWith('table_')) return { item: 'table', saving: true };
-  return null;
-}
+/** Guided steps whose bar is simply cash saved towards one purchase. */
+const isSavingStep = (id: string): boolean =>
+  ['deck_2', 'chain', 'auto', 'doubler'].includes(id) || /^(mh|speed|table)_/.test(id);
 
-function stepDestination(state: GameState, step: GuideView): Destination {
-  if (step.link === 'achievements') return { view: 'achievements', find: card('shuffle_master') };
-  if (step.link !== 'shop') return { view: 'game', table: null, find: '.fx-goal' };
-  const item = stepItem(step.id)?.item;
-  const table = state.tables[step.id === 'mh_t2' ? 1 : 0];
-  const perTable = item === 'line' || item === 'multi' || item === 'full_house';
-  return { view: 'shop', ...(item ? { find: card(item) } : {}), ...(perTable && table ? { shopTable: table.id } : {}) };
-}
+/** Every step leads to its place; the ones about buying only to the goal card. */
+const stepDestination = (step: GuideView | null): Destination => (step?.link === 'achievements'
+  ? { view: 'achievements', find: card('shuffle_master') }
+  : { view: 'game', table: null, find: '.fx-goal' });
 
-/** Must have been saving this long for "you can afford it" to be news. */
+/** Must have been saving this long for being able to afford it to make a sound. */
 const SAVING_MS = 5000;
 /** Hand Upgrades level up all the time later on; don't mention each one. */
 const HAND_UP_GAP_MS = 45_000;
@@ -96,13 +85,16 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     });
   }));
 
-  // Royal Flushes throw their own party.
+  // The very first Royal Flush throws a party too; this waits until it's closed.
   offs.push(events.on('handDiscovered', ({ type, index }) => {
-    if (type !== 'Straight Flush') return;
+    const royal = type === 'Royal Flush';
+    if (!royal && type !== 'Straight Flush') return;
+    const cards = decodeHand(index);
+    if (royal) cards.push(cards.shift()!); // the ace counts low; here it goes on top
     say({
-      tag: 'RARE HAND FOUND', tone: 'silver', icon: '♣', rank: 2, go: 'HANDS',
+      tag: 'RARE HAND FOUND', tone: royal ? 'gold' : 'silver', icon: royal ? '♛' : '♣', rank: royal ? 3 : 2, go: 'HANDS',
       text: `New ${type}`,
-      sub: decodeHand(index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
+      sub: cards.map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
       to: { view: 'hands', find: `.fx-hrow[data-hand="${type}"]` },
     });
   }));
@@ -173,16 +165,16 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   //    a moment after each change ──────────────────────────────────────
 
   /** What the shop has on offer: every open item, and each table that can be upgraded. */
-  const onOffer = (): Map<string, { title: string; icon: string; table?: number }> => {
-    const out = new Map<string, { title: string; icon: string; table?: number }>();
+  const onOffer = (): Set<string> => {
+    const out = new Set<string>();
     for (const s of cashShelves(state, purchases, new Map())) {
       for (const it of s.items) {
         // These two open and close table by table.
-        if (it.id !== 'line' && it.id !== 'table_upgrade' && it.state !== 'locked') out.set(it.id, it);
+        if (it.id !== 'line' && it.id !== 'table_upgrade' && it.state !== 'locked') out.add(it.id);
       }
     }
     for (const t of state.tables) {
-      if (t.lines.length >= TABLE_DECK_COUNT) out.set(`table_upgrade:${t.id}`, { title: `Upgrade Table ${t.id}`, icon: '★', table: t.id });
+      if (t.lines.length >= TABLE_DECK_COUNT) out.add(`table_upgrade:${t.id}`);
     }
     return out;
   };
@@ -199,46 +191,31 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     // The very end (no step left) counts only once everyone is hired.
     if (next ? next.n > was : step !== null) {
       cue('step');
-      say({
-        tag: 'STEP DONE', tone: 'mint', icon: '✓', rank: 2,
-        text: next ? 'Next step' : 'Every step done!',
-        sub: next?.text ?? 'The casino is all yours',
-        go: next?.link === 'shop' ? 'SHOP' : next?.link === 'achievements' ? 'TROPHIES' : 'GAME',
-        to: next ? stepDestination(state, next) : { view: 'game', table: null, find: '.fx-goal' },
-        fresh: () => step?.id === next?.id,
-      });
+      // Most steps are finished by buying something, which is no news.
+      if (step?.link !== 'shop') {
+        say({
+          tag: 'STEP DONE', tone: 'mint', icon: '✓', rank: 2,
+          text: next ? 'Next step' : 'Every step done!',
+          sub: !next ? 'The casino is all yours' : next.link === 'shop' ? 'See what to aim for now' : next.text,
+          go: next?.link === 'achievements' ? 'TROPHIES' : 'GAME',
+          to: stepDestination(next),
+          fresh: () => step?.id === next?.id,
+        });
+      }
     }
     if (next?.id !== step?.id) savingSince = null;
     step = next;
 
-    const saving = !!next && next.link === 'shop' && !!stepItem(next.id)?.saving;
+    const saving = !!next && next.link === 'shop' && isSavingStep(next.id);
     if (saving && next.pct < 1) savingSince ??= performance.now();
     else if (saving && savingSince !== null) {
-      if (performance.now() - savingSince >= SAVING_MS && state.currentView !== 'shop') {
-        cue('unlock');
-        say({
-          tag: 'YOU CAN AFFORD IT', tone: 'brass', icon: '$', rank: 2, go: 'SHOP',
-          text: next.text,
-          to: stepDestination(state, next),
-          fresh: () => { const now = currentGuideStep(state, purchases); return now?.text === next.text && now.pct >= 1; },
-        });
-      }
+      if (performance.now() - savingSince >= SAVING_MS && state.currentView !== 'shop') cue('unlock');
       savingSince = null;
     }
 
     const now = onOffer();
-    const fresh = [...now].filter(([id]) => !offer.has(id));
+    if ([...now].some((id) => !offer.has(id))) cue('unlock');
     offer = now;
-    if (!fresh.length) return;
-    const [id, first] = fresh[0]!;
-    const isTable = first.table !== undefined;
-    cue('unlock');
-    say({
-      tag: isTable ? 'TABLE FULL' : 'NEW IN THE SHOP', tone: 'brass', icon: first.icon, rank: 3, go: 'SHOP',
-      text: fresh.map(([, it]) => it.title).join(', '),
-      sub: isTable ? 'All 52 decks: ready to upgrade' : fresh.length > 1 ? 'Now unlocked' : 'You just unlocked it',
-      to: { view: 'shop', find: card(isTable ? 'table_upgrade' : id), ...(isTable ? { shopTable: first.table! } : {}) },
-    });
   }
 
   let timer: number | null = null;
