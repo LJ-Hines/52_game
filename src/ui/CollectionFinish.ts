@@ -8,7 +8,7 @@
  * Saves that were finished before the walkthrough existed get it once too.
  */
 import type { GameState } from '../game/state';
-import { paySteps, payTablesUnlocked } from '../game/payTables';
+import { hasPayTable, paySteps, payTablesUnlocked } from '../game/payTables';
 import { TRACKED_HANDS, HAND_TOTALS } from '../game/handCollection';
 import { masteryPicks } from '../game/laps';
 import { MasteryModal } from './MasteryModal';
@@ -45,7 +45,7 @@ export function forgetPayTableTour(): void {
 function steps(state: GameState): TutorialStep[] {
   const all = TRACKED_HANDS.reduce((n, t) => n + HAND_TOTALS[t], 0).toLocaleString('en-US');
   const table = state.tables[0]?.id ?? 1;
-  return [
+  const list: TutorialStep[] = [
     {
       id: 'pay-hello',
       target: null,
@@ -123,4 +123,8 @@ function steps(state: GameState): TutorialStep[] {
         'opens with the same prices. We\'ll leave this one open for you.',
     },
   ];
+  // Someone who set this table up before the walkthrough existed knows how, and
+  // may have no point free (or Pairs cut), so the + to press could be greyed out.
+  return hasPayTable(state, table) ? list.filter((x) => !x.tryIt) : list;
 }
+
