@@ -217,6 +217,23 @@ const SCENES: Record<string, Scene> = {
     p.mini(80, 23, '10', S); p.mini(94, 23, 'J', H); p.mini(108, 23, 'Q', K);
     p.burst(136, 48, 11, '+');
   },
+  valet: (p) => {
+    p.night();
+    p.skyline('#12122e', '#f0c674', 44);
+    p.rect(0, 46, ART_W, 18, '#3a3a48'); p.rect(0, 46, ART_W, 2, C.steelDk);
+    for (let x = 6; x < ART_W; x += 24) p.rect(x, 58, 12, 2, C.goldHi);
+    p.sprite((q) => { // the sign
+      q.rect(60, 24, 3, 26, C.steel); q.rect(51, 8, 21, 20, C.navyHi); q.rect(53, 10, 17, 16, C.navy);
+      q.text('P', 57, 11, C.cream, 2);
+    });
+    p.sprite((q) => { // a long red car, lights on
+      q.poly([[96, 34], [103, 23], [127, 23], [136, 34]], C.red); q.poly([[100, 34], [105, 26], [114, 26], [114, 34]], C.sky); q.poly([[117, 34], [117, 26], [125, 26], [131, 34]], C.sky);
+      q.rect(82, 34, 68, 13, C.red); q.rect(82, 34, 68, 2, '#e85d75'); q.rect(82, 44, 68, 2, C.creamDk);
+      q.rect(82, 37, 4, 4, C.goldHi); q.rect(147, 37, 3, 4, C.orange); q.rect(120, 38, 5, 1, C.goldHi);
+      for (const x of [96, 136]) { q.disc(x, 48, 6, C.black); q.disc(x, 48, 3, C.steel); }
+    });
+    p.twinkle(79, 38, 3, C.goldHi);
+  },
 
   // Shop: Rush Hour
   rush_boost: (p) => {

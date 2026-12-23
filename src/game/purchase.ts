@@ -2,6 +2,7 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
+import { VALET, valetCost, visitorsOpen } from './visitors';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
@@ -218,6 +219,26 @@ export class Purchases {
     st.cash -= check.cost;
     st.shop.nightSafeTier += 1;
     st.events.emit('purchase', { kind: 'night_safe', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Valet Parking: visitors come sooner. */
+  canBuyValet(): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
+    const st = this.state;
+    const t = st.shop.valetTier;
+    const maxed = t >= VALET.max;
+    const cost = valetCost(Math.min(t, VALET.max - 1));
+    const locked = !visitorsOpen(st);
+    return { ok: !locked && !maxed && st.cash >= cost, cost, maxed, locked };
+  }
+  buyValet(): boolean {
+    const c = this.canBuyValet();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.shop.valetTier += 1;
+    st.events.emit('purchase', { kind: 'valet', cost: c.cost });
     st.markChanged();
     return true;
   }

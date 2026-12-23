@@ -391,3 +391,5 @@ The chosen row is a profit on about 14 of 16 spins at 5 tables and 9 of 16 at 10
 **Fortune Teller** (15%, 2 min): each card lifts all pay by 42 to 76%, measured by turning it on and off every other shuffle at 4, 7 and 9 tables.
 
 **The Investor**: average return ×1.32, a loss 4 times in 10. **Card Shark**: a blind guess is right 1 time in 3; the speeds are not yet tested on people.
+
+**How often they come**: every 5 minutes (was 5 to 7). Valet Parking in the Shop takes off 30 s a level, four levels, down to 3 minutes. It costs $30M, $240M, $1.9B and $15.4B, which is about half of table 5, a bit over table 6, a bit under table 8, and between tables 9 and 10. It unlocks with visitors and resets at a cash-out. Six visitors taking turns means each one comes every 30 minutes, or every 18 with all four levels.

@@ -366,7 +366,7 @@ function purchaseCue(kind: string): CueId | 'blip' | null {
   if (kind.startsWith('angel_')) return 'unlock';
   switch (kind) {
     case 'table': return 'table';
-    case 'auto_shuffle': case 'combo_unlock': case 'night_safe': case 'lucky_slot':
+    case 'auto_shuffle': case 'combo_unlock': case 'night_safe': case 'valet': case 'lucky_slot':
     case 'premium_theme': case 'forge':
       return 'unlock';
     case 'challenge': return null; // the challenge event has its own

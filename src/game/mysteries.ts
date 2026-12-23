@@ -112,6 +112,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'rush_boost':
     case 'rush_length':
     case 'rush_buzz': return rushKnown(s) ? null : staffHint(s, 'floor');
+    case 'valet': return s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
     default: return lockReason ? `${lockReason} ${FIND_OUT}.` : 'Keep playing to find out what this is.';
   }
 }

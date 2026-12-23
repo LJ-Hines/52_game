@@ -12,7 +12,7 @@ import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types'
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
 import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
-import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
+import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
 export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
@@ -180,6 +180,8 @@ export interface ShopState {
   autoShuffleSpeedTier: number;      // 0..N
   /** Night Safe level: how much cash a trip away can bring in (run-scoped). */
   nightSafeTier: number;
+  /** Valet Parking levels: visitors come sooner. */
+  valetTier: number;
   /** Retired Dec 2026: the ×2 upgrades are per table (TableState.doubler).
    *  Old saves' global ones are copied onto every table on load. */
   flushUpgradeBought: boolean;
@@ -544,6 +546,7 @@ export class GameState {
     autoShuffleEnabled: false,
     autoShuffleSpeedTier: 0,
     nightSafeTier: 0,
+    valetTier: 0,
     flushUpgradeBought: false,
     straightUpgradeBought: false,
     comboUnlocked: false,
@@ -702,6 +705,7 @@ export class GameState {
       autoShuffleEnabled: lv('head_start') >= 1,
       autoShuffleSpeedTier: 0,
       nightSafeTier: 0,
+      valetTier: 0,
       flushUpgradeBought: false,
       straightUpgradeBought: false,
       // The Shuffle Chain is a permanent unlock: it survives cashing out.
@@ -861,6 +865,7 @@ export class GameState {
       ...snap.shop,
       comboUnlocked: snap.shop.comboUnlocked === true,
       nightSafeTier: Math.max(0, Math.min(ECONOMY.nightSafeMaxTier, Math.floor(Number(snap.shop.nightSafeTier) || 0))),
+      valetTier: Math.max(0, Math.min(VALET.max, Math.floor(Number(snap.shop.valetTier) || 0))),
     };
     this.angel = snap.angel;
     // Cash-outs weren't counted before the head-start upgrades: anyone who

@@ -72,9 +72,8 @@ export const VISITOR_TUNING = {
   /** Random arrivals (RANDOM_VISITORS). They start once
    *  the Floor Manager teaches them at 4 tables (he walks the first one in). */
   randomEnabled: true,
-  /** Time between arrivals (the first comes this long after the hire / a reload). */
-  minGapMs: 5 * 60_000,
-  maxGapMs: 7 * 60_000,
+  /** Time between arrivals (the first comes this long after a reload). */
+  gapMs: 5 * 60_000,
   /** How long he waits to be clicked before leaving. */
   waitMs: 75_000,
   /** Walk time from the entrance to his spot (and back out). */
@@ -92,6 +91,25 @@ export const VISITOR_NAMES: Record<VisitorKind, string> = {
   applicant_pit: 'Job Applicant',
   applicant_casino: 'Job Applicant',
 };
+
+/** Valet Parking (Pro Shop): each level brings the next guest sooner. Reset
+ *  at a cash-out like the rest of the shop. Four levels stop at 3 minutes,
+ *  so there's always a quiet spell between guests. */
+export const VALET = {
+  max: 4,
+  cutMs: 30_000,
+  /** Level n+1 costs base × growth^n: each comes in reach a table or two
+   *  after the last, for about half the price of the table after it. */
+  base: 30_000_000,
+  growth: 8,
+};
+export const valetCost = (level: number): number => VALET.base * Math.pow(VALET.growth, level);
+export const visitorGapMs = (level: number): number => VISITOR_TUNING.gapMs - VALET.cutMs * level;
+
+/** Guests come once the Floor Manager has taught them (at 4 tables). */
+export function visitorsOpen(state: GameState): boolean {
+  return state.staff.floor && state.fmLessons.visitors && state.tables.length >= 4;
+}
 
 /** After an applicant leaves (e.g. the floor was reset), the next one comes this much later. */
 export const APPLICANT_RETRY_MS = 3 * 60_000;
@@ -161,8 +179,7 @@ export function introVisitor(state: GameState, now = Date.now()): boolean {
   if (state.visitorIntroDone) return false;
   if (state.visitor || !spawnVisitor(state, pickRandomVisitor(state), now)) return false;
   state.visitorIntroDone = true;
-  // The next one comes on the usual 5–7 minute clock from here.
-  nextRandomAt = now + VISITOR_TUNING.minGapMs + Math.random() * (VISITOR_TUNING.maxGapMs - VISITOR_TUNING.minGapMs);
+  lastRandomAt = now;
   return true;
 }
 
@@ -170,7 +187,8 @@ export function introVisitor(state: GameState, now = Date.now()): boolean {
 export const VISITOR_SHOW_EVENT = 'fx:visitor-show';
 
 let nextId = 1;
-let nextRandomAt = 0;
+/** When the wait for the next random visitor began (0 = not waiting). */
+let lastRandomAt = 0;
 
 /** Bring a visitor in. Returns false if someone is already on the floor. */
 export function spawnVisitor(state: GameState, kind: VisitorKind = 'gambler', now = Date.now()): boolean {
@@ -258,13 +276,11 @@ export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpaw
     spawnVisitor(state, STAFF_ROLES[role].applicant, now);
     return;
   }
-  const { minGapMs, maxGapMs } = VISITOR_TUNING;
-  // Guests come once the Floor Manager has taught them (at 4 tables).
-  if (!VISITOR_TUNING.randomEnabled || !state.staff.floor || !state.fmLessons.visitors || state.tables.length < 4) { nextRandomAt = 0; return; }
-  if (!nextRandomAt) { nextRandomAt = now + minGapMs + Math.random() * (maxGapMs - minGapMs); return; }
-  if (now >= nextRandomAt) {
+  if (!VISITOR_TUNING.randomEnabled || !visitorsOpen(state)) { lastRandomAt = 0; return; }
+  if (!lastRandomAt) { lastRandomAt = now; return; }
+  if (now - lastRandomAt >= visitorGapMs(state.shop.valetTier)) {
     spawnVisitor(state, pickRandomVisitor(state), now);
-    nextRandomAt = now + minGapMs + Math.random() * (maxGapMs - minGapMs);
+    lastRandomAt = now;
   }
 }
 

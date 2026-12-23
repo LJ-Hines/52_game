@@ -183,7 +183,7 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
     visitors: {
       quote: `"${LESSONS.visitors} tables. Word's getting around town, so we'll start getting guests. In fact, here comes the first one now."`,
       head: 'VISITORS',
-      text: 'Every 5 to 7 minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long.',
+      text: 'Every few minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.',
     },
   };
   const c = copy[lesson];
@@ -228,7 +228,7 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
 /** Duties the Floor Manager teaches in a lesson, reused by the briefing. */
 const LESSON_DUTY: Record<Lesson, [string, string]> = {
   hot: ['HOT TABLES', `Every few minutes I shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
-  visitors: ['VISITORS', 'Every 5 to 7 minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others, each with their own offer. Click them (or the "IS HERE" sign) to hear them out. They don\'t wait around for long.'],
+  visitors: ['VISITORS', 'Every few minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others, each with their own offer. Click them (or the "IS HERE" sign) to hear them out. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.'],
 };
 
 /**
