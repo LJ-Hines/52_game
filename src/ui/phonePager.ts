@@ -164,9 +164,12 @@ export function phonePager(root: HTMLElement, opts: {
       return;
     }
     replaceChildren(middle, ...model.map((m, i) => h('button', {
-      class: `fx-pager__tab${i === cur ? ' is-on' : ''}${m.ready ? ' is-ready' : ''}`, type: 'button',
-      aria: { pressed: String(i === cur) },
-      onClick: () => show(m.slug, 0),
+      class: `fx-pager__tab${i === cur ? ' is-on' : ''}${i === cur && cuts.length > 1 ? ' is-split' : ''}${m.ready ? ' is-ready' : ''}`, type: 'button',
+      aria: { pressed: String(i === cur), ...(i === cur && part ? { label: `${m.name}, page ${at.part + 1} of ${cuts.length}` } : {}) },
+      // One segment per page of this section, the current one lit.
+      ...(i === cur && cuts.length > 1 ? { style: { '--parts': String(cuts.length), '--part': String(at.part) } } : {}),
+      // Tapping the open section steps through its pages.
+      onClick: () => show(m.slug, i === cur ? (at.part + 1) % cuts.length : 0),
     }, h('i', { aria: { hidden: 'true' } }, m.icon), h('span', {}, m.name))));
   }
 

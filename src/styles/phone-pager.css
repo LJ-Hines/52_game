@@ -3,7 +3,7 @@
    The room's front shrinks to a sign, its numbers and one row of filters;
    a bar at the bottom flicks between shelves. Desktop shows none of this.
    ===================================================================== */
-.fx-pager, .fx-paged__info, .fx-paged__about { display: none; }
+.fx-pager, .fx-paged__info, .fx-paged__about, .fx-tabs__step { display: none; }
 
 @media (max-width: 600px) {
   .fx-paged .fx-off { display: none !important; }
@@ -207,10 +207,36 @@
   }
   .fx-pager__tab i { font-style: normal; font-size: 17px; line-height: 1; }
   .fx-pager__tab.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  /* More than one page in this section: a segment each, the current one lit. */
+  .fx-pager__tab.is-split { background: #8b9486; box-shadow: none; }
+  .fx-pager__tab.is-split > * { position: relative; z-index: 1; }
+  .fx-pager__tab.is-split::before {
+    content: ''; position: absolute; top: 0; bottom: 0; z-index: 0;
+    left: calc(100% / var(--parts) * var(--part)); width: calc(100% / var(--parts));
+    background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk);
+    transition: left .15s ease-out;
+  }
   .fx-pager__tab.is-ready::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; background: #5cf09a; border: 1px solid #000; }
   .fx-pager__count { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; color: var(--fx-brass-hi); }
   .fx-pager__count small { font-family: var(--font-title); font-size: 9px; color: var(--text-dim); }
 }
+
+/* The menu bar under the heading: slimmer, with an arrow each side that
+   steps straight to the next tab. */
+@media (max-width: 600px) {
+  .fx-tabs { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 5px; }
+  .fx-tabs__step {
+    display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
+    font-size: 14px; color: var(--fx-bar-text); background: var(--fx-bar);
+    border: 2px solid var(--fx-wood-edge);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+  }
+  .fx-tabs__step:active { transform: translateY(2px); }
+  .fx-tabs .fx-tabs__toggle { min-height: 36px; padding: 4px 10px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk); }
+  .fx-tabs .fx-tabs__label { text-align: center; }
+  .fx-tabs :is(.fx-tabs__burger, .fx-tabs__caret) { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-pager__tab.is-split::before { transition: none; } }
 
 /* Short phones: give the page the status lamps' two rows too. */
 @media (max-width: 600px) and (max-height: 720px) {

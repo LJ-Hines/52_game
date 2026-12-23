@@ -154,7 +154,9 @@ export class App {
       this.tabsToggleLabel,
       h('span', { class: 'fx-tabs__caret', aria: { hidden: 'true' } }, '▾'));
     this.tabsEl = h('nav', { class: 'fx-tabs', aria: { label: 'Game sections' } },
+      this._tabStep(-1),
       this.tabsToggle,
+      this._tabStep(1),
       h('div', { class: 'fx-tabs__menu', id: 'fx-tabs-menu', role: 'tablist' },
         ...TABS.map((t) => h('button', {
           class: 'fx-tab',
@@ -193,6 +195,20 @@ export class App {
   private tabsToggle!: HTMLElement;
   private tabsToggleLabel!: HTMLElement;
   private _menuListeners = false;
+
+  /** Phones: an arrow beside the menu button that steps to the next open tab. */
+  private _tabStep(dir: 1 | -1): HTMLElement {
+    return h('button', {
+      class: 'fx-tabs__step', type: 'button',
+      aria: { label: dir > 0 ? 'Next section' : 'Previous section' },
+      onClick: () => {
+        this._setMenuOpen(false);
+        const open = TABS.filter((t) => t.id !== 'manage' || this.state.manageUnlocked);
+        const at = open.findIndex((t) => t.id === this.state.currentView);
+        this.setView(open[(at + dir + open.length) % open.length]!.id);
+      },
+    }, dir > 0 ? '▶' : '◀');
+  }
 
   private _setMenuOpen(open: boolean): void {
     this.tabsEl.classList.toggle('is-open', open);
