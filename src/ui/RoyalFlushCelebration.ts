@@ -14,6 +14,8 @@ import type { GameState } from '../game/state';
 import type { Suit } from '../core/types';
 import { decodeHand, collectionTotals, HAND_TOTALS, TRACKED_HANDS } from '../game/handCollection';
 import type { HandType } from '../core/types';
+import { cueNow } from '../game/gameAudio';
+import type { CueId } from '../game/cues';
 import { h } from '../utils/dom';
 
 /** Dispatch on `document` to preview the celebration (dev button). */
@@ -83,6 +85,7 @@ export function showRoyalFlushCelebration(suit: Suit = 'Spades'): void {
     footnote: 'Odds per 5-card window: about 1 in 650,000',
     ariaLabel: `Royal Flush in ${suit}! First ever. Plus one million dollars bounty.`,
     redConfetti: red,
+    sound: 'royal',
   });
 }
 
@@ -107,6 +110,7 @@ export function showCollectionCelebration(): void {
     footnote: 'The Hands tab is fully stamped. You have seen it all.',
     ariaLabel: `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found.`,
     redConfetti: true,
+    sound: 'royal',
   });
 }
 
@@ -122,6 +126,7 @@ export function showJackpotCelebration(amount: number): void {
     footnote: '1 reward box in 10 holds the jackpot.',
     ariaLabel: `Jackpot! Plus ${Math.floor(amount).toLocaleString('en-US')} dollars.`,
     redConfetti: false,
+    sound: 'jackpot',
   });
 }
 
@@ -142,6 +147,7 @@ interface CelebrationOpts {
   footnote: string;
   ariaLabel: string;
   redConfetti: boolean;
+  sound: CueId;
 }
 
 function showCelebration(o: CelebrationOpts): void {
@@ -173,6 +179,7 @@ function showCelebration(o: CelebrationOpts): void {
     ),
   );
   document.body.appendChild(root);
+  cueNow(o.sound);
 
   // Screen shake on the whole app (CSS on body).
   if (!reduced) {

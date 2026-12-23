@@ -23,6 +23,8 @@ import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { COMBO_CONFIG } from '../game/combo';
+import { cue } from '../game/gameAudio';
+import { currentGuideStep } from '../game/guide';
 import { HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 
 interface AppDeps {
@@ -67,6 +69,7 @@ export class App {
     // The HUD updates itself in place on `change`; the tab strip is only
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
+    this._watchGuide();
     // Guided tours live on the Game tab, except for steps that open Manage.
     document.addEventListener(TOUR_EVENT, (e) => {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
@@ -130,6 +133,24 @@ export class App {
       }
       this._lastBuffActive = active;
     }, 500);
+  }
+
+  /** A sound when a NEXT STEP is done. It listens here, not on the goal card,
+   *  because most steps are finished in the Shop, where the card isn't. */
+  private _watchGuide(): void {
+    const at = (): number => currentGuideStep(this.state, this.purchases)?.n ?? Infinity;
+    let last = at();
+    let timer: number | null = null;
+    this.state.events.on('change', () => {
+      if (timer !== null || last === Infinity && this.state.staff.casino) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        const n = at();
+        // Only forwards: a cash-out sends the path back a few steps quietly.
+        if (n > last) cue('step');
+        last = n;
+      }, 200);
+    });
   }
 
   private _comboTimer: number | null = null;

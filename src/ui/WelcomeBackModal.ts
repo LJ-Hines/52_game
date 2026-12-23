@@ -14,6 +14,7 @@
  */
 import type { GameState } from '../game/state';
 import type { HandType } from '../core/types';
+import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
 import { formatMoney, formatFull, formatTime } from '../utils/format';
@@ -167,6 +168,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
 
   backdrop.appendChild(modal);
   queueMicrotask(() => collectBtn.focus());
+  cueNow('welcome');
   return backdrop;
 }
 

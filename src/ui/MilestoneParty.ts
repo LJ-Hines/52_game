@@ -19,7 +19,7 @@ import {
 } from '../game/onlineLeaderboard';
 import { popupOn, weeklySeen } from '../game/popups';
 import { h } from '../utils/dom';
-import { gameAudio } from '../game/gameAudio';
+import { cueNow } from '../game/gameAudio';
 import { startConfetti } from './RoyalFlushCelebration';
 import { tagBox } from './tagBox';
 import { rankRow } from './podium';
@@ -121,7 +121,7 @@ export function showOwnMilestone(n: number): void {
     ),
   );
   document.body.appendChild(root);
-  gameAudio.coinWin();
+  cueNow('party');
   let raf = 0;
   if (!reduced) {
     const confetti = startConfetti(canvas, true, { burst: 90, cannons: 2, perCannon: 35, rain: false, originY: 0.34 });
@@ -157,6 +157,6 @@ export function showPoolMilestone(n: number, total: number, mine: number, player
     ),
   );
   document.body.appendChild(root);
-  gameAudio.coinWin();
+  cueNow('party');
   const close = autoClose(root, POOL_SHOW_MS);
 }

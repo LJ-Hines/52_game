@@ -161,6 +161,7 @@ export function tickFloorManager(state: GameState, now = Date.now()): void {
   const streak = 1 - HOT_STREAK_PER_LEVEL * Math.max(0, Math.min(5, state.angel.levels['hot_streak'] ?? 0));
   nextCallAt = now + HOT.callMs + (HOT.minGapMs + Math.random() * (HOT.maxGapMs - HOT.minGapMs)) * streak;
   state.events.emit('toast', { message: `🔥 FLOOR MANAGER: "TABLE ${t.id} IS HOT!" Sit down within ${HOT.callMs / 1000}s for ×${HOT.mult}!`, variant: 'warn' });
+  state.events.emit('hotTable', { phase: 'call', tableId: t.id });
   state.markChanged();
 }
 
@@ -174,6 +175,7 @@ export function claimHot(state: GameState, tableId: number, now = Date.now()): b
   t.boostUntil = now + boost;
   state.hotCall = null;
   state.events.emit('toast', { message: `🔥 TABLE ${tableId} IS HOT · ×${HOT.mult} PAYOUTS FOR ${boost / 1000}s`, variant: 'success' });
+  state.events.emit('hotTable', { phase: 'claim', tableId });
   state.markChanged();
   return true;
 }

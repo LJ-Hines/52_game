@@ -241,6 +241,8 @@ export class Hud {
     setText(this.rushPill, rush
       ? `RUSH HOUR ${Math.max(0, Math.ceil((state.rush.until - now) / 1000))}S`
       : `POPULARITY ${Math.floor(rushMeter(state, now) * 100)}%`);
+    // The lamp warms from dark to a glowing orange as the crowd builds.
+    this.rushPill.style.setProperty('--heat', String(Math.round(rushMeter(state, now) * 20) * 5));
     this.rushPill.classList.toggle('is-on', rush);
     this.rushPill.classList.toggle('is-paused', !rush && !rushGrowing(now));
 

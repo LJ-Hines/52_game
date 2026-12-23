@@ -40,7 +40,7 @@ import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
-import { attachGameAudio } from './game/gameAudio';
+import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
 import { startMusic } from './game/music';
 import { tickVisitors } from './game/visitors';
 import { tickAutomation } from './game/prestigePerks';
@@ -217,11 +217,13 @@ document.addEventListener('visibilitychange', () => {
     return;
   }
   achievements.silent = true;
+  setCatchingUp(true);
   let result;
   try {
     result = engine.catchUpOffline(away, interval, awayCap(away));
   } finally {
     achievements.silent = false;
+    setCatchingUp(false);
   }
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
@@ -270,7 +272,8 @@ setInterval(() => {
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
-  tickAutomation(state, purchases);
+  setAutomating(true);
+  try { tickAutomation(state, purchases); } finally { setAutomating(false); }
 }, 1000);
 
 // Swallow unused helper reference in non-title path (TS strict would complain otherwise)

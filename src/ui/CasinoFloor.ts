@@ -242,6 +242,12 @@ const CROWD_STAGGER_MS = 140;
 /** Time after a rush for the crowd to walk back out. */
 const CROWD_LEAVE_MS = 6_000;
 
+/** Popularity (0..1) where the meter catches fire. */
+const FLAMES_FROM = 0.3;
+/** The wave of heat when a rush starts. */
+const HEAT_WAVE_MS = 1_800;
+const HEAT_BANDS = 9;
+
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
 
@@ -808,6 +814,7 @@ export class CasinoFloor {
     const order = st.tables.slice().sort((a, b) => (SLOTS[a.slot]?.y ?? 0) - (SLOTS[b.slot]?.y ?? 0));
     for (const t of order) this.drawTable(t, now);
     for (const role of STAFF_ORDER) if (st.staff[role]) this.drawStaff(role, now);
+    this.drawHeatWave();
     this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
     this.drawPops(now);
@@ -1439,6 +1446,20 @@ export class CasinoFloor {
     g.fillStyle = on ? '#fff1c4' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
     g.fillStyle = '#140b07'; g.fillRect(x0, y + 1, w, hgt - 2);
     const fw = Math.round((w - 2) * frac);
+    // The bar catches fire from FLAMES_FROM: taller the fuller it gets, full
+    // blast in a rush. While paused the flames die down to nothing.
+    const heat = on ? 1 : paused ? 0 : Math.max(0, (frac - FLAMES_FROM) / (1 - FLAMES_FROM));
+    if (heat > 0) {
+      const tall = 3 + heat * 6;
+      for (let fx = 4, k = 0; fx < fw; fx += 5, k++) this.drawFlame(x0 + fx, y - 1, tall * (0.7 + ((k * 7) % 4) / 10), k * 3 + 1, now);
+      if (!this.reduced && heat > 0.5) {
+        for (let i = 0; i < 8; i++) {
+          const ph = ((now + i * 331) % (1300 + i * 90)) / (1300 + i * 90);
+          g.fillStyle = ph < 0.5 ? '#ffd23a' : '#ff7a1e';
+          g.fillRect(Math.round(x0 + ((i * 47) % Math.max(1, fw)) + Math.sin(now / 280 + i) * 2), Math.round(y - 6 - ph * 16), 1, 1);
+        }
+      }
+    }
     if (fw > 0) {
       const blink = on && !this.reduced && Math.floor(now / 250) % 2 === 0;
       const hi = on ? (blink ? '#fff1a0' : '#ffd23a') : paused ? '#6e6058' : frac > 0.9 ? '#ffb347' : '#c95a26';
@@ -1452,6 +1473,27 @@ export class CasinoFloor {
       ? `RUSH HOUR!  ${Math.max(0, Math.ceil((st.rush.until - wall) / 1000))}S`
       : `POPULARITY ${Math.floor(frac * 100)}%${paused ? '  SHUFFLE TO GROW' : ''}`;
     this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : '#fff3e0', '#000');
+  }
+
+  /** The moment a rush starts: a wave of heat rolls up the floor from the door. */
+  private drawHeatWave(): void {
+    const since = Date.now() - this.deps.state.rush.startedAt;
+    if (this.reduced || since < 0 || since > HEAT_WAVE_MS || !rushActive(this.deps.state)) return;
+    const f = since / HEAT_WAVE_MS;
+    const g = this.g;
+    const front = H - (H + HEAT_BANDS * 14) * f;
+    for (let i = 0; i < HEAT_BANDS; i++) {
+      g.globalAlpha = 0.2 * (1 - i / HEAT_BANDS) * (1 - f * 0.6);
+      g.fillStyle = i < 2 ? '#ffa03c' : i < 5 ? '#ff7a1e' : '#ff4a1e';
+      // Each band wobbles sideways in steps, like air over a hot road.
+      for (let x = 12; x < W - 12; x += 16) {
+        const top = Math.round(front + i * 14 + Math.sin(x / 40 + since / 120 + i) * 4);
+        // Floor only: it stops at the back wall.
+        const y = Math.max(FLOOR_Y, top);
+        if (top + 14 > y) g.fillRect(x, y, Math.min(16, W - 12 - x), top + 14 - y);
+      }
+    }
+    g.globalAlpha = 1;
   }
 
   /** Rush Hour crowd: walks in up the aisle, stands round the tables, walks out. */
@@ -1505,23 +1547,27 @@ export class CasinoFloor {
     g.globalAlpha = 1;
   }
 
+  /** One tongue of pixel fire, about `h` tall. `k` sets its own rhythm. */
+  private drawFlame(cx: number, base: number, h: number, k: number, now: number): void {
+    const g = this.g;
+    const still = this.reduced;
+    const flick = still ? 0.8 : 0.65 + 0.35 * Math.abs(Math.sin(now / (110 + (k % 5) * 17) + k * 1.7));
+    const fh = Math.max(2, Math.round(h * flick));
+    for (let r = 0; r < fh; r++) {
+      const f = r / fh;
+      const w = f < 0.35 ? 3 : f < 0.7 ? 2 : 1;
+      const sway = still ? 0 : Math.round(Math.sin(now / 140 + k + r * 0.5) * f * 1.2);
+      g.fillStyle = f < 0.18 ? '#fff3b0' : f < 0.45 ? '#ffd23a' : f < 0.75 ? '#ff7a1e' : '#d8361e';
+      g.fillRect(Math.round(cx - w / 2) + sway, base - r, w, 1);
+    }
+  }
+
   /** Pixel flames all round a table (hot-table call / ×2 bonus). */
   private drawTableFire(x: number, y: number, now: number, size: number, seed: number): void {
     const g = this.g;
     const still = this.reduced;
     const bottom = y + TH + FH;
-    const flame = (cx: number, base: number, h: number, k: number): void => {
-      // Each tongue grows and sways on its own rhythm.
-      const flick = still ? 0.8 : 0.65 + 0.35 * Math.abs(Math.sin(now / (110 + (k % 5) * 17) + k * 1.7));
-      const fh = Math.max(2, Math.round(h * size * flick));
-      for (let r = 0; r < fh; r++) {
-        const f = r / fh;
-        const w = f < 0.35 ? 3 : f < 0.7 ? 2 : 1;
-        const sway = still ? 0 : Math.round(Math.sin(now / 140 + k + r * 0.5) * f * 1.2);
-        g.fillStyle = f < 0.18 ? '#fff3b0' : f < 0.45 ? '#ffd23a' : f < 0.75 ? '#ff7a1e' : '#d8361e';
-        g.fillRect(Math.round(cx - w / 2) + sway, base - r, w, 1);
-      }
-    };
+    const flame = (cx: number, base: number, h: number, k: number): void => this.drawFlame(cx, base, h * size, k, now);
     let k = seed * 7;
     // Along the top edge and under the front rim.
     for (let fx = x + 2; fx <= x + TW - 2; fx += 6) { flame(fx, y - 2, 9 + ((k * 13) % 4), k); k++; }

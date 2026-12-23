@@ -12,7 +12,7 @@ import {
 } from '../game/onlineLeaderboard';
 import { setWeeklySeen } from '../game/popups';
 import type { GameState } from '../game/state';
-import { gameAudio } from '../game/gameAudio';
+import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney } from '../utils/format';
 import { podium, rankRow, type Ranked } from './podium';
@@ -109,7 +109,7 @@ export function showWeeklyRecap(snap: WeeklySnapshot, myId: string | null): void
   if (!week.players.length) return;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   timer = window.setTimeout(() => {
-    gameAudio.coinWin();
+    cueNow('party');
     if (reduced) return;
     const confetti = startConfetti(canvas, true, { burst: 70, cannons: 2, perCannon: 30, rain: false, originY: 0.3 });
     const until = performance.now() + CONFETTI_MS;

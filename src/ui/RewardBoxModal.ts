@@ -9,6 +9,7 @@
 import type { GameState } from '../game/state';
 import { BOX, RARITIES, RARITY_ORDER, openBox, rollPrize, prizeOdds, type LuckyCharm, type Prize } from '../game/challenges';
 import { showJackpotCelebration } from './RoyalFlushCelebration';
+import { cueNow, spinTicks } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
 import { boxTag } from './tagBox';
@@ -24,6 +25,26 @@ const ITEM_W = 118; // px incl. gap (matches .fx-case__item width + gap)
 const WIN_INDEX = 46;
 const STRIP_LEN = 54;
 const SPIN_MS = 5200;
+/** The spin's easing, as control points (CSS cubic-bezier). */
+const SPIN_EASE = [0.06, 0.62, 0.1, 1] as const;
+/** Fastest the ticks go: any quicker is a buzz. */
+const MIN_TICK_S = 0.05;
+
+/** When each tile's edge passes the marker, in seconds from the start. */
+function tickTimes(): number[] {
+  const [x1, y1, x2, y2] = SPIN_EASE;
+  const at = (a: number, b: number, u: number): number => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
+  const out: number[] = [];
+  let tile = 0;
+  for (let u = 0; u <= 1; u += 0.001) {
+    const n = Math.floor(at(y1, y2, u) * WIN_INDEX);
+    const t = at(x1, x2, u) * (SPIN_MS / 1000);
+    if (n === tile || t - (out[out.length - 1] ?? -1) < MIN_TICK_S) continue;
+    tile = n;
+    out.push(t);
+  }
+  return out;
+}
 
 export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement {
   const previousFocus = document.activeElement as HTMLElement | null;
@@ -42,6 +63,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   let closed = false;
   let spinning: Animation | null = null;
   let finish: (() => void) | null = null;
+  let stopTicks = (): void => {};
   function close(): void {
     if (closed || spinning) return;
     closed = true;
@@ -128,6 +150,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       const done = (): void => {
         if (!spinning && finish === null) return;
         spinning = null;
+        stopTicks();
         strip.style.transform = `translateX(${endX}px)`;
         finish = null;
         reveal(res, items[WIN_INDEX]!);
@@ -136,8 +159,9 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       if (reduced) { done(); return; }
       spinning = strip.animate(
         [{ transform: 'translateX(0px)' }, { transform: `translateX(${endX}px)` }],
-        { duration: SPIN_MS, easing: 'cubic-bezier(.06,.62,.1,1)', fill: 'forwards' },
+        { duration: SPIN_MS, easing: `cubic-bezier(${SPIN_EASE.join(',')})`, fill: 'forwards' },
       );
+      stopTicks = spinTicks(tickTimes());
       spinning.onfinish = done;
       windowEl.addEventListener('click', () => { if (spinning) { spinning.finish(); } }, { once: true });
     });
@@ -163,6 +187,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
     } else {
       const charm: LuckyCharm = res.charm;
       const d = RARITIES[charm.rarity];
+      cueNow(RARITY_ORDER.indexOf(charm.rarity) >= 2 ? 'charmBig' : 'charm');
       card.style.setProperty('--tier', d.color);
       title.textContent = `${d.label.toUpperCase()}!`;
       result.replaceChildren(

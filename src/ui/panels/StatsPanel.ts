@@ -13,7 +13,8 @@ import { h } from '../../utils/dom';
 import { boxTag } from '../tagBox';
 import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
-import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
+import { isSfxEnabled, previewCue, setSfxEnabled } from '../../game/gameAudio';
+import { CUES, CUE_IDS } from '../../game/cues';
 import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
@@ -114,7 +115,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
   }) as HTMLInputElement;
   const audio = paper('SOUND',
-    h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser.'),
+    h('p', {}, 'Shuffles, payouts, bells, card riffles and the Rush Hour crowd.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
   );
 
@@ -439,6 +440,13 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     ),
   );
 
+  /** Every moment's sound on a button (they play even with sound effects off). */
+  const soundCheck = paper('SOUND CHECK',
+    h('p', {}, 'Hear each sound without waiting for its moment.'),
+    h('div', { class: 'fx-paper__btns' },
+      ...CUE_IDS.map((id) => btn(CUES[id].name.toUpperCase(), () => previewCue(id)))),
+  );
+
   // ── Code box: opens the Back Room ──────────────────────────────────
   const codeNote = h('p', { class: 'fx-paper__fine', role: 'status' }, '');
   const codeInput = h('input', {
@@ -467,7 +475,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const code = paper('ENTER CODE', codeForm, codeNote);
 
   const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, music, code, popups, display, save], layout: 'free' });
-  const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' });
+  const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
   /** Put the Back Room on the page, or take it off (the phone pager follows). */
   const syncDev = (): void => {
     if (devToolsOn()) paperwork.after(devShelf);
