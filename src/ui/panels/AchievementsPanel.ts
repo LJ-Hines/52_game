@@ -23,6 +23,7 @@ import { MYSTERY_NAME, achievementMystery, rewardText } from '../../game/mysteri
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
 import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
+import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 
 type Filter = 'all' | 'progress' | 'done';
@@ -117,7 +118,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
           title: pinned ? 'Unpin from the top bar' : 'Pin to the top bar',
           aria: { label: pinned ? `Unpin ${def.name}` : `Pin ${def.name}`, pressed: String(pinned) },
         }, pinned ? '★' : '☆'),
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, def.emblem ?? '★'),
+        ...windowArt(def.id, def.emblem ?? '★'),
         h('div', { class: 'fx-prod__pips', aria: { label: `Tier ${prog.tier} of ${prog.totalTiers}` } },
           ...Array.from({ length: prog.totalTiers }, (_, i) => h('span', { class: i < prog.tier ? 'on' : '' }))),
         h('span', { class: 'fx-prod__badge' }, prog.complete ? '★ MAX' : `T${prog.tier}/${prog.totalTiers}`),

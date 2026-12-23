@@ -36,6 +36,7 @@ import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { compactCards, cardInfo, mysteryCard } from '../paneKit';
+import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 
 interface Deps {
@@ -225,7 +226,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
       aria: { label: `${it.title}, ${sold ? (it.state === 'owned' ? 'owned' : 'maxed') : price}` },
     },
       h('div', { class: 'fx-prod__window' },
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, it.icon),
+        ...windowArt(it.id, it.icon),
         pips,
         !sold ? h('span', { class: 'fx-prod__tag' }, price) : null,
         it.state === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,

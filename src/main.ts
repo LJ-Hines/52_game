@@ -27,6 +27,7 @@ import './styles/pit.css';
 import './styles/talents.css';
 import './styles/phone-pager.css';
 import './styles/tagbox.css';
+import './styles/card-art.css';
 import './styles/news.css';
 
 import { GameState } from './game/state';
