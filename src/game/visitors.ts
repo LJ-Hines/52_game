@@ -317,6 +317,7 @@ export function payWager(state: GameState, stake: number, payout: number): numbe
     state.stats.runMoney += profit;
     state.stats.lifetimeMoney += profit;
   }
+  state.events.emit('wagerPaid', { stake, paid: total });
   state.markChanged();
   return total;
 }

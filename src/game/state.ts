@@ -401,6 +401,9 @@ export type GameEvents = {
   challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
+  /** A visitor's game paid out (`paid` can be less than the stake). Sent
+   *  before the change event that shows the cash. */
+  wagerPaid: { stake: number; paid: number };
   /** The Shuffler's bonus or the Fortune Teller's card ran out. */
   offerDone: OfferResult;
 };

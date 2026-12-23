@@ -139,6 +139,8 @@ export class CashBox {
   private swing = 0;
   /** Of the gain about to be noticed, the part shuffles paid. */
   private fromShuffles = 0;
+  /** ... and the part that's a bet paying back less than it cost: no party. */
+  private fromLosses = 0;
 
   private lastBig = -Infinity;
   private lastCoins = -Infinity;
@@ -173,6 +175,9 @@ export class CashBox {
       this.learn(b.totalGained);
       this.fromShuffles += b.totalGained;
     }));
+    this.offs.push(state.events.on('wagerPaid', (w) => {
+      if (w.paid < w.stake) this.fromLosses += w.paid;
+    }));
     const demo = (e: Event): void => {
       const d = (e as CustomEvent<CashDemo>).detail;
       this.size = d.size;
@@ -201,13 +206,14 @@ export class CashBox {
     const up = gain > 0 && Number.isFinite(gain);
     // Money that isn't from a shuffle (a jackpot, a mission, a tip jar) has
     // to be worth a good few shuffles to count as more than small change.
-    const other = gain - this.fromShuffles;
+    const other = gain - this.fromShuffles - this.fromLosses;
     if (up && this.avg > 0 && other > gain * 0.01) {
       this.grow(other >= this.avg * REWARD_BIG ? 3 : other >= this.avg * REWARD_GOOD ? 2 : 1);
     }
     const size = this.size;
     this.size = 1;
     this.fromShuffles = 0;
+    this.fromLosses = 0;
     const show = up && !document.hidden && this.el.isConnected;
     this.reels.show(formatShort(cash), show && !reducedMotion());
     if (show && size > 1) this.celebrate(gain, size);

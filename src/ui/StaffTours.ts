@@ -82,6 +82,7 @@ function floorSteps(): TutorialStep[] {
       target: '.fx-qs',
       placement: 'right',
       scene: 'table',
+      settleMs: 900,
       padding: 4,
       title: 'Grow Every Table',
       body:
