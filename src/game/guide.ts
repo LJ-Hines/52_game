@@ -92,8 +92,8 @@ function steps(s: GameState): StepDef[] {
     const need = ACHIEVEMENTS.line_collector!.tiers[0]!;
     const have = Math.min(need, st.stats.totalLinesBought);
     return {
-      text: `Buy ${need} decks to unlock Multi-Hand (${have}/${need})`,
-      hint: `Line Collector I opens Multi-Hand in the shop. Next deck: ${formatMoney(p.deckCost(t1(st).id))}.`,
+      text: `Buy ${need} decks to unlock a mystery upgrade (${have}/${need})`,
+      hint: `Something new opens in the Shop, and it earns a lot. Next deck: ${formatMoney(p.deckCost(t1(st).id))}.`,
       pct: have / need, link: 'shop',
     };
   });
@@ -151,7 +151,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.autoShuffleUnlockPrice;
     return {
       text: `Unlock Auto-Shuffle (${formatMoney(cost)})`,
-      hint: 'Every table shuffles itself, even while you are away. It also opens new tables on the casino floor.',
+      hint: 'Every table shuffles itself, even while you are away. It also opens something new on the casino floor.',
       pct: cashPct(st, cost), link: 'shop',
     };
   } });
@@ -170,10 +170,10 @@ function steps(s: GameState): StepDef[] {
     const cost = p.canBuySpeed().cost;
     return { text: `Buy Auto Speed I (${formatMoney(cost)})`, hint: 'Auto-Shuffle runs 28% faster on every table.', pct: cashPct(st, cost), link: 'shop' };
   } });
-  openTable(2, 'A second table with its own decks, Multi-Hand and ×2. Buy it in the Shop or click the empty spot on the floor.');
+  openTable(2, 'A second table with its own decks and upgrades. Buy it in the Shop or click the empty spot on the floor.');
   out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
     text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
-    hint: 'A job applicant walks onto the floor once you have 2 tables. Hiring them brings tip jars and missions.',
+    hint: 'A job applicant walks onto the floor once you have 2 tables. Hire them to see what they bring.',
     pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
   }) });
   out.push({ id: 'mh_t2', done: (st) => st.tables.length < 2 || (st.tables[1]?.multiHand ?? 0) >= 1, view: (st, p) => {
@@ -188,7 +188,7 @@ function steps(s: GameState): StepDef[] {
   } });
   for (let n = 4; n <= pitAt; n++) {
     openTable(n, n === pitAt
-      ? `At ${pitAt} tables a Pit Boss applies for the job. They bring the ×2 payouts, challenges and Lucky Charms.`
+      ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : 'Give each new table Multi-Hand too: it pays for itself fast.');
     if (n === 5) {
       out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {
@@ -220,7 +220,7 @@ function steps(s: GameState): StepDef[] {
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
   for (let n = Math.max(pitAt + 1, 4); n <= casinoAt; n++) {
     openTable(n, n === casinoAt
-      ? `At ${casinoAt} tables a Casino Manager applies. They open cashing out for platinum chips.`
+      ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
   }
   out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({

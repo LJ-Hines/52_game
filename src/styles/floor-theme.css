@@ -1838,6 +1838,13 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   text-shadow: 3px 3px 0 #000, 0 0 16px color-mix(in srgb, var(--acc) 55%, transparent);
 }
 .fx-prod.is-locked .fx-prod__icon { filter: grayscale(1) brightness(.55); }
+/* Not unlocked yet: a big grey "?" on a plain window, no hint of what it is. */
+.fx-prod.is-mystery { --acc: #8a7f78; }
+.fx-prod.is-mystery .fx-prod__window { background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .03) 0 6px, transparent 6px 12px), #17120f; }
+.fx-prod.is-mystery .fx-prod__icon { font-family: var(--font-title); filter: none; color: #8a7f78; text-shadow: 3px 3px 0 #000; }
+.fx-prod.is-mystery .fx-prod__title { color: var(--text-dim); }
+.fx-prod.is-mystery .fx-prod__lock { margin-top: 0; }
+.fx-lucky__what { font-family: var(--font-title); color: #8a7f78; text-shadow: 2px 2px 0 #000; }
 .fx-prod__pips { position: absolute; left: 8px; bottom: 7px; display: flex; gap: 3px; }
 .fx-prod__pips span { width: 9px; height: 9px; background: #000; border: 2px solid var(--fx-wood-dk); }
 .fx-prod__pips span.on { background: var(--acc); border-color: #000; }

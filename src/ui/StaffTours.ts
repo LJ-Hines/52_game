@@ -58,7 +58,7 @@ function floorSteps(): TutorialStep[] {
         'and every table buys its own. Kit out each new table the same way: ' +
         'pick it with ◀ TABLE ▶ here in the Quick Shop. At ' +
         `${STAFF_ROLES.pit.tablesNeeded} tables a Pit Boss applies, and he ` +
-        'brings ×2 payouts for your tables.',
+        'knows what some of those ? upgrades in the Shop are.',
     },
     {
       id: 'fm-missions',

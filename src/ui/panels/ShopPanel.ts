@@ -34,7 +34,7 @@ import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
-import { compactCards } from '../paneKit';
+import { compactCards, mysteryCard } from '../paneKit';
 import { phonePager } from '../phonePager';
 
 interface Deps {
@@ -189,6 +189,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
   let flashId: string | null = null;
 
   function card(it: Item): HTMLElement {
+    if (it.mystery) return mysteryCard(it.id, it.lockReason ?? '');
     const sold = it.state === 'owned' || it.state === 'maxed';
     const price = priceText(it.price, it.currency);
     const pips = it.pips

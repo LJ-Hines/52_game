@@ -44,6 +44,7 @@ import { PinnedTracker } from '../PinnedTracker';
 import { collectTips, tipCap, tipsFull, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
 import { DealModal } from '../DealModal';
 import { PayTableModal } from '../PayTableModal';
+import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress } from '../../game/mysteries';
 import { payTablesUnlocked, hasPayTable, payPoints } from '../../game/payTables';
 import { autoOn } from '../../game/prestigePerks';
 
@@ -724,7 +725,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       const tier = t.multiHand;
       const max = maxMultiHandTier(state);
       multiBtn.hidden = tier >= max;
-      if (tier < max) {
+      if (tier < max && !multiHandKnown(state)) {
+        const [have, need] = multiHandProgress(state);
+        setBtn(multiBtn, MYSTERY_NAME, `${have}/${need} DECKS`, false, multiHandHint(state));
+      } else if (tier < max) {
         const now = state.handsPerLineLimit();
         setBtn(multiBtn, `MULTI-HAND ${now}→${now + 1}`, mh.locked ? 'LOCKED' : formatMoney(mh.cost), mh.ok,
           mh.locked ? (mh.reason ?? 'Locked') : `Every deck scores ${now + 1} hands per shuffle (now ${now})`);

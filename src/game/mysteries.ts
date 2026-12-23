@@ -1,0 +1,116 @@
+/**
+ * Mysteries — what the player hasn't unlocked yet stays a secret.
+ *
+ * Shop items, trophies and rooms behind an unlock show as a greyed "?" that
+ * says only HOW to unlock them, never what they are. This module decides
+ * what's still a secret and words the hint; shopItems, the Trophy Room, the
+ * Back Office, the guide and the floor all ask here, so they always agree.
+ *
+ * Nothing extra is saved. A secret stays out once it's known: anyone who has
+ * cashed out has seen the whole casino, so nothing turns back into a "?"
+ * when a new run locks it again (it shows as a plain locked item instead).
+ */
+import { ACHIEVEMENTS, type AchievementDef } from './achievements';
+import { LESSONS } from './floorManager';
+import { SET_IDS } from './sets';
+import { shopUnlockState } from './shopUnlocks';
+import type { GameState } from './state';
+import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { STAFF_ROLES, staffTablesNeeded, type StaffRole } from './visitors';
+
+/** What a secret is called until it's unlocked. */
+export const MYSTERY_NAME = '???';
+export const MYSTERY_ICON = '?';
+
+const FIND_OUT = 'to find out what this is';
+const tier = (s: GameState, id: string): number => s.achievementTiers[id] ?? 0;
+
+/** Has cashed out before: every part of the casino has been seen. */
+const veteran = (s: GameState): boolean => (s.angel.cashOuts ?? 0) > 0;
+
+export function multiHandKnown(s: GameState): boolean {
+  return veteran(s) || shopUnlockState(s, 'multi_hand').ok || s.tables.some((t) => t.multiHand > 0);
+}
+export function newTablesKnown(s: GameState): boolean {
+  return veteran(s) || s.shop.autoShuffleUnlocked || s.tables.length > 1;
+}
+export function tableUpgradeKnown(s: GameState): boolean {
+  return veteran(s) || tier(s, 'casino_owner') > 0
+    || s.tables.some((t) => t.charms.length > 0 || t.lines.length >= TABLE_DECK_COUNT)
+    || s.staff.pit; // his tour explains it
+}
+export function staffKnown(s: GameState, role: StaffRole): boolean {
+  if (veteran(s) || s.staff[role]) return true;
+  if (role === 'floor') return s.missionsUnlocked || s.tipJarsCollected > 0;
+  if (role === 'pit') return s.pit.completed > 0 || s.pit.charms.length > 0 || s.pit.boxes > 0;
+  return s.platinumUnlocked;
+}
+
+/** Decks bought towards Multi-Hand, e.g. [2, 5]. */
+export function multiHandProgress(s: GameState): [number, number] {
+  const need = ACHIEVEMENTS.line_collector!.tiers[0]!;
+  return [Math.min(need, s.stats.totalLinesBought), need];
+}
+
+export function staffHint(s: GameState, role: StaffRole): string {
+  const need = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, role));
+  const more = s.tables.length < need ? ` They apply at ${need} tables.` : '';
+  return `Hire the ${STAFF_ROLES[role].title} ${FIND_OUT}.${more}`;
+}
+function fillTableHint(s: GameState): string {
+  const most = Math.max(...s.tables.map((t) => t.lines.length));
+  return `Fill a table to ${TABLE_DECK_COUNT} decks ${FIND_OUT} (${most}/${TABLE_DECK_COUNT}).`;
+}
+export function multiHandHint(s: GameState): string {
+  const [have, need] = multiHandProgress(s);
+  return `Buy ${need} decks ${FIND_OUT} (${have}/${need}).`;
+}
+
+/**
+ * How to unlock a locked shop item that's still a secret, or null if the
+ * player already knows it. Items without a rule of their own (Auto Speed,
+ * New Table, anything added later) are secrets for as long as they're
+ * locked, and use their own lock reason, e.g. "Unlock Auto-Shuffle".
+ */
+export function shopMystery(s: GameState, id: string, lockReason?: string): string | null {
+  if (veteran(s)) return null;
+  switch (id) {
+    case 'line': return null; // on sale from the first minute; only ever capped
+    case 'table_upgrade': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'multi': return multiHandKnown(s) ? null : multiHandHint(s);
+    case 'flush':
+    case 'straight':
+    case 'full_house':
+    case 'lucky_slot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
+    default: return lockReason ? `${lockReason} ${FIND_OUT}.` : 'Keep playing to find out what this is.';
+  }
+}
+
+/** How to unlock a trophy whose whole subject is still a secret, or null. */
+export function achievementMystery(s: GameState, id: string): string | null {
+  if (tier(s, id) > 0) return null;
+  switch (id) {
+    case 'casino_owner': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'challenge_champion':
+    case 'jackpot_baron': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
+    case 'tip_collector': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
+    case 'hot_hands':
+      if (veteran(s) || s.fmLessons.hot || s.hotSprees > 0) return null;
+      return staffKnown(s, 'floor')
+        ? `Open ${LESSONS.hot} tables and talk to the Floor Manager ${FIND_OUT}.`
+        : staffHint(s, 'floor');
+    default: return null;
+  }
+}
+
+/** A trophy's reward line, without naming anything still secret. */
+export function rewardText(s: GameState, def: AchievementDef, t: number): string {
+  if (!multiHandKnown(s)) {
+    if (def.id === 'line_collector' && t <= 1) return 'Unlocks a mystery upgrade in the Shop';
+    if (def.id === SET_IDS.statistician) return 'Improves a mystery upgrade in the Shop';
+  }
+  if (def.id === 'shuffle_master' && t === def.tiers.length && !tableUpgradeKnown(s)) {
+    return `Max decks +5 · tables can reach ${TABLE_DECK_COUNT}, and then…?`;
+  }
+  return def.rewardHint(t);
+}

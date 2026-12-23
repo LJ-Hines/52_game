@@ -14,7 +14,7 @@
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
-import { staffTablesNeeded } from '../../game/visitors';
+import { MYSTERY_ICON, MYSTERY_NAME, staffHint } from '../../game/mysteries';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -68,7 +68,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     title: 'THE BACK OFFICE',
     sub: plat
       ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
-      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. Cashing out opens with the Casino Manager.',
+      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. There is more to this office once you hire the Casino Manager.',
     purses: plat
       ? [
         { label: 'READY TO CASH OUT', icon: '♛', tone: 'silver' },
@@ -194,10 +194,10 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   function lockedOffice(): HTMLElement {
     return h('div', { class: 'fx-lucky__locked' },
-      h('span', { aria: { hidden: 'true' } }, '🔒'),
+      h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
       h('div', {},
-        h('b', {}, 'CASH OUT & PLATINUM'),
-        h('span', {}, `Hire the Casino Manager (${staffTablesNeeded(state, 'casino')} tables, you have ${state.tables.length}) to cash out your run for platinum chips.`)),
+        h('b', {}, MYSTERY_NAME),
+        h('span', {}, `🔒 ${staffHint(state, 'casino')}`)),
     );
   }
 
@@ -246,7 +246,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     render: () => {
       if (plat && page === 'cash') return cashPage();
       if (plat && page === 'talents') return talentPage();
-      return [charmsShelf(), ...(plat ? [] : [shelf({ slug: 'office', title: 'Cash Out', body: lockedOffice(), layout: 'free' })])];
+      return [charmsShelf(), ...(plat ? [] : [shelf({ slug: 'office', title: MYSTERY_NAME, body: lockedOffice(), layout: 'free' })])];
     },
     live: () => {
       if (!plat) {
@@ -386,7 +386,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     }
   });
 
-  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: ['♛', 'CASH OUT'] } });
+  const pager = phonePager(root, { id: 'manage', shelves: { lucky: ['♣', 'CHARMS'], office: plat ? ['♛', 'CASH OUT'] : [MYSTERY_ICON, MYSTERY_NAME] } });
   const onPage = (): void => { view.refresh(); root.scrollTop = 0; pager.reset(); };
   document.addEventListener(PAGE_EVENT, onPage);
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); pager.off(); document.removeEventListener(PAGE_EVENT, onPage); };

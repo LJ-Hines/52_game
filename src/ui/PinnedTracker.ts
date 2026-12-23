@@ -5,6 +5,7 @@
  */
 import type { GameState } from '../game/state';
 import { ACHIEVEMENTS, progressFor, staffInputs, setInputs } from '../game/achievements';
+import { MYSTERY_NAME, achievementMystery } from '../game/mysteries';
 import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
 
@@ -32,6 +33,13 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     if (!def) {
       set(tier, '');
       set(name, 'Pin an achievement');
+      fill.style.width = '0%';
+      set(meta, '');
+      return;
+    }
+    if (achievementMystery(state, def.id) !== null) {
+      set(tier, 'LOCKED');
+      set(name, MYSTERY_NAME);
       fill.style.width = '0%';
       set(meta, '');
       return;
