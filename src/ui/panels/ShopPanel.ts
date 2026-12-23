@@ -35,7 +35,7 @@ import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
-import { compactCards, mysteryCard } from '../paneKit';
+import { compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { phonePager } from '../phonePager';
 
 interface Deps {
@@ -232,10 +232,10 @@ export function ShopPanel(deps: Deps): HTMLElement {
         sold ? h('span', { class: 'fx-prod__stamp' }, it.state === 'owned' ? 'SOLD' : 'MAXED') : null,
         it.stack ? h('span', { class: 'fx-prod__stack' }, `×${it.stack}`) : null,
       ),
-      h('h3', { class: 'fx-prod__title' }, it.title),
-      it.effect ? h('p', { class: 'fx-prod__effect' }, it.effect) : null,
-      h('p', { class: 'fx-prod__desc' }, it.desc),
-      it.note ? h('p', { class: 'fx-prod__note' }, it.note) : null,
+      cardInfo(it.title,
+        it.effect ? h('p', { class: 'fx-prod__effect' }, it.effect) : null,
+        h('p', { class: 'fx-prod__desc' }, it.desc),
+        it.note ? h('p', { class: 'fx-prod__note' }, it.note) : null),
       foot,
     );
   }

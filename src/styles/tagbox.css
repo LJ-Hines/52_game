@@ -264,3 +264,35 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 @media (max-width: 400px) {
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 4px; }
 }
+
+/* ---------- Trophy, shop, challenge and vault cards ----------
+   Opened on a phone: a thick wooden frame, a slim one round the picture, and
+   the details in a black box under the card's name (paneKit.cardInfo). */
+.fx-prod__info { display: contents; }
+@media (max-width: 600px) {
+  .fx-compact .fx-prod.fx-pop {
+    padding: 16px 16px 18px;
+    gap: 14px;
+    /* The last shadow dims the whole screen behind the pop-up. */
+    box-shadow: var(--fx-frame), 0 0 0 200vmax rgba(7, 5, 4, .72);
+  }
+  .fx-compact .fx-prod.fx-pop .fx-prod__close { top: 8px; right: 8px; }
+  .fx-compact .fx-prod.fx-pop .fx-prod__window {
+    flex: none;
+    box-shadow: inset 0 0 0 2px var(--fx-wood-hi), inset 0 0 0 3px var(--fx-wood-dk);
+  }
+  .fx-prod__info.fx-tagbox { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; padding: 20px 14px 13px; background: #120c0a; }
+  .fx-compact .fx-prod.fx-pop .fx-prod__title { padding: 6px 8px 5px; font-size: 10px; line-height: 1; letter-spacing: 0; color: var(--fx-ink); }
+  .fx-prod__info.fx-tagbox .fx-prod__desc { font-size: 19px; color: var(--text); }
+  .fx-prod__info.fx-tagbox .fx-prod__rows { gap: 7px; }
+  .fx-prod__info.fx-tagbox .fx-prod__row { font-size: 19px; }
+  .fx-prod__info.fx-tagbox .fx-prod__row span {
+    padding: 4px 5px 3px;
+    line-height: 1;
+    letter-spacing: 0;
+    text-align: center;
+    color: var(--fx-ink);
+    background: var(--fx-brass);
+  }
+  .fx-prod__info.fx-tagbox .fx-prod__row--now span { background: #8fd16a; }
+}

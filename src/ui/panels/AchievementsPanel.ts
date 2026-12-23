@@ -22,7 +22,7 @@ import {
 import { MYSTERY_NAME, achievementMystery, rewardText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
-import { PaneFront, shelf, segmented, liveRender, compactCards, mysteryCard } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { phonePager } from '../phonePager';
 
 type Filter = 'all' | 'progress' | 'done';
@@ -123,12 +123,12 @@ export function AchievementsPanel(state: GameState): HTMLElement {
         h('span', { class: 'fx-prod__badge' }, prog.complete ? '★ MAX' : `T${prog.tier}/${prog.totalTiers}`),
         prog.complete ? h('span', { class: 'fx-prod__stamp' }, 'MASTERED') : null,
       ),
-      h('h3', { class: 'fx-prod__title' }, def.name),
-      h('p', { class: 'fx-prod__desc' }, def.describe(prog.tier)),
-      rows.length ? h('div', { class: 'fx-prod__rows' }, ...rows) : null,
-      h('div', { class: 'fx-prod__meter' },
-        h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', style: { width: pct + '%' } })),
-        h('span', { class: 'fx-prod__meter-text' }, meterText)),
+      cardInfo(def.name,
+        h('p', { class: 'fx-prod__desc' }, def.describe(prog.tier)),
+        rows.length ? h('div', { class: 'fx-prod__rows' }, ...rows) : null,
+        h('div', { class: 'fx-prod__meter' },
+          h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', style: { width: pct + '%' } })),
+          h('span', { class: 'fx-prod__meter-text' }, meterText))),
     );
   }
 

@@ -115,6 +115,12 @@ export function shelf(o: {
   );
 }
 
+/** A card's name and details. Laid out as if it weren't there, until the card
+ *  opens as a phone pop-up: then it is a box with the name as its heading tag. */
+export function cardInfo(title: string, ...body: (Node | null)[]): HTMLElement {
+  return h('div', { class: 'fx-prod__info' }, h('h3', { class: 'fx-prod__title' }, title), ...body);
+}
+
 /** A card for something not unlocked yet: a greyed "?" that says how to
  *  unlock it and nothing else (see game/mysteries.ts). */
 export function mysteryCard(id: string, hint: string): HTMLElement {
@@ -125,8 +131,8 @@ export function mysteryCard(id: string, hint: string): HTMLElement {
   },
     h('div', { class: 'fx-prod__window' },
       h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, MYSTERY_ICON)),
-    h('h3', { class: 'fx-prod__title' }, MYSTERY_NAME),
-    h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), h('span', {}, hint)),
+    cardInfo(MYSTERY_NAME,
+      h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), h('span', {}, hint))),
   );
 }
 
@@ -251,14 +257,22 @@ export function compactCards(
     return null;
   };
 
+  /** The details box takes the shared heading-tag look only while open. */
+  const boxInfo = (card: HTMLElement, on: boolean): void => {
+    const info = card.querySelector(':scope > .fx-prod__info');
+    info?.classList.toggle('fx-tagbox', on);
+    info?.querySelector(':scope > .fx-prod__title')?.classList.toggle('fx-tagbox__tag', on);
+  };
+
   function apply(): void {
     for (const el of root.querySelectorAll<HTMLElement>('.fx-pop')) {
-      if (el.dataset[key] !== openId) { el.classList.remove('fx-pop', 'is-open'); el.querySelector(':scope > .fx-prod__close')?.remove(); }
+      if (el.dataset[key] !== openId) { el.classList.remove('fx-pop', 'is-open'); boxInfo(el, false); el.querySelector(':scope > .fx-prod__close')?.remove(); }
     }
     const card = findOpen();
     if (!card) { if (openId) close(); return; }
     if (!card.classList.contains('fx-pop')) {
       card.classList.add('fx-pop', 'is-open');
+      boxInfo(card, true);
       card.setAttribute('role', 'dialog');
       card.prepend(h('button', {
         class: 'fx-prod__close', type: 'button', aria: { label: 'Close' },

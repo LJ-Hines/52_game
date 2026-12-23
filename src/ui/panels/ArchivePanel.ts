@@ -12,7 +12,7 @@ import {
   toggleBookmark,
 } from '../../game/uniqueShuffle';
 import { h, clearNode } from '../../utils/dom';
-import { PaneFront, shelf, segmented, liveRender, compactCards } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { formatMoney, formatShort } from '../../utils/format';
@@ -92,9 +92,9 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
         h('span', { class: 'fx-prod__tag' }, `+${formatMoney(rec.score)}`),
         rec.momentId ? h('span', { class: 'fx-prod__stack' }, 'MOMENT') : null,
       ),
-      h('h3', { class: 'fx-prod__title' }, rec.bestHand),
-      rec.momentId ? h('p', { class: 'fx-prod__effect' }, rec.momentId.replace(/_/g, ' ')) : null,
-      h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${date.toLocaleString()}`),
+      cardInfo(rec.bestHand,
+        rec.momentId ? h('p', { class: 'fx-prod__effect' }, rec.momentId.replace(/_/g, ' ')) : null,
+        h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${date.toLocaleString()}`)),
       h('button', { class: 'fx-prod__act', type: 'button', dataset: { view: rec.hash } },
         h('b', {}, 'VIEW'), h('span', {}, 'all 52 cards')),
     );
