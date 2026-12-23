@@ -58,7 +58,7 @@ No backend required.
 - ✅ Shop: Lines, Multi-Hand, Turbo Cut, Auto-Shuffle, Speed, Flush/Straight ×2, Royal Flush Charm
 - ✅ Achievements (11 defs, multi-tier) with auto-claim + toast
 - ✅ Prestige: the Casino Manager lets you cash out a run for platinum chips (by run length, up to 5) and spend them on his Talent Ledger
-- ✅ Offline catch-up (up to 12h of auto-shuffles simulated on reopen, hard-capped)
+- ✅ Offline catch-up: every auto-shuffle counts however long you're away; the cash is capped at $1M per return, raised ×10 a level (to $1T) by the Night Safe in the Shop
 - ✅ LocalStorage save with backup, import/export codes
 - ✅ PWA (installable, offline shell)
 - ✅ Retro VT323 + Press Start 2P typography, midnight-atelier palette

@@ -8,8 +8,9 @@ import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../g
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { DOUBLER_GATE, type Purchases } from '../game/purchase';
-import { ECONOMY, computeAutoInterval } from '../game/economy';
+import { ECONOMY, awayCashCap, computeAutoInterval } from '../game/economy';
 import { autoIntervalMs } from '../game/trials';
+import { formatMoney } from '../utils/format';
 import {
   RUSH_UPGRADES, RUSH_UPGRADE_IDS, RUSH_PER_LEVEL, rushBonus, rushDurationMs, rushBuildMs,
 } from '../game/rushHour';
@@ -183,6 +184,22 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     actions.set('speed', () => { purchases.buySpeed(); });
   }
   {
+    const ns = purchases.canBuyNightSafe();
+    const lvl = state.shop.nightSafeTier;
+    const max = ECONOMY.nightSafeMaxTier;
+    const cap = (n: number): string => formatMoney(awayCashCap(n)).replace(/\.0+(?=\D|$)/, '');
+    speedItems.push({
+      id: 'night_safe', icon: '☾', title: 'Night Safe',
+      effect: lvl >= max ? `Holds ${cap(lvl)} while you're away (max)` : `Holds ${cap(lvl)} → ${cap(lvl + 1)} while you're away`,
+      desc: 'The most cash Auto-Shuffle can bring in each time you leave the game and come back. Shuffles always count, however long you are gone.',
+      price: ns.cost, currency: 'cash',
+      state: lvl >= max ? 'maxed' : stateFrom(ns.ok, state.shop.autoShuffleUnlocked),
+      lockReason: 'Unlock Auto-Shuffle',
+      pips: { current: lvl, max },
+    });
+    actions.set('night_safe', () => { purchases.buyNightSafe(); });
+  }
+  {
     const cb = purchases.canBuyCombo();
     speedItems.push({
       id: 'combo', icon: '⛓', title: 'Shuffle Chain',
@@ -256,7 +273,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
 
   return [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
-    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Shuffle Chain and new tables.', items: speedItems },
+    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain and new tables.', items: speedItems },
     { slug: 'rush', title: 'Rush Hour', blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];

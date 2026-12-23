@@ -74,10 +74,14 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
     tableItems = shelf('tables').sort(byPrice).slice(0, tiles.matches ? TILE_LIMIT : TABLE_LIMIT);
     // Rush Hour gets one row (its cheapest), or on phones whatever tiles are
     // left, so it doesn't crowd out Auto-Shuffle and new tables.
-    const speed = shelf('speed');
+    // The Night Safe only fills a spare spot: it never pushes out an upgrade
+    // that earns while you play.
+    const speedAll = shelf('speed');
+    const speed = speedAll.filter((i) => i.id !== 'night_safe');
     const limit = tiles.matches ? TILE_LIMIT : GLOBAL_LIMIT;
     const rushRows = tiles.matches ? Math.max(1, limit - speed.length) : 1;
     globalItems = [...speed, ...shelf('rush').sort(byPrice).slice(0, rushRows)].sort(byPrice).slice(0, limit);
+    if (globalItems.length < limit) globalItems.push(...speedAll.filter((i) => i.id === 'night_safe'));
 
     const now = Date.now();
     const first = lastTable === null;
