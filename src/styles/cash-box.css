@@ -49,11 +49,13 @@
 .fx-hud__last > b {
   position: relative;
   /* Long amounts shrink to fit. */
-  font-size: min(34px, calc(480px / var(--len, 6)));
+  font-size: min(32px, calc(460px / var(--len, 6)));
   font-weight: normal;
   line-height: 1;
   color: color-mix(in srgb, var(--tag) 80%, #fff);
-  text-shadow: 2px 2px 0 #000;
+  /* The same lettering as the cash number, in the hand's colour. */
+  text-shadow: 0 0 6px color-mix(in srgb, var(--tag) 70%, transparent), 0 0 16px color-mix(in srgb, var(--tag) 35%, transparent), 2px 2px 0 #000;
+  font-variant-numeric: tabular-nums;
 }
 .fx-hud__last > b.is-tick { animation: fx-last-tick .3s ease-out; }
 @keyframes fx-last-tick { 0% { transform: translateY(-3px); color: #fff; } }
@@ -113,13 +115,13 @@
   /* Too short here to sit under the heading tag: centred in the room
      between the tag and the right edge instead. */
   .fx-hud__last { height: 29px; padding: 0 4px 0 108px; border-width: 2px; }
-  .fx-hud__last > b { font-size: min(28px, calc(208px / var(--len, 6))); line-height: 22px; margin-top: -3px; }
+  .fx-hud__last > b { font-size: min(24px, calc(190px / var(--len, 6))); }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(290px / var(--len, 8))); }
   .fx-hud__win > small { font-size: 8px; }
   .fx-coins__coin { left: -9px; top: -9px; width: 18px; height: 18px; }
 }
 @media (max-width: 380px) {
-  .fx-hud__last > b { font-size: min(24px, calc(172px / var(--len, 6))); }
+  .fx-hud__last > b { font-size: min(23px, calc(166px / var(--len, 6))); }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-hud__last.is-flash::before, .fx-hud__last > b.is-tick, .fx-hud__win.is-on > small { animation: none; }
