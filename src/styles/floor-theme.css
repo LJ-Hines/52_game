@@ -2114,7 +2114,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--office          { --acc: #c8d0d8; }
 .fx-shelf--fame            { --acc: #e85d75; }
 .fx-shelf--vault           { --acc: #7eb8c9; }
-.fx-shelf--ledger          { --acc: #c9b98a; }
+.fx-shelf--ledger, .fx-shelf--sound { --acc: #c9b98a; }
 .fx-shelf--dev             { --acc: #e85d75; }
 
 /* Card extras (achievements, upgrades, hands, archive, platinum) */
@@ -2319,6 +2319,14 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-paper__tracks.is-off { opacity: .5; }
 .fx-paper__playing { font-style: normal; color: var(--fx-brass-hi); }
 .fx-paper__playing[hidden] { display: none; }
+@media (min-width: 601px) { .fx-paper--wide { grid-column: span 2; } }
+/* One switch per sound: a few to a row where they fit. */
+.fx-paper__sfx { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; }
+.fx-paper__sfx .fx-paper__toggle { line-height: 1; gap: 8px; }
+.fx-paper__sfx .fx-paper__toggle input { flex: none; }
+.fx-paper__sfx.is-off .fx-paper__toggle { opacity: .5; }
+.fx-paper__secret { grid-column: 1 / -1; }
+.fx-paper__secret b { color: var(--text-faint); }
 .fx-paper__volume { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .fx-paper__volume span { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--text-dim); }
 .fx-paper__range { width: 100%; height: 28px; margin: 0; accent-color: #2fa36b; cursor: pointer; }

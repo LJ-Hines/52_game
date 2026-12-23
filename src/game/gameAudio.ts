@@ -1,6 +1,6 @@
 /**
- * Lightweight SFX via Web Audio — no asset files. Respects localStorage
- * `52game:sfx` (1 = on, 0 = off). Unlocks AudioContext on first gesture.
+ * Lightweight SFX via Web Audio — no asset files. Which sounds are switched
+ * on, and how loud, is in sfxSettings.ts. Unlocks AudioContext on first gesture.
  *
  * Two layers:
  *   blips   shuffles, payouts and buys: tiny, frequent, never queued
@@ -15,26 +15,12 @@
  */
 import type { GameState } from './state';
 import { CUES, Kit, type CueId } from './cues';
-
-const STORAGE_KEY = '52game:sfx';
-
-export function isSfxEnabled(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== '0';
-  } catch {
-    return true;
-  }
-}
-
-export function setSfxEnabled(on: boolean): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, on ? '1' : '0');
-  } catch { /* ignore */ }
-}
+import { isSfxEnabled, isSfxOn, onSfxChange, sfxLevel, type BlipId, type SfxId } from './sfxSettings';
 
 let ctx: AudioContext | null = null;
-/** Everything goes through one limiter, so overlaps get no louder than one. */
-let bus: AudioNode | null = null;
+/** Everything goes through the player's volume, then one limiter, so overlaps
+ *  get no louder than one. */
+let bus: GainNode | null = null;
 
 function ac(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -52,10 +38,16 @@ function ac(): AudioContext | null {
     limit.attack.value = 0.003;
     limit.release.value = 0.15;
     limit.connect(ctx.destination);
-    bus = limit;
+    bus = ctx.createGain();
+    bus.gain.value = sfxLevel();
+    bus.connect(limit);
   }
   return ctx;
 }
+
+onSfxChange(() => {
+  if (ctx && bus) bus.gain.setTargetAtTime(sfxLevel(), ctx.currentTime, 0.02);
+});
 
 async function resume(): Promise<AudioContext | null> {
   const c = ac();
@@ -74,8 +66,8 @@ function now(): number {
 
 /** A context for a blip, or null when it should stay silent. On a paused
  *  context sounds would be held back and all go off together later. */
-function live(): AudioContext | null {
-  if (!isSfxEnabled() || hushed()) return null;
+function live(id: BlipId): AudioContext | null {
+  if (!isSfxOn(id) || hushed()) return null;
   const c = ac();
   return c?.state === 'running' ? c : null;
 }
@@ -116,7 +108,8 @@ const MAX_WAIT_MS = 3000;
 
 /** Mark a moment. Safe to call as often as things happen. */
 export function cue(id: CueId): void {
-  if (!isSfxEnabled() || hushed()) return;
+  // Checked first, so a sound that's switched off never silences another.
+  if (!isSfxOn(id) || hushed()) return;
   if (batch) {
     if (CUES[id].rank > CUES[batch].rank) batch = id;
     return;
@@ -153,7 +146,7 @@ function playWaiting(): void {
     return;
   }
   waiting = null;
-  if (t - w.since < MAX_WAIT_MS && !hushed() && isSfxEnabled()) void start(w.id);
+  if (t - w.since < MAX_WAIT_MS && !hushed() && isSfxOn(w.id)) void start(w.id);
 }
 
 /** Play a cue now, over whatever else is going on. */
@@ -184,7 +177,7 @@ function begin(id: CueId, c: AudioContext): void {
 /** For pop-ups and parties: plays at once, even just after coming back,
  *  unless something bigger is sounding. */
 export function cueNow(id: CueId): void {
-  if (!isSfxEnabled() || document.hidden) return;
+  if (!isSfxOn(id) || document.hidden) return;
   if (playing && performance.now() < playing.until && playing.rank > CUES[id].rank) return;
   start(id);
 }
@@ -196,10 +189,28 @@ export function previewCue(id: CueId): void {
   start(id);
 }
 
+/** For the switches in Stats: what this sound is like, if sound is on. */
+export async function sampleSfx(id: SfxId): Promise<void> {
+  if (!isSfxOn(id)) return;
+  if (id in CUES) { previewCue(id as CueId); return; }
+  await resume();
+  BLIP_SAMPLES[id as BlipId]();
+}
+const BLIP_SAMPLES: Record<BlipId, () => void> = {
+  shuffle: () => gameAudio.shuffle(true),
+  autoShuffle: () => gameAudio.shuffle(false),
+  cash: () => gameAudio.cashGain(500, true),
+  buy: () => gameAudio.purchase(),
+  betSpin: () => gameAudio.coinSpin(),
+  betWin: () => gameAudio.coinWin(),
+  betLose: () => gameAudio.coinLose(),
+  boxSpin: () => { spinTicks([0, 0.06, 0.13, 0.22, 0.34, 0.5, 0.72]); },
+};
+
 /** Ticks of a prize strip rolling past, at these times (seconds from now).
  *  Returns a stop function for when the player skips the spin. */
 export function spinTicks(times: number[]): () => void {
-  const c = live();
+  const c = live('boxSpin');
   if (!c || !bus) return () => {};
   const gain = c.createGain();
   gain.connect(bus);
@@ -282,7 +293,7 @@ export const gameAudio = {
 
   shuffle(manual: boolean): void {
     if (!manual && tooSoon('shuffle')) return;
-    const c = live();
+    const c = live(manual ? 'shuffle' : 'autoShuffle');
     if (!c) return;
     const t = now();
     const g = manual ? 0.09 : 0.035;
@@ -294,7 +305,7 @@ export const gameAudio = {
 
   cashGain(amount: number, manual: boolean): void {
     if (amount <= 0 || (!manual && tooSoon('cash'))) return;
-    const c = live();
+    const c = live('cash');
     if (!c) return;
     const v = vary();
     const t = now();
@@ -306,7 +317,7 @@ export const gameAudio = {
 
   purchase(): void {
     if (tooSoon('purchase')) return;
-    const c = live();
+    const c = live('buy');
     if (!c) return;
     const t = now();
     tone(c, 520, 0.05, 0.055, t, 'square');
@@ -314,7 +325,7 @@ export const gameAudio = {
   },
 
   coinSpin(): void {
-    const c = live();
+    const c = live('betSpin');
     if (!c) return;
     const t = now();
     noiseBurst(c, 0.14, 0.06, 2000, t);
@@ -324,7 +335,7 @@ export const gameAudio = {
   },
 
   coinWin(): void {
-    const c = live();
+    const c = live('betWin');
     if (!c) return;
     const t = now();
     tone(c, 523, 0.1, 0.08, t, 'sine');
@@ -333,7 +344,7 @@ export const gameAudio = {
   },
 
   coinLose(): void {
-    const c = live();
+    const c = live('betLose');
     if (!c) return;
     const t = now();
     tone(c, 220, 0.12, 0.07, t, 'sawtooth');

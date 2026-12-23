@@ -9,11 +9,13 @@ import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlush
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
-import { h } from '../../utils/dom';
+import { h, replaceChildren } from '../../utils/dom';
 import { boxTag } from '../tagBox';
 import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
-import { isSfxEnabled, previewCue, setSfxEnabled } from '../../game/gameAudio';
+import { previewCue, sampleSfx } from '../../game/gameAudio';
+import { MYSTERY_NAME, sfxMystery } from '../../game/mysteries';
+import { SFX_GROUPS, SFX_IDS, getSfxVolume, isSfxEnabled, isSfxOn, isSfxTicked, onSfxChange, setAllSfx, setSfxEnabled, setSfxTicked, setSfxVolume, sfxInGroup, sfxName, type SfxId } from '../../game/sfxSettings';
 import { CUES, CUE_IDS } from '../../game/cues';
 import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
@@ -109,15 +111,73 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     h('p', { class: 'fx-paper__fine' }, `Player id ${state.profile.clientId.slice(0, 8)}…`),
   );
 
+  // ── Sound: a main box, the music, then a box of switches per group ──
   const sfx = h('input', {
     type: 'checkbox',
-    checked: isSfxEnabled(),
     onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
   }) as HTMLInputElement;
-  const audio = paper('SOUND',
-    h('p', {}, 'Shuffles, payouts, bells, card riffles and the Rush Hour crowd.'),
+  const sfxVolume = h('input', {
+    type: 'range', min: '0', max: '100', step: '5', value: String(getSfxVolume()),
+    class: 'fx-paper__range',
+    aria: { label: 'Sound effects volume' },
+    onInput: (e) => setSfxVolume(Number((e.target as HTMLInputElement).value)),
+    // Let go: play one, to hear how loud that is.
+    onChange: () => { const id = SFX_IDS.find(isSfxOn); if (id) void sampleSfx(id); },
+  });
+  const sfxCount = h('p', { class: 'fx-paper__fine' }, '');
+  const audio = paper('SOUND EFFECTS',
+    h('p', { class: 'fx-paper__tip' }, 'Every sound has its own switch in the lists. Ticking one plays it.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
+    h('label', { class: 'fx-paper__volume' }, h('span', {}, 'VOLUME'), sfxVolume),
+    h('div', { class: 'fx-paper__btns' },
+      h('button', { class: 'fx-paper__btn', type: 'button', onClick: () => setAllSfx(true) }, 'TICK ALL'),
+      h('button', { class: 'fx-paper__btn', type: 'button', onClick: () => setAllSfx(false) }, 'UNTICK ALL')),
+    sfxCount,
   );
+  const sfxRows = new Map(SFX_IDS.map((id) => {
+    const box = h('input', {
+      type: 'checkbox',
+      onChange: (e) => {
+        setSfxTicked(id, (e.target as HTMLInputElement).checked);
+        void sampleSfx(id);
+      },
+    }) as HTMLInputElement;
+    return [id, { box, el: h('label', { class: 'fx-paper__toggle' }, box, h('span', {}, sfxName(id))) }] as const;
+  }));
+  const sfxLists = SFX_GROUPS.map((g) => ({
+    ids: sfxInGroup(g.id),
+    title: g.title,
+    el: h('div', { class: 'fx-paper__sfx', role: 'group', aria: { label: g.title } }),
+  }));
+  const sfxBoxes = sfxLists.map((l) => paper(l.title, l.el));
+  for (const b of sfxBoxes) b.classList.add('fx-paper--wide');
+  /** The sounds listed: not the ones still a secret. */
+  let known: SfxId[] = [];
+  const syncSfx = (): void => {
+    sfx.checked = isSfxEnabled();
+    for (const [id, { box }] of sfxRows) box.checked = isSfxTicked(id);
+    for (const { el } of sfxLists) el.classList.toggle('is-off', !isSfxEnabled());
+    const text = isSfxEnabled() ? `${known.filter(isSfxTicked).length} of ${known.length} sounds on.` : 'All sound effects are off.';
+    if (sfxCount.textContent !== text) sfxCount.textContent = text;
+  };
+  let sfxKey = '';
+  /** List every sound whose moment the player knows about. The rest stay a
+   *  "???" with how to unlock them, one line per hint. */
+  const listSfx = (): void => {
+    const hints = new Map<SfxId, string | null>(SFX_IDS.map((id) => [id, sfxMystery(state, id)]));
+    const key = JSON.stringify([...hints.values()]);
+    if (key === sfxKey) return;
+    sfxKey = key;
+    known = SFX_IDS.filter((id) => hints.get(id) === null);
+    for (const { ids, el } of sfxLists) {
+      const secrets = new Set(ids.map((id) => hints.get(id)).filter((t) => t != null));
+      replaceChildren(el,
+        ...ids.filter((id) => known.includes(id)).map((id) => sfxRows.get(id)!.el),
+        ...[...secrets].map((t) => h('p', { class: 'fx-paper__secret' }, h('b', {}, MYSTERY_NAME), ' ', t)));
+    }
+    syncSfx();
+  };
+  listSfx();
 
   const musicSwitch = h('input', {
     type: 'checkbox',
@@ -484,11 +544,12 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   });
   const code = paper('ENTER CODE', codeForm, codeNote);
 
-  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, music, code, popups, display, save], layout: 'free' });
+  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, code, popups, display, save], layout: 'free' });
+  const sounds = shelf({ slug: 'sound', title: 'Sound', body: [audio, music, ...sfxBoxes], layout: 'free' });
   const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
   /** Put the Back Room on the page, or take it off (the phone pager follows). */
   const syncDev = (): void => {
-    if (devToolsOn()) paperwork.after(devShelf);
+    if (devToolsOn()) sounds.after(devShelf);
     else devShelf.remove();
   };
 
@@ -496,6 +557,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     front.el,
     shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
     paperwork,
+    sounds,
   );
   syncDev();
 
@@ -515,7 +577,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     saveErr.hidden = !err;
     const et = err ? `⚠ The last save FAILED: ${err}. Your progress is safe in memory but is NOT being written to disk. Use EXPORT to back it up before reloading.` : '';
     if (saveErr.textContent !== et) saveErr.textContent = et;
-    if (sfx.checked !== isSfxEnabled()) sfx.checked = isSfxEnabled();
+    listSfx();
     if (document.activeElement !== nameInput && nameInput.value !== state.profile.displayName) nameInput.value = state.profile.displayName;
   }
 
@@ -523,10 +585,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const off = state.events.on('change', sync);
   const offScale = onUiZoomChange(syncScale);
   const offMusic = onMusicChange(syncMusic);
+  const offSfx = onSfxChange(syncSfx);
   const pager = phonePager(root, {
     id: 'stats',
-    shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], dev: ['⚙', 'BACK ROOM'] },
+    shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], sound: ['♪', 'SOUND'], dev: ['⚙', 'BACK ROOM'] },
   });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); pager.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); offSfx(); pager.off(); };
   return root;
 }

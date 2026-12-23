@@ -11,8 +11,9 @@
  * when a new run locks it again (it shows as a plain locked item instead).
  */
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
-import { LESSONS } from './floorManager';
+import { LESSONS, type Lesson } from './floorManager';
 import { SET_IDS } from './sets';
+import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
@@ -45,6 +46,9 @@ export function staffKnown(s: GameState, role: StaffRole): boolean {
   if (role === 'pit') return s.pit.completed > 0 || s.pit.charms.length > 0 || s.pit.boxes > 0;
   return s.platinumUnlocked;
 }
+export function hotTablesKnown(s: GameState): boolean {
+  return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
+}
 
 /** Decks bought towards Multi-Hand, e.g. [2, 5]. */
 export function multiHandProgress(s: GameState): [number, number] {
@@ -60,6 +64,12 @@ export function staffHint(s: GameState, role: StaffRole): string {
 function fillTableHint(s: GameState): string {
   const most = Math.max(...s.tables.map((t) => t.lines.length));
   return `Fill a table to ${TABLE_DECK_COUNT} decks ${FIND_OUT} (${most}/${TABLE_DECK_COUNT}).`;
+}
+/** Something the Floor Manager explains once you have enough tables. */
+function lessonHint(s: GameState, lesson: Lesson): string {
+  return staffKnown(s, 'floor')
+    ? `Open ${LESSONS[lesson]} tables and talk to the Floor Manager ${FIND_OUT}.`
+    : staffHint(s, 'floor');
 }
 export function multiHandHint(s: GameState): string {
   const [have, need] = multiHandProgress(s);
@@ -94,11 +104,29 @@ export function achievementMystery(s: GameState, id: string): string | null {
     case 'challenge_champion':
     case 'jackpot_baron': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'tip_collector': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
-    case 'hot_hands':
-      if (veteran(s) || s.fmLessons.hot || s.hotSprees > 0) return null;
-      return staffKnown(s, 'floor')
-        ? `Open ${LESSONS.hot} tables and talk to the Floor Manager ${FIND_OUT}.`
-        : staffHint(s, 'floor');
+    case 'hot_hands': return hotTablesKnown(s) ? null : lessonHint(s, 'hot');
+    default: return null;
+  }
+}
+
+/** How to unlock the thing a sound belongs to while it's a secret, or null. */
+export function sfxMystery(s: GameState, id: SfxId): string | null {
+  switch (id) {
+    case 'mission':
+    case 'weekly':
+    case 'tips': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
+    case 'hotCall':
+    case 'hotClaim': return hotTablesKnown(s) ? null : lessonHint(s, 'hot');
+    case 'betSpin':
+    case 'betWin':
+    case 'betLose': return veteran(s) || s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
+    case 'boxSpin':
+    case 'charm':
+    case 'charmBig':
+    case 'jackpot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
+    case 'table': return newTablesKnown(s) ? null : `Unlock Auto-Shuffle ${FIND_OUT}.`;
+    case 'tableUp': return tableUpgradeKnown(s) ? null : fillTableHint(s);
+    case 'cashout': return staffKnown(s, 'casino') ? null : staffHint(s, 'casino');
     default: return null;
   }
 }
