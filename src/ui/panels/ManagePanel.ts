@@ -33,7 +33,11 @@ import { phonePager } from '../phonePager';
 import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
-import { RARITIES, RARITY_ORDER, LUCKY_SLOTS, luckySlots, assignCharm, charmsOn, luckyMult, type LuckyCharm } from '../../game/challenges';
+import { LUCKY_SLOTS, luckySlots, assignCharm, autoPlaceCharms } from '../../game/challenges';
+import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, charmText, charmsOn, type LuckyCharm } from '../../game/luckyCharms';
+import { charmSummary } from '../../game/tables';
+import type { TableState } from '../../game/state';
+import { charmArt } from '../art/charmArt';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { autoOwned, forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST, AUTO_KINDS, type AutoKind } from '../../game/prestigePerks';
 
@@ -106,16 +110,20 @@ export function ManagePanel(deps: Deps): HTMLElement {
   // ── Lucky Charms ─────────────────────────────────────────────────────
   const rarityRank = (c: LuckyCharm): number => RARITY_ORDER.indexOf(c.rarity);
   const sortCharms = (a: LuckyCharm, b: LuckyCharm): number => rarityRank(b) - rarityRank(a) || a.id - b.id;
-  const pctOf = (r: LuckyCharm['rarity']): string => `+${Math.round(RARITIES[r].bonus * 100)}%`;
-
   function charmChip(c: LuckyCharm, removable: boolean): HTMLElement {
     const d = RARITIES[c.rarity];
-    return h('div', { class: `fx-charm is-${c.rarity}`, style: { '--rc': d.color }, title: `${d.label} · ${d.name} · ${pctOf(c.rarity)} table payouts` },
-      h('span', { class: 'fx-charm__glyph', aria: { hidden: 'true' } }, d.icon),
-      h('span', { class: 'fx-charm__txt' }, h('b', {}, d.name), h('small', {}, `${d.label.toUpperCase()} · ${pctOf(c.rarity)}`)),
-      removable ? h('button', { class: 'fx-charm__x', type: 'button', title: 'Take it off this table', dataset: { unassign: String(c.id) } }, '✕') : null,
+    return h('div', { class: `fx-charm is-${c.rarity}`, style: { '--rc': d.color, '--hc': charmColor(c.target) }, title: `${d.label} ${charmName(c)} · ${charmText(c)} on its table` },
+      charmArt(c.target),
+      h('span', { class: 'fx-charm__txt' },
+        h('b', {}, charmLabel(c.target)),
+        h('span', { class: 'fx-charm__pct' }, charmPct(c), h('small', {}, d.label.toUpperCase()))),
+      removable ? h('button', { class: 'fx-charm__x', type: 'button', title: 'Take it off this table', aria: { label: `Take the ${charmName(c)} off this table` }, dataset: { unassign: String(c.id) } }, '✕') : null,
     );
   }
+
+  /** What a table already does best, so you can match charms to it. */
+  const tableStyle = (t: TableState): string =>
+    [t.doubler ? `${t.doubler} ×2` : '', charmSummary(t.charms)].filter(Boolean).join(' · ');
 
   function charmsBoard(): HTMLElement {
     const boxes = state.pit.boxes;
@@ -123,10 +131,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const openSlots = state.tables.reduce((n, t) => n + Math.max(0, luckySlots(state, t.id) - charmsOn(state, t.id).length), 0);
     const tables = state.tables.map((t) => {
       const on = charmsOn(state, t.id).sort(sortCharms);
-      const bonus = luckyMult(state, t.id) - 1;
       return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : '') },
         boxTag(`TABLE ${t.id}`),
-        h('div', { class: 'fx-ltable__head' }, h('span', {}, bonus > 0 ? `+${Math.round(bonus * 100)}% payouts` : 'no charms')),
+        h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'no ×2 yet')),
         h('div', { class: 'fx-ltable__slots' },
           ...on.map((c) => charmChip(c, true)),
           ...Array.from({ length: Math.max(0, luckySlots(state, t.id) - on.length) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
@@ -137,7 +144,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       h('option', { value: '' }, 'PUT ON TABLE…'),
       ...state.tables.map((t) => {
         const full = charmsOn(state, t.id).length >= luckySlots(state, t.id);
-        return h('option', { value: String(t.id), disabled: full }, `Table ${t.id}${full ? ' (full)' : ''}`);
+        const style = tableStyle(t);
+        return h('option', { value: String(t.id), disabled: full }, `Table ${t.id}${style ? ` · ${style}` : ''}${full ? ' (full)' : ''}`);
       }),
     );
     return h('div', { class: 'fx-lucky' },
@@ -150,7 +158,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
             h('button', { class: 'fx-hire__yes', type: 'button', dataset: { openBoxes: '1' } }, 'OPEN'))
           : h('div', { class: 'fx-lucky__boxes is-empty' }, h('span', {}, 'No boxes to open. Beat a Pit Boss challenge to win one.')),
         free.length && openSlots
-          ? h('button', { class: 'fx-lucky__auto', type: 'button', dataset: { auto: '1' }, title: 'Fill empty slots with your best charms, busiest tables first' }, 'AUTO-PLACE BEST')
+          ? h('button', { class: 'fx-lucky__auto', type: 'button', dataset: { auto: '1' }, title: 'Fill empty slots, each charm on the table where it earns the most' }, 'AUTO-PLACE BEST')
           : null,
       ),
       forgeOwned(state) ? forgeBar() : null,
@@ -173,26 +181,19 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function forgeBar(): HTMLElement {
     return h('div', { class: 'fx-forge fx-tagbox' },
       boxTag('⚒ CHARM FORGE'),
-      h('span', { class: 'fx-forge__hint' }, `${FORGE_COST} charms that aren't on a table → 1 of the next rarity`),
+      h('span', { class: 'fx-forge__hint' }, `${FORGE_COST} charms that aren't on a table → 1 of the next rarity, for the same hand or suit as one of them`),
       h('div', { class: 'fx-forge__row' }, ...RARITY_ORDER.filter((r) => forgeResult(r)).map((r) => {
-        const have = forgeable(state, r).length;
+        const free = forgeable(state, r);
+        const have = free.length;
+        const melts = free.slice(0, FORGE_COST).map((c) => charmLabel(c.target)).join(', ');
         const next = forgeResult(r)!;
         return h('button', {
           class: 'fx-forge__btn', type: 'button', disabled: have < FORGE_COST, dataset: { forge: r },
           style: { '--rc': RARITIES[r].color, '--nc': RARITIES[next].color },
-          title: have < FORGE_COST ? `Need ${FORGE_COST} free ${RARITIES[r].label} charms (you have ${have})` : `Forge ${FORGE_COST} ${RARITIES[r].label} into 1 ${RARITIES[next].label}`,
-        }, h('span', {}, `${FORGE_COST}× ${RARITIES[r].label.toUpperCase()}`), h('i', { aria: { hidden: 'true' } }, '→'), h('b', {}, RARITIES[next].label.toUpperCase()), h('small', {}, `${have} free`));
+          title: have < FORGE_COST ? `Need ${FORGE_COST} free ${RARITIES[r].label} charms (you have ${have})` : `Forge ${FORGE_COST} ${RARITIES[r].label} (${melts}) into 1 ${RARITIES[next].label}`,
+        }, h('span', {}, `${FORGE_COST}× ${RARITIES[r].label.toUpperCase()}`), h('i', { aria: { hidden: 'true' } }, '→'), h('b', {}, RARITIES[next].label.toUpperCase()), h('small', {}, have < FORGE_COST ? `${have} free` : `Melts ${melts}`));
       })),
     );
-  }
-
-  /** Fill empty slots with the best free charms, highest-earning tables first. */
-  function autoPlace(): void {
-    const free = state.pit.charms.filter((c) => c.tableId === null).sort(sortCharms);
-    const tables = state.tables.slice().sort((a, b) => b.bestShuffleGain - a.bestShuffleGain);
-    for (const t of tables) {
-      while (free.length && charmsOn(state, t.id).length < luckySlots(state, t.id)) assignCharm(state, free.shift()!.id, t.id);
-    }
   }
 
   function lockedOffice(): HTMLElement {
@@ -243,7 +244,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     state, root, host,
     key: () => JSON.stringify([
       plat ? [page, pending(), state.staff.casino, talentLedgerKey(state)] : 0,
-      state.pit.charms.map((c) => [c.id, c.tableId]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
+      state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
     render: () => {
@@ -266,7 +267,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function charmsShelf(): HTMLElement {
     return shelf({
       slug: 'lucky', title: 'Lucky Charms',
-      blurb: `Won from Pit Boss reward boxes. Each adds +2% (Common) up to +10% (Legendary) to one table's payouts. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one to a table).`,
+      blurb: `Won from Pit Boss reward boxes. Each makes one hand or one suit pay more on its table. Match them to a table's ×2 and they multiply. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one).`,
       badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
       body: charmsBoard(), layout: 'free',
     });
@@ -332,13 +333,13 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const t = e.target as HTMLElement;
     const un = t.closest<HTMLElement>('[data-unassign]');
     if (un) { assignCharm(state, Number(un.dataset.unassign), null); return; }
-    if (t.closest('[data-auto]')) { autoPlace(); return; }
+    if (t.closest('[data-auto]')) { autoPlaceCharms(state); return; }
     const tog = t.closest<HTMLElement>('[data-auto-toggle]');
     if (tog) { const k = tog.dataset.autoToggle as AutoKind; state.autoDesk[k] = !state.autoDesk[k]; state.markChanged(); return; }
     const fg = t.closest<HTMLButtonElement>('[data-forge]');
     if (fg && !fg.disabled) {
       const made = forgeCharms(state, fg.dataset.forge as LuckyCharm['rarity']);
-      if (made) state.events.emit('toast', { message: `⚒ FORGED · ${RARITIES[made.rarity].label.toUpperCase()} ${RARITIES[made.rarity].name} (+${Math.round(RARITIES[made.rarity].bonus * 100)}%)`, variant: 'success' });
+      if (made) state.events.emit('toast', { message: `⚒ FORGED · ${RARITIES[made.rarity].label.toUpperCase()} · ${charmText(made)}`, variant: 'success' });
       return;
     }
     if (t.closest('[data-open-boxes]')) {

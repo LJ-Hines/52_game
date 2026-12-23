@@ -243,7 +243,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   charm_forge: {
     id: 'charm_forge', name: 'Charm Forge', icon: '⚒',
     at: { tier: 4, col: 4 }, after: [{ id: 'jackpot_seed', level: 1 }],
-    desc: 'Melt three Lucky Charms of one rarity into one of the next rarity up. The forge sits with your charms in the Back Office.',
+    desc: 'Melt three Lucky Charms of one rarity into one of the next rarity up, for the same hand or suit as one of the three. The forge sits with your charms in the Back Office.',
     maxLevel: 1, baseCost: 1, costMult: 1,
     describe: (l) => l ? 'Forge open' : 'Forge locked',
   },

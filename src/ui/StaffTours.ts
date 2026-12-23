@@ -170,10 +170,11 @@ function pitSteps(): TutorialStep[] {
       padding: 4,
       title: 'New: Lucky Charms',
       body:
-        'Beat my challenges and you win reward boxes with Lucky Charms inside: ' +
-        '+2% up to +10% on a table\'s payouts. Put them on any table in the new ' +
-        `MANAGE tab, full or not. Each table holds ${LUCKY_SLOTS}; Lucky Slots ` +
-        'in the Shop add more.',
+        'Beat my challenges and you win reward boxes with Lucky Charms inside. ' +
+        'Each one makes one hand or one suit pay more on the table you put it ' +
+        'on, and it multiplies with that table\'s ×2. Put them on in the new ' +
+        `MANAGE tab. Each table holds ${LUCKY_SLOTS}; Lucky Slots in the Shop ` +
+        'add more.',
     },
     {
       id: 'pb-next',

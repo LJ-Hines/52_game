@@ -57,7 +57,7 @@ function duties(role: StaffRole): [string, string][] {
       ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
       ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 1% of every shuffle and shows on the top-left board.'],
       ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
-      ['LUCKY CHARMS', `Each charm adds +2% (Common) up to +10% (Legendary) to a table's payouts. Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop).`],
+      ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with a table's ×2, so a Flush ×2 table loves Flush charms.`],
     ];
   }
   return [

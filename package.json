@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit && tsc -p netlify",
     "sim": "npx --yes tsx scripts/sim-economy.ts",
-    "sim:challenges": "npx --yes tsx scripts/sim-challenges.ts"
+    "sim:challenges": "npx --yes tsx scripts/sim-challenges.ts",
+    "sim:charms": "npx --yes tsx scripts/sim-charms.ts"
   },
   "devDependencies": {
     "@types/node": "^20.19.43",
