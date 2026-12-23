@@ -1,12 +1,13 @@
 import { tipCap, forceHotCall } from '../../game/floorManager';
 import { startRush, rushActive } from '../../game/rushHour';
+import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
 import { boxTag } from '../tagBox';
-import { formatMoney, formatFull } from '../../utils/format';
+import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { isSfxEnabled, setSfxEnabled } from '../../game/gameAudio';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
@@ -33,9 +34,9 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     title: 'THE LEDGER',
     sub: 'Every number the house keeps on you, plus your profile, sound and save data.',
     purses: [
-      { label: 'TOTAL SHUFFLES', icon: '♠', tone: 'mint' },
+      { label: 'UNIQUE SHUFFLES', icon: '✦', tone: 'blue' },
+      { label: 'RUN SHUFFLES', icon: '♠', tone: 'mint' },
       { label: 'LIFETIME EARNED', icon: '$', tone: 'gold' },
-      { label: 'THIS RUN', icon: '$', tone: 'silver' },
     ],
   });
 
@@ -44,11 +45,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const s = (): typeof state.stats => state.stats;
   const groups: { title: string; lines: Line[] }[] = [
     { title: 'MONEY & PLAY', lines: [
-      { label: 'Total shuffles', get: () => formatFull(s().totalShuffles) },
+      { label: 'Unique shuffles, all time', get: () => formatFull(state.shuffleArchive.uniqueCount) },
+      { label: 'Run shuffles', get: () => formatFull(state.runShuffles) },
       { label: 'Lifetime $ earned', get: () => formatMoney(s().lifetimeMoney), full: () => formatFull(s().lifetimeMoney) },
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
-      { label: 'Unique shuffles', get: () => formatFull(state.shuffleArchive.uniqueCount) },
     ] },
     { title: 'HANDS FOUND', lines: [
       { label: 'Pairs', get: () => formatFull(s().totalPairs) },
@@ -324,6 +325,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'PREVIEW COLLECTION PARTY'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          onClick: () => showOwnMilestone(50_000),
+        }, 'PREVIEW 50K UNIQUE PARTY'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => showPoolMilestone(1_000_000, 1_000_000, state.shuffleArchive.uniqueCount),
+        }, 'PREVIEW 1 MILLION POP-UP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => {
             // Max out the Shuffle Master ladder so all 10 tiers are claimed
             // and `maxLines` (a derived getter on GameState) returns 50.
@@ -364,9 +373,9 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       const t = line.full?.() ?? '';
       if (el.title !== t) el.title = t;
     }
-    front.setPurse(0, formatFull(state.stats.totalShuffles));
-    front.setPurse(1, formatMoney(state.stats.lifetimeMoney));
-    front.setPurse(2, formatMoney(state.stats.runMoney));
+    front.setPurse(0, formatShort(state.shuffleArchive.uniqueCount), formatFull(state.shuffleArchive.uniqueCount));
+    front.setPurse(1, formatShort(state.runShuffles), formatFull(state.runShuffles));
+    front.setPurse(2, formatMoney(state.stats.lifetimeMoney));
     const ls = `Last saved: ${state.lastSaveAt ? new Date(state.lastSaveAt).toLocaleString() : 'never'}.`;
     if (lastSaved.textContent !== ls) lastSaved.textContent = ls;
     const err = state.lastSaveError;

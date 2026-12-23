@@ -19,6 +19,7 @@ import {
   type OnlinePlayer,
   type OnlineSnapshot,
 } from '../../game/onlineLeaderboard';
+import { milestones, milestoneName, POOL_FIRST } from '../../game/milestones';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -78,7 +79,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([active, status, snap?.at ?? 0, me()]),
-    render: () => [poolShelf(snap, status), boardShelf(active, snap, status, me())],
+    render: () => [poolShelf(snap, status, state.shuffleArchive.uniqueCount), boardShelf(active, snap, status, me())],
     live: () => {
       const list = snap ? sortedFor(active, snap.players) : [];
       const id = me();
@@ -120,15 +121,19 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   return root;
 }
 
-function poolShelf(snap: OnlineSnapshot | null, status: Status): HTMLElement {
+function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): HTMLElement {
   const total = snap?.totals.unique ?? 0;
   const body: Node[] = [];
   if (status === 'ok' && snap) {
+    const goal = milestones(total, POOL_FIRST);
     body.push(h('div', { class: 'fx-pool' },
       h('b', { class: 'fx-pool__value' }, total.toLocaleString()),
       h('span', { class: 'fx-pool__label' },
         `unique shuffles from ${snap.totals.players} player${snap.totals.players === 1 ? '' : 's'}`),
       h('span', { class: 'fx-pool__odds' }, oddsLine(total)),
+      h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, h('i', { style: { width: `${goal.pct * 100}%` } })),
+      h('span', { class: 'fx-pool__label' }, `Next milestone together: ${milestoneName(goal.next)}`),
+      h('span', { class: 'fx-pool__odds' }, `You've found ${mine.toLocaleString('en-US')} of them.`),
     ));
   } else {
     body.push(h('div', { class: 'fx-pool' },

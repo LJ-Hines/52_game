@@ -232,7 +232,19 @@ interface Bit {
   glyph: string;
 }
 
-function startConfetti(canvas: HTMLCanvasElement, red: boolean): { step(now: number): void } {
+export interface ConfettiOpts {
+  /** Pieces in the opening burst, and how high up the screen (0..1) it starts. */
+  burst: number;
+  originY: number;
+  /** Side cannons fired, and pieces in each. */
+  cannons: number;
+  perCannon: number;
+  /** A gentle fall afterwards. */
+  rain: boolean;
+}
+const FULL_PARTY: ConfettiOpts = { burst: 220, originY: 0.42, cannons: 6, perCannon: 70, rain: true };
+
+export function startConfetti(canvas: HTMLCanvasElement, red: boolean, o: ConfettiOpts = FULL_PARTY): { step(now: number): void } {
   const ctx = canvas.getContext('2d');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   let w = 0; let hgt = 0;
@@ -248,7 +260,7 @@ function startConfetti(canvas: HTMLCanvasElement, red: boolean): { step(now: num
     for (let i = 0; i < n; i++) {
       const fromLeft = Math.random() < 0.5;
       const x = burst ? w / 2 + (Math.random() - 0.5) * 80 : (fromLeft ? -10 : w + 10);
-      const y = burst ? hgt * 0.42 : hgt * (0.55 + Math.random() * 0.3);
+      const y = burst ? hgt * o.originY : hgt * (0.55 + Math.random() * 0.3);
       const a = burst ? Math.random() * Math.PI * 2 : (fromLeft ? -Math.PI / 3 : -Math.PI * 2 / 3) + (Math.random() - 0.5) * 0.5;
       const sp = burst ? 6 + Math.random() * 12 : 14 + Math.random() * 8;
       const r = Math.random();
@@ -262,7 +274,7 @@ function startConfetti(canvas: HTMLCanvasElement, red: boolean): { step(now: num
       });
     }
   };
-  spawn(220, true);
+  spawn(o.burst, true);
   let last = performance.now();
   const started = last;
   let cannons = 0;
@@ -273,8 +285,8 @@ function startConfetti(canvas: HTMLCanvasElement, red: boolean): { step(now: num
       const dt = Math.min(2.5, (now - last) / 16.67); last = now;
       // Side cannons every 700ms for the first ~4s, then a gentle rain.
       const el = now - started;
-      if (el > 500 + cannons * 700 && cannons < 6) { spawn(70, false); cannons++; }
-      if (el > 4000 && el < 9000 && bits.length < 160) spawn(2, false);
+      if (el > 500 + cannons * 700 && cannons < o.cannons) { spawn(o.perCannon, false); cannons++; }
+      if (o.rain && el > 4000 && el < 9000 && bits.length < 160) spawn(2, false);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, hgt);
       for (let i = bits.length - 1; i >= 0; i--) {

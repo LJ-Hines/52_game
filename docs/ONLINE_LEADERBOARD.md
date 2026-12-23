@@ -22,6 +22,14 @@ The Hall of Fame tab shows boards shared by every player:
   that hash, so nobody can post as someone else by reading the board.
 - Values can only go up. Netlify deploy previews share the same board.
 
+## Milestones
+
+`src/ui/MilestoneParty.ts` reads the board every 10 minutes while the game is on
+screen and shows a pop-up when the pool passes 1 million, then 5M, 10M, 50M and so on
+(`src/game/milestones.ts`). Each player sees each one once (`milestonesSeen` in the
+save), even if they open the game after it happened, once they have 1,000 unique
+shuffles of their own.
+
 ## Why the pool is a sum
 
 A deck has 52! ≈ 8.07 × 10^67 orders. Even a trillion shuffles across all players
