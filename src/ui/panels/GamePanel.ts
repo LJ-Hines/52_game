@@ -645,6 +645,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     }
     const gv = '+' + formatMoney(Math.max(0, t.lastShuffleGain));
     if (tvGain.textContent !== gv) tvGain.textContent = gv;
+    // Coloured by the hand type that earned this table the most.
+    tvGain.style.setProperty('--hand', t.lastTopHand ? handColor(t.lastTopHand) : '');
     // Pop the value on each new shuffle (rewind a running pop, no reflow).
     if (t.lastShuffleAt && t.lastShuffleAt !== gainShownAt) {
       gainShownAt = t.lastShuffleAt;
