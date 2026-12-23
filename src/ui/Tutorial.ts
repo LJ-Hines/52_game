@@ -57,6 +57,8 @@ export interface TourEventDetail {
   office?: OfficePage;
 }
 export const TOUR_EVENT = 'fx:tour';
+/** At this width and under, panels stack below the stage. */
+const PHONE_W = 860;
 function tourEvent(detail: TourEventDetail): void {
   document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail }));
 }
@@ -384,20 +386,14 @@ export class Tutorial {
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
-    // Off-screen target (phones: the Quick Shop sits below the stage)?
-    // Bring it into view first.
-    const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
-    if (tgt) {
-      const r = tgt.getBoundingClientRect();
-      // Manage scrolls inside its own frame (and under the phone header), so
-      // being on screen isn't enough there: always line the target up.
-      if (step.view) tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' });
-      else if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
-    }
+    this.reveal(step);
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {
       if (ms > 0) this.timers.push(window.setTimeout(() => this.reposition(), ms));
     }
+    // Sitting down at a table makes a phone page much longer, which pushes
+    // the target away again: line it up once more when the scene is in.
+    if (step.scene) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
     this.popup.innerHTML = '';
@@ -455,6 +451,24 @@ export class Tutorial {
     this.reposition();
   }
 
+  /** Scroll the step's target into view if it's off-screen (phones: the
+   *  Quick Shop sits below the stage). */
+  private reveal(step: TutorialStep): void {
+    const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
+    if (!tgt || tgt.getClientRects().length === 0) return;
+    const r = tgt.getBoundingClientRect();
+    // Manage scrolls inside its own frame (and under the phone header), so
+    // being on screen isn't enough there: always line the target up.
+    if (step.view) { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
+    // Phones: a panel goes right under the pinned header, so its top stays
+    // readable above the popup.
+    const besideOnly = step.placement === 'left' || step.placement === 'right';
+    if (besideOnly && window.innerWidth <= PHONE_W) {
+      const header = document.querySelector('.fx-top')?.getBoundingClientRect().bottom ?? 0;
+      window.scrollBy(0, r.top - Math.max(0, header) - (step.padding ?? 8) - 4);
+    } else if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
+  }
+
   private reposition(): void {
     if (!this.popup || !this.spotlight || !this.overlay || !this.active) return;
     const step = this.steps[this.idx];
@@ -498,6 +512,8 @@ export class Tutorial {
     const margin = 16;
 
     let placement = step.placement ?? 'auto';
+    // No room beside a panel on a phone: the popup goes to the bottom.
+    if ((placement === 'left' || placement === 'right') && viewportW <= PHONE_W) placement = 'bottom';
     if (placement === 'auto') {
       const spaceBelow = viewportH - (sTop + sHeight);
       const spaceAbove = sTop;

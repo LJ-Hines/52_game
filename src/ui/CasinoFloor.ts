@@ -875,7 +875,7 @@ export class CasinoFloor {
       const jp = Math.floor(st.pit.jackpot);
       this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
     } else {
-      this.drawScoreboard(now, 'spare', 'JACKPOT AT 8 TABLES', 0, '');
+      this.drawScoreboard(now, 'spare', `JACKPOT AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`, 0, '');
     }
 
     this.drawPopularity(now);
