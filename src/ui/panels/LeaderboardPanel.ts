@@ -1,7 +1,7 @@
 /**
  * Leaderboard panel — "Hall of Fame". Online boards shared by every
- * player (see game/onlineLeaderboard.ts): lifetime earnings, lifetime
- * shuffles and unique shuffles, plus the shared shuffle pool (everyone's
+ * player (see game/onlineLeaderboard.ts): lifetime earnings and unique
+ * shuffles, plus the shared shuffle pool (everyone's
  * unique shuffles added up). A podium for the top three, then ranks 4–50,
  * with the player's row highlighted (and shown under the list if they're
  * further down).
@@ -33,17 +33,15 @@ const REFRESH_MS = 30_000;
 /** 52! — the number of possible deck orders. */
 const DECK_ORDERS = 8.065817517094388e67;
 
-const BOARD_ORDER: OnlineBoard[] = ['lifetime', 'shuffles', 'unique'];
+const BOARD_ORDER: OnlineBoard[] = ['lifetime', 'unique'];
 
 const BOARD_LABEL: Record<OnlineBoard, string> = {
   lifetime: 'Lifetime Earnings',
-  shuffles: 'Lifetime Shuffles',
   unique: 'Unique Shuffles',
 };
 
 const BOARD_DESC: Record<OnlineBoard, string> = {
   lifetime: 'Total $ ever earned, across every cash-out.',
-  shuffles: 'Every deck ever shuffled.',
   unique: 'Distinct deck orders each player has produced.',
 };
 

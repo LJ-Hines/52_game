@@ -3,9 +3,11 @@
 The Hall of Fame tab shows boards shared by every player:
 
 - **Lifetime Earnings** (`stats.lifetimeMoney`, kept across cash-outs)
-- **Lifetime Shuffles** (`stats.totalShuffles`)
 - **Unique Shuffles** (`shuffleArchive.uniqueCount`)
 - **Shared Shuffle Pool**: everyone's unique shuffles added together.
+
+Lifetime shuffles (`stats.totalShuffles`) are still sent and stored, but no longer have
+a board, because they come out almost the same as unique shuffles.
 
 ## How it works
 
