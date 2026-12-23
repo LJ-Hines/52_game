@@ -2307,6 +2307,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   box-shadow: inset 0 0 0 2px var(--fx-wood-dk);
 }
 .fx-paper__input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--fx-brass); }
+.fx-paper__code { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .fx-paper__fine { font-size: 15px !important; color: var(--text-faint) !important; }
 .fx-paper__toggle { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 19px; }
 .fx-paper__toggle input { width: 20px; height: 20px; accent-color: #2fa36b; }

@@ -94,6 +94,9 @@ export function phonePager(root: HTMLElement, opts: {
   const isOff = (el: Element, off: boolean): void => { el.classList.toggle('fx-off', off); };
   const box = (el: Element): DOMRect => el.getBoundingClientRect();
 
+  const typing = (): HTMLElement | null =>
+    root.querySelector<HTMLElement>('input:not([type="checkbox"]):focus, textarea:focus');
+
   /** Where to cut `items` so each part fits above `limit` (all are laid out now). */
   function measure(items: HTMLElement[], limit: number, freed: number): number[] {
     const out = [0];
@@ -133,8 +136,10 @@ export function phonePager(root: HTMLElement, opts: {
     for (const p of all) for (const s of p.shelves) isOff(s, p !== page);
 
     const items = within(page, ITEMS);
-    // A tile's pop-up is out of the flow, so keep the page as it was cut.
-    if (!root.querySelector('.fx-pop')) {
+    // A tile's pop-up is out of the flow, so keep the page as it was cut. Same
+    // while typing: the phone's keyboard shrinks the screen, and a fresh cut
+    // could move the text box to another page.
+    if (!root.querySelector('.fx-pop') && !typing()) {
       for (const el of within(page, '.fx-off')) isOff(el, false);
       const freed = within(page, FIRST_PART_ONLY)[0]?.offsetHeight ?? 0;
       const fit = (withBar: boolean): number[] => {
@@ -187,6 +192,7 @@ export function phonePager(root: HTMLElement, opts: {
   }
 
   function show(slug: string, part: number): void {
+    typing()?.blur();
     at.shelf = slug;
     at.part = part;
     setInfo(false);

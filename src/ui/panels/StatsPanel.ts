@@ -3,6 +3,7 @@ import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
+import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
@@ -202,13 +203,20 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   );
 
   /**
-   * Dev / test shortcuts. Visible while we're balancing the casino floor +
-   * late game — lets you skip the grind to verify mid/late game UX. Remove
-   * this section (or gate it behind `import.meta.env.DEV`) before release.
+   * Dev / test shortcuts: skip the grind to verify mid/late game UX. Only on
+   * the page once the code has been entered (see game/devTools.ts).
    */
   const dev = paper('DEV / TEST',
-    h('p', {}, 'Temporary testing controls. These cheat the run; remove before release.'),
+    h('p', {}, 'Testing controls. These cheat the run.'),
     h('div', { class: 'fx-paper__btns' },
+        h('button', {
+          class: 'fx-paper__btn is-danger', type: 'button',
+          onClick: () => {
+            setDevTools(false);
+            syncDev();
+            pager.show('paperwork');
+          },
+        }, 'HIDE THESE BUTTONS'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
@@ -394,12 +402,47 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     ),
   );
 
+  // ── Code box: opens the Back Room ──────────────────────────────────
+  const codeNote = h('p', { class: 'fx-paper__fine', role: 'status' }, '');
+  const codeInput = h('input', {
+    type: 'text', maxLength: 20, class: 'fx-paper__input',
+    autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'go',
+    aria: { label: 'Code' },
+    onInput: () => { codeNote.textContent = ''; },
+  });
+  const codeForm = h('form', { class: 'fx-paper__code' },
+    codeInput, h('button', { class: 'fx-paper__btn', type: 'submit' }, 'ENTER'));
+  codeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!codeInput.value.trim()) return;
+    if (!isDevCode(codeInput.value)) {
+      codeNote.textContent = "That code doesn't open anything.";
+      return;
+    }
+    codeInput.value = '';
+    codeInput.blur(); // puts the phone keyboard away
+    setDevTools(true);
+    syncDev();
+    pager.show('dev');
+    // On phones the pager has already turned to it.
+    if (!root.classList.contains('has-pager')) devShelf.scrollIntoView({ block: 'start' });
+  });
+  const code = paper('ENTER CODE', codeForm, codeNote);
+
+  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, code, popups, display, save], layout: 'free' });
+  const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' });
+  /** Put the Back Room on the page, or take it off (the phone pager follows). */
+  const syncDev = (): void => {
+    if (devToolsOn()) paperwork.after(devShelf);
+    else devShelf.remove();
+  };
+
   const root = h('div', { class: 'view fx-pane view--stats' },
     front.el,
     shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, popups, display, save], layout: 'free' }),
-    shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
+    paperwork,
   );
+  syncDev();
 
   function sync(): void {
     for (const { line, el } of cells) {
