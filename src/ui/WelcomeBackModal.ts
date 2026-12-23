@@ -17,6 +17,7 @@ import type { HandType } from '../core/types';
 import { h } from '../utils/dom';
 import { formatMoney, formatFull, formatTime } from '../utils/format';
 import { ACHIEVEMENTS } from '../game/achievements';
+import { rewardText } from '../game/mysteries';
 import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
 export interface WelcomeBackSummary {
@@ -93,7 +94,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     tiers += ev.toTier - ev.fromTier;
     rows.push(h('li', {},
       h('span', { class: 'fx-wb__emblem', style: def.accent ? { color: def.accent } : {}, aria: { hidden: 'true' } }, def.emblem ?? '★'),
-      h('span', { class: 'fx-wb__name' }, def.name, h('small', {}, def.rewardHint(ev.toTier))),
+      h('span', { class: 'fx-wb__name' }, def.name, h('small', {}, rewardText(state, def, ev.toTier))),
       h('span', { class: 'fx-wb__tier' }, ev.toTier >= def.tiers.length ? 'MAX' : `TIER ${ev.toTier}`),
     ));
   }

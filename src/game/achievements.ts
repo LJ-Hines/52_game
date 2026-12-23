@@ -519,7 +519,7 @@ export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: st
   { id: 'general', title: 'General Progress', blurb: 'Core meta milestones — shuffles, lines, lifetime $.' },
   { id: 'hand',    title: 'Hand Mastery',     blurb: 'Per-hand counters. Each tier makes that hand pay more.' },
   { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Each one adds $100 to that suit\'s flushes.' },
-  { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus. Kept when you cash out.' },
+  { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus that stays with you for good.' },
   { id: 'casino',  title: 'Casino Floor',  blurb: 'Table-upgrade milestones. Track resets on angel prestige.' },
   { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss challenges, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
   { id: 'moment',  title: 'Rare Moments',     blurb: 'Share-worthy one-in-a-million events.' },
