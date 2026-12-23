@@ -6,7 +6,9 @@ import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboar
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
-import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { finishLap } from '../../game/laps';
+import { forgetPayTableTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -438,8 +440,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'PREVIEW ROYAL FLUSH PARTY'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => document.dispatchEvent(new CustomEvent(COLLECTION_CELEBRATE_EVENT)),
-        }, 'PREVIEW COLLECTION PARTY'),
+          onClick: () => {
+            // As if the last missing hand was just found. The first lap ends
+            // with the pay table tour, later ones with a hand to master.
+            if (state.collectionLaps === 0) forgetPayTableTour();
+            finishLap(state);
+            state.markChanged();
+          },
+        }, 'FINISH THIS COLLECTION LAP'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => showOwnMilestone(50_000),

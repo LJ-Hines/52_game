@@ -116,10 +116,10 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     tableItems.push({
       id: 'table_upgrade', icon: '★', title: 'Upgrade Table',
       effect: `LV${lv + 1} → LV${lv + 2} · earns ×${tableLevelMult(lv).toFixed(1)} → ×${tableLevelMult(lv + 1).toFixed(1)}`,
-      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm and other upgrades for the run.',
+      desc: 'Make it a Flush Table, a Pair Table, a Spades Table and more: you pick what pays extra. The table goes back to 1 deck but keeps its level, type and other upgrades for the run.',
       price: up.cost, currency: 'cash',
-      state: L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
-      lockReason: `Fill Table ${t.id} to 52 decks (${L}/52)`,
+      state: up.locked || L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
+      lockReason: up.locked ? up.reason! : `Fill Table ${t.id} to 52 decks (${L}/52)`,
       buyLabel: 'UPGRADE',
     });
     actions.set('table_upgrade', () => {

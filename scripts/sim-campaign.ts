@@ -3,20 +3,24 @@
  * after run with the real engine (eager bot from sim-economy), hires staff
  * as they become available, cashes out on a policy, and spends platinum on
  * a priority list until every platinum upgrade is maxed. Also estimates
- * when the Hands collection completes (pay tables), counting only on-screen
+ * when each lap of the Hands collection ends, counting only on-screen
  * play (offline time doesn't add hands).
  *
- *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80]
+ *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
 import './sim-shim';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
 import { AchievementEngine } from '../src/game/achievementEngine';
 import { computeAutoInterval } from '../src/game/economy';
-import { TABLE_DECK_COUNT, tableUpgradeCost } from '../src/game/tables';
-import { CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
-import { ANGEL_UPGRADES } from '../src/game/angelPrestige';
+import { TABLE_DECK_COUNT, TABLE_TUNING, tableUpgradeCost } from '../src/game/tables';
+import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
+import { BOOST_HANDS, boostShare } from '../src/game/boosts';
+import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../src/game/laps';
+import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
+import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
 import { openRole, hireStaff } from '../src/game/visitors';
 import { collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
@@ -32,8 +36,8 @@ const REAL_TICKS = 4;
 // PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
-  'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
-  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'pay_keep', 'hand_memory',
+  'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
+  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
 ];
 
 const fmtT = (s: number): string => s < 5400 ? `${(s / 60).toFixed(0)}m` : `${(s / 3600).toFixed(1)}h`;
@@ -52,7 +56,27 @@ let t = 0, carry = 0, rate = 1;
 let windowsSeen = 0;
 const N_ALL = 2_598_960;
 const N_TRACKED = TRACKED_HANDS.reduce((n, h) => n + HAND_TOTALS[h], 0);
-let collectionDoneAt: number | null = null;
+/** Sim time each collection lap ended. LAPS=n counts only the first n for
+ *  rewards (1 = pay tables but nothing after, 0 = not even those). */
+const lapEnds: number[] = [];
+const REWARDED_LAPS = Number(process.env.LAPS ?? Infinity);
+/** A lap ends: master the best-paying hand left, and put each table's points
+ *  on Pairs, with every other hand cut to pay for more. */
+function endLap(): void {
+  lapEnds.push(t);
+  windowsSeen = 0;
+  if (st.collectionLaps >= REWARDED_LAPS) return;
+  finishLap(st);
+  while (masteryPicks(st) > 0) masterHand(st, BOOST_HANDS.find((x) => masteryOf(st, x) < MASTERY_MAX)!);
+  tunePayTables();
+}
+function tunePayTables(): void {
+  if (!st.collectionLaps) return;
+  for (const tb of st.tables) {
+    for (const x of BOOST_HANDS.slice(1)) if (paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
+    while (addPayPoint(st, tb.id, 'One Pair').ok) { /* until it's full */ }
+  }
+}
 
 const sps = (): number => st.shop.autoShuffleUnlocked && st.shop.autoShuffleEnabled
   ? 1000 / computeAutoInterval(st.shop.autoShuffleSpeedTier, st.angel.levels['velocity'] ?? 0) : CLICKS_PER_SEC;
@@ -69,10 +93,8 @@ function step(dt: number): void {
   carry = want - ticks;
   t += dt;
   windowsSeen += ticks * ingestedDecks() * 48;
-  if (collectionDoneAt === null) {
-    // Expected hands still missing ≈ n·e^(−W/N); done when under half a hand.
-    if (N_TRACKED * Math.exp(-windowsSeen / N_ALL) < 0.5) collectionDoneAt = t;
-  }
+  // Expected hands still missing ≈ n·e^(−W/N); done when under half a hand.
+  if (N_TRACKED * Math.exp(-windowsSeen / N_ALL) < 0.5) endLap();
   if (ticks <= 0) return;
   const real = Math.min(ticks, REAL_TICKS);
   const cash0 = st.cash;
@@ -100,6 +122,27 @@ function chooseDeckTable(): void {
   open.sort((a, b) => pur.deckCost(a.id) - pur.deckCost(b.id) || a.id - b.id);
   if (st.activeTableId !== open[0]!.id) pur.selectTable(open[0]!.id);
 }
+/** NOUP=1 plays without upgrading tables, to compare. */
+const canUpgrade = (): boolean => tableUpgradesOpen(st.angel.levels) && !process.env.NOUP;
+/** This run's first full table, first upgrade (sim time) and upgrade count. */
+let runLog: { full?: number; up?: number; upgrades: number } = { upgrades: 0 };
+
+/** The table type worth the most on a table, from what its hands pay now. */
+function bestType(idx: number): CasinoBonusType {
+  const tb = st.tables[idx]!;
+  const e = eng as unknown as { _detectOptions(c: unknown, t: unknown, combo: number): object; _tickContext(): unknown };
+  const opts = e._detectOptions(e._tickContext(), tb, 1);
+  const gain: Partial<Record<CasinoBonusType, number>> = {};
+  const deck = tb.lines[0]!.deck;
+  for (let i = 0; i < 1500; i++) {
+    deck.shuffle();
+    for (const hd of st.handDetector.detect(deck.cards, opts).hands) {
+      const cards = deck.cards.slice(hd.start, hd.start + hd.cardCount);
+      for (const id of CASINO_BONUS_IDS) gain[id] = (gain[id] ?? 0) + hd.score * CASINO_BONUSES[id].value * boostShare(CASINO_BONUSES[id].target, hd.type, cards);
+    }
+  }
+  return CASINO_BONUS_IDS.reduce((a, b) => (gain[b] ?? 0) > (gain[a] ?? 0) ? b : a);
+}
 function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   const out: { cost: number; what: string; buy: () => boolean }[] = [];
   const add = (c: { ok: boolean; cost: number }, what: string, buy: () => boolean) => { if (c.ok) out.push({ cost: c.cost, what, buy }); };
@@ -109,11 +152,11 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   add(pur.canBuySpeed(), 'speed', () => pur.buySpeed());
   for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
-  add(pur.canBuyTable(), 'NEW TABLE', () => pur.buyTable());
-  for (const tb of st.tables) {
+  add(pur.canBuyTable(), 'NEW TABLE', () => { const ok = pur.buyTable(); tunePayTables(); return ok; });
+  if (canUpgrade()) for (const tb of st.tables) {
     if (tb.lines.length < TABLE_DECK_COUNT) continue;
     const cost = tableUpgradeCost(tb.charms.length);
-    if (st.cash >= cost) out.push({ cost, what: 'upgrade', buy: () => { pur.selectTable(tb.id); return pur.upgradeTable(CASINO_BONUS_IDS[0] as CasinoBonusType); } });
+    if (st.cash >= cost) out.push({ cost, what: 'upgrade', buy: () => { pur.selectTable(tb.id); const ok = pur.upgradeTable(process.env.TYPE as CasinoBonusType | undefined ?? bestType(st.tables.indexOf(tb))); if (ok) { runLog.upgrades++; runLog.up ??= t; } return ok; } });
   }
   return out;
 }
@@ -125,7 +168,7 @@ function nextGoal(): number {
   for (const tb of st.tables) { push(pur.canBuyMultiHand(tb.id)); const d = pickDoubler(tb.id); if (d) push(pur.canBuyDoubler(d, tb.id)); }
   const tb = pur.canBuyTable();
   if (tb.reason === 'Not enough cash' && tb.cost / rate < 900) return tb.cost;
-  for (const x of st.tables) if (x.lines.length >= TABLE_DECK_COUNT) costs.push(tableUpgradeCost(x.charms.length));
+  if (canUpgrade()) for (const x of st.tables) if (x.lines.length >= TABLE_DECK_COUNT) costs.push(tableUpgradeCost(x.charms.length));
   return costs.length ? Math.min(...costs) : Infinity;
 }
 function buyAll(): void {
@@ -165,15 +208,31 @@ Date.now = () => T0 + t * 1000;
 // Cash-out targets, cycled run by run: "2" = every hour for 2; "5,2,2" =
 // an overnight run for 5 then two 1-hour runs (checking in twice a day).
 const PATTERN = (process.env.PATTERN ?? String(CHIPS_TARGET)).split(',').map(Number);
+// KEY=value arguments override TABLE_TUNING. LOAD / SAVE carry a finished first
+// run between calls (as JSON), so later runs can be compared without replaying it.
+for (const kv of process.argv.slice(2).filter((a) => a.includes('='))) {
+  const [k, v] = kv.split('=') as [string, string];
+  if (k in TABLE_TUNING) (TABLE_TUNING as Record<string, number>)[k] = Number(v);
+}
+let firstRun = 1;
+if (process.env.LOAD) {
+  const { snap, at, bank } = JSON.parse(readFileSync(process.env.LOAD, 'utf8'));
+  t = at; firstRun = 2;
+  st.loadFromJSON(snap);
+  st.angel.levels = {};
+  st.angel.angelsBanked = bank;
+  spendPlatinum();
+}
 eng.shuffleAll({ silent: true, manual: false });
 console.log(`Cash-out pattern: ${PATTERN.join(', ')} platinum per run (cycled) · priority: ${PRIORITY.join(' > ')}`);
-console.log('run  length  to 12 tables  plat  total  bought');
-let runStart = 0;
-for (let run = 1; run <= MAX_RUNS; run++) {
+console.log('run  length  to 12 tables  plat  total  1st full  1st upgrade  upgrades  bought');
+let runStart = t;
+for (let run = firstRun; run <= MAX_RUNS; run++) {
   let hiredAt: number | null = null;
   let waitedFrom = 0;
   for (;;) {
     buyAll();
+    if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; waitedFrom = t; }
     if (hiredAt !== null) {
       const p = st.platinumPending;
@@ -189,10 +248,14 @@ for (let run = 1; run <= MAX_RUNS; run++) {
   const len = t - runStart;
   const to12 = (hiredAt ?? t) - runStart;
   pur.cashOut();
+  if (run === 1 && process.env.SAVE) writeFileSync(process.env.SAVE, JSON.stringify({ snap: st.toJSON(), at: t, bank: st.angel.angelsBanked }));
   const bought = spendPlatinum();
-  console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${fmtT(to12).padStart(12)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${bought.join(', ')}`);
+  const since = (x?: number): string => x === undefined ? '-' : fmtT(x - runStart);
+  console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${fmtT(to12).padStart(12)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
   runStart = t;
+  runLog = { upgrades: 0 };
   eng.shuffleAll({ silent: true, manual: false });
   if (allMaxed()) { console.log(`\nEVERYTHING BOUGHT after ${run} runs · ${fmtT(t)} of play · income mult ×${computeAngelEffects(st.angel.levels, st.angel.angelsLifetime).incomeMult.toFixed(2)}`); break; }
 }
-console.log(`Hands collection complete (pay tables) after ~${collectionDoneAt === null ? 'not yet' : fmtT(collectionDoneAt)} of on-screen play`);
+console.log(`Collection laps (on-screen play) ended at: ${lapEnds.map(fmtT).join(', ') || 'none yet'}`);
+console.log(`Each took: ${lapEnds.map((x, i) => fmtT(x - (lapEnds[i - 1] ?? 0))).join(', ')}`);

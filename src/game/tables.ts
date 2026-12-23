@@ -4,22 +4,24 @@
  *
  *   • Every table holds its own decks (lines). The shop's New Deck buys
  *     into the currently selected table.
- *   • Once a table owns 52 decks it can be UPGRADED: the player picks a
- *     charm (Flush +50% / Straight +50% / Three of a Kind +100% — the
- *     bonus defs Casinos used), the table resets to 1 deck, and it gains a
- *     level: +×0.5 to everything that table earns. Level and charms stay
- *     for the rest of the run, and charms stack.
+ *   • Once a table owns 52 decks it can be UPGRADED (after the first
+ *     cash-out: it takes the Talent Ledger's first talent). The player picks
+ *     its type, a poker hand or a suit that pays more there (casinos.ts),
+ *     the table resets to 1 deck, and it gains a level: +×0.5 to everything
+ *     that table earns. Level and types stay for the rest of the run, and
+ *     types stack. In code a table's types are its `charms`.
  *   • More tables are bought with cash and appear on the next open spot
  *     on the casino floor (buying them needs Auto-Shuffle).
  *
- * Tables and charms are run-scoped: they reset on angel prestige, just
+ * Tables and their types are run-scoped: they reset on angel prestige, just
  * like Casinos did.
  *
  * Prices live in TABLE_TUNING below and are tuned with
  * scripts/sim-economy.ts (`npm run sim`).
  */
-import type { HandType } from '../core/types';
-import { CASINO_BONUSES, type CasinoBonusType } from './casinos';
+import type { HandType, Suit } from '../core/types';
+import { boostShare, isSuitTarget } from './boosts';
+import { CASINO_BONUSES, timesText, type CasinoBonusType } from './casinos';
 
 /** Decks a table must hold before it can be upgraded. */
 export const TABLE_DECK_COUNT = 52;
@@ -53,8 +55,12 @@ export const TABLE_TUNING = {
    *  all three share this price and unlock when the Pit Boss is hired
    *  (6 tables). Was Flush/Straight $140K and Full House $1M. */
   doublerBase: 50_000_000,       // sim: first ×2 ~30 min after the Pit Boss, Table 6's ~11h in
+  /** Deck prices are multiplied by this once the Table Upgrades talent is
+   *  learned, so a second run fills its first table about two thirds of the way
+   *  through (sim: 5h of 7h) instead of never. Run 1 is untouched. */
+  upgradedDeckPrice: 0.25,
   /** First upgrade of a table; each further upgrade of it ×upgradeGrowth. */
-  upgradeBase: 5_000_000_000,
+  upgradeBase: 1_000_000_000,       // Dec 2026: was $5B, sits between tables 8 and 9
   upgradeGrowth: 6,
 };
 
@@ -80,29 +86,38 @@ export function newTableCost(tablesOwned: number): number {
 }
 
 /**
- * Multiplier a table's charms give a hand type. Charms stack additively;
- * the Casino Owner achievement tiers boost stacking efficiency
- * (+10/20/30%), exactly as they did for Casinos.
+ * What a table's types multiply one hand by. Types add up; the Casino Owner
+ * achievement tiers make them stronger (+10/20/30%).
+ *
+ * `cards` decides how much of a suit's bonus the hand gets (see boosts.ts).
+ * Leave it out where there's no real hand, e.g. a price list per hand type:
+ * suits then count as an average hand, a quarter in each suit.
  */
 export function charmMult(
   charms: ReadonlyArray<CasinoBonusType>,
   handType: HandType,
   casinoOwnerTier = 0,
+  cards?: readonly { suit: Suit }[],
 ): number {
   let raw = 0;
   for (const c of charms) {
     const def = CASINO_BONUSES[c];
-    if (def && def.appliesTo === handType) raw += def.value;
+    if (!def) continue;
+    const share = !cards && isSuitTarget(def.target) ? 0.25 : boostShare(def.target, handType, cards ?? []);
+    raw += def.value * share;
   }
-  if (raw === 0) return 1;
-  const efficiency = casinoOwnerTier >= 4 ? 1.30
-                   : casinoOwnerTier === 3 ? 1.20
-                   : casinoOwnerTier === 2 ? 1.10
-                   : 1.00;
-  return 1 + raw * efficiency;
+  return raw === 0 ? 1 : 1 + raw * typeEfficiency(casinoOwnerTier);
 }
 
-/** "Flush +100% · Straight +50%" style summary of a table's charms. */
+/** Casino Owner's boost to every table type. */
+export function typeEfficiency(casinoOwnerTier: number): number {
+  return casinoOwnerTier >= 4 ? 1.30
+    : casinoOwnerTier === 3 ? 1.20
+    : casinoOwnerTier === 2 ? 1.10
+    : 1.00;
+}
+
+/** "Flush ×3 · Spades ×2" style summary of a table's types. */
 export function charmSummary(charms: ReadonlyArray<CasinoBonusType>): string {
   const counts = new Map<CasinoBonusType, number>();
   for (const c of charms) counts.set(c, (counts.get(c) ?? 0) + 1);
@@ -110,7 +125,7 @@ export function charmSummary(charms: ReadonlyArray<CasinoBonusType>): string {
   for (const [id, n] of counts) {
     const def = CASINO_BONUSES[id];
     if (!def) continue;
-    parts.push(`${def.appliesTo} +${Math.round(def.value * n * 100)}%`);
+    parts.push(`${def.target} ${timesText(1 + def.value * n)}`);
   }
   return parts.join(' · ');
 }

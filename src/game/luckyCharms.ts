@@ -16,11 +16,13 @@
  * all-hands charms were 2%), and beats that once it matches the table.
  * `npm run sim:charms` prints the numbers.
  */
-import type { HandType } from '../core/types';
 import type { Card } from '../core/Card';
 import type { GameState, TableState } from './state';
 import { BOOST_HANDS, BOOST_LOOK, boostShare, boostSubject, isBoostTarget, isSuitTarget, type BoostHand, type BoostTarget } from './boosts';
 import { charmMult } from './tables';
+import { masteryMult } from './laps';
+import { SUITS, type HandType, type Suit } from '../core/types';
+import { CASINO_BONUSES } from './casinos';
 import { payMults } from './payTables';
 
 // ── Rarity ───────────────────────────────────────────────────────────────
@@ -133,20 +135,41 @@ const INCOME_SHARE: Record<BoostHand, number> = {
   'One Pair': 0.36, 'Two Pair': 0.185, 'Three of a Kind': 0.10, 'Straight': 0.08, 'Flush': 0.155,
   'Full House': 0.08, 'Four of a Kind': 0.03, 'Straight Flush': 0.004, 'Royal Flush': 0.001,
 };
+const one = (suit: Suit): { suit: Suit } => ({ suit });
+/** Suits of a typical hand: all one suit, or two, two and one. */
+const FLUSH_SUITS = SUITS.map((a) => [one(a)]);
+const MIXED_SUITS = SUITS.flatMap((a) => SUITS.flatMap((b) => SUITS.flatMap((c) =>
+  a < b && a !== c && b !== c ? [[one(a), one(a), one(b), one(b), one(c)]] : [])));
+const suitsOf = (hand: BoostHand): { suit: Suit }[][] =>
+  hand === 'Flush' || hand === 'Straight Flush' || hand === 'Royal Flush' ? FLUSH_SUITS : MIXED_SUITS;
+
 /** About how much a charm would lift a table's income (0.03 = 3%), counting
  *  the table's ×2, upgrades and pay table. Used to place charms where they
  *  fit; the payout itself never reads it. */
 export function charmFit(s: GameState, c: CharmKind, t: TableState): number {
   const bonus = charmBonus(c);
   if (c.target === 'All') return bonus;
-  if (isSuitTarget(c.target)) return bonus / 4;
+  const suited = isSuitTarget(c.target);
+  // With no suit types on the table, a suit is always a quarter of the cards.
+  if (suited && !t.charms.some((id) => isSuitTarget(CASINO_BONUSES[id].target))) return bonus / 4;
   const pay = payMults(s, t.id);
   const tier = s.achievementTiers['casino_owner'] ?? 0;
   let total = 0, mine = 0;
   for (const hand of BOOST_HANDS) {
-    const v = INCOME_SHARE[hand] * charmMult(t.charms, hand, tier) * (t.doubler === hand ? 2 : 1) * (pay?.[hand] ?? 1);
-    total += v;
-    mine += v * boostShare(c.target, hand, []);
+    const v = INCOME_SHARE[hand] * (t.doubler === hand ? 2 : 1) * (pay?.[hand] ?? 1) * masteryMult(s, hand);
+    if (!suited) {
+      const typed = v * charmMult(t.charms, hand, tier);
+      total += typed;
+      mine += typed * boostShare(c.target, hand, []);
+      continue;
+    }
+    // A Spade charm is worth more on a Spades Table: the same cards get both.
+    const hands = suitsOf(hand);
+    for (const cards of hands) {
+      const typed = v * charmMult(t.charms, hand, tier, cards) / hands.length;
+      total += typed;
+      mine += typed * boostShare(c.target, hand, cards);
+    }
   }
   return bonus * mine / total;
 }

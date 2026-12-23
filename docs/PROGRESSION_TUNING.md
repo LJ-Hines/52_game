@@ -417,3 +417,85 @@ save 6 hours into a first run:
 An average charm is worth 3.6% placed anywhere and 4.4% matched to a table's
 ×2; the old average was 4.4%. Charms owned before the change stay every-hand
 charms with the bonus they had.
+
+---
+
+## v11 — Table upgrades start with the first cash-out (Dec 2026)
+
+Upgrading a full table now needs the first talent, **Table Upgrades** (1 chip),
+which sits above House Edge. Before, the first upgrade came ~2 h before the
+first cash-out, which then wiped it. A 5-chip first cash-out buys the talent and
+4 of House Edge's 5 levels.
+
+On its own the talent did nothing in run 2: no table reached 52 decks before the
+next cash-out. Two changes, both invisible in run 1:
+
+| Knob | Old | New |
+|---|---:|---:|
+| `upgradedDeckPrice` (deck prices once the talent is learned) | ×1 | **×0.25** |
+| `upgradeBase` | $5B | **$1B** |
+
+`sim-campaign.ts 2 6`, one campaign each, continuing from the same first run
+(hours to 10 tables; the bot always plays, so real runs differ):
+
+| Run | No upgrades, full deck price | New | First upgrade | Upgrades |
+|---|---:|---:|---:|---:|
+| 2 | 8.8 | 6.8 | 5.1 h | 1 |
+| 3 | 7.2 | 5.5 | 4.5 h | 1 |
+| 4 | 6.3 | 4.6 | 3.7 h | 1 |
+| 5 | 4.3 | 2.5 | 75 min | 8 |
+| 6 | 1.9 | 2.4 | 48 min | 9 |
+
+Run 1 is unchanged (14.8–15.3 h over three sims). Half-price decks put the first
+upgrade at 6.6 h of a 7.2 h run 2, too late to enjoy; $5B put it at 5.9 h of 6.8 h.
+
+### Table types
+
+13 types instead of 3. Common hands give a small steady bonus, rare ones a big
+streaky one, set so each is worth roughly +15–30% to a table (on top of its
+level). `sim-types.ts` on a save at the end of run 1, 30,000 decks:
+
+| Type | Pays | 2 hands | 6 hands | 6 hands with its own ×2 |
+|---|---:|---:|---:|---:|
+| Pairs | ×1.5 | +20% | +29% | |
+| Two Pairs | ×2.5 | +33% | +26% | |
+| Three of a Kind | ×3.5 | +26% | +21% | |
+| Straights | ×3 | +16% | +14% | +25% |
+| Flushes | ×2 | +16% | +13% | +23% |
+| Full Houses | ×3 | +19% | +15% | +29% |
+| Four of a Kind | ×10 | +26% | +22% | |
+| Straight Flushes (and Royals) | ×50 | +26% | +20% | |
+| Royal Flushes | ×250 | about +15%, noisy | | |
+| Any suit | ×2 | +30% | +25% | |
+
+Straights, Flushes and Full Houses are lower alone because they're the ones that
+stack with a ×2. A suit's bonus follows the cards: a hand with 2 spades of 5 gets
+2/5 of it. The old three types all went up (Flush was +50%, Straight +50%, Three
+of a Kind +100%), so nobody's upgraded table pays less.
+
+## v12 — Collection laps (Dec 2026)
+
+Finishing the Hands collection now starts a new lap. The first opens pay tables;
+each later one gives a free point on every pay table and +10% on a chosen hand
+everywhere (`laps.ts`).
+
+`sim-campaign.ts 2 14`, one campaign each. `LAPS=0` plays without pay tables,
+`LAPS=1` with them but no lap rewards. The bot always plays, spends every point
+at once and stacks it all on Pairs, so real players gain less.
+
+| | No pay tables | Pay tables only | With lap rewards |
+|---|---:|---:|---:|
+| First lap ends | 3.6 h | 3.5 h | 3.4 h |
+| Run 1, to 10 tables | 14.8 h | 12.7 h | 9.1 h |
+| Run 2 | 6.6 h | 5.8 h | 3.9 h |
+| Run 3 | 5.6 h | 4.7 h | 2.8 h |
+| Run 4 | 4.6 h | 4.5 h | 2.6 h |
+| Laps finished by 24 h | 16 | 15 | 15 |
+
+Later laps take 1 to 1.4 h (up to 2 h right after a cash-out) and don't speed up
+with the casino: past 104 decks only 13 decks a background table are really
+dealt, so finds stop growing. With 12 full tables at top speed a lap is about
+40 minutes. Time away finds no hands.
+
+Limits: a hand can be mastered 5 times (+50%) and a table holds 20 points a hand
+(+200%).

@@ -165,7 +165,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     rewardHint: (t) => t === 0 ? 'Combo ribbon in HUD' : `+${5 * t}% manual combo cap`,
   },
   /**
-   * Table-upgrade milestones — tier ladder rewards stacking charms.
+   * Table-upgrade milestones — tier ladder makes table types pay more.
    * Stat source: `state.totalCharms()` (run-scoped — resets on prestige).
    */
   // ============ Floor staff (Floor Manager / Pit Boss) ============
@@ -239,14 +239,14 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     tiers: [1, 3, 5, 10],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.casino_owner.tiers;
-      if (t >= tiers.length) return 'Mastered — a fully charmed floor this run.';
+      if (t >= tiers.length) return 'Mastered — a fully upgraded floor this run.';
       return `Upgrade tables ${tiers[t]!} time${tiers[t]! === 1 ? '' : 's'} in a single run`;
     },
     rewardHint: (t) =>
       t === 1 ? 'Brag rights · first table upgrade' :
-      t === 2 ? '+10% charm stacking efficiency' :
-      t === 3 ? '+20% charm stacking efficiency' :
-      `+30% charm stacking efficiency · ★ MAX`,
+      t === 2 ? '+10% to every table type\'s bonus' :
+      t === 3 ? '+20% to every table type\'s bonus' :
+      `+30% to every table type's bonus · ★ MAX`,
   },
   /**
    * One-shot badge for buying Auto-Shuffle. (It used to unlock Daily Hands;

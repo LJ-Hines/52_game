@@ -4,6 +4,7 @@
  * the desk once a second.
  */
 import { DOUBLER_PREFERENCE, type GameState, type TableDoubler } from './state';
+import type { CasinoBonusType } from './casinos';
 import type { Purchases } from './purchase';
 import { collectTips, tipsFull } from './floorManager';
 import { TABLE_DECK_COUNT } from './tables';
@@ -34,8 +35,12 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
 export const AUTO_DECK_CASH_SHARE = 0.25;
 /** Shop Steward and Renovations spend up to this share on one purchase. */
 export const AUTO_BIG_CASH_SHARE = 0.5;
-/** The charm Renovations picks (Three of a Kind +100% pays the most). */
-const RENOVATION_CHARM = 'three_kind_25' as const;
+/** The type Renovations gives a table: the same as last time, or the one that
+ *  goes with its ×2 payout, or Pairs. */
+const DOUBLER_TYPE: Record<TableDoubler, CasinoBonusType> = { Flush: 'flush_10', Straight: 'straight_10', 'Full House': 'full_house' };
+function renovationType(t: GameState['tables'][number]): CasinoBonusType {
+  return t.charms.at(-1) ?? (t.doubler ? DOUBLER_TYPE[t.doubler] : 'one_pair');
+}
 const TOAST_GAP_MS = 30_000;
 let tipTally = { n: 0, amt: 0, at: 0 };
 
@@ -97,7 +102,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
       const prev = s.activeTableId;
       s.activeTableId = t.id;
       const c = purchases.canUpgradeTable();
-      const ok = c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && purchases.upgradeTable(RENOVATION_CHARM);
+      const ok = c.ok && c.cost <= s.cash * AUTO_BIG_CASH_SHARE && purchases.upgradeTable(renovationType(t));
       s.activeTableId = prev;
       if (ok) { s.fillStartingDecks(t); changed = true; }
     }

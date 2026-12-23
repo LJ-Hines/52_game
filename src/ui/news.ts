@@ -9,6 +9,7 @@
  * Nothing about the shop makes a bubble: not what was bought, what can be
  * afforded or what just unlocked. Those moments only make their sound.
  */
+import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
@@ -174,7 +175,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       }
     }
     for (const t of state.tables) {
-      if (t.lines.length >= TABLE_DECK_COUNT) out.add(`table_upgrade:${t.id}`);
+      if (t.lines.length >= TABLE_DECK_COUNT && tableUpgradesOpen(state.angel.levels)) out.add(`table_upgrade:${t.id}`);
     }
     return out;
   };

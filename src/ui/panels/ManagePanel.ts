@@ -15,6 +15,7 @@
  * Rebuilds only when something on screen changes (never mid-click).
  */
 import { MYSTERY_ICON, MYSTERY_NAME, staffHint } from '../../game/mysteries';
+import { payTablesUnlocked } from '../../game/payTables';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -234,8 +235,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
-        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table charms, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, ' + (payTablesUnlocked(state) ? 'collection laps and their rewards, pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }
@@ -289,7 +290,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     pit: ['PIT BOSS RUNS', 'Starts challenges, opens boxes, places charms'],
     tables: ['FLOOR EXPANSION', 'Buys the next table as soon as you can afford it'],
     shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
-    upgrades: ['RENOVATIONS', 'Upgrades full tables (Three of a Kind charm) at ≤ 50% of your cash'],
+    upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
   };
   function autoToggles(owned: AutoKind[]): HTMLElement {
     return h('div', { class: 'fx-auto-desk' }, ...owned.map((k) => {

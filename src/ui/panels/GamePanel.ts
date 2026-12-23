@@ -22,6 +22,9 @@ import type { HandType } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import { formatMoney } from '../../utils/format';
+import { tableUpgradesOpen } from '../../game/angelPrestige';
+import { selectTalent } from '../TalentLedger';
+import { openOfficePage } from './ManagePanel';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
@@ -44,9 +47,9 @@ import { PinnedTracker } from '../PinnedTracker';
 import { collectTips, tipCap, tipsFull, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
-import { PayTableModal } from '../PayTableModal';
-import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress } from '../../game/mysteries';
-import { payTablesUnlocked, hasPayTable, payPoints } from '../../game/payTables';
+import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
+import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress, tableUpgradeKnown } from '../../game/mysteries';
+import { payTablesUnlocked, payPoints } from '../../game/payTables';
 import { autoOn } from '../../game/prestigePerks';
 
 interface Deps {
@@ -312,13 +315,14 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }
   const tvSub = h('div', { class: 'fx-tv__sub' }, '');
   // Pay table (unlocked by the full Hands collection): this table's tuning.
+  function openPayTable(tableId: number): void {
+    if (document.querySelector('.fx-paytable')) return;
+    document.body.appendChild(PayTableModal({ state, tableId, onClose: () => syncHead() }));
+  }
   const payBtn = h('button', {
     class: 'fx-tv__pay', type: 'button', hidden: true,
     title: 'Tune what this table pays for each hand',
-    onClick: () => {
-      if (document.querySelector('.fx-paytable')) return;
-      document.body.appendChild(PayTableModal({ state, tableId: state.activeTable.id, onClose: () => syncHead() }));
-    },
+    onClick: () => openPayTable(state.activeTable.id),
   }, '') as HTMLButtonElement;
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
@@ -444,6 +448,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   // Most steps are bought in the Shop; achievement steps open Achievements.
   goal.addEventListener('click', () => {
     if (goalLink === 'achievements') onOpenView?.('achievements');
+    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent('table_upgrades'); onOpenView?.('manage'); }
     else if (goalLink === 'shop') onOpenShop?.();
   });
   // Pinned achievement sits just above the goal card.
@@ -473,16 +478,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     let hint = '';
     let step = '';
     const g = currentGuideStep(state, purchases);
+    const canUpgrade = tableUpgradesOpen(state.angel.levels);
     if (g) {
       text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
       step = `STEP ${g.n} OF ${g.total}`;
-    } else if (t.lines.length < TABLE_DECK_COUNT) {
-      text = `Fill Table ${t.id} to 52 decks to upgrade it (${t.lines.length}/52)`;
+    } else if (t.lines.length < TABLE_DECK_COUNT || !canUpgrade) {
+      text = `Fill Table ${t.id} to 52 decks${canUpgrade ? ' to upgrade it' : ''} (${t.lines.length}/52)`;
       pct = t.lines.length / TABLE_DECK_COUNT;
       goalLink = 'shop';
     } else {
       const cost = purchases.canUpgradeTable().cost;
-      text = `Upgrade Table ${t.id} to level ${t.charms.length + 2} (${formatMoney(cost)}) and pick a charm`;
+      text = `Upgrade Table ${t.id} to level ${t.charms.length + 2} (${formatMoney(cost)}) and pick its type`;
       pct = Math.min(1, state.cash / cost);
       goalLink = 'shop';
     }
@@ -499,9 +505,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const link = goalLink !== null;
     goal.classList.toggle('is-link', link);
     goalGo.hidden = !link;
-    const go = goalLink === 'achievements' ? 'TROPHIES ›' : 'SHOP ›';
+    const go = goalLink === 'achievements' ? 'TROPHIES ›' : goalLink === 'talents' ? 'LEDGER ›' : 'SHOP ›';
     if (goalGo.textContent !== go) goalGo.textContent = go;
-    goal.title = hint + (link ? (hint ? '\n' : '') + (goalLink === 'achievements' ? 'Click to open Achievements' : 'Click to open the Shop') : '');
+    goal.title = hint + (link ? (hint ? '\n' : '') + (goalLink === 'achievements' ? 'Click to open Achievements' : goalLink === 'talents' ? 'Click to open the Talent Ledger' : 'Click to open the Shop') : '');
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
     if (goalText.textContent !== text) goalText.textContent = text;
@@ -638,7 +644,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       payBtn.hidden = !on;
       if (on) {
         const p = payPoints(state, t.id);
-        const txt = hasPayTable(state, t.id) ? `☰ PAY TABLE · ${p.cuts} CUT${p.free > 0 ? ` · ${p.free} FREE` : ''}` : '☰ PAY TABLE';
+        const txt = '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '') + (p.free > 0 ? ` · ${p.free} FREE` : '');
         if (payBtn.textContent !== txt) payBtn.textContent = txt;
         payBtn.classList.toggle('has-free', p.free > 0);
       }
@@ -756,8 +762,14 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         capped ? line.reason! : `Add deck ${t.lines.length + 1} to Table ${t.id}`, DECK_ICON);
     } else {
       const up = purchases.canUpgradeTable();
-      setBtn(upBtn, `UPGRADE → LV${t.charms.length + 2}`, formatMoney(up.cost), up.ok,
-        up.ok ? 'Pick a charm: the table resets to 1 deck, keeps its level and charm' : (up.reason ?? 'Not enough cash'));
+      if (up.locked) {
+        // Full, but upgrading waits for the first cash-out's talent.
+        const known = tableUpgradeKnown(state);
+        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.staff.casino ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
+      } else {
+        setBtn(upBtn, `UPGRADE → LV${t.charms.length + 2}`, formatMoney(up.cost), up.ok,
+          up.ok ? 'Pick its type: the table goes back to 1 deck, keeps its level and type' : (up.reason ?? 'Not enough cash'));
+      }
     }
   }
   /** Update a two-line action button in place (never swapped mid-click). */
@@ -1017,6 +1029,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       state.markChanged();
       return;
     }
+    // Pay table tour: its window opens and closes with the steps, and
+    // is left open at the end.
+    if (d.payTable) openPayTable(state.tables[0]?.id ?? 1);
+    else document.querySelector('.fx-paytable')?.dispatchEvent(new CustomEvent(PAY_TABLE_CLOSE_EVENT));
     if (d.scene === 'floor') {
       state.floorTour = true;
       if (state.floorOpenTableId !== null) purchases.openTable(null);
