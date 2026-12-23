@@ -23,7 +23,7 @@
 .fx-boxicon.is-bronze { --bc: #c98a4a; }
 .fx-boxicon.is-silver { --bc: #cfd6e6; }
 .fx-boxicon.is-gold { --bc: #f0c674; }
-.fx-boxicon--big { width: 96px; height: 78px; border-width: 4px; box-shadow: inset 0 -10px 0 color-mix(in srgb, var(--bc) 60%, #000), 0 0 30px color-mix(in srgb, var(--bc) 60%, transparent); }
+.fx-boxicon--big { width: 96px; height: 78px; border-width: 4px; box-shadow: inset 0 -10px 0 color-mix(in srgb, var(--bc) 60%, #000); }
 .fx-boxicon--big::before { width: 14px; top: -4px; bottom: -4px; box-shadow: 0 0 0 3px #1a0e06; }
 .fx-boxicon--big::after { top: 18px; height: 4px; left: -4px; right: -4px; }
 
@@ -86,64 +86,59 @@
 
 /* ── Reward box: case opening ── */
 .fx-case { z-index: 260; }
-.fx-case .fx-modal__card {
-  --tier: #c98a4a;
-  max-width: 760px;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tier) 60%, #000), 0 0 40px color-mix(in srgb, var(--tier) 30%, transparent), 6px 6px 0 #000;
-  transition: box-shadow .4s ease;
-}
-.fx-case__stage { display: grid; justify-items: center; gap: 12px; padding: 8px 12px 0; min-height: 150px; align-content: center; }
+.fx-case .fx-modal__card { --tier: #c98a4a; max-width: 760px; }
+.fx-case__stage { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; padding: 8px 12px 0; min-height: 150px; align-content: center; }
 .fx-case__box { padding: 14px; animation: fx-box-wobble 1.6s ease-in-out infinite; }
 @keyframes fx-box-wobble { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-4deg); } 82% { transform: rotate(4deg); } 88% { transform: rotate(-2deg); } }
 .fx-case__odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 16px; color: var(--text-muted); }
 .fx-case__odds span { display: inline-flex; align-items: center; gap: 5px; }
 .fx-case__odds i { width: 10px; height: 10px; background: var(--rc); border: 1px solid #000; }
+/* Two layers, so the strip is cut off inside the wooden frame and the
+   marker can sit on top of it. */
 .fx-case__window {
-  position: relative; width: 100%; overflow: hidden; cursor: pointer;
-  padding: 10px 0;
-  background: linear-gradient(180deg, #08060a, #120c10 50%, #08060a);
-  border: 3px solid #1a0e06;
-  box-shadow: inset 0 0 30px rgba(0, 0, 0, .9);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  position: relative; width: 100%; cursor: pointer;
+  padding: 5px;
+  background: #120c08;
+  border: 3px solid var(--fx-wood-edge);
+  box-shadow: var(--fx-frame-sm);
 }
+.fx-case__view { overflow: hidden; padding: 18px 0 12px; }
 .fx-case__strip { display: flex; gap: 8px; width: max-content; padding-left: 0; will-change: transform; }
-.fx-case__item {
+/* A prize: the shared box with its rarity on the tag. The tint and the
+   bar along the bottom keep rarities apart while the strip flies past. */
+.fx-case__item.fx-tagbox {
   --rc: #b0c3d9;
-  flex: none; width: 110px; height: 112px;
-  display: grid; justify-items: center; align-content: center; gap: 4px;
-  background: linear-gradient(180deg, #221a20, #151016);
-  border: 2px solid #000;
-  box-shadow: inset 0 -5px 0 var(--rc), inset 0 0 18px color-mix(in srgb, var(--rc) 22%, transparent);
+  --tag: var(--rc);
+  flex: none; width: 110px; height: 122px;
+  display: grid; justify-items: center; align-content: center; gap: 5px;
+  padding: 14px 6px 12px;
+  background: linear-gradient(0deg, var(--rc) 0 10px, color-mix(in srgb, var(--rc) 20%, #17100c) 10px);
   text-align: center;
 }
-.fx-case__item b { font-weight: normal; font-size: 15px; line-height: 1; color: #e8e2dc; padding-inline: 4px; }
-.fx-case__item small { font-family: var(--font-title); font-size: 8px; color: var(--rc); }
-.fx-case__glyph { font-family: var(--font-card); font-weight: 700; font-size: 34px; line-height: 1; color: var(--rc); text-shadow: 0 0 10px var(--rc); }
+.fx-case__item b { font-weight: normal; font-size: 15px; line-height: 1; color: #fff3e0; }
+.fx-case__item small { font-family: var(--font-title); font-size: 8px; color: color-mix(in srgb, var(--rc) 60%, #fff); }
+.fx-case__glyph { font-family: var(--font-card); font-weight: 700; font-size: 34px; line-height: 1; color: color-mix(in srgb, var(--rc) 80%, #fff); text-shadow: 2px 2px 0 #000; }
 .fx-case__marker {
-  position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%);
-  background: #ffd23a; box-shadow: 0 0 10px #ffd23a, 0 0 2px #000;
+  position: absolute; left: 50%; top: 0; bottom: 0; width: 6px; transform: translateX(-50%);
+  background: var(--fx-brass); border: 2px solid var(--fx-wood-edge); pointer-events: none;
 }
 .fx-case__marker::before, .fx-case__marker::after {
-  content: ''; position: absolute; left: 50%; transform: translateX(-50%);
-  border: 8px solid transparent;
+  content: ''; position: absolute; left: 50%; width: 22px; height: 10px; transform: translateX(-50%);
+  background: var(--fx-brass); border: 2px solid var(--fx-wood-edge);
 }
-.fx-case__marker::before { top: 0; border-top-color: #ffd23a; }
-.fx-case__marker::after { bottom: 0; border-bottom-color: #ffd23a; }
-.fx-case__item.is-landed { animation: fx-case-land 1s ease-out both; }
-@keyframes fx-case-land {
-  0% { transform: scale(1); box-shadow: inset 0 -5px 0 var(--rc), 0 0 0 0 var(--rc); }
-  30% { transform: scale(1.12); box-shadow: inset 0 -5px 0 var(--rc), 0 0 0 4px var(--rc), 0 0 30px var(--rc); }
-  100% { transform: scale(1.06); box-shadow: inset 0 -5px 0 var(--rc), 0 0 0 3px var(--rc), 0 0 22px var(--rc); }
-}
+.fx-case__marker::before { top: -8px; }
+.fx-case__marker::after { bottom: -8px; }
+/* The winner: the marker lifts away and the prize pops with a brass outline. */
+.fx-case__window:has(.is-landed) .fx-case__marker { background: none; border-color: transparent; }
+.fx-case__view:has(.is-landed) .fx-case__item:not(.is-landed) { filter: brightness(.45); }
+.fx-case__item.is-landed { z-index: 1; outline: 3px solid var(--fx-brass-hi); animation: fx-case-land .6s steps(6) both; }
+@keyframes fx-case-land { 30% { transform: scale(1.12); } 100% { transform: scale(1.04); } }
 .fx-case__result { padding-inline: 12px; min-height: 60px; display: grid; align-content: center; }
 .fx-case__result p { margin: 0; text-align: center; color: var(--text-muted); }
 .fx-case__hint { font-family: var(--font-title); font-size: 8px; letter-spacing: 2px; }
 .fx-case__won {
   --rc: #b0c3d9;
-  display: flex; align-items: center; gap: 14px; padding: 10px 14px;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 22%, #120c08), #120c08);
-  border: 3px solid #1a0e06; box-shadow: inset 0 0 0 2px var(--rc);
+  display: flex; align-items: center; gap: 14px;
   animation: fx-won-in .5s cubic-bezier(.2, 1.6, .4, 1);
 }
 @keyframes fx-won-in { 0% { transform: scale(.7); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -151,8 +146,8 @@
 .fx-case__won b { font-weight: normal; font-size: 28px; line-height: 1; color: #fff3e0; }
 .fx-case__won span:not(.fx-case__glyph) { color: var(--text-muted); font-size: 17px; }
 .fx-case__won .fx-case__glyph { font-size: 44px; }
-.fx-case__won.is-legendary { animation: fx-won-in .5s cubic-bezier(.2, 1.6, .4, 1), fx-won-legend 1.4s ease-in-out .5s infinite; }
-@keyframes fx-won-legend { 50% { box-shadow: inset 0 0 0 2px #fff1c4, 0 0 24px rgba(240, 178, 50, .8); } }
+.fx-case__won.is-legendary { animation: fx-won-in .5s cubic-bezier(.2, 1.6, .4, 1), fx-won-legend 1.4s steps(2) .5s infinite; }
+@keyframes fx-won-legend { 50% { outline: 3px solid var(--fx-brass-hi); } }
 .fx-case__empty { margin: 0; color: var(--text-muted); text-align: center; }
 @media (max-width: 600px) {
   .fx-case__item { width: 110px; }
@@ -234,7 +229,7 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 20%, #0c0705), #0c0705);
   border: 2px solid color-mix(in srgb, var(--rc) 60%, #000);
 }
-.fx-charm__glyph { flex: none; width: 26px; text-align: center; font-family: var(--font-card); font-weight: 700; font-size: 20px; color: var(--rc); text-shadow: 0 0 6px var(--rc); }
+.fx-charm__glyph { flex: none; width: 26px; text-align: center; font-family: var(--font-card); font-weight: 700; font-size: 20px; color: var(--rc); text-shadow: 2px 2px 0 #000; }
 .fx-charm__txt { display: grid; min-width: 0; line-height: 1.05; flex: 1; }
 .fx-charm__txt b { font-weight: normal; font-size: 17px; color: #fff3e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-charm__txt small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--rc); }
@@ -264,14 +259,10 @@
 }
 .fx-pit__jp b { font-weight: normal; font-size: 28px; line-height: 1; color: #fff1a0; text-shadow: 0 0 8px rgba(255, 210, 58, .6); font-variant-numeric: tabular-nums; }
 .fx-pit__jp span { color: var(--text-dim); font-size: 17px; }
-.fx-case__item.is-jackpot {
-  background: linear-gradient(180deg, #3a2a08, #1c1404);
-  box-shadow: inset 0 -5px 0 var(--rc), inset 0 0 22px rgba(255, 210, 58, .45);
-}
-.fx-case__item.is-jackpot b { color: #fff1a0; font-family: var(--font-title); font-size: 9px; letter-spacing: 1px; }
+.fx-case__item.is-jackpot b { color: #ffe27a; font-size: 18px; }
 .fx-case__item.is-jackpot .fx-case__glyph { font-family: var(--font-title); font-size: 30px; }
 .fx-case__odds .is-jp { color: #ffd23a; }
-.fx-case__won.is-jackpot { animation: fx-won-in .5s cubic-bezier(.2, 1.6, .4, 1), fx-won-legend 1s ease-in-out .5s infinite; }
+.fx-case__won.is-jackpot { animation: fx-won-in .5s cubic-bezier(.2, 1.6, .4, 1), fx-won-legend 1s steps(2) .5s infinite; }
 
 /* =====================================================================
    Prestige perks: pay tables, Charm Forge, Automation Desk, cash-out count
