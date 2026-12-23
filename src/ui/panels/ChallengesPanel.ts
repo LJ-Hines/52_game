@@ -15,6 +15,7 @@ import { staffKnown } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
+import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
@@ -71,7 +72,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       dataset: { id },
     },
       h('div', { class: 'fx-prod__window' },
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, def.icon),
+        ...windowArt(id, def.icon),
         h('div', { class: 'fx-prod__pips', aria: { label: `${done} of ${TRIAL_TIERS} tiers beaten` } },
           ...Array.from({ length: TRIAL_TIERS }, (_, i) => h('span', { class: i < done ? 'on' : '' }))),
         h('span', { class: 'fx-prod__badge' }, maxed ? '★ DONE' : `TIER ${roman(tier + 1)}`),

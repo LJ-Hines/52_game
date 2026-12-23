@@ -1,7 +1,8 @@
 /**
- * cardArt: the picture in the window of each shop item and trophy.
+ * cardArt: the picture in the window of each shop item, trophy, challenge and
+ * saved shuffle.
  *
- * One small pixel scene per id, drawn in code with pixelKit. A scene is
+ * One small pixel scene per id (a saved shuffle shows its own winning cards), drawn in code with pixelKit. A scene is
  * painted the first time it is needed and copied from then on, because the
  * shop and trophy cards are rebuilt often. An id with no scene keeps its
  * plain symbol.
@@ -10,7 +11,8 @@
  * tier badge and price tag sit there, and phones only show the middle ~150.
  * Locked secrets never reach this file (see paneKit.mysteryCard).
  */
-import type { Rank, Suit } from '../../core/types';
+import type { Card } from '../../core/Card';
+import type { HandType, Rank, Suit } from '../../core/types';
 import { SET_IDS } from '../../game/sets';
 import { h } from '../../utils/dom';
 import { ART_H, ART_W, C, Pen, type Pt } from './pixelKit';
@@ -544,27 +546,124 @@ const SCENES: Record<string, Scene> = {
     p.rail();
     ([S, H, K, D] as const).forEach((s, i) => p.mini(71 + i * 15, i % 3 ? 31 : 34, 'A', s));
   },
+
+  // Challenges (ids from game/trials.ts)
+  club_night: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#1b1233');
+    for (const [x, c] of [[-20, '#2f2160'], [44, '#4a2368'], [108, '#1f4a5c'], [172, '#2f2160']] as const) p.poly([[97, 10], [104, 10], [x + 48, 64], [x, 64]], c);
+    p.rail();
+    p.hand(suited(K, '10', 'Q', 'A'), 72, 18);
+    p.suit(K, 47, 28, C.mint, 2); p.suit(K, 134, 28, C.mint, 2);
+    p.sprite((q) => { // mirror ball
+      q.rect(100, 0, 1, 4, C.steel); q.disc(100, 12, 9, C.steel);
+      for (let y = 4; y < 21; y += 3) for (let x = 92; x < 109; x += 3) {
+        if (Math.hypot(x + 1 - 100, y + 1 - 12) < 9) q.rect(x, y, 2, 2, ['#f2a0d0', C.white, C.sky, C.steelDk][(x * 5 + y) % 4]!);
+      }
+    });
+    twinkles(p, [70, 12], [126, 14], [92, 8]);
+  },
+  small_ball: (p) => {
+    p.rays('#23507a', '#2b5f90', 100, 26);
+    p.rail();
+    const barred = (x: number, r: Rank, s: Suit): void => {
+      p.card(x, 16, r, s, false, '#a9a296');
+      p.sprite((q) => { q.line(x + 3, 23, x + 20, 42, '#f0484f', 4); q.line(x + 20, 23, x + 3, 42, '#f0484f', 4); });
+    };
+    barred(48, 'A', S); barred(126, 'K', D);
+    p.sprite((q) => { q.rect(80, 41, 41, 14, C.gold); q.rect(80, 41, 41, 2, C.goldHi); q.rect(80, 53, 41, 2, C.goldDk); });
+    p.text('1', 98, 45, C.goldDk);
+    p.mini(86, 21, '2', S); p.mini(102, 21, '2', H);
+    p.crown(94, 9);
+    twinkles(p, [80, 20], [121, 22]);
+  },
+  hands_only: (p) => {
+    p.rays('#8a4a1e', '#a05a26');
+    p.rail();
+    p.deck(85, 9, 6);
+    const hand = (dir: 1 | -1): void => p.sprite((q) => {
+      // Reaching in from one side; `dir` mirrors it about the middle.
+      const r = (x: number, y: number, w: number, hh: number, c: string): void => q.rect(dir > 0 ? x : 201 - x - w, y, w, hh, c);
+      const skin = '#f0b98a', dk = '#c98a5c';
+      r(28, 30, 22, 20, C.red); r(48, 28, 6, 24, C.cream); r(54, 30, 18, 20, skin);
+      for (let i = 0; i < 4; i++) { r(70, 27 + i * 6, 19 - Math.abs(i - 1) * 2, 5, skin); r(70, 31 + i * 6, 16, 1, dk); }
+      r(60, 22, 7, 10, skin); r(63, 18, 6, 8, skin); r(54, 48, 18, 2, dk);
+    });
+    hand(1); hand(-1);
+  },
+  skeleton_crew: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#17132b');
+    p.rect(0, 40, ART_W, 24, '#2a1730');
+    table(p, 42, 40, 20, 8, '#2b3a3a', '#334646', '#4a3a34'); table(p, 160, 40, 20, 8, '#2b3a3a', '#334646', '#4a3a34');
+    p.poly([[92, 0], [109, 0], [148, 64], [53, 64]], '#4d4568');
+    p.sprite((q) => { // the only dealer on shift
+      q.disc(100, 14, 11, C.cream, 10); q.rect(94, 21, 13, 7, C.cream);
+      q.disc(96, 14, 3, C.black); q.disc(105, 14, 3, C.black); q.rect(100, 18, 1, 3, C.black);
+      for (const x of [96, 99, 102, 105]) q.rect(x, 24, 1, 4, C.black);
+      q.rect(89, 4, 23, 4, C.greenDk); q.rect(86, 7, 29, 2, C.green);
+      q.rect(98, 29, 5, 12, C.cream);
+      for (const y of [31, 34, 37]) q.rect(88, y, 25, 2, C.cream);
+      q.line(87, 31, 74, 40, C.cream, 2); q.line(113, 31, 126, 40, C.cream, 2);
+      q.poly([[100, 30], [94, 27], [94, 33]], C.red); q.poly([[101, 30], [107, 27], [107, 33]], C.red);
+    });
+    table(p, 100, 48, 40, 11, '#1f7a4c', '#2f9a62', C.gold);
+    p.mini(72, 38, 'A', S); p.mini(94, 40, '8', K); p.mini(116, 38, '8', S);
+  },
 };
 
-const painted = new Map<string, HTMLCanvasElement>();
+/** Backdrop for a saved shuffle, by its best hand. */
+const VAULT_RAYS: Partial<Record<HandType, readonly [string, string]>> = {
+  'High Card': ['#3f3a38', '#4b4543'],
+  'One Pair': ['#4a4f5c', '#565c6b'],
+  'Two Pair': ['#245f74', '#2c7088'],
+  'Three of a Kind': ['#1f5b38', '#286b44'],
+  'Straight': ['#7e4a22', '#93592b'],
+  'Flush': ['#1c5a62', '#236c74'],
+  'Full House': ['#4f2f72', '#5f3b88'],
+  'Four of a Kind': ['#7a3a72', '#8d4784'],
+  'Straight Flush': ['#7a2145', '#922a54'],
+  'Royal Flush': ['#8a5c12', '#a8741c'],
+};
 
-/** The picture for a shop item or trophy, or null when it has none. */
-function cardArt(id: string): HTMLElement | null {
-  const scene = SCENES[id];
-  if (!scene) return null;
-  let src = painted.get(id);
+function vaultScene(type: HandType, cards: readonly Card[]): Scene {
+  return (p) => {
+    const royal = type === 'Royal Flush';
+    p.rays(...(VAULT_RAYS[type] ?? VAULT_RAYS['High Card']!));
+    p.rail();
+    const step = cards.length > 3 ? 15 : 21;
+    p.hand(cards.map((c) => [c.rank, c.suit] as const), Math.round(100 - (26 + (cards.length - 1) * step) / 2), royal ? 18 : 14,
+      { step, ...(royal ? { face: '#fff3cf' } : {}) });
+    if (royal) p.crown(87, 1, 2);
+  };
+}
+
+const painted = new Map<string, HTMLCanvasElement>();
+/** Saved shuffles come and go; past this many, start the cache again. */
+const MAX_PAINTED = 200;
+
+/** A copy of the picture `key`, painting it first if it isn't there yet. */
+function picture(key: string, scene: Scene): HTMLElement {
+  let src = painted.get(key);
   if (!src) {
+    if (painted.size >= MAX_PAINTED) painted.clear();
     const pen = new Pen();
     scene(pen);
-    painted.set(id, (src = pen.g.canvas));
+    painted.set(key, (src = pen.g.canvas));
   }
   const el = h('canvas', { class: 'fx-prod__art', width: ART_W, height: ART_H, aria: { hidden: 'true' } });
   el.getContext('2d')!.drawImage(src, 0, 0);
   return el;
 }
 
-/** What goes in a card's window: its picture, and the plain symbol for the
- *  small phone tiles (CSS shows one or the other). */
+const symbol = (icon: string): HTMLElement => h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, icon);
+
+/** What goes in a card's window: its picture (if it has one), and the plain
+ *  symbol for the small phone tiles. CSS shows one or the other. */
 export function windowArt(id: string, icon: string): (HTMLElement | null)[] {
-  return [cardArt(id), h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, icon)];
+  const scene = SCENES[id];
+  return [scene ? picture(id, scene) : null, symbol(icon)];
+}
+
+/** The same for a saved shuffle: the cards that made its best hand. */
+export function vaultArt(hash: string, type: HandType, cards: readonly Card[], icon: string): (HTMLElement | null)[] {
+  return [cards.length ? picture(`vault:${hash}`, vaultScene(type, cards)) : null, symbol(icon)];
 }

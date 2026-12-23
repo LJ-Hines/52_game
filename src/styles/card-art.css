@@ -1,5 +1,6 @@
 /* =====================================================================
-   The little pictures in shop and trophy windows (ui/art/cardArt.ts).
+   The little pictures in shop, trophy, challenge and
+   archive windows (ui/art/cardArt.ts).
    200x64 pixel scenes shown at exactly 2x, centred and cropped at the
    sides. Small phone tiles keep the plain symbol; the pop-up they open
    into shows the picture.
