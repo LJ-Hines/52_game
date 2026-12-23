@@ -14,6 +14,7 @@
  * stripes and sign colour in floor-theme.css.
  */
 import type { GameState } from '../game/state';
+import { MYSTERY_ICON, MYSTERY_NAME } from '../game/mysteries';
 import { h } from '../utils/dom';
 
 export interface PurseSpec {
@@ -98,6 +99,21 @@ export function shelf(o: {
       ? h('div', { class: 'fx-shelf__free' }, ...body)
       : h('div', { class: 'fx-shelf__items' }, ...body),
     h('div', { class: 'fx-shelf__plank', aria: { hidden: 'true' } }),
+  );
+}
+
+/** A card for something not unlocked yet: a greyed "?" that says how to
+ *  unlock it and nothing else (see game/mysteries.ts). */
+export function mysteryCard(id: string, hint: string): HTMLElement {
+  return h('article', {
+    class: 'fx-prod is-locked is-mystery',
+    dataset: { id },
+    aria: { label: `Mystery, locked. ${hint}` },
+  },
+    h('div', { class: 'fx-prod__window' },
+      h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, MYSTERY_ICON)),
+    h('h3', { class: 'fx-prod__title' }, MYSTERY_NAME),
+    h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), h('span', {}, hint)),
   );
 }
 

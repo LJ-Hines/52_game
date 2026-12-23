@@ -22,6 +22,7 @@ import {
 } from '../game/consumables';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
+import { MYSTERY_ICON, MYSTERY_NAME, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -38,6 +39,8 @@ export interface Item {
   currency: 'cash' | 'chips';
   state: ItemState;
   lockReason?: string;
+  /** Still a secret: shown as a greyed "?" with only how to unlock it. */
+  mystery?: boolean;
   pips?: { current: number; max: number };
   /** Inventory count badge (consumables / insurance). */
   stack?: number;
@@ -58,7 +61,31 @@ export function stateFrom(ok: boolean, unlocked: boolean): ItemState {
   return !unlocked ? 'locked' : ok ? 'buy' : 'poor';
 }
 
+/** Swap locked items the player hasn't discovered for a "?". The real name,
+ *  icon, price and tiers are dropped here, so no view can give them away. */
+function hideMysteries(state: GameState, shelves: Shelf[]): Shelf[] {
+  return shelves.map((s) => {
+    const items = s.items.map((it): Item => {
+      const hint = it.state === 'locked' ? shopMystery(state, it.id, it.lockReason) : null;
+      if (hint === null) return it;
+      return {
+        id: it.id, icon: MYSTERY_ICON, title: MYSTERY_NAME, desc: '',
+        price: 0, currency: it.currency, state: 'locked', lockReason: hint, mystery: true,
+      };
+    });
+    // The shelf's own blurb names what's on it, so it waits too.
+    if (!items.some((i) => i.mystery)) return s;
+    const who = s.slug === 'tables' ? `Upgrades for Table ${state.activeTableId}.` : 'Upgrades for the whole casino.';
+    return { ...s, items, blurb: `${who} Each ? is something you haven't unlocked yet.` };
+  });
+}
+
+/** The cash shop's shelves, with undiscovered items hidden. */
 export function cashShelves(state: GameState, purchases: Purchases, actions: Map<string, () => void>): Shelf[] {
+  return hideMysteries(state, allShelves(state, purchases, actions));
+}
+
+function allShelves(state: GameState, purchases: Purchases, actions: Map<string, () => void>): Shelf[] {
   actions.clear();
   const t = state.activeTable;
   const L = t.lines.length;
@@ -87,7 +114,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     tableItems.push({
       id: 'table_upgrade', icon: '★', title: 'Upgrade Table',
       effect: `LV${lv + 1} → LV${lv + 2} · earns ×${tableLevelMult(lv).toFixed(1)} → ×${tableLevelMult(lv + 1).toFixed(1)}`,
-      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm, Multi-Hand and ×2 for the run.',
+      desc: 'Pick a charm. The table goes back to 1 deck but keeps its level, charm and other upgrades for the run.',
       price: up.cost, currency: 'cash',
       state: L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
       lockReason: `Fill Table ${t.id} to 52 decks (${L}/52)`,
@@ -200,7 +227,7 @@ export function cashShelves(state: GameState, purchases: Purchases, actions: Map
     speedItems.push({
       id: 'table', icon: '▦', title: 'New Table',
       effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : `${n} → ${n + 1} tables`,
-      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own Multi-Hand and ×2.',
+      desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own upgrades.',
       price: tb.cost, currency: 'cash',
       state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked),
       lockReason: 'Unlock Auto-Shuffle',

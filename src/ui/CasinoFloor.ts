@@ -17,6 +17,7 @@
  * No DOM work per frame except one drawImage; the RAF loop only runs
  * while the floor is visible.
  */
+import { MYSTERY_NAME, newTablesKnown, staffKnown } from '../game/mysteries';
 import { tipCap, tipsFull, HOT } from '../game/floorManager';
 import type { GameState, TableState } from '../game/state';
 import type { Purchases } from '../game/purchase';
@@ -875,7 +876,7 @@ export class CasinoFloor {
       const jp = Math.floor(st.pit.jackpot);
       this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
     } else {
-      this.drawScoreboard(now, 'spare', `JACKPOT AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`, 0, '');
+      this.drawScoreboard(now, 'spare', `${staffKnown(st, 'pit') ? 'JACKPOT' : MYSTERY_NAME} AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`, 0, '');
     }
 
     this.drawPopularity(now);
@@ -1198,10 +1199,13 @@ export class CasinoFloor {
     if (!next) return;
     const check = this.deps.purchases.canBuyTable();
     const can = check.ok;
-    const price = '$' + formatShort(check.cost);
-    this.txt('TABLE FOR SALE', x + TW / 2 - txtW('TABLE FOR SALE') / 2, y + 16, can ? '#f0c674' : 'rgba(240,198,116,0.7)');
+    // Before Auto-Shuffle the spot is a mystery: only how to unlock it shows.
+    const secret = !newTablesKnown(this.deps.state);
+    const price = secret ? 'NEEDS AUTO-SHUFFLE' : '$' + formatShort(check.cost);
+    const label = secret ? MYSTERY_NAME : 'TABLE FOR SALE';
+    this.txt(label, x + TW / 2 - txtW(label) / 2, y + 16, can ? '#f0c674' : 'rgba(240,198,116,0.7)');
     this.txt(price, x + TW / 2 - txtW(price) / 2, y + 25, can ? '#fff1c4' : 'rgba(232,196,160,0.6)');
-    if (this.hoverSpot) {
+    if (this.hoverSpot && !secret) {
       g.fillStyle = '#f0c674';
       g.fillRect(x - 2, y - 2, TW + 4, 1); g.fillRect(x - 2, y + TH + FH + 1, TW + 4, 1);
       g.fillRect(x - 2, y - 2, 1, TH + FH + 4); g.fillRect(x + TW + 1, y - 2, 1, TH + FH + 4);
