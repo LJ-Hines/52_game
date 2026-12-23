@@ -1,6 +1,9 @@
 import { tipCap, forceHotCall } from '../../game/floorManager';
 import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
+import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
+import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
+import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -111,6 +114,20 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const audio = paper('SOUND',
     h('p', {}, 'Shuffles, payouts and buys use short tones generated in your browser. No audio files.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
+  );
+
+  const popupToggle = (kind: PopupKind, label: string): HTMLElement =>
+    h('label', { class: 'fx-paper__toggle' },
+      h('input', {
+        type: 'checkbox',
+        checked: popupOn(kind),
+        onChange: (e) => setPopupOn(kind, (e.target as HTMLInputElement).checked),
+      }),
+      h('span', {}, label));
+  const popups = paper('POP-UPS',
+    h('p', {}, 'News from the online boards. The weekly recap is always in the Hall of Fame too.'),
+    popupToggle('weekly', 'Weekly recap, every Monday'),
+    popupToggle('pool', 'Shared shuffle milestones'),
   );
 
   const scaleNote = h('p', { class: 'fx-paper__fine' }, '');
@@ -329,8 +346,26 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'PREVIEW 50K UNIQUE PARTY'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => showPoolMilestone(1_000_000, 1_000_000, state.shuffleArchive.uniqueCount),
+          onClick: () => {
+            // The real board's top three, or made-up names if it can't be read.
+            const mine = state.shuffleArchive.uniqueCount;
+            const show = (): void => {
+              const real = cachedBoard()?.players;
+              if (real) { showPoolMilestone(1_000_000, 1_000_000, mine, real, myPublicId(state.profile.clientId)); return; }
+              const { snap, myId } = sampleWeekly(state.profile.displayName);
+              showPoolMilestone(1_000_000, 1_000_000, mine,
+                snap.last.players.map((p) => ({ ...p, lifetime: 0, shuffles: p.unique })), myId);
+            };
+            void fetchBoard().then(show, show);
+          },
         }, 'PREVIEW 1 MILLION POP-UP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            const { snap, myId } = sampleWeekly(state.profile.displayName);
+            showWeeklyRecap(snap, myId);
+          },
+        }, 'PREVIEW WEEKLY RECAP'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
@@ -362,7 +397,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const root = h('div', { class: 'view fx-pane view--stats' },
     front.el,
     shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, display, save], layout: 'free' }),
+    shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, audio, popups, display, save], layout: 'free' }),
     shelf({ slug: 'dev', title: 'Back Room', body: dev, layout: 'free' }),
   );
 

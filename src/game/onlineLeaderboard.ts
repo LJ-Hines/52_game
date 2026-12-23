@@ -4,7 +4,8 @@
  *
  * - Sends this player's lifetime $, lifetime shuffles and unique shuffles
  *   at most once a minute (and once more when the tab is hidden/closed).
- * - Reads the shared board for the Hall of Fame tab.
+ * - Reads the shared board for the Hall of Fame tab, and the weekly scores
+ *   for the recap (ui/WeeklyRecap.ts).
  *
  * Where it points:
  *   - Served from a website (Netlify, any domain): the same site's /api.
@@ -44,6 +45,29 @@ export interface OnlineSnapshot {
   players: OnlinePlayer[];
   totals: OnlineTotals;
   at: number;
+}
+
+/** One player's week: uniques found, and the most one run made. */
+export interface WeekPlayer {
+  id: string;
+  name: string;
+  unique: number;
+  run: number;
+  ts: number;
+}
+
+export interface WeekScores {
+  /** The Monday it started on, e.g. "2026-12-21". */
+  key: string;
+  start: number;
+  end: number;
+  players: WeekPlayer[];
+}
+
+export interface WeeklySnapshot {
+  at: number;
+  current: WeekScores;
+  last: WeekScores;
 }
 
 const SUBMIT_EVERY_MS = 60_000;
@@ -91,6 +115,8 @@ function payload(state: GameState) {
     lifetime: Math.floor(state.stats.lifetimeMoney),
     shuffles: state.stats.totalShuffles,
     unique: state.shuffleArchive.uniqueCount,
+    run: Math.max(0, Math.floor(state.stats.runMoney)),
+    runStart: state.runStartedAt,
   };
 }
 
@@ -154,6 +180,26 @@ export async function fetchBoard(): Promise<OnlineSnapshot> {
   return data;
 }
 
-export function sortedFor(board: OnlineBoard, players: OnlinePlayer[]): OnlinePlayer[] {
+let weekly: WeeklySnapshot | null = null;
+/** When the week in `weekly` ends, by this device's clock. */
+let weeklyEndsAt = 0;
+
+/** The weekly scores, or null if they were never read or the week has since turned over. */
+export function cachedWeekly(): WeeklySnapshot | null {
+  return Date.now() < weeklyEndsAt ? weekly : null;
+}
+
+export async function fetchWeekly(): Promise<WeeklySnapshot> {
+  const res = await fetch(`${endpoint()}/weekly?v=${Math.floor(Date.now() / 10_000)}`, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`weekly ${res.status}`);
+  const data = (await res.json()) as WeeklySnapshot;
+  if (!Array.isArray(data?.current?.players) || !Array.isArray(data.last?.players)) throw new Error('weekly: bad reply');
+  weekly = data;
+  weeklyEndsAt = Date.now() + (data.current.end - data.at);
+  return data;
+}
+
+/** Best first; on a tie, whoever got there first. */
+export function sortedFor<K extends string, P extends Record<K, number> & { ts: number }>(board: K, players: P[]): P[] {
   return [...players].sort((a, b) => b[board] - a[board] || a.ts - b.ts);
 }

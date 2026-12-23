@@ -2,20 +2,23 @@
  * Online leaderboard — a Netlify Function backed by Netlify Blobs.
  *
  *   GET  /api/leaderboard          → every visible player + shared totals
- *   POST /api/leaderboard          → submit { clientId, name, lifetime, shuffles, unique }
+ *   GET  /api/leaderboard/weekly   → last week's and this week's scores
+ *   POST /api/leaderboard          → submit { clientId, name, lifetime, shuffles, unique, run, runStart }
  *   POST /api/leaderboard/admin    → { id, action: 'hide' | 'show' | 'delete' }
  *                                     with header  x-admin-key: <LEADERBOARD_ADMIN_KEY>
  *
  * Storage: one blob per player in the "leaderboard" store, keyed by a public
  * id (a SHA-256 of the player's private clientId). The clientId never leaves
  * the server, so nobody can read another player's id off the board and post
- * as them.
+ * as them. Weekly scores (lib/weekly.mts) are one more blob per player per
+ * week. Deploy previews keep theirs apart, so testing stays out of the recap.
  *
  * Scores come from the player's browser, so they can be faked. The checks
  * below only stop junk and accidental drops (values can never go down);
  * the admin endpoint is there to hide anyone who cheats.
  */
 import { getStore } from '@netlify/blobs';
+import { scoreWeek, weekAt, type Week, type WeekRow } from '../lib/weekly.mts';
 
 const STORE = 'leaderboard';
 const MAX_BODY = 2_000;
@@ -28,6 +31,9 @@ export interface PlayerRow {
   lifetime: number;
   shuffles: number;
   unique: number;
+  /** Money made by the current run, and when it began (newer game versions). */
+  run?: number;
+  runStart?: number;
   /** Unix ms of the first and the latest submission. */
   first: number;
   ts: number;
@@ -66,16 +72,41 @@ function num(v: unknown): number | null {
   return n;
 }
 
-async function readAll(store: ReturnType<typeof getStore>): Promise<PlayerRow[]> {
-  const { blobs } = await store.list({ prefix: 'p/' });
-  const rows = await Promise.all(
-    blobs.map((b) => store.get(b.key, { type: 'json' }) as Promise<PlayerRow | null>),
-  );
-  return rows.filter((r): r is PlayerRow => !!r);
+async function readRows<T>(store: ReturnType<typeof getStore>, prefix: string): Promise<T[]> {
+  const { blobs } = await store.list({ prefix });
+  const rows = await Promise.all(blobs.map((b) => store.get(b.key, { type: 'json' }) as Promise<T | null>));
+  return rows.filter((r) => !!r) as T[];
 }
 
+/** Where a week's blobs live. */
+const weekPrefix = (week: Week, preview: boolean): string => `${preview ? 'wp' : 'w'}/${week.key}/`;
+
+async function handleWeekly(store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
+  const now = Date.now();
+  const current = weekAt(now);
+  const last = weekAt(current.start - 1);
+  const [players, ...weeks] = await Promise.all([
+    readRows<PlayerRow>(store, 'p/'),
+    ...[current, last].map((w) => readRows<WeekRow>(store, weekPrefix(w, preview))),
+  ]);
+  // Names (and who is hidden) come from the main board, so a rename or a
+  // hide applies to past weeks too.
+  const shown = new Map(players.filter((p) => !p.hidden).map((p) => [p.id, p.name]));
+  const board = (week: Week, rows: WeekRow[]) => ({
+    ...week,
+    players: rows
+      .filter((r) => shown.has(r.id) && (r.unique > 0 || r.run > 0))
+      .map((r) => ({ id: r.id, name: shown.get(r.id)!, unique: r.unique, run: r.run, ts: r.ts })),
+  });
+  return json({ at: now, current: board(current, weeks[0]!), last: board(last, weeks[1]!) }, 200, CDN_CACHE);
+}
+
+// Let Netlify's CDN hold the board for a few seconds so a crowd of
+// open Hall of Fame tabs doesn't re-read every blob.
+const CDN_CACHE = { 'netlify-cdn-cache-control': 'public, s-maxage=10, stale-while-revalidate=20' };
+
 async function handleGet(store: ReturnType<typeof getStore>): Promise<Response> {
-  const rows = (await readAll(store)).filter((r) => !r.hidden);
+  const rows = (await readRows<PlayerRow>(store, 'p/')).filter((r) => !r.hidden);
   const totals = rows.reduce(
     (t, r) => ({
       players: t.players + 1,
@@ -86,14 +117,10 @@ async function handleGet(store: ReturnType<typeof getStore>): Promise<Response> 
     { players: 0, lifetime: 0, shuffles: 0, unique: 0 },
   );
   const players = rows.map(({ id, name, lifetime, shuffles, unique, ts }) => ({ id, name, lifetime, shuffles, unique, ts }));
-  // Let Netlify's CDN hold the board for a few seconds so a crowd of
-  // open Hall of Fame tabs doesn't re-read every blob.
-  return json({ players, totals, at: Date.now() }, 200, {
-    'netlify-cdn-cache-control': 'public, s-maxage=10, stale-while-revalidate=20',
-  });
+  return json({ players, totals, at: Date.now() }, 200, CDN_CACHE);
 }
 
-async function handlePost(req: Request, store: ReturnType<typeof getStore>): Promise<Response> {
+async function handlePost(req: Request, store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
   const text = await req.text();
   if (text.length > MAX_BODY) return json({ error: 'too large' }, 413);
   let body: Record<string, unknown>;
@@ -108,11 +135,19 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>): Pro
   const shuffles = num(body.shuffles);
   const unique = num(body.unique);
   if (lifetime === null || shuffles === null || unique === null) return json({ error: 'bad values' }, 400);
+  // Older copies of the game don't send these two.
+  const run = num(body.run) ?? undefined;
+  const runStart = num(body.runStart) ?? undefined;
 
   const id = await publicId(clientId);
   const key = `p/${id}`;
-  const prev = (await store.get(key, { type: 'json' })) as PlayerRow | null;
   const now = Date.now();
+  const week = weekAt(now);
+  const weekKey = weekPrefix(week, preview) + id;
+  const [prev, prevWeek] = await Promise.all([
+    store.get(key, { type: 'json' }) as Promise<PlayerRow | null>,
+    store.get(weekKey, { type: 'json' }) as Promise<WeekRow | null>,
+  ]);
   const row: PlayerRow = {
     id,
     name: cleanName(body.name),
@@ -121,13 +156,16 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>): Pro
     lifetime: Math.max(prev?.lifetime ?? 0, lifetime),
     shuffles: Math.floor(Math.max(prev?.shuffles ?? 0, shuffles)),
     unique: Math.floor(Math.max(prev?.unique ?? 0, unique)),
+    run: run ?? prev?.run,
+    runStart: runStart ?? prev?.runStart,
     first: prev?.first ?? now,
     ts: now,
     ...(prev?.hidden ? { hidden: true } : {}),
   };
   // Every unique shuffle is also a shuffle.
   if (row.unique > row.shuffles) row.unique = row.shuffles;
-  await store.setJSON(key, row);
+  const weekRow = scoreWeek(id, week, prevWeek, prev, { unique: row.unique, run, runStart }, now);
+  await Promise.all([store.setJSON(key, row), store.setJSON(weekKey, weekRow)]);
   return json({ ok: true, id });
 }
 
@@ -156,16 +194,25 @@ async function handleAdmin(req: Request, store: ReturnType<typeof getStore>): Pr
   return json({ ok: true, id, hidden: !!prev.hidden });
 }
 
-export default async (req: Request): Promise<Response> => {
+/** The part of Netlify's function context used here. */
+interface FnContext { deploy?: { context?: string } }
+
+export default async (req: Request, context?: FnContext): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   const store = getStore(STORE);
-  const path = new URL(req.url).pathname.replace(/\/+$/, '');
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  // Preview addresses look like deploy-preview-12--52factorial.netlify.app.
+  const preview = (context?.deploy?.context ?? 'production') !== 'production' || url.hostname.includes('--');
   try {
     if (path.endsWith('/admin')) {
       return req.method === 'POST' ? await handleAdmin(req, store) : json({ error: 'method' }, 405);
     }
+    if (path.endsWith('/weekly')) {
+      return req.method === 'GET' ? await handleWeekly(store, preview) : json({ error: 'method' }, 405);
+    }
     if (req.method === 'GET') return await handleGet(store);
-    if (req.method === 'POST') return await handlePost(req, store);
+    if (req.method === 'POST') return await handlePost(req, store, preview);
     return json({ error: 'method' }, 405);
   } catch (err) {
     console.error('[leaderboard]', err);
@@ -174,5 +221,5 @@ export default async (req: Request): Promise<Response> => {
 };
 
 export const config = {
-  path: ['/api/leaderboard', '/api/leaderboard/admin'],
+  path: ['/api/leaderboard', '/api/leaderboard/weekly', '/api/leaderboard/admin'],
 };

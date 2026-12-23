@@ -22,7 +22,7 @@ a board, because they come out almost the same as unique shuffles.
 - `npm run dev` only reads the board, it never posts, so dev cheats stay off it.
 - Players are keyed by a hash of their private `clientId`; the board only shows
   that hash, so nobody can post as someone else by reading the board.
-- Values can only go up. Netlify deploy previews share the same board.
+- Values can only go up. Netlify deploy previews share the same board (weekly scores excepted).
 
 ## Milestones
 
@@ -31,6 +31,28 @@ screen and shows a pop-up when the pool passes 1 million, then 5M, 10M, 50M and 
 (`src/game/milestones.ts`). Each player sees each one once (`milestonesSeen` in the
 save), even if they open the game after it happened, once they have 1,000 unique
 shuffles of their own.
+
+It also names the three players with the most unique shuffles.
+
+## Weekly recap
+
+`/api/leaderboard/weekly` returns last week's and this week's scores; the maths is in
+`netlify/lib/weekly.mts` and the pop-up in `src/ui/WeeklyRecap.ts`.
+
+- **Weeks** turn over on Monday at 10:00 Sydney time (daylight saving included), for everyone.
+- **Most unique shuffles**: a player's all-time count minus what it was when their week began,
+  so old totals never count. A player the board has never seen counts from their first post.
+- **Biggest single run**: the most money one run made during the week. A run that began in an
+  earlier week only counts what it earned since Monday. A run that ends keeps its score.
+- Scores count in the week they reach the server, so shuffles made offline or while away
+  land in the week the player comes back.
+- Stored as one blob per player per week (`w/<Monday>/<id>`), which stops changing once the
+  week is over. Deploy previews write to `wp/` instead, so testing stays out of the real recap.
+- Each player sees the recap once per week (`52game:weekly-seen`), whenever they next play,
+  once they have 1,000 unique shuffles. It is skipped if nobody scored. The Hall of Fame
+  button opens it any time, and shows the week in progress until a first week has finished.
+- Stats > Settings > Pop-ups switches this and the shared milestone pop-up off, per device.
+- The Back Room previews use made-up scores for the recap and never post.
 
 ## Why the pool is a sum
 

@@ -3,20 +3,27 @@
  *
  *   own    a smaller Royal Flush party: the number dealt out on cards with a
  *          burst of confetti. The game carries on underneath.
- *   pool   a little pop-up when everyone's shuffles together pass a big one.
+ *   pool   a little pop-up when everyone's shuffles together pass a big one,
+ *          with a shout-out to the three players who found the most.
  *
- * Both wait while the tab is hidden or another pop-up is open. If several
+ * The weekly recap (ui/WeeklyRecap.ts) takes its turn here too. All of them
+ * wait while the tab is hidden or another pop-up is open. If several
  * were passed at once (time away), only the highest is shown.
  */
 import type { GameState } from '../game/state';
 import {
   milestones, milestoneShort, milestoneName, OWN_FIRST, POOL_FIRST, POOL_MIN_OWN,
 } from '../game/milestones';
-import { cachedBoard, fetchBoard } from '../game/onlineLeaderboard';
+import {
+  cachedBoard, cachedWeekly, fetchBoard, fetchWeekly, myPublicId, sortedFor, type OnlinePlayer,
+} from '../game/onlineLeaderboard';
+import { popupOn, weeklySeen } from '../game/popups';
 import { h } from '../utils/dom';
 import { gameAudio } from '../game/gameAudio';
 import { startConfetti } from './RoyalFlushCelebration';
 import { tagBox } from './tagBox';
+import { rankRow } from './podium';
+import { showWeeklyRecap } from './WeeklyRecap';
 
 const CHECK_MS = 1_000;
 /** How often the shared pool is looked up while playing. */
@@ -30,6 +37,7 @@ const SUITS = ['♠', '♥', '♣', '♦'] as const;
 
 export function attachMilestones(state: GameState): void {
   let askedAt = Date.now() - POOL_EVERY_MS + 5_000; // first look 5 s in
+  let askedWeekAt = askedAt;
   window.setInterval(() => {
     if (document.hidden) return;
     const now = Date.now();
@@ -37,6 +45,11 @@ export function attachMilestones(state: GameState): void {
     if (joined && now - askedAt >= POOL_EVERY_MS) {
       askedAt = now;
       fetchBoard().catch(() => { /* offline: ask again later */ });
+    }
+    // Weekly scores are read once, then again when the week turns over.
+    if (joined && popupOn('weekly') && !cachedWeekly() && now - askedWeekAt >= POOL_EVERY_MS) {
+      askedWeekAt = now;
+      fetchWeekly().catch(() => { /* offline: ask again later */ });
     }
     if (document.querySelector(BUSY)) return;
 
@@ -50,8 +63,16 @@ export function attachMilestones(state: GameState): void {
     const total = cachedBoard()?.totals.unique ?? 0;
     const pool = milestones(total, POOL_FIRST).last;
     if (joined && pool > seen.pool) {
+      // Switched off, it still counts as seen, so it doesn't turn up late.
       seen.pool = pool;
-      showPoolMilestone(pool, total, state.shuffleArchive.uniqueCount);
+      if (popupOn('pool')) {
+        showPoolMilestone(pool, total, state.shuffleArchive.uniqueCount, cachedBoard()!.players, myPublicId(state.profile.clientId));
+        return;
+      }
+    }
+    const week = cachedWeekly();
+    if (joined && week && popupOn('weekly') && week.last.players.length && week.last.key > weeklySeen()) {
+      showWeeklyRecap(week, myPublicId(state.profile.clientId));
     }
   }, CHECK_MS);
 }
@@ -110,7 +131,8 @@ export function showOwnMilestone(n: number): void {
   const close = autoClose(root, OWN_SHOW_MS, () => cancelAnimationFrame(raf));
 }
 
-export function showPoolMilestone(n: number, total: number, mine: number): void {
+export function showPoolMilestone(n: number, total: number, mine: number, players: OnlinePlayer[], myId: string | null): void {
+  const top = sortedFor('unique', players.filter((p) => p.unique > 0)).slice(0, 3);
   const share = total > 0 ? Math.min(100, (mine / total) * 100) : 0;
   const root = h('div', { class: 'ms-pool', role: 'status' },
     h('div', { class: 'fx-modal__card' },
@@ -122,6 +144,11 @@ export function showPoolMilestone(n: number, total: number, mine: number): void 
         tagBox('EVERY PLAYER', 'gold',
           h('b', { class: 'ms-pool__num' }, milestoneName(n).toUpperCase()),
           h('span', {}, 'unique shuffles found between us all')),
+        top.length
+          ? tagBox('TOP FINDERS', 'plum',
+              h('ol', { class: 'fx-ranks' }, ...top.map((p, i) =>
+                rankRow({ name: p.name, value: p.unique.toLocaleString('en-US'), me: p.id === myId }, i + 1))))
+          : null,
         tagBox('YOUR PART', 'mint',
           h('b', { class: 'ms-pool__mine' }, Math.min(mine, total).toLocaleString('en-US')),
           h('span', {}, share < 0.1 ? 'and every one counted' : `${share < 10 ? share.toFixed(1) : Math.round(share)}% of the pool`)),

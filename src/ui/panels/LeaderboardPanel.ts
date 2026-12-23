@@ -23,6 +23,8 @@ import { milestones, milestoneName, POOL_FIRST } from '../../game/milestones';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { phonePager } from '../phonePager';
+import { podium, rankRow, type Ranked } from '../podium';
+import { openWeeklyRecap } from '../WeeklyRecap';
 import { formatMoney, formatShort } from '../../utils/format';
 
 interface Deps {
@@ -56,6 +58,23 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })),
     (k) => { active = k; view.refresh(true); pager.show('board'); });
 
+  const RECAP = '♛ WEEKLY RECAP';
+  const recapBtn = h('button', {
+    class: 'fx-front__filter fx-front__recap', type: 'button',
+    onClick: async () => {
+      recapBtn.disabled = true;
+      try {
+        await openWeeklyRecap(state);
+      } catch {
+        // Offline: say so on the button for a moment.
+        recapBtn.textContent = 'CAN\'T REACH IT';
+        await new Promise((done) => window.setTimeout(done, 2_500));
+        recapBtn.textContent = RECAP;
+      }
+      recapBtn.disabled = false;
+    },
+  }, RECAP) as HTMLButtonElement;
+
   const front = PaneFront({
     theme: 'fame',
     title: 'HALL OF FAME',
@@ -67,7 +86,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
       { label: 'YOUR SCORE', icon: '★', tone: 'gold' },
       { label: 'PLAYERS', icon: '♟', tone: 'silver' },
     ],
-    tools: [picker.el],
+    tools: [picker.el, recapBtn],
   });
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane leaderboard-view' }, front.el, host);
@@ -166,27 +185,12 @@ function boardShelf(active: OnlineBoard, snap: OnlineSnapshot | null, status: St
   } else if (!list.length) {
     body.push(empty('NO ENTRIES YET', 'Play a few shuffles to put your name on the board.'));
   } else {
-    const isMe = (p: OnlinePlayer): boolean => !!myId && p.id === myId;
-    const podium = list.slice(0, 3);
-    const rest = list.slice(3, 50);
-    body.push(h('div', { class: 'fx-podium' },
-      ...podium.map((p, i) => h('div', {
-        class: `fx-podium__step fx-podium__step--${i + 1}${isMe(p) ? ' is-me' : ''}`,
-      },
-        h('span', { class: 'fx-podium__medal', aria: { hidden: 'true' } }, ['♛', '★', '✦'][i]),
-        h('b', { class: 'fx-podium__name' }, p.name + (isMe(p) ? ' (YOU)' : '')),
-        h('span', { class: 'fx-podium__value' }, formatValue(active, p[active])),
-        h('span', { class: 'fx-podium__block' }, `#${i + 1}`),
-      ))));
-    const row = (p: OnlinePlayer, rank: number): HTMLElement =>
-      h('li', { class: 'fx-ranks__row' + (isMe(p) ? ' is-me' : '') },
-        h('span', { class: 'fx-ranks__pos' }, `#${rank}`),
-        h('span', { class: 'fx-ranks__name' }, p.name + (isMe(p) ? ' (you)' : '')),
-        h('span', { class: 'fx-ranks__val' }, formatValue(active, p[active])),
-      );
-    const rows = rest.map((p, i) => row(p, i + 4));
+    const ranked = (p: OnlinePlayer): Ranked =>
+      ({ name: p.name, value: formatValue(active, p[active]), me: !!myId && p.id === myId });
+    body.push(podium(list.slice(0, 3).map(ranked)));
+    const rows = list.slice(3, 50).map((p, i) => rankRow(ranked(p), i + 4));
     const myIdx = myId ? list.findIndex((p) => p.id === myId) : -1;
-    if (myIdx >= 50) rows.push(row(list[myIdx]!, myIdx + 1));
+    if (myIdx >= 50) rows.push(rankRow(ranked(list[myIdx]!), myIdx + 1));
     if (rows.length) body.push(h('ol', { class: 'fx-ranks', start: 4 }, ...rows));
   }
   return shelf({ slug: 'fame', page: 'board', title: BOARD_LABEL[active], blurb: BOARD_DESC[active], body, layout: 'free' });

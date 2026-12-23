@@ -2,6 +2,7 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
+import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
@@ -603,6 +604,8 @@ export class Purchases {
     st.angel.cashOuts = (st.angel.cashOuts ?? 0) + 1;
     // Jackpot Seed starts the next run from a share of this run's best.
     st.angel.lastJackpotPeak = st.pit.runPeak;
+    // The run's final money, for the weekly board (it is about to be reset).
+    void submitScores(st, { force: true });
     st.resetRun();
     st.events.emit('cashout', { angelsGained: c.angels });
     st.markChanged();
