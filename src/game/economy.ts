@@ -70,9 +70,9 @@ export const ECONOMY = Object.freeze({
   awayCashCapGrowth: 10,
   nightSafeMaxTier: 6,
   nightSafePriceShare: 0.5,
-  /** Hand Upgrades only learn from this much of a trip (as before the cap):
+  /** Hand Upgrades only learn from the first 2 hours of a trip:
    *  they multiply income for good, so a week away would skip the game. */
-  awayHandUpgradeMs: 12 * 60 * 60 * 1000,
+  awayHandUpgradeMs: 2 * 60 * 60 * 1000,
   /** Trips shorter than this (a quick tab switch) aren't "away": no pop-up, no cap. */
   awayMinMs: 2 * 60 * 1000,
 

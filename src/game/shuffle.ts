@@ -851,7 +851,7 @@ export class ShuffleEngine {
   /**
    * Credit the time Auto-Shuffle ran without the player. Every shuffle
    * counts, however long they were gone; only the cash is capped (`cashCap`), and
-   * Hand Upgrades learn from the first 12 hours.
+   * Hand Upgrades learn from the first 2 hours.
    */
   catchUpOffline(wallDeltaMs: number, intervalMs: number, cashCap: number): {
     simulated: number;
