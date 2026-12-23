@@ -189,8 +189,14 @@ export class App {
       state: this.state,
       onOpenAchievements: () => this.setView('achievements'),
     });
-    // On phones the tab strip collapses into one button that opens a
-    // drop-down list (CSS shows the toggle only at narrow widths).
+    // On phones the tab strip collapses into a GAME button that is always
+    // there, plus one button that opens a drop-down list of the other tabs
+    // (CSS shows both only at narrow widths).
+    this.tabsHome = h('button', {
+      class: 'fx-tabs__home',
+      type: 'button',
+      onClick: () => { this._setMenuOpen(false); this.setView('game'); },
+    }, h('span', { aria: { hidden: 'true' } }, '♠'), 'GAME');
     this.tabsToggleLabel = h('span', { class: 'fx-tabs__label' });
     this.tabsToggle = h('button', {
       class: 'fx-tabs__toggle',
@@ -201,6 +207,7 @@ export class App {
       this.tabsToggleLabel,
       h('span', { class: 'fx-tabs__caret', aria: { hidden: 'true' } }, '▾'));
     this.tabsEl = h('nav', { class: 'fx-tabs', aria: { label: 'Game sections' } },
+      this.tabsHome,
       this._tabStep(-1),
       this.tabsToggle,
       this._tabStep(1),
@@ -239,20 +246,24 @@ export class App {
   }
 
   private readonly _phoneMq = window.matchMedia('(max-width: 600px)');
+  private tabsHome!: HTMLElement;
   private tabsToggle!: HTMLElement;
   private tabsToggleLabel!: HTMLElement;
   private _menuListeners = false;
 
-  /** Phones: an arrow beside the menu button that steps to the next open tab. */
+  /** Phones: an arrow beside the menu button that steps to the next open tab.
+   *  Game has its own button, so the arrows only go round the other tabs. */
   private _tabStep(dir: 1 | -1): HTMLElement {
     return h('button', {
       class: 'fx-tabs__step', type: 'button',
       aria: { label: dir > 0 ? 'Next section' : 'Previous section' },
       onClick: () => {
         this._setMenuOpen(false);
-        const open = TABS.filter((t) => t.id !== 'manage' || this.state.manageUnlocked);
+        const open = TABS.filter((t) => t.id !== 'game' && (t.id !== 'manage' || this.state.manageUnlocked));
         const at = open.findIndex((t) => t.id === this.state.currentView);
-        this.setView(open[(at + dir + open.length) % open.length]!.id);
+        // From Game (not in the list): forward to the first, back to the last.
+        const to = at < 0 ? (dir > 0 ? 0 : open.length - 1) : (at + dir + open.length) % open.length;
+        this.setView(open[to]!.id);
       },
     }, dir > 0 ? '▶' : '◀');
   }
@@ -292,9 +303,10 @@ export class App {
       btn.setAttribute('aria-selected', tabId === id ? 'true' : 'false');
     }
     const cur = TABS.find((t) => t.id === id);
-    this.tabsToggleLabel.textContent = (cur?.label ?? 'Menu').toUpperCase();
-    // Carry a tab's NEW badge onto the collapsed phone button.
-    this.tabsToggle.classList.toggle('is-new', !!this.tabsEl.querySelector('.fx-tab.is-new:not([hidden])'));
+    const inGame = id === 'game';
+    this.tabsHome.setAttribute('aria-current', inGame ? 'page' : 'false');
+    this.tabsToggle.classList.toggle('is-current', !inGame);
+    this.tabsToggleLabel.textContent = (inGame || !cur ? 'Menu' : cur.label).toUpperCase();
   }
 
   /** Manage is hidden until the Pit Boss (charms) or Casino Manager
@@ -307,6 +319,8 @@ export class App {
     const open = st.manageUnlocked;
     if (btn.hidden === open) btn.hidden = !open;
     btn.classList.toggle('is-new', open && (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)));
+    // Carry the NEW badge onto the collapsed phone button.
+    this.tabsToggle.classList.toggle('is-new', btn.classList.contains('is-new'));
     if (!open && st.currentView === 'manage') this.setView('game');
   }
 

@@ -3,7 +3,7 @@
    The room's front shrinks to a sign, its numbers and one row of filters;
    a bar at the bottom flicks between shelves. Desktop shows none of this.
    ===================================================================== */
-.fx-pager, .fx-paged__info, .fx-paged__about, .fx-tabs__step { display: none; }
+.fx-pager, .fx-paged__info, .fx-paged__about, .fx-tabs__step, .fx-tabs__home { display: none; }
 
 @media (max-width: 600px) {
   .fx-paged .fx-off { display: none !important; }
@@ -240,21 +240,45 @@
   .fx-pager__count small { font-family: var(--font-title); font-size: 9px; color: var(--text-dim); }
 }
 
-/* The menu bar under the heading: slimmer, with an arrow each side that
-   steps straight to the next tab. */
+/* The menu bar under the heading. Left third: GAME, always there. Right two
+   thirds: the drop-down of the other tabs, with an arrow each side that steps
+   straight to the next one. Whichever half you are in is lit orange. */
 @media (max-width: 600px) {
-  .fx-tabs { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 5px; }
+  .fx-tabs { display: grid; grid-template-columns: calc((100% - 5px) / 3) 34px minmax(0, 1fr) 34px; gap: 4px; }
   .fx-tabs__step {
     display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
     font-size: 14px; color: var(--fx-bar-text); background: var(--fx-bar);
     border: 2px solid var(--fx-wood-edge);
     box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
   }
-  .fx-tabs__step:active { transform: translateY(2px); }
-  .fx-tabs .fx-tabs__toggle { min-height: 36px; padding: 4px 10px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk); }
+  .fx-tabs__home {
+    display: flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 6px 3px;
+    cursor: pointer; touch-action: manipulation;
+    font-family: var(--font-title) !important; font-size: 10px !important; letter-spacing: 1px;
+    border: 2px solid var(--fx-wood-edge);
+  }
+  .fx-tabs__home span { font-family: var(--font-body); font-size: 18px; line-height: 1; }
+  .fx-tabs__home, .fx-tabs__toggle:not(.is-current, .is-new) {
+    color: #f3dcc0 !important; background: var(--fx-wood); text-shadow: 2px 2px 0 var(--fx-wood-dk);
+  }
+  .fx-tabs__home, .fx-tabs .fx-tabs__toggle:not(.is-current, .is-new) { box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk); }
+  .fx-tabs__home[aria-current="page"] {
+    color: var(--fx-bar-text) !important; background: var(--fx-bar); text-shadow: 2px 2px 0 var(--fx-bar-dk);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+  }
+  .fx-tabs__menu > .fx-tab[data-tab="game"] { display: none; }
+  .fx-tabs__home:active, .fx-tabs__step:active { transform: translateY(2px); }
+  .fx-tabs .fx-tabs__toggle { min-height: 36px; gap: 4px; padding: 4px 6px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk); }
+  .fx-tabs .fx-tabs__toggle.is-new { text-shadow: none; }
   .fx-tabs .fx-tabs__label { text-align: center; }
   .fx-tabs :is(.fx-tabs__burger, .fx-tabs__caret) { font-size: 18px; }
 }
+/* Narrower phones: ACHIEVEMENTS still has to fit in its share. */
+@media (max-width: 400px) {
+  .fx-tabs { grid-template-columns: calc((100% - 5px) / 3) 30px minmax(0, 1fr) 30px; }
+  .fx-tabs .fx-tabs__toggle { font-size: 8px !important; letter-spacing: 0; }
+}
+@media (max-width: 350px) { .fx-tabs .fx-tabs__burger { display: none; } }
 @media (prefers-reduced-motion: reduce) { .fx-pager__tab.is-split::before { transition: none; } }
 
 /* Shorter phones (or the browser's bars showing): squeeze the page, never
