@@ -13,6 +13,7 @@ import {
 } from '../../game/uniqueShuffle';
 import { h, clearNode } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo } from '../paneKit';
+import { vaultArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { formatMoney, formatShort } from '../../utils/format';
@@ -38,6 +39,22 @@ const HAND_EMBLEM: Record<string, string> = {
   'One Pair': 'P',
   'High Card': '·',
 };
+
+/** The cards that made each record's best hand, found once per shuffle. */
+const winners = new Map<string, Card[]>();
+function winningCards(rec: ShuffleRecord): Card[] {
+  let out = winners.get(rec.hash);
+  if (!out) {
+    if (winners.size >= 500) winners.clear();
+    const cards = decodeDeck(rec.encoded).map((c) => new Card(c.suit, c.rank));
+    const hand = new HandDetector().detect(cards).hands
+      .filter((x) => x.type === rec.bestHand)
+      .sort((a, b) => b.score - a.score)[0];
+    out = hand ? cards.slice(hand.start, hand.start + hand.cardCount) : [];
+    winners.set(rec.hash, out);
+  }
+  return out;
+}
 
 export function ArchivePanel({ state }: Deps): HTMLElement {
   let filter: ArchiveFilter = 'recent';
@@ -88,7 +105,7 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
           title: rec.bookmarked ? 'Bookmarked — click to remove' : 'Bookmark this shuffle',
           aria: { label: rec.bookmarked ? 'Remove bookmark' : 'Bookmark this shuffle', pressed: String(!!rec.bookmarked) },
         }, rec.bookmarked ? '★' : '☆'),
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, HAND_EMBLEM[rec.bestHand] ?? '·'),
+        ...vaultArt(rec.hash, rec.bestHand, winningCards(rec), HAND_EMBLEM[rec.bestHand] ?? '·'),
         h('span', { class: 'fx-prod__tag' }, `+${formatMoney(rec.score)}`),
         rec.momentId ? h('span', { class: 'fx-prod__stack' }, 'MOMENT') : null,
       ),
