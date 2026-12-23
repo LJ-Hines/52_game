@@ -246,10 +246,11 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   function paintBoard(): void {
     const totals = collectionTotals(state.handCollection);
     const d = totals.discovered;
-    front.setPurse(0, fmtInt(d), `${fmtInt(d)} of ${fmtInt(totals.total)}`);
-    front.setPurse(1, fmtPct(totals.total ? (d / totals.total) * 100 : 0));
+    const share = totals.total ? d / totals.total : 0;
+    front.setPurse(0, fmtInt(d), `${fmtInt(d)} of ${fmtInt(totals.total)}`, share);
+    front.setPurse(1, fmtPct(share * 100), undefined, share);
     const complete = TRACKED_HANDS.filter(done).length;
-    front.setPurse(2, `${complete}/${TRACKED_HANDS.length}`);
+    front.setPurse(2, `${complete}/${TRACKED_HANDS.length}`, undefined, complete / TRACKED_HANDS.length);
     const board = host.querySelector<HTMLElement>('.fx-cprog');
     if (!board) return;
     const stones = [...MILESTONES.filter((m) => m < totals.total), totals.total];
