@@ -393,3 +393,27 @@ The chosen row is a profit on about 14 of 16 spins at 5 tables and 9 of 16 at 10
 **The Investor**: average return ×1.32, a loss 4 times in 10. **Card Shark**: a blind guess is right 1 time in 3; the speeds are not yet tested on people.
 
 **How often they come**: every 5 minutes (was 5 to 7). Valet Parking in the Shop takes off 30 s a level, four levels, down to 3 minutes. It costs $30M, $240M, $1.9B and $15.4B, which is about half of table 5, a bit over table 6, a bit under table 8, and between tables 9 and 10. It unlocks with visitors and resets at a cash-out. Six visitors taking turns means each one comes every 30 minutes, or every 18 with all four levels.
+
+## Lucky Charms by hand and suit (Dec 2026)
+
+Lucky Charms used to add +2% to +10% to everything a table earned. Now each
+one is for a single hand or suit, with a bonus sized to how much that hand
+brings in (`CHARMS` in `src/game/luckyCharms.ts`). `npm run sim:charms`, on a
+save 6 hours into a first run:
+
+| Charm | Common to Legendary | Lifts a plain table | On its own ×2 table |
+|---|---|---|---|
+| Pair | +5% to +25% | 1.8% to 9.2% | |
+| Two Pair | +10% to +50% | 1.8% to 9.2% | |
+| Three of a Kind | +15% to +75% | 1.5% to 7.7% | |
+| Straight | +20% to +100% | 1.5% to 7.7% | 2.9% to 14.3% |
+| Flush | +10% to +50% | 1.5% to 7.6% | 2.6% to 13.1% |
+| Full House | +20% to +100% | 1.6% to 8.1% | 3.0% to 15.0% |
+| Four of a Kind | +50% to +250% | 1.6% to 7.9% | |
+| Straight Flush (and Royals) | +300% to +1500% | 1.5% to 7.7% | |
+| Each suit | +6% to +30% | 1.5% to 7.5% | |
+| Golden Crown (every hand, about 1 charm in 33) | +2% to +10% | 2% to 10% | |
+
+An average charm is worth 3.6% placed anywhere and 4.4% matched to a table's
+×2; the old average was 4.4%. Charms owned before the change stay every-hand
+charms with the bonus they had.

@@ -181,7 +181,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function forgeBar(): HTMLElement {
     return h('div', { class: 'fx-forge fx-tagbox' },
       boxTag('⚒ CHARM FORGE'),
-      h('span', { class: 'fx-forge__hint' }, `${FORGE_COST} charms that aren't on a table → 1 of the next rarity, for the same hand or suit as one of them`),
+      h('span', { class: 'fx-forge__hint' }, `${FORGE_COST} spare charms → 1 of the next rarity, for the same hand or suit as one of them`),
       h('div', { class: 'fx-forge__row' }, ...RARITY_ORDER.filter((r) => forgeResult(r)).map((r) => {
         const free = forgeable(state, r);
         const have = free.length;

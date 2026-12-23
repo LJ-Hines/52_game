@@ -23,7 +23,7 @@ const ITEMS = [
 ].join(', ');
 const BLOCKS = '.fx-lucky__inv, .fx-lucky__tables, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
 /** Shown on a shelf's first part only, so later parts hold more. */
-const FIRST_PART_ONLY = '.fx-podium';
+const FIRST_PART_ONLY = '.fx-podium, .fx-lucky__top, .fx-forge';
 /** Space kept clear under the last tile: frame, padding and a little air. */
 const BOTTOM_GAP = 16;
 
@@ -148,7 +148,7 @@ export function phonePager(root: HTMLElement, opts: {
     // could move the text box to another page.
     if (!root.querySelector('.fx-pop') && !typing()) {
       for (const el of within(page, '.fx-off')) isOff(el, false);
-      const freed = within(page, FIRST_PART_ONLY)[0]?.offsetHeight ?? 0;
+      const freed = within(page, FIRST_PART_ONLY).reduce((n, el) => n + el.offsetHeight, 0);
       const fit = (withBar: boolean): number[] => {
         root.classList.toggle('has-pager', withBar);
         return measure(items, window.innerHeight - window.scrollY - (withBar ? bar.offsetHeight : 0) - BOTTOM_GAP, freed);
