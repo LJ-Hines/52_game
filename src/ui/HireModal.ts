@@ -7,7 +7,7 @@
  *   no NOT NOW, and Esc / backdrop don't close the pitch. Applicants also
  *   wait on the floor until they're hired (visitors.ts).
  *
- *   Floor Manager (2 tables): missions + tip jars. Later he teaches hot
+ *   Floor Manager (2 tables): missions, tip jars, popularity and Rush Hour. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
  *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
  *   Casino Manager (10 tables): opens the Back Office (Manage tab) and
@@ -21,6 +21,7 @@ import {
   STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
 } from '../game/visitors';
 import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
+import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
@@ -47,6 +48,7 @@ function duties(role: StaffRole): [string, string][] {
     return [
       ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show on the right. Finish one for a cash bonus.'],
       ['TIP JARS', `Every table gets a tip jar. ${Math.round(TIPS.rate * 100)}% of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
+      ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three new Shop upgrades make it even better.`],
       ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
     ];
   }
@@ -181,7 +183,7 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
     visitors: {
       quote: `"${LESSONS.visitors} tables. Word's getting around town, so we'll start getting guests. In fact, here comes the first one now."`,
       head: 'VISITORS',
-      text: 'Every 5 to 7 minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long.',
+      text: 'Every few minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.',
     },
   };
   const c = copy[lesson];
@@ -226,7 +228,7 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
 /** Duties the Floor Manager teaches in a lesson, reused by the briefing. */
 const LESSON_DUTY: Record<Lesson, [string, string]> = {
   hot: ['HOT TABLES', `Every few minutes I shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
-  visitors: ['VISITORS', 'Every 5 to 7 minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long.'],
+  visitors: ['VISITORS', 'Every few minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others, each with their own offer. Click them (or the "IS HERE" sign) to hear them out. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.'],
 };
 
 /**

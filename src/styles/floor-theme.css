@@ -110,8 +110,8 @@ body.fx-body::before { display: none; }
 /* ---------- HUD ----------
    The top bar as a casino sign: chasing marquee bulbs top and bottom,
    a neon 52! logo, an LED cash window, poker-chip stat plaques and
-   indicator lamps. Animations: Hud.ts toggles .is-flip / .is-big /
-   .is-tick and adds the rising .fx-hud__plus.
+   indicator lamps. The cash window's
+   animations are in cash-box.css.
    -------------------------------------------------------------- */
 .fx-hud {
   position: relative;
@@ -190,7 +190,8 @@ body.fx-body::before { display: none; }
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 104px 4px 8px;
+  padding: 4px 14px 4px 8px;
+  min-width: 232px;
   background: linear-gradient(180deg, #0d0705, #070403);
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 0 0 2px var(--fx-brass-dk), inset 0 0 18px rgba(240, 198, 116, .12), 3px 3px 0 rgba(0, 0, 0, .5);
@@ -222,46 +223,9 @@ body.fx-body::before { display: none; }
   text-shadow: 0 0 6px rgba(255, 190, 80, .7), 0 0 16px rgba(255, 160, 40, .35), 3px 3px 0 #000;
   font-variant-numeric: tabular-nums;
 }
-/* Big-win glow: a pre-painted overlay that only fades (opacity runs on the
-   compositor; animating box-shadow repainted the box every frame). */
-.fx-hud__cash::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 2px #fff1c4, inset 0 0 30px rgba(255, 220, 140, .6), 0 0 28px rgba(255, 200, 90, .9);
-  opacity: 0;
-}
-.fx-hud__cash.is-big::after { animation: fx-cash-big .9s ease-out; }
-@keyframes fx-cash-big { 0% { opacity: 1; } 100% { opacity: 0; } }
-.fx-hud__plus {
-  position: absolute;
-  right: 10px;
-  /* Rises in its own lane at the right of the cash window (see the
-     padding-right above), so it never sits on the CASH label. */
-  top: 50%;
-  margin-top: -6px;
-  z-index: 5;
-  pointer-events: none;
-  font-size: 20px;
-  line-height: 1;
-  color: #8fe0b0;
-  white-space: nowrap;
-  text-shadow: -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000;
-  animation: fx-hud-plus .9s ease-out forwards;
-}
-.fx-hud__plus.is-big { font-size: 28px; color: #fff1c4; text-shadow: -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000, 0 0 12px #f0c674; }
-@keyframes fx-hud-plus {
-  0%   { transform: translateY(6px); opacity: 0; }
-  15%  { transform: translateY(0); opacity: 1; }
-  70%  { opacity: 1; }
-  100% { transform: translateY(-22px); opacity: 0; }
-}
-
 /* Stat plaques with a poker-chip token */
 .fx-hud__stats { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .fx-hud__stat { --tone: var(--fx-brass); display: flex; align-items: center; gap: 7px; }
-.fx-hud__stat--gain   { --tone: #4fbf7a; }
 .fx-hud__stat--life   { --tone: #f0c674; }
 .fx-hud__stat--unique { --tone: #5fb7c9; }
 .fx-hud__stat--chips  { --tone: #a77be0; }
@@ -287,10 +251,6 @@ body.fx-body::before { display: none; }
 .fx-hud__plate small { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: color-mix(in srgb, var(--tone) 70%, #8a7a66); margin-bottom: 3px; }
 .fx-hud__val { display: flex; align-items: baseline; gap: 6px; }
 .fx-hud__val b { font-weight: normal; font-size: 22px; color: var(--text); font-variant-numeric: tabular-nums; text-shadow: 2px 2px 0 #000; }
-/* Tick: a little hop (transform/opacity only, so no repaint per frame). */
-.fx-hud__val b { display: inline-block; }
-.fx-hud__val b.is-tick { animation: fx-hud-tick .45s ease-out; }
-@keyframes fx-hud-tick { 0% { transform: translateY(-4px) scale(1.08); opacity: .55; } 100% { transform: none; opacity: 1; } }
 .fx-hud__ready {
   font-style: normal;
   font-size: 15px;
@@ -305,6 +265,14 @@ body.fx-body::before { display: none; }
 
 /* Indicator lamps */
 .fx-hud__pills { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Wide screens: one row. Extra lamps (buffs, trials) stack beside the tall
+   cash boxes instead of pushing the bar open. */
+@media (min-width: 1101px) {
+  .fx-hud { flex-wrap: nowrap; }
+  .fx-hud > :not(.fx-hud__pills) { flex: none; }
+  .fx-hud__stats { flex-wrap: nowrap; }
+  .fx-hud__pills { flex: 1 1 0; min-width: 0; justify-content: flex-end; }
+}
 .fx-pill {
   display: inline-flex;
   align-items: center;
@@ -409,7 +377,7 @@ body.fx-body::before { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-hud::before, .fx-hud::after, .fx-hud__neon, .fx-pinned__bar::after, .fx-pill--buff::before, .fx-hud__ready { animation: none; }
-  .fx-coin.is-flip, .fx-hud__cash.is-big::after { animation: none; }
+  .fx-coin.is-flip { animation: none; }
 }
 
 /* ---------- Tabs: wooden plank buttons ---------- */
@@ -1354,7 +1322,6 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   .fx-rail { overflow: visible; }
   .fx-hud__pills { margin-left: 0; }
   .fx-hud__cash .fx-cash { font-size: 34px; }
-  .fx-hud__cash { padding-right: 84px; }
   .fx-coin { width: 34px; height: 34px; font-size: 13px; }
   .fx-shuffle { font-size: 15px; padding: 15px 26px 13px; bottom: 16px; }
   .fx-goal { left: 12px; right: 12px; bottom: auto; top: 64px; max-width: none; padding: 6px 10px 6px 6px; }
@@ -2114,7 +2081,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--office          { --acc: #c8d0d8; }
 .fx-shelf--fame            { --acc: #e85d75; }
 .fx-shelf--vault           { --acc: #7eb8c9; }
-.fx-shelf--ledger          { --acc: #c9b98a; }
+.fx-shelf--ledger, .fx-shelf--sound { --acc: #c9b98a; }
 .fx-shelf--dev             { --acc: #e85d75; }
 
 /* Card extras (achievements, upgrades, hands, archive, platinum) */
@@ -2319,6 +2286,14 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-paper__tracks.is-off { opacity: .5; }
 .fx-paper__playing { font-style: normal; color: var(--fx-brass-hi); }
 .fx-paper__playing[hidden] { display: none; }
+@media (min-width: 601px) { .fx-paper--wide { grid-column: span 2; } }
+/* One switch per sound: a few to a row where they fit. */
+.fx-paper__sfx { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px; }
+.fx-paper__sfx .fx-paper__toggle { line-height: 1; gap: 8px; }
+.fx-paper__sfx .fx-paper__toggle input { flex: none; }
+.fx-paper__sfx.is-off .fx-paper__toggle { opacity: .5; }
+.fx-paper__secret { grid-column: 1 / -1; }
+.fx-paper__secret b { color: var(--text-faint); }
 .fx-paper__volume { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .fx-paper__volume span { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--text-dim); }
 .fx-paper__range { width: 100%; height: 28px; margin: 0; accent-color: #2fa36b; cursor: pointer; }
@@ -2600,13 +2575,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* =====================================================================
-   Cash Prize wheel (DealModal.ts)
+   Prize wheels (prizeWheel.ts)
    ===================================================================== */
-.fx-wheel { position: relative; display: grid; place-items: center; height: 236px; }
+.fx-wheel { --d: 220px; --label-r: calc(var(--d) * -.327); position: relative; display: grid; place-items: center; height: calc(var(--d) + 16px); }
 .fx-wheel__disc {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: var(--d);
+  height: var(--d);
   border-radius: 50%;
   border: 6px solid #f0c674;
   box-shadow: 0 0 0 4px var(--fx-wood-edge), 0 0 22px rgba(240, 198, 116, .4), inset 0 0 0 3px rgba(0, 0, 0, .45), 4px 6px 0 rgba(0, 0, 0, .45);
@@ -2619,8 +2594,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   inset: -6px;
   border-radius: 50%;
   background: repeating-conic-gradient(from 0deg, #fff1c4 0 3deg, transparent 3deg 22.5deg);
-  -webkit-mask: radial-gradient(circle, transparent 104px, #000 105px 110px, transparent 111px);
-          mask: radial-gradient(circle, transparent 104px, #000 105px 110px, transparent 111px);
+  -webkit-mask: radial-gradient(circle, transparent calc(var(--d) / 2 - 6px), #000 calc(var(--d) / 2 - 5px) calc(var(--d) / 2), transparent calc(var(--d) / 2 + 1px));
+          mask: radial-gradient(circle, transparent calc(var(--d) / 2 - 6px), #000 calc(var(--d) / 2 - 5px) calc(var(--d) / 2), transparent calc(var(--d) / 2 + 1px));
   pointer-events: none;
 }
 .fx-wheel__label {
@@ -2668,9 +2643,98 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   filter: drop-shadow(0 3px 0 var(--fx-wood-edge)) drop-shadow(0 0 4px rgba(232, 93, 117, .7));
 }
 @media (max-width: 480px) {
-  .fx-wheel { height: 206px; }
-  .fx-wheel__disc { width: 190px; height: 190px; }
+  .fx-wheel { --d: 190px; }
   .fx-wheel__label { font-size: 15px; }
+}
+/* The Shuffler's pair, side by side at any width */
+.fx-wheel--small { --d: 172px; }
+.fx-wheel--small .fx-wheel__disc { box-shadow: 0 0 0 4px var(--fx-wood-edge), inset 0 0 0 3px rgba(0, 0, 0, .45); }
+.fx-wheel--small .fx-wheel__hub { width: 32px; height: 32px; font-size: 11px; }
+.fx-wheels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
+.fx-wheels > .fx-tagbox { display: grid; gap: 8px; justify-items: center; padding: 20px 6px 10px; }
+.fx-wheels__won { min-height: 14px; font-family: var(--font-title); font-size: 13px; line-height: 1.1; color: var(--tag); }
+@media (max-width: 480px) {
+  .fx-wheels { gap: 8px; }
+  .fx-wheel--small { --d: 126px; }
+  .fx-wheel--small .fx-wheel__label { font-size: 14px; }
+  .fx-wheel--small .fx-wheel__hub { width: 24px; height: 24px; font-size: 8px; }
+  .fx-wheel--small .fx-wheel__pointer { border-width: 17px 9px 0; }
+}
+
+/* The Card Shark's three cards */
+.fx-monte { --card: 84px; --step: 124px; position: relative; height: calc(var(--card) * 1.4 + 40px); }
+.fx-monte__card {
+  position: absolute; left: calc(50% - var(--card) / 2); top: 20px;
+  width: var(--card); padding: 0; color: inherit; background: none; border: 0; cursor: pointer;
+}
+.fx-monte__card:disabled { cursor: default; }
+.fx-monte__card:not(:disabled):hover .fx-pcard { transform: translateY(-5px); }
+.fx-monte__card:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 3px; }
+.fx-monte__card.is-right .fx-pcard__face { box-shadow: inset 0 -4px 0 #d8c8ad, 0 0 0 4px #2fa36b; }
+.fx-monte__card.is-wrong .fx-pcard__face { box-shadow: inset 0 -4px 0 #d8c8ad, 0 0 0 4px #a8424f; }
+.fx-monte__ladder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fx-monte__ladder > span {
+  display: grid; gap: 4px; padding: 7px 4px 5px; text-align: center; font-size: 19px;
+  color: var(--text); background: var(--fx-glass-2, #2e2420); border: 3px solid var(--fx-wood-edge);
+}
+.fx-monte__ladder b { font-family: var(--font-title); font-size: 8px; font-weight: normal; color: var(--fx-brass); }
+.fx-monte__ladder > .is-on { color: var(--fx-ink); background: var(--fx-brass); }
+.fx-monte__ladder > .is-on b { color: #7a3d0c; }
+@media (max-width: 480px) { .fx-monte { --card: 70px; --step: 98px; } }
+
+/* The Fortune Teller's cards */
+.fx-tarots { display: flex; justify-content: center; gap: 14px; }
+.fx-tarot { flex: 0 1 120px; min-width: 0; aspect-ratio: 5 / 8; padding: 0; color: inherit; background: none; border: 0; cursor: pointer; perspective: 600px; transition: transform .15s steps(2); }
+.fx-tarot:disabled { cursor: default; }
+.fx-tarot:not(:disabled):hover { transform: translateY(-5px); }
+.fx-tarot:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 3px; }
+.fx-tarot__inner { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .5s steps(6); }
+.fx-tarot.is-up .fx-tarot__inner { transform: rotateY(180deg); }
+.fx-tarot.is-up:not(.is-picked) { opacity: .5; }
+.fx-tarot__back, .fx-tarot__face { position: absolute; inset: 0; display: grid; place-items: center; backface-visibility: hidden; border: 3px solid var(--fx-wood-edge); }
+.fx-tarot__back { font-size: 44px; color: #f0c674; background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(0, 0, 0, .2) 6px 12px), #4a3a8c; box-shadow: inset 0 0 0 3px #c9a14a, inset 0 0 0 6px #2f2460; }
+.fx-tarot__face { align-content: space-evenly; padding: 12px 4px; text-align: center; transform: rotateY(180deg); color: #2f2460; background: #f4ead8; box-shadow: inset 0 0 0 3px #c9a14a; }
+.fx-tarot__face b { font-family: var(--font-title); font-size: 8px; font-weight: normal; line-height: 1.5; }
+.fx-tarot__face i { font-style: normal; font-size: 42px; line-height: 1; color: #a3243b; }
+.fx-tarot__face span { font-size: 18px; line-height: 1; }
+.fx-tarot.is-picked .fx-tarot__face { box-shadow: inset 0 0 0 3px #c9a14a, 0 0 0 4px #2fa36b; }
+
+/* The Investor's case */
+.fx-case-shut { position: relative; justify-self: center; display: grid; place-items: center; width: 150px; height: 92px; margin-top: 20px; background: #8a1c2c; border: 4px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 3px #b3364a, inset 0 -34px 0 rgba(0, 0, 0, .22), 4px 4px 0 rgba(0, 0, 0, .5); }
+.fx-case-shut::before { content: ''; position: absolute; top: -20px; left: 50%; width: 46px; height: 16px; translate: -50% 0; border: 5px solid var(--fx-wood-edge); border-bottom: 0; }
+.fx-case-shut span { display: grid; place-items: center; width: 34px; height: 34px; font-family: var(--font-title); font-size: 13px; color: #7a5212; background: var(--fx-brass); border: 3px solid var(--fx-wood-edge); }
+.fx-case-shut.is-shaking { animation: fx-case-shake .22s steps(2) infinite; }
+.fx-case-shut.is-open { background: var(--fx-brass); box-shadow: inset 0 0 0 3px #fff1c4, 4px 4px 0 rgba(0, 0, 0, .5); }
+@keyframes fx-case-shake { 0%, 100% { transform: translateX(-3px) rotate(-1deg); } 50% { transform: translateX(3px) rotate(1deg); } }
+@media (prefers-reduced-motion: reduce) { .fx-case-shut.is-shaking { animation: none; } }
+
+/* What a visitor's deal is doing (OfferChip.ts): above the shuffle chain */
+.fx-offers {
+  position: absolute; left: 50%; bottom: 178px; z-index: 5; transform: translateX(-50%);
+  display: grid; gap: 14px; justify-items: center; max-width: calc(100% - 24px); pointer-events: none;
+}
+.fx-offers__timed { display: grid; gap: 14px; justify-items: center; }
+.fx-shufbar > .fx-offers__timed { position: absolute; left: 50%; bottom: calc(100% + 8px); width: max-content; max-width: calc(100% - 16px); transform: translateX(-50%); pointer-events: none; }
+/* Someone at the door: their sign goes underneath. */
+.fx-visitor:not([hidden]) ~ .fx-offers { bottom: 236px; }
+.fx-offer.fx-tagbox {
+  display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: center; gap: 4px 10px;
+  min-width: 210px; padding: 13px 12px 8px; background: linear-gradient(180deg, #1a0f08, #0d0704);
+}
+.fx-offer[hidden] { display: none; }
+.fx-offer__main { font-weight: normal; font-size: 26px; line-height: 1; color: #ffd98a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-offer__sub { font-size: 17px; line-height: 1; color: #fff1c4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fx-offer__bar { grid-column: 1 / -1; height: 5px; background: #2b1a0c; box-shadow: inset 0 0 0 1px #000; }
+.fx-offer__bar i { display: block; height: 100%; transform-origin: left; background: var(--tag); }
+.fx-offer.is-win { background: #173a2c; }
+.fx-offer.is-win .fx-offer__main { color: #8fe0b0; }
+.fx-offer.is-lose { background: #3a1419; }
+.fx-offer.is-lose .fx-offer__main { color: #f2a0aa; }
+@media (max-width: 860px) {
+  .fx-offers { bottom: 148px; }
+  .fx-offer__main { font-size: 21px; }
+  .fx-offer__sub { font-size: 15px; }
+  .fx-visitor:not([hidden]) ~ .fx-offers { bottom: 200px; }
 }
 
 /* =====================================================================
@@ -4002,17 +4066,15 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 6px 8px;
+    gap: 4px 8px;
     padding: 14px 10px 13px;
   }
   .fx-hud__logo { padding: 4px 7px 3px; }
   .fx-hud__neon { font-size: 11px; }
-  .fx-hud__cash { padding: 2px 64px 2px 6px; gap: 7px; }
+  .fx-hud__cash { min-width: 0; gap: 7px; }
   .fx-hud__cash .fx-cash { font-size: 26px; }
   .fx-coin { width: 24px; height: 24px; font-size: 10px; border-width: 2px; }
-  .fx-hud__plus { font-size: 15px; right: 6px; }
-  .fx-hud__plus.is-big { font-size: 19px; }
-  .fx-hud__stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+  .fx-hud__stats { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px 8px; }
   .fx-hud__stat { gap: 5px; min-width: 0; }
   .fx-hud__token { width: 18px; height: 18px; font-size: 8px; background:
     radial-gradient(circle, color-mix(in srgb, var(--tone) 85%, #fff) 0 4px, #1a0e06 4.5px 5.5px, transparent 6px),
@@ -4067,13 +4129,11 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 /* Phones: logo takes the left third, the cash box the other two thirds
    with its number centred; a little more side room for the side bulbs. */
 @media (max-width: 600px) {
-  .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 15px 15px 14px; }
+  .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 13px 15px 12px; }
   .fx-hud__logo { justify-content: center; align-self: stretch; padding: 4px 4px 3px; gap: 5px; }
   .fx-hud__suits { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
   .fx-hud__neon { font-size: 20px; }
   .fx-hud__cash { justify-content: center; padding: 3px 6px; }
-  .fx-hud__plus { top: 3px; right: 5px; margin-top: 0; font-size: 13px; }
-  .fx-hud__plus.is-big { font-size: 16px; }
 }
 
 /* =====================================================================

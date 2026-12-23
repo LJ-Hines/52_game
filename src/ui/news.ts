@@ -11,7 +11,7 @@ import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
-import { rewardText } from '../game/mysteries';
+import { rewardText, trialReward } from '../game/mysteries';
 import { popupOn, onPopupChange } from '../game/popups';
 import type { Purchases } from '../game/purchase';
 import { rushBonus, rushDurationMs } from '../game/rushHour';
@@ -134,10 +134,11 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   offs.push(events.on('visitor', ({ kind, phase }) => {
     if (phase !== 'arriving') return;
     const id = state.visitor?.id;
+    const back = kind === 'investor' && !!state.offers.invest;
     say({
       tag: 'SOMEONE IS HERE', tone: 'plum', icon: '!', rank: 3, go: 'FLOOR',
-      text: applicantRole(kind) ? 'A job applicant walked in' : `${VISITOR_NAMES[kind]} walked in`,
-      sub: 'Talk to them on the casino floor',
+      text: applicantRole(kind) ? 'A job applicant walked in' : `${VISITOR_NAMES[kind]} ${back ? 'is back' : 'walked in'}`,
+      sub: back ? 'See what your money made' : 'Talk to them on the casino floor',
       to: { view: 'game', table: null, find: '.fx-visitor' },
       fresh: () => state.visitor?.id === id,
     });
@@ -163,7 +164,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: def.icon, rank: won ? 3 : 2,
       go: 'CHALLENGES',
       text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: out of time`,
-      sub: won ? def.reward(state.trials.done[id]) : 'Try again whenever you like',
+      sub: won ? trialReward(state, id, state.trials.done[id]) : 'Try again whenever you like',
       to: { view: 'challenges', find: card(id) },
     });
   }));

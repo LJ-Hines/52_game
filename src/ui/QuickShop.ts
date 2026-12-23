@@ -28,6 +28,8 @@ interface Deps {
   onOpenShop: () => void;
 }
 
+/** Global upgrades that only take spots nothing else wants. */
+const FILLERS = new Set(['night_safe', 'valet']);
 const TABLE_LIMIT = 4;
 const GLOBAL_LIMIT = 3;
 /** Phones show small tiles, three to a row, so two full rows of each fit. */
@@ -74,14 +76,14 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
     tableItems = shelf('tables').sort(byPrice).slice(0, tiles.matches ? TILE_LIMIT : TABLE_LIMIT);
     // Rush Hour gets one row (its cheapest), or on phones whatever tiles are
     // left, so it doesn't crowd out Auto-Shuffle and new tables.
-    // The Night Safe only fills a spare spot: it never pushes out an upgrade
-    // that earns while you play.
+    // The Night Safe and Valet Parking only fill spare spots: they never push
+    // out an upgrade that earns with every shuffle.
     const speedAll = shelf('speed');
-    const speed = speedAll.filter((i) => i.id !== 'night_safe');
+    const speed = speedAll.filter((i) => !FILLERS.has(i.id));
     const limit = tiles.matches ? TILE_LIMIT : GLOBAL_LIMIT;
     const rushRows = tiles.matches ? Math.max(1, limit - speed.length) : 1;
     globalItems = [...speed, ...shelf('rush').sort(byPrice).slice(0, rushRows)].sort(byPrice).slice(0, limit);
-    if (globalItems.length < limit) globalItems.push(...speedAll.filter((i) => i.id === 'night_safe'));
+    globalItems.push(...speedAll.filter((i) => FILLERS.has(i.id)).sort(byPrice).slice(0, limit - globalItems.length));
 
     const now = Date.now();
     const first = lastTable === null;

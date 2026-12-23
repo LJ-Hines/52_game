@@ -22,11 +22,13 @@ import './styles/8bit.css';
 import './styles/tutorial.css';
 import './styles/floor.css';
 import './styles/floor-theme.css';
+import './styles/cash-box.css';
 import './styles/celebration.css';
 import './styles/pit.css';
 import './styles/talents.css';
 import './styles/phone-pager.css';
 import './styles/tagbox.css';
+import './styles/card-art.css';
 import './styles/news.css';
 
 import { GameState } from './game/state';
@@ -46,6 +48,7 @@ import { startMusic } from './game/music';
 import { tickVisitors } from './game/visitors';
 import { tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
+import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
 import { installExitFlush } from './game/onlineLeaderboard';
@@ -276,6 +279,9 @@ setInterval(() => {
   setAutomating(true);
   try { tickAutomation(state, purchases); } finally { setAutomating(false); }
 }, 1000);
+
+// Visitors' deals that run on a clock: to the nearest quarter second.
+setInterval(() => tickOffers(state), 250);
 
 // Swallow unused helper reference in non-title path (TS strict would complain otherwise)
 void h;

@@ -371,3 +371,25 @@ share kept from the first cash-out on, and no other change:
 | Run 3 | 7.4 h | 7.1 h | 7.0 h | 6.3 h | 5.4 h | 4.4 h | 3.1 h |
 
 So the first level jumps straight to 50%.
+
+## v10 — Visitors' prices (Dec 2026)
+
+All numbers are in `src/game/offers.ts`. Measured with the simulator's bot (eager and upgrade policies, 24h) from 4 tables on, when visitors start.
+
+**Cash in hand, in shuffles' worth of pay** (median): about 170 at 4 to 5 tables, 120 to 200 at 6 to 7, 520 to 720 at 8 to 9, 850 at 10+. The top tenth is around 1,000. A player who saves up holds more, so a fee that is a share of cash costs them more. Auto-Shuffle deals every 0.7 to 1 s. Tapping 3 times a second with a full ×2 chain earns 6 shuffles' pay a second.
+
+**The Shuffler** (20% of cash, average length 55 s, that tapping speed):
+
+| First wheel | Average gain | Pays back for cash up to |
+| --- | --- | --- |
+| +5 / 10 / 25 / 50% (first idea) | 74 shuffles | 370 shuffles |
+| **+25 / 50 / 100 / 200%** | 310 shuffles | 1,550 shuffles |
+| ×2 / 3 / 5 / 10 | 1,320 shuffles | 6,600 shuffles |
+
+The chosen row is a profit on about 14 of 16 spins at 5 tables and 9 of 16 at 10 tables.
+
+**Fortune Teller** (15%, 2 min): each card lifts all pay by 42 to 76%, measured by turning it on and off every other shuffle at 4, 7 and 9 tables.
+
+**The Investor**: average return ×1.32, a loss 4 times in 10. **Card Shark**: a blind guess is right 1 time in 3; the speeds are not yet tested on people.
+
+**How often they come**: every 5 minutes (was 5 to 7). Valet Parking in the Shop takes off 30 s a level, four levels, down to 3 minutes. It costs $30M, $240M, $1.9B and $15.4B, which is about half of table 5, a bit over table 6, a bit under table 8, and between tables 9 and 10. It unlocks with visitors and resets at a cash-out. Six visitors taking turns means each one comes every 30 minutes, or every 18 with all four levels.

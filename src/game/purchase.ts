@@ -2,11 +2,12 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
+import { VALET, valetCost, visitorsOpen } from './visitors';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { claimHot } from './floorManager';
-import { RUSH_UPGRADES, rushUpgradeCost, type RushUpgradeId } from './rushHour';
+import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -98,13 +99,15 @@ export class Purchases {
     return true;
   }
 
-  /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth). */
-  canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean } {
+  /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth).
+   *  Locked until the Floor Manager is hired. */
+  canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
     const st = this.state;
     const lvl = st.rush.levels[id];
     const maxed = lvl >= RUSH_UPGRADES[id].max;
     const cost = rushUpgradeCost(id, Math.min(lvl, RUSH_UPGRADES[id].max - 1));
-    return { ok: !maxed && st.cash >= cost, cost, maxed };
+    const locked = !rushUnlocked(st);
+    return { ok: !locked && !maxed && st.cash >= cost, cost, maxed, locked };
   }
   buyRush(id: RushUpgradeId): boolean {
     const c = this.canBuyRush(id);
@@ -216,6 +219,26 @@ export class Purchases {
     st.cash -= check.cost;
     st.shop.nightSafeTier += 1;
     st.events.emit('purchase', { kind: 'night_safe', cost: check.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Valet Parking: visitors come sooner. */
+  canBuyValet(): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
+    const st = this.state;
+    const t = st.shop.valetTier;
+    const maxed = t >= VALET.max;
+    const cost = valetCost(Math.min(t, VALET.max - 1));
+    const locked = !visitorsOpen(st);
+    return { ok: !locked && !maxed && st.cash >= cost, cost, maxed, locked };
+  }
+  buyValet(): boolean {
+    const c = this.canBuyValet();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.shop.valetTier += 1;
+    st.events.emit('purchase', { kind: 'valet', cost: c.cost });
     st.markChanged();
     return true;
   }

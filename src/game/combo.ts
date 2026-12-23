@@ -21,9 +21,6 @@ export interface ComboState {
   lastClickAt: number;
   /** Best chain length ever recorded (lifetime stat). */
   bestChain: number;
-  /** Links bought from The Shuffler in the current chain. They pay out but
-   *  don't count toward the best chain (achievements / leaderboard). */
-  bought?: number;
 }
 
 export const COMBO_CONFIG: {
@@ -80,13 +77,11 @@ export function tickManualClick(
   const elapsed = now - state.lastClickAt;
   if (state.count === 0 || state.lastClickAt === 0 || elapsed > windowMs) {
     state.count = 1;
-    state.bought = 0;
   } else {
     state.count += 1;
   }
   state.lastClickAt = now;
-  const earned = state.count - (state.bought ?? 0);
-  if (earned > state.bestChain) state.bestChain = earned;
+  if (state.count > state.bestChain) state.bestChain = state.count;
   return computeMultiplier(state.count, maxMult);
 }
 
@@ -106,17 +101,6 @@ export function tickIdleReset(
     return true;
   }
   return false;
-}
-
-/**
- * The Shuffler's service: jump the chain to `count` and hold it for
- * `graceMs` (on top of the normal window) so the player can start shuffling.
- */
-export function setBoughtChain(state: ComboState, count: number, graceMs: number, now = Date.now()): void {
-  const own = state.count > 0 ? state.count - (state.bought ?? 0) : 0;
-  state.count = Math.max(count, state.count);
-  state.bought = state.count - own;
-  state.lastClickAt = now + graceMs;
 }
 
 /** 0..1 progress within the active window. 0 = expired, 1 = just clicked. */

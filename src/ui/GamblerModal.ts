@@ -12,7 +12,6 @@
  * the window and he keeps waiting ("maybe later").
  */
 import type { GameState } from '../game/state';
-import type { Card } from '../core/Card';
 import type { Suit } from '../core/types';
 import { SUIT_SYMBOL } from '../core/types';
 import {
@@ -23,6 +22,7 @@ import { gameAudio } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
 import { boxTag } from './tagBox';
+import { playingCard } from './playingCard';
 
 interface Deps {
   state: GameState;
@@ -229,19 +229,4 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
 
   intro();
   return backdrop;
-}
-
-/** A face-down card that flips (add .is-up) to show its face. */
-function playingCard(c: Card): HTMLElement {
-  const sym = SUIT_SYMBOL[c.suit];
-  return h('div', { class: `fx-pcard ${c.isRed ? 'is-red' : 'is-black'}`, aria: { label: 'Face-down card' } },
-    h('div', { class: 'fx-pcard__inner' },
-      h('div', { class: 'fx-pcard__back' }),
-      h('div', { class: 'fx-pcard__face' },
-        h('span', { class: 'fx-pcard__corner' }, c.rank, h('br'), sym),
-        h('span', { class: 'fx-pcard__suit' }, sym),
-        h('span', { class: 'fx-pcard__corner fx-pcard__corner--br' }, c.rank, h('br'), sym),
-      ),
-    ),
-  );
 }

@@ -21,9 +21,10 @@ import {
   isSpeedRunActive,
   type ConsumableId,
 } from '../game/consumables';
+import { VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
-import { MYSTERY_ICON, MYSTERY_NAME, shopMystery } from '../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -251,6 +252,21 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     });
     actions.set('table', () => { purchases.buyTable(); });
   }
+  {
+    const v = purchases.canBuyValet();
+    const lvl = state.shop.valetTier;
+    const m = (n: number): string => `${+(visitorGapMs(n) / 60_000).toFixed(1)}`;
+    speedItems.push({
+      id: 'valet', icon: '⚑', title: 'Valet Parking',
+      effect: v.maxed ? `A visitor every ${m(lvl)} min (max)` : `A visitor every ${m(lvl)} → ${m(lvl + 1)} min`,
+      desc: 'Someone to park the cars, so guests get to the door sooner. Each level takes 30 seconds off the wait for the next visitor.',
+      price: v.cost, currency: 'cash',
+      state: v.maxed ? 'maxed' : stateFrom(v.ok, !v.locked),
+      lockReason: 'Visitors come at 4 tables',
+      pips: { current: lvl, max: VALET.max },
+    });
+    actions.set('valet', () => { purchases.buyValet(); });
+  }
 
   // Rush Hour
   const rushItems: Item[] = [];
@@ -270,7 +286,8 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       id: `rush_${id}`, icon: def.icon, title: def.name,
       effect, desc: def.desc,
       price: c.cost, currency: 'cash',
-      state: c.maxed ? 'maxed' : stateFrom(c.ok, true),
+      state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
+      lockReason: 'Hire the Floor Manager',
       pips: { current: lvl, max: def.max },
     });
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });
@@ -300,8 +317,8 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
 
   return [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
-    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain and new tables.', items: speedItems },
-    { slug: 'rush', title: 'Rush Hour', blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
+    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain, new tables and visitors.', items: speedItems },
+    { slug: 'rush', title: rushKnown(state) ? 'Rush Hour' : MYSTERY_NAME, blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
     { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];
 }

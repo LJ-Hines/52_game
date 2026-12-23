@@ -12,7 +12,7 @@ import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types'
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
 import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
-import type { Visitor, VisitorKind, VisitorPhase } from './visitors';
+import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
 export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
@@ -20,6 +20,7 @@ import { type MilestonesSeen, loadMilestonesSeen } from './milestones';
 import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { keepsRoyals } from './sets';
 import { type PitState, emptyPit, loadPit } from './challenges';
+import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
@@ -179,6 +180,8 @@ export interface ShopState {
   autoShuffleSpeedTier: number;      // 0..N
   /** Night Safe level: how much cash a trip away can bring in (run-scoped). */
   nightSafeTier: number;
+  /** Valet Parking levels: visitors come sooner. */
+  valetTier: number;
   /** Retired Dec 2026: the ×2 upgrades are per table (TableState.doubler).
    *  Old saves' global ones are copied onto every table on load. */
   flushUpgradeBought: boolean;
@@ -295,6 +298,7 @@ export interface StateSnapshot {
   tipJarsCollected?: number;
   hotSprees?: number;
   rush?: unknown;
+  offers?: unknown;
   trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
@@ -364,6 +368,8 @@ export type GameEvents = {
     lineCount: number;
     /** True when the player pressed shuffle (or otherwise used manual combo path). */
     manual: boolean;
+    /** The hand type that paid the most in total, all tables together. */
+    topHand: HandType | null;
   };
   purchase: { kind: string; cost: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
@@ -395,6 +401,11 @@ export type GameEvents = {
   challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
+  /** A visitor's game paid out (`paid` can be less than the stake). Sent
+   *  before the change event that shows the cash. */
+  wagerPaid: { stake: number; paid: number };
+  /** The Shuffler's bonus or the Fortune Teller's card ran out. */
+  offerDone: OfferResult;
 };
 
 /** Save format version. v3 adds: shuffle archive, combo, daily, moments,
@@ -430,6 +441,8 @@ export class GameState {
   hotSprees = 0;
   /** Rush Hour: popularity meter, the current rush, shop levels. */
   rush: RushState = emptyRush();
+  /** What visitors have sold the player that's still running (offers.ts). */
+  offers: OffersState = emptyOffers();
   /** Challenges: the one running and the tiers beaten (permanent). */
   trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
@@ -538,6 +551,7 @@ export class GameState {
     autoShuffleEnabled: false,
     autoShuffleSpeedTier: 0,
     nightSafeTier: 0,
+    valetTier: 0,
     flushUpgradeBought: false,
     straightUpgradeBought: false,
     comboUnlocked: false,
@@ -696,6 +710,7 @@ export class GameState {
       autoShuffleEnabled: lv('head_start') >= 1,
       autoShuffleSpeedTier: 0,
       nightSafeTier: 0,
+      valetTier: 0,
       flushUpgradeBought: false,
       straightUpgradeBought: false,
       // The Shuffle Chain is a permanent unlock: it survives cashing out.
@@ -707,6 +722,7 @@ export class GameState {
     this.rush.levels = { boost: 0, length: 0, buzz: 0 };
     // Challenges are permanent, but one in progress ends with the run.
     this.trials.active = null;
+    this.offers = emptyOffers();
 
     // Consumables are cash-purchased — they reset alongside the rest of the
     // shop. Lifetime `bought` counters reset too so prices return to baseline.
@@ -788,6 +804,7 @@ export class GameState {
       tipJarsCollected: this.tipJarsCollected,
       hotSprees: this.hotSprees,
       rush: this.rush,
+      offers: this.offers,
       trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
@@ -853,6 +870,7 @@ export class GameState {
       ...snap.shop,
       comboUnlocked: snap.shop.comboUnlocked === true,
       nightSafeTier: Math.max(0, Math.min(ECONOMY.nightSafeMaxTier, Math.floor(Number(snap.shop.nightSafeTier) || 0))),
+      valetTier: Math.max(0, Math.min(VALET.max, Math.floor(Number(snap.shop.valetTier) || 0))),
     };
     this.angel = snap.angel;
     // Cash-outs weren't counted before the head-start upgrades: anyone who
@@ -874,6 +892,7 @@ export class GameState {
     this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
     this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
     this.rush = loadRush(snap.rush);
+    this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };

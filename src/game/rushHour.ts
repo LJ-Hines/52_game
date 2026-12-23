@@ -15,6 +15,9 @@
  *   doesn't fill during a rush. It's kept in the save, so a reload carries
  *   on where it left off.
  *
+ *   It all arrives with the Floor Manager (2 tables): until he's hired the
+ *   meter is locked and its upgrades can't be bought (see rushUnlocked).
+ *
  *   Three Shop upgrades tune it (bought with cash, reset on cash-out like
  *   the rest of the shop): a bigger bonus, a longer rush, and a faster meter.
  *   The Skeleton Crew challenge's reward adds to the rush length for good.
@@ -116,6 +119,13 @@ export function rushBuildMs(s: GameState): number {
   return RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz;
 }
 
+/** Popularity comes with the Floor Manager, like the tip jars, so a cash-out
+ *  locks it until he's hired again. Saves from before that rule that already
+ *  paid for an upgrade keep it running. */
+export function rushUnlocked(s: GameState): boolean {
+  return s.staff.floor || RUSH_UPGRADE_IDS.some((id) => s.rush.levels[id] > 0);
+}
+
 export function rushActive(s: GameState, now = Date.now()): boolean {
   return s.rush.until > now && s.rush.startedAt <= now;
 }
@@ -187,6 +197,7 @@ export function tickRush(s: GameState, now = Date.now(), visible = true): void {
     }
     s.markChanged();
   }
+  if (!rushUnlocked(s)) return;
   const growing = rushGrowing(now);
   if (growing !== wasGrowing) { wasGrowing = growing; s.markChanged(); }
   // The part of this tick that fell inside the window.

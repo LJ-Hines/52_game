@@ -35,7 +35,9 @@ import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
 import { compactCards, cardInfo, mysteryCard } from '../paneKit';
+import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 
 interface Deps {
@@ -225,7 +227,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
       aria: { label: `${it.title}, ${sold ? (it.state === 'owned' ? 'owned' : 'maxed') : price}` },
     },
       h('div', { class: 'fx-prod__window' },
-        h('span', { class: 'fx-prod__icon', aria: { hidden: 'true' } }, it.icon),
+        ...windowArt(it.id, it.icon),
         pips,
         !sold ? h('span', { class: 'fx-prod__tag' }, price) : null,
         it.state === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,
@@ -347,7 +349,8 @@ export function ShopPanel(deps: Deps): HTMLElement {
     shelves: {
       tables: ['▣', 'TABLE'],
       speed: ['⚡', 'SPEED'],
-      rush: ['★', 'RUSH'],
+      // (Read each time the bar is drawn: a secret until the Floor Manager.)
+      get rush(): [string, string] { return rushKnown(state) ? ['★', 'RUSH'] : [MYSTERY_ICON, MYSTERY_NAME]; },
       bag: ['♣', 'CHARMS'],
       boosters: ['×', 'BOOSTERS'],
       rebirth: ['↻', 'REBIRTH'],

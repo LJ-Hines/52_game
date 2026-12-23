@@ -36,6 +36,9 @@ export interface TutorialStep {
   office?: OfficePage;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
+  /** Phones: line the target's top up under the pinned header, for when the
+   *  thing to look at is at the top of a tall target. */
+  showTop?: boolean;
   /** Which part of the Game tab must be showing: the casino floor, or
    *  Table 1's card view. The Game panel switches (with the camera move)
    *  when the step opens. */
@@ -121,7 +124,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     padding: 6,
     title: 'The Top Bar',
     body:
-      'The gold coin is your CASH. Beside it: what the last shuffle paid, ' +
+      'The gold coin is your CASH. Below it: what the last shuffle paid, ' +
       'lifetime earnings and unique shuffles. The tags on the right show ' +
       'where you are, auto-shuffle speed and when the game last saved.',
   },
@@ -460,7 +463,7 @@ export class Tutorial {
     if (step.view) { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
     // Phones: a panel goes right under the pinned header, so its top stays
     // readable above the popup.
-    const besideOnly = step.placement === 'left' || step.placement === 'right';
+    const besideOnly = step.placement === 'left' || step.placement === 'right' || step.showTop;
     if (besideOnly && window.innerWidth <= PHONE_W) {
       const header = document.querySelector('.fx-top')?.getBoundingClientRect().bottom ?? 0;
       window.scrollBy(0, r.top - Math.max(0, header) - (step.padding ?? 8) - 4);

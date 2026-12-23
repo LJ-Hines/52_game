@@ -20,7 +20,7 @@ import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
 import { boxTag, tagBox } from '../tagBox';
-import { formatShort } from '../../utils/format';
+import { formatMoney, formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
   PLATINUM_MAX,
@@ -377,6 +377,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       const p = pending();
       if (p > 0 && confirm(
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
+        (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
         'This resets your run (cash, tables, decks, shop upgrades).\n' +
         `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
         'Platinum, talents, achievements and lifetime stats are kept.',
