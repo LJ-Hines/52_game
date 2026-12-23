@@ -1,0 +1,105 @@
+/* =====================================================================
+   cash-box.css — the CASH window's rolling digits, the small "+$X", the
+   gold window for a big win, and the coins that fly in (ui/CashBox.ts).
+   Flat colours and hard edges; transform and opacity only.
+   ===================================================================== */
+
+/* ---------- Rolling digits ---------- */
+.fx-hud__cash .fx-cash { display: inline-flex; line-height: 1; }
+.fx-reel {
+  display: block;
+  height: 1em;
+  line-height: 1;
+  /* Clips the strip above and below, but not the digit's shadow. */
+  clip-path: inset(0 -4px);
+}
+.fx-reel--mark { clip-path: none; }
+.fx-reel > i { display: block; font-style: normal; line-height: 1; white-space: pre; }
+
+/* ---------- The box reacts ---------- */
+.fx-hud__cash.is-hop { animation: fx-cash-hop .32s ease-out; }
+.fx-hud__cash.is-slam { animation: fx-cash-slam .45s ease-out; }
+@keyframes fx-cash-hop { 35% { transform: scale(1.04); } }
+@keyframes fx-cash-slam {
+  15% { transform: scale(1.08) rotate(-1deg); }
+  40% { transform: scale(1.05) rotate(1deg); }
+  70% { transform: scale(1.02) rotate(-.4deg); }
+}
+
+/* ---------- Small "+$X" beside the total ---------- */
+.fx-hud__plus {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  margin-top: -.5em;
+  z-index: 2;
+  pointer-events: none;
+  font-size: 22px;
+  line-height: 1;
+  color: #8fe0b0;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 #000;
+  opacity: 0;
+}
+.fx-hud__plus.is-good { color: #fff1c4; }
+.fx-hud__plus.is-on { animation: fx-cash-plus .85s linear; }
+@keyframes fx-cash-plus {
+  0%   { transform: translateY(8px); opacity: 0; }
+  12%  { transform: none; opacity: 1; }
+  80%  { transform: none; opacity: 1; }
+  100% { transform: translateX(-10px); opacity: 0; }
+}
+
+/* ---------- Big win: the whole window turns gold ---------- */
+.fx-hud__win {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  /* VT323 is about .4em a character: long amounts shrink to fit. */
+  font-size: min(46px, calc(560px / var(--len, 8)));
+  line-height: 1;
+  white-space: nowrap;
+  color: #1a0e06;
+  background: #f0c674;
+  box-shadow: inset 0 0 0 3px #fff1c4;
+  opacity: 0;
+}
+.fx-hud__cash > .fx-tagbox__tag { z-index: 4; }
+.fx-hud__win.is-on { animation: fx-cash-win 1.5s linear; }
+@keyframes fx-cash-win {
+  0%   { transform: scaleY(.1); opacity: 1; }
+  7%   { transform: none; }
+  88%  { transform: none; opacity: 1; }
+  100% { transform: scaleY(0); opacity: 1; }
+}
+
+/* ---------- Coins in the air: over the game, under news and pop-ups ---------- */
+.fx-coins { position: fixed; inset: 0; z-index: 75; overflow: hidden; pointer-events: none; }
+.fx-coins__coin {
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f0c674;
+  border: 2px solid #1a0e06;
+  box-shadow: inset 0 0 0 2px #fff1c4, inset 0 0 0 4px #b8862f;
+  will-change: transform;
+}
+
+@media (max-width: 860px) {
+  .fx-hud__win { font-size: min(36px, calc(400px / var(--len, 8))); }
+}
+@media (max-width: 600px) {
+  .fx-hud__plus { right: 6px; font-size: 15px; }
+  .fx-hud__win { font-size: min(32px, calc(400px / var(--len, 8))); }
+  .fx-coins__coin { left: -9px; top: -9px; width: 18px; height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-hud__plus.is-on, .fx-hud__win.is-on { animation-name: fx-cash-still; }
+  @keyframes fx-cash-still { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
+}

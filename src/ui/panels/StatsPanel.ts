@@ -6,6 +6,7 @@ import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboar
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
@@ -406,6 +407,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             void fetchBoard().then(show, show);
           },
         }, 'PREVIEW 1 MILLION POP-UP'),
+        // Real money, a slice of what's in the box, shown at the chosen size.
+        ...([['SMALL', 1, 0.004], ['GOOD', 2, 0.03], ['BIG', 3, 0.2]] as [string, WinSize, number][]).map(([name, size, share]) =>
+          h('button', {
+            class: 'fx-paper__btn', type: 'button',
+            onClick: () => document.dispatchEvent(new CustomEvent<CashDemo>(CASH_DEMO_EVENT, {
+              detail: { size, amount: Math.max(size * size * 25, Math.round(state.cash * share)) },
+            })),
+          }, `PAY A ${name} WIN`)),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

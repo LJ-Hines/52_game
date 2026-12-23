@@ -22,6 +22,7 @@ import './styles/8bit.css';
 import './styles/tutorial.css';
 import './styles/floor.css';
 import './styles/floor-theme.css';
+import './styles/cash-box.css';
 import './styles/celebration.css';
 import './styles/pit.css';
 import './styles/talents.css';
