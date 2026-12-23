@@ -18,7 +18,7 @@ import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter } from '../game/rushHour';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
-import { milestones, milestoneShort, OWN_FIRST } from '../game/milestones';
+import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 
 import { replayClass } from './replayClass';
@@ -201,7 +201,7 @@ export class Hud {
     setText(this.gainEl, '+' + formatMoney(this.lastGain));
     setText(this.lifetimeEl, formatMoney(state.stats.lifetimeMoney));
     const unique = state.shuffleArchive.uniqueCount;
-    const goal = milestones(unique, OWN_FIRST);
+    const goal = ownMilestones(unique);
     setText(this.uniqueEl, formatShort(unique));
     setText(this.uniqueNext, `/ ${milestoneShort(goal.next)}`);
     const width = `${(goal.pct * 100).toFixed(1)}%`;

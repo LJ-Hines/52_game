@@ -2,15 +2,16 @@
  * Unique-shuffle milestones: the player's own all-time tally, and the pool
  * every player adds to (the online board's total).
  *
- * Both ladders go 1, 5, 10, 50, 100, 500… and never run out:
+ * Neither ladder runs out:
  *   own    10K · 50K · 100K · 500K · 1M · 5M …
- *   pool   1M · 5M · 10M · 50M …
+ *   pool   1M · 10M · 100M · 500M · 1B, then every billion
  * The parties themselves are in ui/MilestoneParty.ts.
  */
 import { formatShort } from '../utils/format';
 
-export const OWN_FIRST = 10_000;
-export const POOL_FIRST = 1_000_000;
+const OWN_FIRST = 10_000;
+const BILLION = 1e9;
+const POOL_STEPS = [1e6, 1e7, 1e8, 5e8, BILLION];
 /** Players hear about the pool once they've put this many in themselves. */
 export const POOL_MIN_OWN = 1_000;
 
@@ -22,15 +23,28 @@ export interface Milestones {
   pct: number;
 }
 
-export function milestones(count: number, first: number): Milestones {
+function between(count: number, last: number, next: number): Milestones {
+  return { last, next, pct: Math.max(0, Math.min(1, (count - last) / (next - last))) };
+}
+
+export function ownMilestones(count: number): Milestones {
   let last = 0;
-  let next = first;
-  // `first` is a power of ten, so steps alternate ×5, ×2.
+  let next = OWN_FIRST;
+  // The first is a power of ten, so steps alternate ×5, ×2.
   for (let i = 0; next <= count && next < Number.MAX_SAFE_INTEGER; i++) {
     last = next;
     next *= i % 2 === 0 ? 5 : 2;
   }
-  return { last, next, pct: Math.max(0, Math.min(1, (count - last) / (next - last))) };
+  return between(count, last, next);
+}
+
+export function poolMilestones(count: number): Milestones {
+  if (count >= BILLION) {
+    const last = Math.floor(count / BILLION) * BILLION;
+    return between(count, last, last + BILLION);
+  }
+  const i = POOL_STEPS.findIndex((step) => count < step);
+  return between(count, POOL_STEPS[i - 1] ?? 0, POOL_STEPS[i]!);
 }
 
 /** Milestones the player has already been shown (saved; never goes down). */
@@ -42,7 +56,7 @@ export interface MilestonesSeen {
 /** A save from before milestones existed counts its past ones as seen. */
 export function loadMilestonesSeen(raw: Partial<MilestonesSeen> | undefined, unique: number): MilestonesSeen {
   const n = (v: unknown): number => Math.max(0, Number(v) || 0);
-  return raw ? { own: n(raw.own), pool: n(raw.pool) } : { own: milestones(unique, OWN_FIRST).last, pool: 0 };
+  return raw ? { own: n(raw.own), pool: n(raw.pool) } : { own: ownMilestones(unique).last, pool: 0 };
 }
 
 /** 50000 → "50K", 1000000 → "1M". */

@@ -19,7 +19,7 @@ import {
   type OnlinePlayer,
   type OnlineSnapshot,
 } from '../../game/onlineLeaderboard';
-import { milestones, milestoneName, POOL_FIRST } from '../../game/milestones';
+import { poolMilestones, milestoneName } from '../../game/milestones';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -142,7 +142,7 @@ function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): H
   const total = snap?.totals.unique ?? 0;
   const body: Node[] = [];
   if (status === 'ok' && snap) {
-    const goal = milestones(total, POOL_FIRST);
+    const goal = poolMilestones(total);
     body.push(h('div', { class: 'fx-pool' },
       h('b', { class: 'fx-pool__value' }, total.toLocaleString()),
       h('span', { class: 'fx-pool__label' },
