@@ -14,6 +14,9 @@ import { handColor } from './handColors';
 import { h } from '../utils/dom';
 import { boxTag, tagBoxClass } from './tagBox';
 
+/** Dispatch on the open window to close it (the tour stepping back). */
+export const PAY_TABLE_CLOSE_EVENT = 'fx:pay-close';
+
 interface Deps { state: GameState; tableId: number; onClose?: () => void }
 
 const pct = (x: number): string => `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
@@ -26,7 +29,7 @@ export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
   const pointsEl = h('div', { class: 'fx-pay__points' });
   backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-pay-title' } },
     h('div', { class: 'fx-modal__bar' }, h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '☰'), h('h2', { id: 'fx-pay-title' }, `TABLE ${tableId} · PAY TABLE`)),
-    h('p', { class: 'fx-pay__intro' }, 'Cut a hand by 10% on this table to free a point. Each point adds +10% to another hand here. It all multiplies with this table\'s type and level.'),
+    h('p', { class: 'fx-pay__intro' }, 'Cut a hand by 10% on this table to free a point. Each point adds +10% to another hand here. It all multiplies with this table\'s type and level, and stays through every cash-out.'),
     pointsEl, body, note,
     h('div', { class: 'fx-hire__foot' },
       h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { resetPayTable(state, tableId); render(); } }, 'RESET'),
@@ -55,7 +58,7 @@ export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
     const t = state.tableById(tableId);
     const charm = t && t.charms.length ? charmMult(t.charms, hand, state.achievementTiers['casino_owner'] ?? 0) : 1;
     const total = pay * charm;
-    return h('div', { class: `fx-pay__row${cut ? ' is-cut' : v > 0 ? ' is-up' : ''}`, style: { '--hc': handColor(hand) } },
+    return h('div', { class: `fx-pay__row${cut ? ' is-cut' : v > 0 ? ' is-up' : ''}`, style: { '--hc': handColor(hand) }, dataset: { hand } },
       h('b', { class: 'fx-pay__hand' }, hand.toUpperCase()),
       h('button', {
         class: `fx-pay__cut${cut ? ' is-on' : ''}`, type: 'button', disabled: v > 0,
@@ -90,6 +93,8 @@ export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
     else if (e.code === 'Space') e.stopPropagation();
   };
   window.addEventListener('keydown', onKey);
-  requestAnimationFrame(() => backdrop.querySelector<HTMLElement>('.fx-hire__yes')?.focus());
+  backdrop.addEventListener(PAY_TABLE_CLOSE_EVENT, close);
+  // Without scrolling, so a phone opens it at the top.
+  requestAnimationFrame(() => backdrop.querySelector<HTMLElement>('.fx-hire__yes')?.focus({ preventScroll: true }));
   return backdrop;
 }

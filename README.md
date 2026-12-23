@@ -84,6 +84,12 @@ No backend required.
 - **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). It only grows for 20 seconds after the last shuffle (by hand or Auto-Shuffle; presses don't stack), then holds until the next one. When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. It unlocks with the Floor Manager (2 tables), and locks again after a cash-out until he's rehired; until then the meter and its Shop upgrades show as locked. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
 - **Challenges** (`src/game/trials.ts`, the Challenges tab): optional 3-minute runs under a handicap (Club Night, Small Ball, Hands Only, Skeleton Crew). Hit the goal to beat a tier and keep its reward for good, across cash-outs. Per tier: club hands +20%, every hand +10%, Auto-Shuffle 10% faster, Rush Hour +10 s. Goals are fixed amounts, so they start out of reach and get easier as the casino grows. `npm run sim:challenges` shows what each one would earn at points of a first run.
 
+## Pay tables (finishing the Hands collection)
+
+- Finding every hand from a pair up opens **pay tables** for good (`payTablesOpen` in the save): cut a hand by 10% on one table to get a point, and spend it on +10% for another hand there. Rules: `src/game/payTables.ts`, window: `src/ui/PayTableModal.ts`.
+- The party and the walkthrough that follow are run by `src/ui/CollectionFinish.ts`. Two of its steps let the player press the real buttons (`tryIt` in `Tutorial.ts`). Saves that finished the collection before it existed get it once.
+- Settings are kept by table number through a cash-out. The old Pay Table Contracts talent did that; it's gone, and its 2 chips are paid back on load.
+
 ## Talent Ledger (platinum skill tree)
 
 - Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Table Upgrades comes first, then House Edge (+10% cash, 5 levels) opens the rest.

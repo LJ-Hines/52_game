@@ -72,7 +72,7 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
  *   tier 5   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
- *   tier 6            Expansion   Renovate                 Pay Tables
+ *   tier 6            Expansion   Renovate
  */
 export const TALENT_TIERS = 7;
 export const TALENT_COLS = 5;
@@ -238,13 +238,6 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     desc: 'Start every run with more tables already open on the floor.',
     maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 1, 1, 2],
     describe: (l) => `Start runs with ${1 + l} table${l ? 's' : ''}`,
-  },
-  pay_keep: {
-    id: 'pay_keep', name: 'Pay Table Contracts', icon: '☰',
-    at: { tier: 6, col: 4 }, after: [{ id: 'charm_forge', level: 1 }],
-    desc: 'Your tables keep their pay tables when you cash out, so you set them up once. (Pay tables unlock when the whole Hands collection is found.)',
-    maxLevel: 1, baseCost: 2, costMult: 1,
-    describe: (l) => l ? 'Pay tables kept through cash-outs' : 'Pay tables reset on cash-out',
   },
 
   // ── Casino perks ──────────────────────────────────────────────────────

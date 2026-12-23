@@ -33,6 +33,7 @@ import {
   emptyCollection,
   serializeCollection,
   loadCollection,
+  collectionComplete,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -305,6 +306,8 @@ export interface StateSnapshot {
   trials?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
+  payTablesOpen?: boolean;
+  collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
   fmLessons?: { hot?: boolean; visitors?: boolean };
@@ -450,8 +453,14 @@ export class GameState {
   trials: TrialsState = emptyTrials();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
-  /** Per-table pay tables (hand → steps of 10%; -1 = cut). Table ids are
-   *  reused each run, so a kept pay table lands on the same table. */
+  /** Pay tables are open: the whole collection was found once. Kept for good. */
+  payTablesOpen = false;
+  /** The collection was just finished and its party hasn't been shown yet
+   *  (it may have happened while the player was away). */
+  collectionPartyDue = false;
+  /** Per-table pay tables (hand → steps of 10%; -1 = cut). Kept through
+   *  cash-outs: table ids are reused each run, so a pay table lands on the
+   *  same table when it's bought again. */
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
@@ -682,8 +691,6 @@ export class GameState {
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
     for (const t of this.tables) this.fillStartingDecks(t);
-    // Pay tables go with the tables unless Pay Table Contracts keep them.
-    if (lv('pay_keep') < 1) this.payTables = {};
     this.staff = { floor: false, pit: false, casino: false };
     // Lucky Charms are kept, but come off the tables (the tables are gone).
     for (const c of this.pit.charms) c.tableId = null;
@@ -812,6 +819,8 @@ export class GameState {
       trials: this.trials,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
+      payTablesOpen: this.payTablesOpen,
+      collectionPartyDue: this.collectionPartyDue,
       missionsUnlocked: this.missionsUnlocked,
       visitorIntroDone: this.visitorIntroDone,
       fmLessons: { ...this.fmLessons },
@@ -1030,6 +1039,16 @@ export class GameState {
       this.angel.levels['table_upgrades'] = 1;
     }
 
+    // Pay tables used to be open only while the collection counted as full.
+    this.payTablesOpen = snap.payTablesOpen === true || collectionComplete(this.handCollection);
+    this.collectionPartyDue = snap.collectionPartyDue === true;
+    // Pay Table Contracts kept pay tables through a cash-out. Everyone's are
+    // kept now (Dec 2026), so the talent is gone and its 2 chips come back.
+    if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
+    delete this.angel.levels['pay_keep'];
+
     this.lastSaveAt = snap.lastSaveAt;
   }
 }
+/** What the old Pay Table Contracts talent cost. */
+const PAY_KEEP_REFUND = 2;

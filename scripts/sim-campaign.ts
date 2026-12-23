@@ -35,7 +35,7 @@ const REAL_TICKS = 4;
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
   'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
-  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'pay_keep', 'hand_memory',
+  'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_decks', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
 ];
 
 const fmtT = (s: number): string => s < 5400 ? `${(s / 60).toFixed(0)}m` : `${(s / 3600).toFixed(1)}h`;

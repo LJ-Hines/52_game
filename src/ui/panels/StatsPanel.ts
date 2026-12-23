@@ -5,7 +5,8 @@ import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
-import { ROYAL_CELEBRATE_EVENT, COLLECTION_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { forgetPayTableTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -437,8 +438,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'PREVIEW ROYAL FLUSH PARTY'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => document.dispatchEvent(new CustomEvent(COLLECTION_CELEBRATE_EVENT)),
-        }, 'PREVIEW COLLECTION PARTY'),
+          onClick: () => {
+            // Everything that follows finding the last hand: the party, pay
+            // tables and their tour. The collection itself isn't touched.
+            forgetPayTableTour();
+            state.payTablesOpen = true;
+            state.collectionPartyDue = true;
+            state.markChanged();
+          },
+        }, 'FINISH COLLECTION (PAY TABLES)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => showOwnMilestone(50_000),

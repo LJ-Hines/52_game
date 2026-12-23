@@ -15,6 +15,7 @@
  * Rebuilds only when something on screen changes (never mid-click).
  */
 import { MYSTERY_ICON, MYSTERY_NAME, staffHint } from '../../game/mysteries';
+import { payTablesUnlocked } from '../../game/payTables';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -234,7 +235,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
         tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }

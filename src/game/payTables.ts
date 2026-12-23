@@ -8,21 +8,23 @@
  * level and hand upgrades.
  *
  * Steps per hand: -1 = cut (×0.9), 0 = normal, +n = ×(1 + 0.1n).
- * Free points = cuts − points placed. Pay tables reset on a cash-out
- * unless Pay Table Contracts (a platinum talent) is owned.
+ * Free points = cuts − points placed.
+ *
+ * Both the unlock and the settings are for good: a cash-out takes the tables
+ * away, but each number remembers its pay table, so a new Table 3 opens with
+ * the one the last Table 3 had.
  */
 import type { GameState } from './state';
 import type { HandType } from '../core/types';
-import { TRACKED_HANDS, collectionTotals } from './handCollection';
+import { TRACKED_HANDS } from './handCollection';
 
 export const PAY_STEP = 0.10;
 /** The hands a pay table covers, rarest first. */
 export const PAY_HANDS: readonly HandType[] = TRACKED_HANDS;
 
-/** True once every hand in the collection has been found. */
+/** True from the first time every hand in the collection was found, for good. */
 export function payTablesUnlocked(s: GameState): boolean {
-  const c = collectionTotals(s.handCollection);
-  return c.total > 0 && c.discovered >= c.total;
+  return s.payTablesOpen;
 }
 
 function rowOf(s: GameState, tableId: number): Partial<Record<HandType, number>> {

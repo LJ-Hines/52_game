@@ -21,6 +21,7 @@ import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
+import { attachCollectionFinish } from './CollectionFinish';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { COMBO_CONFIG } from '../game/combo';
@@ -60,6 +61,7 @@ export class App {
     this.root = mount;
     attachToastManager(this.state, document.body);
     attachRoyalFlushCelebration(this.state);
+    attachCollectionFinish(this.state);
     attachMilestones(this.state);
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();

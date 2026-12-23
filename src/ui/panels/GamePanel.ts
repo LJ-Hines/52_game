@@ -47,7 +47,7 @@ import { PinnedTracker } from '../PinnedTracker';
 import { collectTips, tipCap, tipsFull, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
-import { PayTableModal } from '../PayTableModal';
+import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
 import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress, tableUpgradeKnown } from '../../game/mysteries';
 import { payTablesUnlocked, hasPayTable, payPoints } from '../../game/payTables';
 import { autoOn } from '../../game/prestigePerks';
@@ -315,13 +315,14 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }
   const tvSub = h('div', { class: 'fx-tv__sub' }, '');
   // Pay table (unlocked by the full Hands collection): this table's tuning.
+  function openPayTable(tableId: number): void {
+    if (document.querySelector('.fx-paytable')) return;
+    document.body.appendChild(PayTableModal({ state, tableId, onClose: () => syncHead() }));
+  }
   const payBtn = h('button', {
     class: 'fx-tv__pay', type: 'button', hidden: true,
     title: 'Tune what this table pays for each hand',
-    onClick: () => {
-      if (document.querySelector('.fx-paytable')) return;
-      document.body.appendChild(PayTableModal({ state, tableId: state.activeTable.id, onClose: () => syncHead() }));
-    },
+    onClick: () => openPayTable(state.activeTable.id),
   }, '') as HTMLButtonElement;
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
@@ -1026,6 +1027,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       state.markChanged();
       return;
     }
+    // Pay table tour: its window opens and closes with the steps, and
+    // is left open at the end.
+    if (d.payTable) openPayTable(state.tables[0]?.id ?? 1);
+    else document.querySelector('.fx-paytable')?.dispatchEvent(new CustomEvent(PAY_TABLE_CLOSE_EVENT));
     if (d.scene === 'floor') {
       state.floorTour = true;
       if (state.floorOpenTableId !== null) purchases.openTable(null);

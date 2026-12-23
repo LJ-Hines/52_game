@@ -464,6 +464,12 @@ export function collectionTotals(c: HandCollection): { discovered: number; total
   return { discovered, total };
 }
 
+/** Every hand in the collection has been found. */
+export function collectionComplete(c: HandCollection): boolean {
+  const { discovered, total } = collectionTotals(c);
+  return discovered >= total;
+}
+
 /** Test helper — verify a known hand's index round-trips. */
 export function _smokeTest(): boolean {
   // Spades A-K-Q-J-10 should be the highest 5 indices: 12, 11, 10, 9, 0

@@ -13,7 +13,7 @@ import { challengeBefore, challengeAfter, luckyMult, feedJackpot } from './chall
 import { FEATURES } from './features';
 import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
-import { ingestHands as ingestHandCollection, decodeHand, indexToCard } from './handCollection';
+import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
 import { SUIT_SYMBOL } from '../core/types';
 import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
@@ -692,6 +692,12 @@ export class ShuffleEngine {
     if (ingest.newKeys.length > 0) {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
+      }
+      // Finds stop once the book is full, so this is the hand that filled it.
+      // The party and the pay table tour follow (ui/CollectionFinish.ts).
+      if (collectionComplete(state.handCollection)) {
+        state.payTablesOpen = true;
+        state.collectionPartyDue = true;
       }
       // One concise toast for the highest-tier discovery in this shuffle —
       // surface only rare-tier finds so 1P/2P don't spam the player.
