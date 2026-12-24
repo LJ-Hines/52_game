@@ -6,18 +6,20 @@
  * and GIVE UP while it runs). Goals are fixed amounts, so they start out
  * almost impossible and get easier as the casino grows.
  *
+ * The one-table challenges have a shelf of their own: one per poker hand, won
+ * by building the matching table type.
+ *
  * Run Bounties sit underneath from the first cash-out on: nothing to start,
  * they count by themselves and pay platinum (game/bounties.ts).
  */
 import { GameState } from '../../game/state';
 import {
-  TRIALS, TRIAL_IDS, TRIAL_TIERS, TRIAL_MS, activeTrial, canStartTrial, startTrial, abandonTrial,
-  trialGoal, roman, type TrialId,
+  TRIALS, TRIAL_IDS, CASH_TRIAL_IDS, HAND_TRIAL_IDS, HAND_TRIAL_SHUFFLES, TRIAL_TIERS, activeTrial, canStartTrial, startTrial, abandonTrial,
+  trialGoal, trialGoalText, trialAmount, roman, type TrialId,
 } from '../../game/trials';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS, bountiesOpen, bountiesPaid, type BountyId } from '../../game/bounties';
-import { rushKnown, trialReward } from '../../game/mysteries';
+import { rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
-import { formatMoney } from '../../utils/format';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
 import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
@@ -50,8 +52,10 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     const rows: HTMLElement[] = [];
     if (done > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, trialReward(state, id, done))));
     if (!maxed) {
-      rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, 'GOAL'), h('b', {}, `Earn ${formatMoney(trialGoal(id, tier))} in ${clock(TRIAL_MS)}`)));
+      rows.push(h('p', { class: 'fx-prod__row fx-trial__goal' }, h('span', {}, 'GOAL'), h('b', {}, trialGoalText(id, tier))));
       rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, done ? 'NEXT' : 'REWARD'), h('b', {}, trialReward(state, id, done + 1))));
+      const worth = trialWorthText(state, id);
+      if (worth) rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, 'WORTH'), h('b', {}, worth)));
     }
     let foot: HTMLElement;
     if (maxed) {
@@ -66,7 +70,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       const can = canStartTrial(state, id);
       const best = state.trials.best[id];
       foot = h('div', { class: 'fx-trial__foot' },
-        best > 0 ? h('p', { class: 'fx-prod__note' }, `Best try at tier ${roman(tier + 1)}: ${formatMoney(best)}`) : null,
+        best > 0 ? h('p', { class: 'fx-prod__note' }, `Best try at tier ${roman(tier + 1)}: ${trialAmount(id, best)}`) : null,
         can.ok
           ? h('button', { class: 'fx-prod__buy', type: 'button', dataset: { start: id } }, h('b', {}, 'START'), h('span', {}, `TIER ${roman(tier + 1)}`))
           : h('div', { class: 'fx-prod__lock' }, can.reason ?? 'Locked'));
@@ -89,6 +93,9 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       foot,
     );
   }
+
+  const beatenOf = (ids: readonly TrialId[]): number => ids.reduce((n, id) => n + state.trials.done[id], 0);
+  const tiers = (ids: readonly TrialId[]): string => `${beatenOf(ids)}/${ids.length * TRIAL_TIERS} TIERS`;
 
   /** A run bounty: same card as a challenge, with a meter and no button. */
   function bountyCard(id: BountyId): HTMLElement {
@@ -124,15 +131,21 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     also: ['trial'],
     key: () => {
       const a = activeTrial(state);
-      return JSON.stringify([bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state),
+      return JSON.stringify([bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
     render: () => [shelf({
       slug: 'trials',
       title: 'Challenges',
       blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
-      badge: `${TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0)}/${TRIAL_IDS.length * TRIAL_TIERS} TIERS`,
-      body: TRIAL_IDS.map(card),
+      badge: tiers(CASH_TRIAL_IDS),
+      body: CASH_TRIAL_IDS.map(card),
+    }), shelf({
+      slug: 'onetable',
+      title: 'One-Table Challenges',
+      blurb: `One hand, one table, ${HAND_TRIAL_SHUFFLES} shuffles. Being rich won't win these: sit at the table you built for that hand.`,
+      badge: tiers(HAND_TRIAL_IDS),
+      body: HAND_TRIAL_IDS.map(card),
     }), ...(bountiesOpen(state) ? [shelf({
       slug: 'bounties',
       title: 'Run Bounties',
@@ -141,8 +154,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       body: BOUNTY_IDS.map(bountyCard),
     })] : [])],
     live: () => {
-      const beaten = TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0);
-      front.setPurse(0, `${beaten}/${TRIAL_IDS.length * TRIAL_TIERS}`);
+      front.setPurse(0, `${beatenOf(TRIAL_IDS)}/${TRIAL_IDS.length * TRIAL_TIERS}`);
       if (bountiesOpen(state)) for (const id of BOUNTY_IDS) {
         const def = BOUNTIES[id];
         const goal = def.targets[state.bounties.paid[id]];
@@ -161,7 +173,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       const fill = host.querySelector<HTMLElement>(`[data-fill="${a.id}"]`);
       if (fill) fill.style.width = `${Math.min(100, Math.floor((a.score / goal) * 100))}%`;
       const txt = host.querySelector<HTMLElement>(`[data-text="${a.id}"]`);
-      const t = `${formatMoney(a.score)} / ${formatMoney(goal)} · ${clock(a.endsAt - Date.now())} left`;
+      const t = `${trialAmount(a.id, a.score)} / ${trialAmount(a.id, goal)} · ${TRIALS[a.id].hand ? `${HAND_TRIAL_SHUFFLES - a.shuffles} shuffles, ` : ''}${clock(a.endsAt - Date.now())} left`;
       if (txt && txt.textContent !== t) txt.textContent = t;
     },
   });
@@ -174,7 +186,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], bounties: ['♛', 'BOUNTIES'] } });
+  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], onetable: ['♠', 'ONE TABLE'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

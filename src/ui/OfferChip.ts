@@ -58,7 +58,7 @@ export function OfferChip(state: GameState): { el: HTMLElement; timed: HTMLEleme
       const was = ended[kind];
       if (o && o.until > now) {
         const card = kind === 'fortune' ? FORTUNE.cards[state.offers.fortune!.card]! : null;
-        const what = card ? `${card.plural.toUpperCase()} ×${card.mult}` : `+${Math.round(state.offers.boost!.bonus * 100)}%`;
+        const what = card ? `${card.plural.toUpperCase()} ×${state.offers.fortune!.mult}` : `+${Math.round(state.offers.boost!.bonus * 100)}%`;
         boxes[kind].show(what, `${clock(o.until - now)} · +$${formatShort(o.extra)}`, (o.until - now) / (o.until - o.startedAt));
       } else if (was && now - was.at < RESULT_MS) {
         const { fee, extra } = was.r;
@@ -67,7 +67,7 @@ export function OfferChip(state: GameState): { el: HTMLElement; timed: HTMLEleme
     }
     // Once he's back, the "IS HERE" sign takes over.
     const v = state.offers.invest;
-    if (v && v.backAt > now) invest.show(`$${formatShort(v.stake)} OUT`, `BACK IN ${clock(v.backAt - now)}`, 1 - (v.backAt - now) / INVESTOR.awayMs);
+    if (v && v.backAt > now) invest.show(`$${formatShort(v.paid)} OUT`, `BACK IN ${clock(v.backAt - now)}`, 1 - (v.backAt - now) / INVESTOR.awayMs);
     else invest.el.hidden = true;
   }
 

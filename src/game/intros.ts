@@ -1,0 +1,130 @@
+/**
+ * Introductions — every mechanic that opens up as you play gets shown to the
+ * player once. This list says which there are and when each one is due;
+ * ui/Introductions.ts has the words and waits for a good moment.
+ *
+ * The big moments have walkthroughs of their own and aren't listed here: the
+ * opening tour, the three managers (StaffTours, PayTableTour), hot tables and
+ * visitors (FMLessonModal), and cashing out with the talent tree (CashOutTour).
+ *
+ * ADDING A MECHANIC? Add it here and give it steps in ui/Introductions.ts.
+ *
+ * What has been shown is kept in the save (`state.introsSeen`), so it follows
+ * the player to another device and lasts through cash-outs. DOM-free.
+ */
+import { TWO_ROUND_CASH_OUTS, perkLevel, tableUpgradesOpen } from './angelPrestige';
+import { keepTableOwned } from './keptTable';
+import { payPerMinute } from './offers';
+import { AUTO_KINDS, autoBuys, autoOwned, forgeOwned } from './prestigePerks';
+import { shopUnlockState } from './shopUnlocks';
+import type { GameState } from './state';
+import { TABLE_DECK_COUNT } from './tables';
+import { TRIALS, TRIAL_MS } from './trials';
+
+export const INTRO_IDS = [
+  // Answers to something the player just did come first.
+  'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  // Then what opened up by itself, roughly in the order it does.
+  'hand_upgrades', 'multi_hand', 'table_types', 'bounties', 'two_books', 'stay_or_go', 'challenges', 'one_table',
+] as const;
+export type IntroId = typeof INTRO_IDS[number];
+
+export interface IntroDef {
+  /** Its name in the ? button's list. */
+  name: string;
+  due: (s: GameState) => boolean;
+  /** Shown straight away, with no quiet spell after the last one. */
+  prompt?: boolean;
+  /** Can also start in the Back Office, where it was just unlocked. */
+  office?: boolean;
+  /** For a save from before introductions existed: has the player met this
+   *  already? Default: yes if it's due. */
+  met?: (s: GameState) => boolean;
+}
+
+const cashOuts = (s: GameState): number => s.angel.cashOuts ?? 0;
+/** The first challenge's first goal, over the 3 minutes it gives you. */
+const EASIEST_TRIAL = Math.min(...Object.values(TRIALS).filter((t) => !t.hand).map((t) => t.goals[0]!));
+/** Decks a table needs to have a chance at its one-table challenge: a plain
+ *  one, and one upgraded to that hand (see handTrial in trials.ts). */
+const ONE_TABLE_DECKS = { plain: 45, typed: 15 };
+
+export const INTROS: Record<IntroId, IntroDef> = {
+  first_chip: {
+    name: 'Learning talents', prompt: true, office: true,
+    due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') === 0 && s.angel.angelsBanked >= 1,
+    met: (s) => cashOuts(s) > 0,
+  },
+  auto_shuffle: { name: 'Auto-Shuffle', prompt: true, due: (s) => s.shop.autoShuffleUnlocked },
+  chain: { name: 'Shuffle Chain', prompt: true, due: (s) => s.shop.comboUnlocked },
+  first_charm: {
+    name: 'Placing Lucky Charms', prompt: true, office: true,
+    due: (s) => s.pit.charms.length > 0 && s.pit.charms.every((c) => c.tableId === null),
+    met: (s) => s.pit.charms.length > 0,
+  },
+  automation: { name: 'Automation', prompt: true, office: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
+  auto_buy: { name: 'Auto-buy switches', due: autoBuys },
+  moving_day: { name: 'Moving Day', prompt: true, office: true, due: keepTableOwned },
+  charm_forge: { name: 'Charm Forge', prompt: true, office: true, due: forgeOwned },
+
+  hand_upgrades: { name: 'Hand Upgrades', due: (s) => Object.values(s.handUpgrades).some((r) => r.tier > 0) },
+  multi_hand: { name: 'Multi-Hand and Buy All', due: (s) => shopUnlockState(s, 'multi_hand').ok },
+  table_types: {
+    name: 'Table upgrades and types',
+    due: (s) => tableUpgradesOpen(s.angel.levels) && (s.achievementTiers['casino_owner'] ?? 0) === 0 && fullTable(s) !== null,
+    met: (s) => tableUpgradesOpen(s.angel.levels) || (s.achievementTiers['casino_owner'] ?? 0) > 0,
+  },
+  // New in December 2026, so older saves are shown these three as well.
+  bounties: {
+    name: 'Run Bounties',
+    due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') > 0,
+    met: () => false,
+  },
+  two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
+  one_table: {
+    name: 'One-Table Challenges',
+    due: (s) => s.introsSeen?.includes('challenges') === true && s.tables.some((t) =>
+      t.lines.length >= (t.charms.length ? ONE_TABLE_DECKS.typed : ONE_TABLE_DECKS.plain)),
+    met: () => false,
+  },
+  stay_or_go: {
+    name: 'Cash out or stay',
+    due: (s) => cashOuts(s) > 0 && cashOuts(s) < TWO_ROUND_CASH_OUTS && s.runComplete,
+    met: (s) => cashOuts(s) > 1,
+  },
+  challenges: {
+    name: 'Challenges',
+    // Once the easiest goal is about within reach. The tab is there from the
+    // start, but trying one with a single table is hopeless.
+    due: (s) => s.tables.length >= 3 && payPerMinute(s) * (TRIAL_MS / 60_000) >= EASIEST_TRIAL * 0.6,
+    met: (s) => s.trials.attempts > 0 || s.tables.length >= 4 || cashOuts(s) > 0,
+  },
+};
+
+/** A table with all 52 decks, if there is one. */
+export function fullTable(s: GameState): number | null {
+  return s.tables.find((t) => t.lines.length >= TABLE_DECK_COUNT)?.id ?? null;
+}
+
+export function loadIntrosSeen(raw: unknown): IntroId[] | null {
+  return Array.isArray(raw) ? INTRO_IDS.filter((id) => raw.includes(id)) : null;
+}
+
+/** A save from before introductions: what the player already plays with counts
+ *  as seen, so they aren't walked through things they know. */
+export function settleOldSave(s: GameState): void {
+  s.introsSeen ??= INTRO_IDS.filter((id) => (INTROS[id].met ?? INTROS[id].due)(s));
+}
+
+export const introSeen = (s: GameState, id: IntroId): boolean => s.introsSeen?.includes(id) ?? false;
+
+export function markIntroSeen(s: GameState, id: IntroId): void {
+  if (introSeen(s, id)) return;
+  s.introsSeen = [...(s.introsSeen ?? []), id];
+  s.markChanged();
+}
+
+/** Everything the player should be told about now, most pressing first. */
+export function introsDue(s: GameState): IntroId[] {
+  return INTRO_IDS.filter((id) => !introSeen(s, id) && INTROS[id].due(s));
+}

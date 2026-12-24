@@ -9,6 +9,8 @@
  *
  * TABLES=n also waits for n tables (or all the floor holds) before cashing out (UNTIL_CM=1: only until
  * the first Casino Manager is hired); CM_AT=n hires him at n tables.
+ * VISITORS=1 takes every deal the casino's visitors offer (VALET=n: that many Valet
+ * Parking levels) and reports what each was worth, in minutes of the casino's pay.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -26,7 +28,14 @@ import { BOOST_HANDS, boostShare } from '../src/game/boosts';
 import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../src/game/laps';
 import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
 import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
-import { STAFF_ROLES, openRole, hireStaff } from '../src/game/visitors';
+import {
+  GAMBLE, PRIZE, STAFF_ROLES, RideTheBus, feeFor, flipCoin, hireStaff, openRole, payWager, pickRandomVisitor,
+  placeStake, rankValue, spinPrizeWheel, stakeFor, visitorGapMs, type VisitorKind,
+} from '../src/game/visitors';
+import {
+  FORTUNE, INVESTOR, SHARK, SHUFFLER, cardMult, collectInvestment, dealFortunes, investmentBack, payPerMinute,
+  recentPay, spinShuffler, startFortune, startInvestment, tickOffers,
+} from '../src/game/offers';
 import { tickBounties } from '../src/game/bounties';
 import { collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
@@ -43,7 +52,9 @@ const REAL_TICKS = 4;
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
   'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
-  'auto_decks', 'keep_table', 'auto_tables', 'auto_shop', 'auto_upgrades', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
+  'auto_decks:1', 'keep_table', 'auto_tables:1', 'auto_shop:1', 'auto_upgrades:1', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
+  // Level 2 buys while away, which this bot never is.
+  'auto_decks', 'auto_tables', 'auto_shop', 'auto_upgrades',
 ];
 
 const fmtT = (s: number): string => s < 5400 ? `${(s / 60).toFixed(0)}m` : `${(s / 3600).toFixed(1)}h`;
@@ -110,15 +121,82 @@ function step(dt: number): void {
   const before = eng._snap();
   const tally = {};
   eng.hitTallies.push(tally);
+  const extra0 = st.offers.fortune?.extra ?? 0;
   for (let i = 0; i < real; i++) eng.shuffleAll({ silent: true, manual: false });
   eng.hitTallies.pop();
+  if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
   rate = Math.max(1e-9, (st.cash - cash0) / dt);
+  if (VISITORS) tickVisits();
   ach.checkAll();
   tickBounties(st);
   // Staff join as soon as they can; full tip jars get emptied.
   for (let r = openRole(st); r; r = openRole(st)) { hireStaff(st, r); if (r === 'casino') tunePayTables(); }
   if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb, st)) collectTips(st, tb.id);
+}
+
+/** Visitors: what each deal was worth in minutes of pay, after its price. */
+const VISITORS = !!process.env.VISITORS;
+const VISITOR_GAP_S = visitorGapMs(Number(process.env.VALET ?? 0)) / 1000;
+/** How often the bot finds the queen, round by round. It stops after two. */
+const SHARK_SKILL = [0.9, 0.7];
+/** Taps a second while the Shuffler's bonus runs, with a full ×2 chain. The
+ *  bot doesn't really tap, so his deals are counted but not paid. */
+const SHUFFLER_TAPS = 2;
+let nextVisit = 0;
+let fortuneMinute = 1, investMinute = 1;
+const visits: Record<string, number[]> = {};
+const logVisit = (what: string, minutes: number): void => { (visits[what] ??= []).push(minutes); };
+
+/** Ride the Bus with the best guess each time; returns how many were right. */
+function rideBus(): number {
+  const bus = new RideTheBus();
+  const second = rankValue(bus.cards[1]!);
+  const seen = bus.cards.slice(0, 3).map((c) => c.suit);
+  const suit = (['Spades', 'Hearts', 'Diamonds', 'Clubs'] as const).reduce((a, b) =>
+    (seen.filter((x) => x === b).length < seen.filter((x) => x === a).length ? b : a));
+  bus.guess({ step: 0, pick: 'red' });
+  if (!bus.over) bus.guess({ step: 1, pick: 'odd' });
+  if (!bus.over) bus.guess({ step: 2, pick: second <= 7 ? 'higher' : 'lower' });
+  if (!bus.over) bus.guess({ step: 3, pick: suit });
+  return bus.step;
+}
+function visit(kind: VisitorKind): void {
+  const minute = payPerMinute(st);
+  if (!(minute > 0)) return;
+  /** Stake a share of cash, and get `payout` times what's riding on it. */
+  const wager = (what: string, share: number, payout: number): void => {
+    const stake = stakeFor(st, share);
+    if (placeStake(st, stake.paid)) logVisit(what, (payWager(st, stake, payout) - stake.paid) / minute);
+  };
+  if (kind === 'gambler') {
+    if (Math.random() < 0.5) wager('High Roller, coin at 50%', 0.5, flipCoin() === 'heads' ? GAMBLE.coinPayout : 0);
+    else wager('High Roller, bus at 50%', 0.5, GAMBLE.busPayouts[rideBus()]!);
+  } else if (kind === 'prize') wager('Cash Prize', PRIZE.feeFraction, PRIZE.wheel[spinPrizeWheel()]!);
+  else if (kind === 'shark') wager('Card Shark, two rounds', SHARK.feeFraction, SHARK_SKILL.every((p) => Math.random() < p) ? SHARK.rounds[1].payout : 0);
+  else if (kind === 'shuffler') {
+    const fee = feeFor(st, SHUFFLER.feeFraction);
+    const w = spinShuffler();
+    const taps = (SHUFFLER.lengthsMs[w.length]! / 1000) * SHUFFLER_TAPS * 2;
+    logVisit(`Shuffler, ${SHUFFLER_TAPS} taps a second`, (SHUFFLER.bonuses[w.bonus]! * taps * recentPay() - fee) / minute);
+  } else if (kind === 'fortune') {
+    const fee = feeFor(st, FORTUNE.feeFraction);
+    const card = dealFortunes()[0]!;
+    fortuneMinute = minute;
+    if (placeStake(st, fee)) startFortune(st, card, cardMult(card), fee);
+  } else if (kind === 'investor') {
+    const stake = stakeFor(st, INVESTOR.stakeFractions[2]);
+    investMinute = minute;
+    if (placeStake(st, stake.paid)) startInvestment(st, stake);
+  }
+}
+st.events.on('offerDone', (o) => { if (o.kind === 'fortune') logVisit('Fortune Teller, Auto only', (o.extra - o.fee) / fortuneMinute); });
+function tickVisits(): void {
+  tickOffers(st);
+  if (investmentBack(st)) { const r = collectInvestment(st)!; logVisit('Investor at 50%', (r.back - r.put) / investMinute); }
+  if (st.tables.length < 4 || !st.staff.floor) { nextVisit = 0; return; }
+  if (!nextVisit) nextVisit = t + VISITOR_GAP_S;
+  if (t >= nextVisit) { visit(pickRandomVisitor(st)); nextVisit += VISITOR_GAP_S; }
 }
 
 /** The ×2 the bot buys for a table: the first one unlocked of Full House,
@@ -250,7 +328,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
       if (st.runRounds >= PATTERN[Math.min(run, PATTERN.length) - 1]!) break;
     }
     const need = nextGoal() - st.cash;
-    const maxStep = t - runStart < 3600 ? 20 : 120;
+    const maxStep = st.offers.fortune ? 15 : t - runStart < 3600 ? 20 : VISITORS ? 60 : 120;
     step(Math.min(maxStep, Math.max(1, Number.isFinite(need) ? need / rate : maxStep)));
     if (t - runStart > 72 * 3600) { console.log('run stalled'); process.exit(1); }
   }
@@ -270,3 +348,8 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
 }
 console.log(`Collection laps (on-screen play) ended at: ${lapEnds.map(fmtT).join(', ') || 'none yet'}`);
 console.log(`Each took: ${lapEnds.map((x, i) => fmtT(x - (lapEnds[i - 1] ?? 0))).join(', ')}`);
+for (const [what, v] of Object.entries(visits).sort()) {
+  const sorted = v.slice().sort((a, b) => a - b);
+  const at = (p: number): string => sorted[Math.floor(p * (sorted.length - 1))]!.toFixed(1);
+  console.log(`${what.padEnd(28)} ${String(v.length).padStart(4)} visits · worth ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)} min of pay on average (worst tenth ${at(0.1)}, middle ${at(0.5)}, best tenth ${at(0.9)})`);
+}

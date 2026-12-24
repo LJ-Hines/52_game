@@ -14,8 +14,11 @@ a board, because they come out almost the same as unique shuffles.
 - `netlify/functions/leaderboard.mts` is a Netlify Function at `/api/leaderboard`.
   It stores one small JSON blob per player in Netlify Blobs (store `leaderboard`).
   Nothing to set up: Netlify Blobs is on for every Netlify site.
-- `src/game/onlineLeaderboard.ts` posts the player's numbers at most once a minute,
-  again when the tab is hidden or closed, and when the Hall of Fame tab opens.
+- `src/game/onlineLeaderboard.ts` posts the player's numbers every ten minutes
+  while they change, and also when the game is closed, on a cash-out, when the tab is hidden
+  (at most every two minutes) and when the Hall of Fame opens (at most every minute).
+  An open Hall of Fame reads the board again every ten minutes. Each call costs Netlify
+  credits, so think twice before making any of these more frequent.
 - The website uses its own `/api/leaderboard`. The single-file playtest `.html`,
   the `.exe` and `npm run dev` use `https://52factorial.netlify.app`.
   Set `VITE_LEADERBOARD_URL` at build time to point somewhere else.
@@ -54,13 +57,34 @@ It also names the three players with the most unique shuffles.
 - Stats > Settings > Pop-ups switches this and the shared milestone pop-up off, per device.
 - The Back Room previews use made-up scores for the recap and never post.
 
+## Matched shuffles
+
+Now and then a pop-up says that you and another player both dealt a shuffle starting with
+the same six cards. The matches are real (`src/game/shuffleMatch.ts`):
+
+- Every half hour the game sends up to 1,000 of the six-card starts it dealt. The function
+  keeps each player's newest 5,000 (`s/<id>`, or `sp/<id>` on deploy previews).
+- `/api/leaderboard/starts` returns up to 20,000 of them, shared evenly between the players
+  seen most recently. The game reads it once an hour and looks up every deck it deals.
+- There are 14,658,134,400 possible starts, so against 20,000 of them a casino dealing a
+  million decks an hour finds about 1.4 an hour, and a small one hardly ever does.
+- Netlify credits: a player costs well under 0.01 credits an hour for this. The reply is held for an
+  hour by the CDN and the browser, and starts travel with a score post that was going anyway.
+- Only decks that are really dealt count, not the ones estimated on big floors or while away.
+- The pop-up shows at most once a day per device, never in the first five minutes, and only
+  with 1,000 unique shuffles. Stats > Settings > Pop-ups switches it off.
+
 ## Why the pool is a sum
 
 A deck has 52! ≈ 8.07 × 10^67 orders. Even a trillion shuffles across all players
-gives roughly a 1 in 10^44 chance that any two ever match, so adding up each
-player's unique count is exact in practice. Checking every shuffle against every
+gives roughly a 1 in 10^44 chance that any two ever match, so there is nothing to
+take off the sum for shuffles two players share. Checking every shuffle against every
 other player's would mean storing every deck order ever dealt (billions of rows)
 to confirm something that will never happen.
+
+Each player's own count does include made-up repeats, because a number that never misses
+looked fake: past a million shuffles, a growing share of new ones isn't counted as unique
+(`UNIQUE_CURVE` in `src/game/uniqueShuffle.ts`). Totals from before that change were kept.
 
 ## Removing a cheater or a rude name
 

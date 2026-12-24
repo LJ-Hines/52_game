@@ -1258,7 +1258,7 @@ export class CasinoFloor {
       }
     }
 
-    // Skeleton Crew challenge: every table but yours is closed.
+    // Skeleton Crew and one-table challenges: every table but yours is closed.
     if (trialTableClosed(st, t.id)) {
       g.fillStyle = 'rgba(8, 6, 10, 0.62)';
       g.fillRect(x - 2, y - 2, TW + 4, TH + FH + 4);

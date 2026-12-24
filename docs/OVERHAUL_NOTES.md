@@ -76,7 +76,7 @@ All of the following items from the suggested-updates doc are resolved (or made 
 - **Rendering:** Only the affected view re-renders on `change`; no per-frame canvas redraw.
 - **Hand detection:** One 48-window pass per line (was three: score + big-hand + classify).
 - **Auto-shuffle:** Accumulator pattern — no `setInterval`; catches up precisely on variable frame rates.
-- **Offline catch-up:** No limit on time or shuffles; only the cash is capped (Night Safe), and Hand Upgrades learn from the first 2h. Runs synchronously but returns in <100ms on modern hardware.
+- **Offline catch-up:** Only unique shuffles (no limit) and cash (capped by the Night Safe) move. Runs synchronously from about 300ms of sample decks.
 - **Save:** One `JSON.stringify` per 30s + on hide/unload. Backup-before-overwrite.
 
 ## What was **not** changed

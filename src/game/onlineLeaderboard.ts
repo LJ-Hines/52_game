@@ -3,9 +3,12 @@
  * netlify/functions/leaderboard.mts.
  *
  * - Sends this player's lifetime $, lifetime shuffles and unique shuffles
- *   at most once a minute (and once more when the tab is hidden/closed).
+ *   every ten minutes while they change, and on leaving, cashing out or
+ *   opening the board. Every post costs Netlify credits, so keep them rare.
  * - Reads the shared board for the Hall of Fame tab, and the weekly scores
  *   for the recap (ui/WeeklyRecap.ts).
+ * - Every half hour, sends a sample of the six-card starts dealt here along
+ *   with the numbers, and reads everyone else's (game/shuffleMatch.ts).
  *
  * Where it points:
  *   - Served from a website (Netlify, any domain): the same site's /api.
@@ -16,6 +19,7 @@
  * Dev builds only read the board; they never post, so dev cheats can't
  * land on the shared board.
  */
+import { forgetStarts, setOtherStarts, unsentStarts, type PlayerStarts } from './shuffleMatch';
 import type { GameState } from './state';
 
 export const LIVE_SITE = 'https://52factorial.netlify.app';
@@ -70,7 +74,16 @@ export interface WeeklySnapshot {
   last: WeekScores;
 }
 
-const SUBMIT_EVERY_MS = 60_000;
+const SUBMIT_EVERY_MS = 10 * 60_000;
+/** Just under three posts, so a post a second early doesn't put it off to the fourth. */
+const STARTS_EVERY_MS = 29 * 60_000;
+/** Opening the Hall of Fame posts sooner, so the board has this player's latest. */
+export const BOARD_GAP_MS = 60_000;
+/** So does hiding the tab (phones often close a hidden game without telling it),
+ *  but not each time someone flicks between apps. */
+const HIDE_GAP_MS = 2 * 60_000;
+/** After a post that failed. */
+const RETRY_MS = 60_000;
 const ME_KEY = '52game:leaderboard:online-id';
 
 function endpoint(): string {
@@ -107,6 +120,8 @@ function rememberId(clientId: string, id: string): void {
 let lastSentAt = 0;
 let lastSentKey = '';
 let inFlight = false;
+/** The first starts go two minutes in. */
+let startsSentAt = Date.now() - STARTS_EVERY_MS + 2 * 60_000;
 
 function payload(state: GameState) {
   return {
@@ -121,44 +136,52 @@ function payload(state: GameState) {
 }
 
 /**
- * Send this player's numbers if they changed and the last send was over a
- * minute ago (or `force`). Never throws; the board just misses an update.
+ * Send this player's numbers if they changed and the last send was at least
+ * `gapMs` ago. Never throws; the board just misses an update.
  */
-export async function submitScores(state: GameState, opts: { force?: boolean; keepalive?: boolean } = {}): Promise<void> {
+export async function submitScores(state: GameState, opts: { gapMs?: number; keepalive?: boolean } = {}): Promise<void> {
   if (!canSubmit || inFlight) return;
   const body = payload(state);
   if (body.shuffles <= 0) return; // nothing worth posting yet
   const key = JSON.stringify(body);
   const now = Date.now();
   if (key === lastSentKey) return;
-  if (!opts.force && now - lastSentAt < SUBMIT_EVERY_MS) return;
+  if (now - lastSentAt < (opts.gapMs ?? SUBMIT_EVERY_MS)) return;
   lastSentAt = now;
+  let sent = false;
   inFlight = true;
+  const starts = now - startsSentAt >= STARTS_EVERY_MS ? unsentStarts() : '';
   try {
     const res = await fetch(endpoint(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: key,
+      body: starts ? JSON.stringify({ ...body, starts }) : key,
       keepalive: !!opts.keepalive,
     });
     if (res.ok) {
+      sent = true;
       lastSentKey = key;
+      if (starts) {
+        startsSentAt = now;
+        forgetStarts(starts);
+      }
       const data = (await res.json().catch(() => null)) as { id?: string } | null;
       if (data?.id) rememberId(body.clientId, data.id);
     }
   } catch {
-    // Offline or the site is down; try again next minute.
+    // Offline or the site is down.
   } finally {
+    if (!sent) lastSentAt = now - SUBMIT_EVERY_MS + RETRY_MS;
     inFlight = false;
   }
 }
 
-/** Post once more when the player leaves or hides the tab. */
+/** Post once more when the player closes the game or hides its tab. */
 export function installExitFlush(state: GameState): void {
   if (!canSubmit) return;
-  const flush = (): void => { void submitScores(state, { force: true, keepalive: true }); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-  window.addEventListener('pagehide', flush);
+  const flush = (gapMs: number): void => { void submitScores(state, { gapMs, keepalive: true }); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(HIDE_GAP_MS); });
+  window.addEventListener('pagehide', () => flush(0));
 }
 
 // ── Reading ───────────────────────────────────────────────────────────
@@ -178,6 +201,16 @@ export async function fetchBoard(): Promise<OnlineSnapshot> {
   if (!data || !Array.isArray(data.players) || !data.totals) throw new Error('leaderboard: bad reply');
   cache = data;
   return data;
+}
+
+/** Read the other players' six-card starts, to match this player's deals against. */
+export async function fetchStarts(state: GameState): Promise<void> {
+  // The same address all hour, so a reload uses the browser's copy.
+  const res = await fetch(`${endpoint()}/starts?v=${Math.floor(Date.now() / 3_600_000)}`, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`starts ${res.status}`);
+  const data = (await res.json()) as { players?: PlayerStarts[] };
+  if (!Array.isArray(data?.players)) throw new Error('starts: bad reply');
+  setOtherStarts(data.players, myPublicId(state.profile.clientId));
 }
 
 let weekly: WeeklySnapshot | null = null;

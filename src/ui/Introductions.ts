@@ -1,0 +1,322 @@
+/**
+ * Introductions — shows the player each new mechanic the first time it opens
+ * up (game/intros.ts says when). Small ones are a single spotlight; bigger
+ * ones walk to the right tab and point at the thing itself.
+ *
+ * They wait for a good moment: on the Game tab, with nothing else open, no
+ * challenge or bonus on the clock and no shuffle chain running. One at a time,
+ * with a quiet spell in between, so a save with a lot to hear about isn't
+ * buried. Any of them can be replayed from the ? button (HelpModal).
+ */
+import { COMBO_CONFIG } from '../game/combo';
+import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
+import { LUCKY_SLOTS } from '../game/challenges';
+import { getRowDef } from '../game/handUpgrades';
+import {
+  INTROS, fullTable, introSeen, introsDue, markIntroSeen, settleOldSave, type IntroId,
+} from '../game/intros';
+import { KEEP_TABLE_CHIPS } from '../game/keptTable';
+import { FORGE_COST, autoOn } from '../game/prestigePerks';
+import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
+import { awayCashCap } from '../game/economy';
+import { payTablesUnlocked } from '../game/payTables';
+import { pendingLesson, type Lesson } from '../game/floorManager';
+import { rushActive } from '../game/rushHour';
+import { tableUpgradeKnown } from '../game/mysteries';
+import type { GameState } from '../game/state';
+import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
+import { formatMoney } from '../utils/format';
+import { BUSY } from './CollectionFinish';
+import { startCashOutTour } from './CashOutTour';
+import { FMLessonModal } from './HireModal';
+import { startPayTableTour } from './PayTableTour';
+import { startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { selectTalent } from './TalentLedger';
+import {
+  CASH_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY, TOUR_EVENT, TUTORIAL_STEPS, Tutorial,
+  type TourEventDetail, type TutorialStep,
+} from './Tutorial';
+
+const CHECK_MS = 1_000;
+/** Quiet spell after any walkthrough before the next one the player didn't ask for. */
+const GAP_MS = 120_000;
+/** A player tapping SHUFFLE is only interrupted in a pause this long… */
+const PAUSE_MS = 1_500;
+/** …unless it has waited this long and no paid-for chain would be lost. */
+const PATIENCE_MS = 45_000;
+
+type Step = Omit<TutorialStep, 'id'>;
+interface Intro {
+  steps: (s: GameState) => Step[];
+  /** Get the screen ready: pick the table or talent it talks about. */
+  before?: (s: GameState) => void;
+  /** Go back to the Game tab afterwards. */
+  back?: boolean;
+}
+
+const firstTier = (s: GameState): string =>
+  Object.entries(s.handUpgrades).sort(([, a], [, b]) => b.tier - a.tier)[0]?.[0] ?? '';
+
+const WORDS: Record<IntroId, Intro> = {
+  hand_upgrades: {
+    back: true,
+    steps: (s) => {
+      const row = firstTier(s);
+      return [{
+        target: null, placement: 'center', view: 'game',
+        title: 'New: Hand Upgrades',
+        body: `Your ${getRowDef(row)?.label ?? 'Pair'} hands just went up a tier, so from now on they pay more. Let's see where that's kept.`,
+      }, {
+        target: `.fx-urow[data-row-id="${row}"]`, view: 'upgrades', settleMs: 200, padding: 4,
+        title: 'Every Hand Levels Up',
+        body: 'Each hand you land fills its own bar. A full bar is a new tier and a bigger payout. There is nothing to buy: just keep shuffling, and look in on the UPGRADES tab to see how they are doing.',
+      }];
+    },
+  },
+  multi_hand: {
+    steps: () => [{
+      target: '.fx-qs__item[data-buy="multi"]', placement: 'right', view: 'game', padding: 4,
+      title: 'New: Multi-Hand',
+      body: 'Until now each deck scored one hand a shuffle. Every Multi-Hand level adds one more to every deck on the table. It\'s here in the Quick Shop, and in the SHOP tab.',
+    }, {
+      target: '.fx-buyall', placement: 'right', view: 'game', padding: 4,
+      title: 'Buy in One Press',
+      body: 'BUY ALL spends your cash on this table: as many decks as you can afford, then Multi-Hand. Leave it alone when you\'re saving up for something.',
+    }],
+  },
+  chain: {
+    steps: () => [{
+      target: '.fx-combo', placement: 'top', view: 'game', padding: 6,
+      title: 'New: Shuffle Chain',
+      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${COMBO_CONFIG.STEP * 100}% more, up to ×${COMBO_CONFIG.BASE_CAP}. This meter shows the bonus and how long you have left.`,
+    }],
+  },
+  auto_shuffle: {
+    back: true,
+    steps: () => [{
+      target: '.fx-auto', placement: 'top', view: 'game', padding: 6,
+      title: 'New: Auto-Shuffle',
+      body: 'Every table now shuffles by itself. This button turns it off and on. You can still press SHUFFLE as well: your own shuffles are extra.',
+    }, {
+      target: '.fx-prod[data-id="speed"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'New in the Shop: Auto Speed',
+      body: 'Each level makes every table shuffle faster.',
+    }, {
+      target: '.fx-prod[data-id="night_safe"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'It Works While You\'re Away',
+      body: `Close the game and unique shuffles and cash keep coming. The Night Safe holds the cash, ${formatMoney(awayCashCap(0)).replace(/\.0+(?=\D|$)/, '')} a trip to begin with. Upgrade it here to hold more.`,
+    }, {
+      target: '.fx-prod[data-id="table"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'New: More Tables',
+      body: 'You can open a second table now, with its own decks and upgrades. Once it\'s open, someone will come and ask you for a job.',
+    }],
+  },
+  first_charm: {
+    steps: (s) => [{
+      target: '.fx-lucky__auto', view: 'manage', office: 'charms', settleMs: 200, padding: 6,
+      tryIt: () => s.pit.charms.some((c) => c.tableId !== null),
+      title: 'Your First Lucky Charm',
+      body: 'A charm does nothing until it\'s on a table. Press AUTO-PLACE BEST and it goes where it earns the most. Later you can pick the table yourself from the list beside each charm.',
+    }, {
+      target: '.fx-ltable.is-on', view: 'manage', office: 'charms', settleMs: 200, padding: 4,
+      title: 'Working for You',
+      body: `Its hand or suit now pays more at this table. Every table has ${LUCKY_SLOTS} slots, and ✕ takes a charm off again, free of charge. Charms are yours for good.`,
+    }],
+  },
+  table_types: {
+    before: (s) => { s.activeTableId = fullTable(s) ?? s.activeTableId; s.markChanged(); },
+    steps: (s) => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: Upgrade a Table',
+      body: `Table ${fullTable(s) ?? s.activeTableId} has all 52 decks, so you can turn it into something special. Let's go and look.`,
+    }, {
+      target: '.fx-prod[data-id="table_upgrade"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'Pick What It\'s Good At',
+      body: 'You choose one poker hand or one suit that pays extra there: a Flush Table, a Spades Table and so on. It multiplies with the table\'s ×2 payout and its Lucky Charms.',
+    }, {
+      target: '.fx-prod[data-id="table_upgrade"]', view: 'shop', padding: 4,
+      title: 'What It Costs You',
+      body: 'The table goes back to 1 deck, but keeps its new level, its type and its other upgrades for this run. Fill it again and you can upgrade it again.',
+    }],
+  },
+  first_chip: {
+    before: () => { selectTalent('more_tables'); },
+    back: true,
+    steps: (s) => [{
+      target: '.fx-tl__node[data-talent="more_tables"]', view: 'manage', office: 'talents', settleMs: 200, padding: 10,
+      title: 'Spend Your First Chip',
+      body: 'A new run has begun, and you have platinum to spend. Each circle is a talent: click one to read about it. This is the one to start with.',
+    }, {
+      target: '.fx-tl__learn[data-learn="more_tables"]', view: 'manage', office: 'talents', padding: 6,
+      tryIt: () => perkLevel(s.angel.levels, 'more_tables') > 0,
+      title: 'Press LEARN',
+      body: `It costs 1 chip and makes room for ${tableCapAt(1)} tables instead of ${tableCapAt(0)}, in this run and every run after it.`,
+    }, {
+      target: null, placement: 'center', view: 'manage', office: 'talents',
+      title: 'Talents Are for Good',
+      body: 'Nothing takes a talent away again, and the chip keeps its bonus to your payouts too. Come back here with every chip you earn. Now, back to the floor.',
+    }],
+  },
+  bounties: {
+    steps: () => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: Run Bounties',
+      body: 'There\'s more than one way to earn platinum. Bounties are big goals that pay extra chips. You don\'t start them: they count by themselves in every run.',
+    }, {
+      target: `.fx-prod[data-id="bounty_${BOUNTY_IDS[0]}"]`, view: 'challenges', settleMs: 200, padding: 4,
+      title: 'Find Them Under Challenges',
+      body: `This is ${BOUNTIES[BOUNTY_IDS[0]!].name}. Each has ${BOUNTIES[BOUNTY_IDS[0]!].targets.length} tiers, and every tier pays ${BOUNTY_CHIPS} platinum chip, up to ${BOUNTY_TIERS * BOUNTY_CHIPS} a run.`,
+    }, {
+      target: '.fx-desk__main', view: 'manage', office: 'cash', settleMs: 200, padding: 6,
+      title: 'Paid When You Cash Out',
+      body: 'Chips from bounties wait here with the rest of your platinum, and you get them when you cash out. The goals then start again with your next run.',
+    }],
+  },
+  stay_or_go: {
+    steps: (s) => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'You Can Cash Out',
+      body: 'You\'ve found every poker hand in this run. This time you have a choice, so let\'s look at the desk.',
+    }, {
+      target: '.fx-desk__main', view: 'manage', office: 'cash', settleMs: 200, padding: 6,
+      title: 'New: Cash Out or Stay',
+      body: `Cash out now for ${s.platinumPending} chip${s.platinumPending === 1 ? '' : 's'}, or stay: each time you find every hand again in this run adds 1 more. The bar shows how far along you are.`,
+    }],
+  },
+  two_books: {
+    steps: () => [{
+      target: '.fx-goal', placement: 'top', view: 'game', padding: 4,
+      title: 'New: Two Books a Run',
+      body: `You've cashed out ${TWO_ROUND_CASH_OUTS} times, so the bar goes up. A run now needs every poker hand found twice before you can cash out. Each time still pays 1 platinum chip, and NEXT STEP keeps count.`,
+    }],
+  },
+  challenges: {
+    steps: (s) => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: Challenges',
+      body: 'Your casino earns enough to take on the Back Room. Its challenges are hard, but what you win there lasts. Have a look.',
+    }, {
+      target: '.fx-shelf--trials .fx-prod', view: 'challenges', settleMs: 200, padding: 4,
+      title: 'Three Minutes, One Rule',
+      body: 'Press START and play under its rule for 3 minutes. Reach the goal and the reward is yours for good. Run out of time and you lose nothing: come back with a bigger casino.'
+        + (s.staffMet.pit ? ' These are separate from the Pit Boss\'s challenges.' : ''),
+    }],
+  },
+  one_table: {
+    steps: (s) => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: One-Table Challenges',
+      body: 'You have a table good enough for a new kind of challenge. There\'s one for each poker hand.',
+    }, {
+      target: '.fx-shelf--onetable .fx-prod', view: 'challenges', settleMs: 200, padding: 4,
+      title: 'One Hand, One Table',
+      body: `Only that hand counts, and only at the table you sit at. You get ${HAND_TRIAL_SHUFFLES} shuffles. Sit at your best table before you press START`
+        + (tableUpgradeKnown(s) ? ': one upgraded for that hand makes each count for more.' : '.')
+        + ' Win, and that hand pays more for good.',
+    }],
+  },
+  automation: {
+    steps: () => [{
+      target: '.fx-auto-desk', view: 'manage', office: 'talents', settleMs: 200, padding: 6,
+      title: 'New: Automation',
+      body: 'Your staff do this job for you now. Each one you learn gets a switch here, so you can stop it whenever you like. The talents that buy things have a second level, which keeps them going while you\'re away.',
+    }],
+  },
+  auto_buy: {
+    steps: () => [{
+      target: '.fx-autobuy', placement: 'right', view: 'game', padding: 4,
+      title: 'New: Auto-Buy Switches',
+      body: 'Your staff now spend cash on your tables. Saving up for something? Switch that off here, for the table you\'ve picked or for all of them.',
+    }],
+  },
+  moving_day: {
+    steps: () => [{
+      target: '.fx-desk__move', view: 'manage', office: 'cash', settleMs: 200, padding: 6,
+      title: 'New: Bring a Table',
+      body: `Pick one table here and it moves to your next run just as it stands, with its decks, level and upgrades. It comes along whenever a cash-out pays ${KEEP_TABLE_CHIPS} platinum or more.`,
+    }],
+  },
+  charm_forge: {
+    steps: () => [{
+      target: '.fx-forge', view: 'manage', office: 'charms', settleMs: 200, padding: 6,
+      title: 'New: The Charm Forge',
+      body: `Melt ${FORGE_COST} spare charms of one rarity into 1 of the next rarity up. It keeps the hand or suit of one of the three. Charms on a table are safe.`,
+    }],
+  },
+};
+
+function play(state: GameState, id: IntroId): void {
+  const intro = WORDS[id];
+  intro.before?.(state);
+  const steps = intro.steps(state).map((s, i): TutorialStep => ({ ...s, id: `${id}-${i + 1}` }));
+  new Tutorial(steps, null, () => {
+    markIntroSeen(state, id);
+    if (intro.back) document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
+  }).start();
+}
+
+/** Would a pop-up get in the way right now? `waited`: how long it's been due. */
+function busy(state: GameState, waited: number): boolean {
+  if (document.hidden || document.querySelector(`${BUSY}, .fx-tabs.is-open`)) return true;
+  if (document.activeElement?.matches('input, select, textarea')) return true;
+  // The end-of-run party, its walkthrough and the Floor Manager's lessons go first.
+  if (state.collectionPartyDue || pendingLesson(state)) return true;
+  if (state.platinumUnlocked && !Tutorial.hasSeenKey(CASH_TOUR_FLAG_KEY)) return true;
+  if (payTablesUnlocked(state) && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) return true;
+  const now = Date.now();
+  // Anything on a clock.
+  if (activeTrial(state) || state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
+  if (state.hotCall || rushActive(state) || state.tables.some((t) => t.boostUntil > now)) return true;
+  // (Pit Boss Runs keeps one going all the time.)
+  if (state.pit.active && !autoOn(state, 'pit')) return true;
+  if (state.combo.count > 0) {
+    const mayBreak = !state.shop.comboUnlocked && waited > PATIENCE_MS;
+    if (!mayBreak && (state.shop.comboUnlocked || now - state.combo.lastClickAt < PAUSE_MS)) return true;
+  }
+  return false;
+}
+
+export function attachIntroductions(state: GameState): void {
+  settleOldSave(state);
+  const dueAt = new Map<IntroId, number>();
+  let lastTour = -Infinity;
+  document.addEventListener(TOUR_EVENT, (e) => {
+    if ((e as CustomEvent<TourEventDetail>).detail?.end) lastTour = performance.now();
+  });
+  window.setInterval(() => {
+    const now = performance.now();
+    const due = introsDue(state);
+    for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
+    for (const id of due) if (!dueAt.has(id)) dueAt.set(id, now);
+    const next = due.find((id) => (INTROS[id].prompt || now - lastTour >= GAP_MS)
+      && (state.currentView === 'game' || (INTROS[id].office && state.currentView === 'manage')));
+    if (next && !busy(state, now - dueAt.get(next)!)) play(state, next);
+  }, CHECK_MS);
+}
+
+interface Help { name: string; replay: () => void }
+
+/** Every walkthrough for what the player has unlocked, roughly in the order it
+ *  opens up. `more`: there are others they haven't got to yet. */
+export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean } {
+  const lesson = (which: Lesson) => (): void => { document.body.appendChild(FMLessonModal({ state, lesson: which })); };
+  const intro = (id: IntroId): [boolean, string, () => void] =>
+    [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
+  const all: [open: boolean, name: string, replay: () => void][] = [
+    [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
+    intro('hand_upgrades'), intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
+    // Managers leave at a cash-out; their tours point at what they run.
+    [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],
+    [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
+    [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
+    intro('challenges'), intro('one_table'),
+    [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
+    intro('first_charm'),
+    [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
+    intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('table_types'),
+    [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
+    intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),
+  ];
+  const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));
+  return { helps, more: helps.length < all.length };
+}

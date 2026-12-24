@@ -21,10 +21,12 @@ function steps(state: GameState): TutorialStep[] {
       scene: 'floor',
       action: 'fit',
       settleMs: 600,
-      title: 'You Finished the Run',
+      title: ready ? 'You Finished the Run' : 'Finishing a Run',
       body:
-        `You've found all ${LAP_HANDS.toLocaleString('en-US')} poker hands. That finishes the run, ` +
-        'so from today you can cash out: close this casino, open a better one, ' +
+        (ready
+          ? `You've found all ${LAP_HANDS.toLocaleString('en-US')} poker hands. That finishes the run, so now you can cash out: `
+          : `Find all ${LAP_HANDS.toLocaleString('en-US')} poker hands to finish a run. Then you can cash out: `) +
+        'close this casino, open a better one, ' +
         'and take platinum chips with you. Come up to the Back Office.',
     },
     {
@@ -37,7 +39,7 @@ function steps(state: GameState): TutorialStep[] {
       padding: 6,
       title: 'New: Cashing Out',
       body:
-        `Finding every hand earned you ${ready} platinum chip${ready === 1 ? '' : 's'}. ` +
+        (ready ? `Finding every hand earned you ${ready} platinum chip${ready === 1 ? '' : 's'}. ` : 'Finding every hand earns platinum chips. ') +
         ((state.angel.cashOuts ?? 0) === 0
           ? 'Your first run stops at 1. Every run after it pays 1 each time you find them all, as many times as you like before you cash out.'
           : 'Now you choose: cash out, or stay and earn 1 more each time you find them all again. The bar shows how far along this round is.'),
@@ -116,8 +118,8 @@ function steps(state: GameState): TutorialStep[] {
       office: 'cash',
       title: 'When to Cash Out',
       body:
-        `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` +
-        ((state.angel.cashOuts ?? 0) === 0
+        (ready ? `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` : 'The desk shows how far along this run is. ') +
+        (!ready ? '' : (state.angel.cashOuts ?? 0) === 0
           ? 'You can play on first, but this run won\'t pay more.'
           : `Or keep this run going: round ${state.runRounds + 1} has already started.`),
     },

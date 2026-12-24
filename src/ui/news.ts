@@ -157,22 +157,12 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     say({
       tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: def.icon, rank: won ? 3 : 2,
       go: 'CHALLENGES',
-      text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: out of time`,
+      text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: ${def.hand ? 'not this time' : 'out of time'}`,
       sub: won ? trialReward(state, id, state.trials.done[id]) : 'Try again whenever you like',
       to: { view: 'challenges', find: card(id) },
     });
   }));
 
-  // Bounties open with the first cash-out, under the Challenges.
-  offs.push(events.on('cashout', () => {
-    if (state.angel.cashOuts !== 1) return;
-    say({
-      tag: 'NEW', tone: 'silver', icon: '♛', rank: 4, go: 'BOUNTIES',
-      text: 'Run Bounties',
-      sub: 'Reach them for extra platinum, every run',
-      to: { view: 'challenges', find: card('bounty_royals') },
-    });
-  }));
   offs.push(events.on('bounty', ({ id, tier }) => {
     const def = BOUNTIES[id];
     say({

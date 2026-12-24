@@ -46,9 +46,9 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
   },
   money: {
     name: 'Big Earner', icon: '$', art: 'money_bags', targets: [50e9, 1e12],
-    desc: 'All the money this run has made, spent or not.',
+    desc: 'All the money this run has made, spent or not. Money made while you were away doesn\'t count.',
     goal: (n) => `Earn ${formatMoney(n)} in one run`,
-    have: (s) => s.stats.runMoney, show: formatMoney,
+    have: (s) => s.stats.runMoney - s.bounties.awayMoney, show: formatMoney,
   },
   level: {
     name: 'Star Table', icon: '★', art: 'casino_owner', targets: [2, 4],
@@ -72,11 +72,17 @@ export interface BountiesState {
   /** Lifetime counts when the run began. */
   royalsFrom: number;
   pitFrom: number;
+  /** Cash this run made while the player was away (Big Earner leaves it out). */
+  awayMoney: number;
 }
 
 /** A fresh set, counting from now. */
 export function freshBounties(royals = 0, pitWins = 0): BountiesState {
-  return { paid: { royals: 0, money: 0, level: 0, pit: 0 }, royalsFrom: royals, pitFrom: pitWins };
+  return { paid: { royals: 0, money: 0, level: 0, pit: 0 }, royalsFrom: royals, pitFrom: pitWins, awayMoney: 0 };
+}
+/** Cash from a trip away: it counts as the run's money, but not for a bounty. */
+export function noteAwayCash(s: GameState, amount: number): void {
+  s.bounties.awayMoney += amount;
 }
 /** Saves from before bounties start counting from where they are. */
 export function loadBounties(raw: unknown, royals: number, pitWins: number): BountiesState {
@@ -87,6 +93,7 @@ export function loadBounties(raw: unknown, royals: number, pitWins: number): Bou
   for (const id of BOUNTY_IDS) out.paid[id] = Math.min(BOUNTIES[id].targets.length, num(r.paid?.[id]));
   out.royalsFrom = Math.min(royals, num(r.royalsFrom));
   out.pitFrom = Math.min(pitWins, num(r.pitFrom));
+  out.awayMoney = num(r.awayMoney);
   return out;
 }
 

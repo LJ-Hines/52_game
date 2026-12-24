@@ -18,6 +18,7 @@ import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint, tenTablesHint } from '../../ga
 import { collectionTotals } from '../../game/handCollection';
 import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
 import { payTablesUnlocked } from '../../game/payTables';
+import { BOUNTY_CHIPS, bountiesPaid } from '../../game/bounties';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -254,7 +255,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
             : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run to cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
-          p > 0 && state.runBonusChips ? h('span', {}, `Rounds +${p - state.runBonusChips} ♛ · extras +${state.runBonusChips} ♛`) : null,
+          p > 0 && state.runBonusChips ? h('span', {}, `Rounds +${p - state.runBonusChips} ♛ · ${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips} ♛`) : null,
           h('span', { class: 'fx-prod__meter' },
             h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
             h('span', { class: 'fx-prod__meter-text fx-desk__next' }, '')),

@@ -5,7 +5,7 @@
  *   ┌ YOUR TAKE ───────────────────────────┐
  *   │ +$1.00M   ▓▓▓▓▓▓  SAFE FULL           │  cash, capped by the Night Safe
  *   └──────────────────────────────────────┘
- *   ┌ SHUFFLES ───────┐ ┌ BEST HAND ───────┐
+ *   ┌ SHUFFLES ───────┐ ┌ BOUGHT ─────────┐  if automation shops while away
  *   ┌ ACHIEVEMENTS ────────────────────────┐
  *   [ ×2 · 1 CHIP ]  [ COLLECT ]
  *
@@ -13,7 +13,8 @@
  * optional ×2 button spends one platinum chip and credits the same again.
  */
 import type { GameState } from '../game/state';
-import type { HandType } from '../core/types';
+import type { AwayResult } from '../game/shuffle';
+import { noteAwayCash } from '../game/bounties';
 import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
@@ -22,28 +23,9 @@ import { ACHIEVEMENTS } from '../game/achievements';
 import { rewardText } from '../game/mysteries';
 import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
-export interface WelcomeBackSummary {
-  /** Decks shuffled, and how many of those were new to the player. */
-  simulated: number;
-  unique: number;
-  /** Shuffle cash credited (after the cap), and what it was before the cap. */
-  earnings: number;
-  uncapped: number;
-  cashCap: number;
-  /** Mission rewards finished while away, paid on top. */
-  missionCash: number;
-  wallMs: number;
-  bestHand: HandType | null;
-  bestHandScore: number;
-  /** Achievements that ticked up while the player was away. */
-  achievementsEarned?: { id: string; fromTier: number; toTier: number }[];
-  /** Part of the time was estimated from a short real sample. */
-  estimated?: boolean;
-}
-
 interface Deps {
   state: GameState;
-  summary: WelcomeBackSummary;
+  summary: AwayResult;
   onClose?: () => void;
 }
 
@@ -68,25 +50,27 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
       ? h('p', { class: 'fx-wb__note' },
           `Hold ${round(awayCashCap(tier + 1))} next time: upgrade it in the Shop for ${round(nightSafeCost(tier))}.`)
       : null,
-    summary.missionCash > 0
-      ? h('p', { class: 'fx-wb__note' }, `+${formatMoney(summary.missionCash)} more from missions.`)
-      : null,
   );
 
   const shuffles = tagBox('SHUFFLES', 'mint',
     h('b', {}, summary.simulated.toLocaleString('en-US')),
     h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${summary.unique.toLocaleString('en-US')} unique`),
   );
-  const best = summary.bestHand
-    ? tagBox('BEST HAND', 'plum',
-        h('b', {}, `${handIcon(summary.bestHand)} ${summary.bestHand}`),
-        summary.bestHandScore > 0 ? h('span', {}, `paid ${formatMoney(summary.bestHandScore)}`) : null)
+  // What automation bought, once a talent lets it work while away.
+  const b = summary.bought;
+  const lines = b ? [
+    [b.tables, 'table'], [b.decks, 'deck'], [b.tableUpgrades, 'table upgrade'], [b.shopUpgrades, 'shop upgrade'],
+  ].filter(([n]) => (n as number) > 0).map(([n, what]) => `${(n as number).toLocaleString('en-US')} ${what}${n === 1 ? '' : 's'}`) : [];
+  const bought = b && lines.length
+    ? tagBox('BOUGHT', 'plum',
+        h('b', {}, lines.join(', ')),
+        h('span', {}, `for ${formatMoney(b.spent)}`))
     : null;
 
   // Achievement tiers earned while away (the engine ran silently), one row each.
   const rows: HTMLElement[] = [];
   let tiers = 0;
-  for (const ev of summary.achievementsEarned ?? []) {
+  for (const ev of summary.achievementsEarned) {
     const def = ACHIEVEMENTS[ev.id];
     if (!def) continue;
     tiers += ev.toTier - ev.fromTier;
@@ -111,6 +95,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
           state.cash += earnings;
           state.stats.runMoney += earnings;
           state.stats.lifetimeMoney += earnings;
+          noteAwayCash(state, earnings);
           state.markChanged();
           state.events.emit('toast', {
             message: `2× DOUBLED — +${formatMoney(earnings)} bonus`,
@@ -130,7 +115,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     ),
     h('div', { class: 'fx-wb__body' },
       take,
-      h('div', { class: 'fx-wb__pair' }, shuffles, best),
+      h('div', { class: 'fx-wb__pair' }, shuffles, bought),
       achievements,
     ),
     h('div', { class: 'fx-hire__foot' }, doubleBtn, collectBtn),
@@ -170,19 +155,4 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
   queueMicrotask(() => collectBtn.focus());
   cueNow('welcome');
   return backdrop;
-}
-
-function handIcon(hand: HandType): string {
-  switch (hand) {
-    case 'Royal Flush':    return '♛';
-    case 'Straight Flush': return '✦';
-    case 'Four of a Kind': return '✪';
-    case 'Full House':     return '◈';
-    case 'Flush':          return '♠';
-    case 'Straight':       return '▶';
-    case 'Three of a Kind':return '◉';
-    case 'Two Pair':       return '◎';
-    case 'One Pair':       return '○';
-    default:               return '·';
-  }
 }

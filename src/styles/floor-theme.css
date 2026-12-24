@@ -1484,6 +1484,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-bus { display: grid; grid-template-columns: repeat(4, minmax(0, 76px)); justify-content: center; gap: 12px; }
 .fx-bus__slot { display: grid; gap: 6px; justify-items: center; }
 .fx-bus__label { font-family: var(--font-title); font-size: 8px; color: var(--text-dim); }
+.fx-bus__pays { margin-top: -2px; font-family: var(--font-title); font-size: 10px; color: var(--fx-brass); }
 .fx-bus__slot.is-current .fx-bus__label { color: var(--fx-brass); }
 .fx-bus__slot.is-current .fx-pcard { transform: translateY(-4px); }
 .fx-bus__slot.is-right .fx-bus__label { color: #8fe0b0; }
@@ -1714,6 +1715,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--bag      { --acc: #8fbc9d; }
 .fx-shelf--rush     { --acc: #ffb347; }
 .fx-shelf--trials   { --acc: #ff8a6a; }
+.fx-shelf--onetable { --acc: #6fd0a0; }
 .fx-shelf--bounties { --acc: #c8d0d8; }
 
 /* Challenges tab: live meter + GIVE UP while one runs. */
@@ -1730,6 +1732,10 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-pill--rush.is-on { color: #3a1a00; background: #ffd23a; box-shadow: inset 0 0 0 1px #fff1a0; animation: fx-rush-pill .5s steps(1) infinite; }
 .fx-pill--rush.is-on::before { background: #fff; box-shadow: 0 0 8px #fff1a0; }
 .fx-pill--trial { color: #ffd8cc; background: #3a0c16; box-shadow: inset 0 0 0 1px #ff8a6a; }
+.fx-pill--trial { max-width: 100%; white-space: nowrap; }
+/* A long name is cut, never the score. */
+.fx-pill--trial > * { flex: none; }
+.fx-pill--trial > .fx-pill__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fx-pill--trial::before { background: #ff8a6a; box-shadow: 0 0 8px #ff5a3c; animation: fx-lamp-blink .8s steps(1) infinite; }
 @keyframes fx-rush-pill { 50% { background: #ffb347; } }
 @media (prefers-reduced-motion: reduce) { .fx-pill--rush.is-on, .fx-pill--trial::before { animation: none; } }
@@ -4133,6 +4139,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-hud__pills { grid-column: 1 / -1; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
   .fx-pill { min-width: 0; gap: 5px; font-size: 7px; letter-spacing: .5px; padding: 3px 5px 3px 4px; border-width: 2px; white-space: nowrap; overflow: hidden; }
   .fx-pill::before { flex: none; width: 6px; height: 6px; }
+  /* A running challenge gets the bottom row to itself. */
+  .fx-pill--trial { grid-column: 1 / -1; order: 1; }
   .fx-tabs__toggle { padding: 9px 12px 8px; font-size: 11px !important; }
   /* The ? help button lives at the very bottom of the page here. */
   .fx-foot { display: flex; justify-content: center; padding: 6px 0 4px; }

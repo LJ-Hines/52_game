@@ -19,7 +19,7 @@ import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
-import { TRIALS, type TrialId } from './trials';
+import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
 import { STAFF_ROLES, staffTablesNeeded, type StaffRole } from './visitors';
 
 /** What a secret is called until it's unlocked. */
@@ -180,6 +180,19 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
 export function trialReward(s: GameState, id: TrialId, tiers: number): string {
   if (id === 'skeleton_crew' && !rushKnown(s)) return 'A mystery bonus. Hire the Floor Manager to see it';
   return TRIALS[id].reward(tiers);
+}
+
+/** What one hand counts for in a one-table challenge, here and on a better
+ *  table, or '' for the other challenges. */
+export function trialWorthText(s: GameState, id: TrialId): string {
+  const { hand } = TRIALS[id];
+  const table = s.tables.find((t) => t.id === seatedTableId(s));
+  if (!hand || !table) return '';
+  if (!tableUpgradeKnown(s)) return 'A mystery upgrade makes each one count for more';
+  const now = handTrialWorth(hand, table);
+  const type = hand === 'One Pair' ? 'Pair' : hand;
+  const next = now + HAND_TRIAL_PER_TYPE;
+  return `×${now} at Table ${table.id} · ${now > 1 ? `×${next} with another ${type} upgrade` : `×${next} on a ${type} Table`}`;
 }
 
 /** A trophy's reward line, without naming anything still secret. */

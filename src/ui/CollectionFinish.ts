@@ -18,7 +18,7 @@ import { Tutorial, CASH_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
 
 const CHECK_MS = 1_000;
 /** Anything that already has the player's attention. */
-const BUSY = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen, .ms-party, .ms-pool, .fx-pop';
+export const BUSY = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen, .ms-party, .ms-pool, .fx-pop';
 
 export function attachCollectionFinish(state: GameState): void {
   let offered = 0;
