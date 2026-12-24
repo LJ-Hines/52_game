@@ -8,11 +8,11 @@
 @media (max-width: 600px) {
   .fx-paged .fx-off { display: none !important; }
   .fx-paged { touch-action: pan-y pinch-zoom; }
-  .fx-app:has(.fx-paged) { gap: 7px; padding-bottom: 6px; }
-  .fx-app:has(.fx-paged) .fx-main { margin-inline: -8px; }
-  .fx-app:has(.fx-paged.has-pager) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .fx-app.app-paged { gap: 7px; padding-bottom: 6px; }
+  .fx-app.app-paged .fx-main { margin-inline: -8px; }
+  .fx-app.app-pager { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   /* The ? tour button is on the Game tab; here it would only add a scroll. */
-  .fx-app:has(.fx-paged) .fx-foot { display: none; }
+  .fx-app.app-paged .fx-foot { display: none; }
   body.fx-body .fx-main--pane > .view.fx-paged:is(.fx-shop, .fx-pane) { gap: 8px; min-height: 0; padding: 0 0 8px !important; }
   .fx-paged > :is(.fx-shop__shelves, .fx-pane__host, .fx-shelf) { margin-inline: 8px !important; }
   .fx-paged :is(.fx-pane__host, .fx-shop__shelves) { gap: 8px; }
@@ -216,7 +216,7 @@
     border-top: 3px solid var(--fx-wood-edge);
     box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
   }
-  .fx-app:has(.fx-pop) .fx-paged > .fx-pager { z-index: 0; }
+  .fx-app.app-pop .fx-paged > .fx-pager { z-index: 0; }
   /* The room's frame is drawn over its contents: not over a pop-up, though. */
   body.fx-body .fx-main--pane:has(> .view.fx-paged .fx-pop)::after { display: none; }
   .fx-pager button { cursor: pointer; border: 2px solid var(--fx-wood-edge); touch-action: manipulation; }

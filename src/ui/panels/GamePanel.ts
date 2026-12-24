@@ -650,8 +650,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
     if (menuOpen && performance.now() - menuPaintAt > 500) paintMenu();
-    tvSub.textContent = `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hpl} hand${hpl === 1 ? '' : 's'}/deck` +
+    const sub = `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hpl} hand${hpl === 1 ? '' : 's'}/deck` +
       (t.charms.length ? ` · ${charmSummary(t.charms)}` : '');
+    if (tvSub.textContent !== sub) tvSub.textContent = sub;
     {
       const on = payTablesUnlocked(state);
       payBtn.hidden = !on;
@@ -808,7 +809,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** key → shuffleTick when its cards were last painted. */
   const paintedAt = new Map<string, number>();
 
-  const observer = new IntersectionObserver((entries) => {
+  const onSight = (entries: IntersectionObserverEntry[]): void => {
     for (const e of entries) {
       const el = e.target as HTMLElement;
       const key = el.dataset.key!;
@@ -830,7 +831,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         paintedAt.delete(key);
       }
     }
-  }, { root: tableview, rootMargin: '120px 0px' });
+  };
+  /** On phones the whole page scrolls, not the table, so "on screen" is
+   *  measured against the window there. (Against the table every row counts
+   *  as on screen, and all of them were repainted on every shuffle.) */
+  const watchRows = (): IntersectionObserver =>
+    new IntersectionObserver(onSight, { root: goalsUnderMq.matches ? null : tableview, rootMargin: '120px 0px' });
+  let observer = watchRows();
 
   function headHtml(line: LineState, idx: number): string {
     const tags: string[] = [];
@@ -862,7 +869,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     'Straight': 5, 'Three of a Kind': 4, 'Two Pair': 3, 'One Pair': 2, 'High Card': 1,
   };
   /** Crossing the phone width: repaint every row with the other card count. */
-  const onFive = (): void => { paintedAt.clear(); if (root.isConnected && !floorShowing()) renderRows(false); };
+  const onFive = (): void => {
+    observer.disconnect();
+    observer = watchRows();
+    for (const row of rows.values()) observer.observe(row);
+    paintedAt.clear();
+    if (root.isConnected && !floorShowing()) renderRows(false);
+  };
   fiveMq.addEventListener('change', onFive);
   /** First card of the line's best hand: highest hand type, then highest score. */
   function bestStart(line: LineState): number {
@@ -966,7 +979,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         observer.observe(row);
       }
       // Off-screen rows keep stale heads; they repaint when scrolled in.
-      if (visible.has(key) || !row.firstElementChild!.childElementCount) {
+      // (Like the cards, heads wait while SHUFFLE is being spammed.)
+      if (visible.has(key) && cardsThrottled) needCards = true;
+      if ((visible.has(key) && !cardsThrottled) || !row.firstElementChild!.childElementCount) {
         const hh = headHtml(line, idx);
         const head = row.firstElementChild as HTMLElement;
         if (headCache.get(head) !== hh) { headCache.set(head, hh); head.innerHTML = hh; }

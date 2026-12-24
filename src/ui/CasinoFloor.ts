@@ -108,6 +108,9 @@ const RIMS: [string, string, string][] = [
 ];
 
 // ---------- 3x5 bitmap font (bit 4 = left column) ----------
+/** Each 3-pixel font row as [start, length] strokes, so a row is one or two
+ *  fills instead of up to three. */
+const RUNS: [number, number][][] = [[], [[2, 1]], [[1, 1]], [[1, 2]], [[0, 1]], [[0, 1], [2, 1]], [[0, 2]], [[0, 3]]];
 const FONT: Record<string, number[]> = {
   A: [2, 5, 7, 5, 5], B: [6, 5, 6, 5, 6], C: [3, 4, 4, 4, 3], D: [6, 5, 5, 5, 6], E: [7, 4, 6, 4, 7], F: [7, 4, 6, 4, 4],
   G: [3, 4, 5, 5, 3], H: [5, 5, 7, 5, 5], I: [7, 2, 2, 2, 7], J: [1, 1, 1, 5, 2], K: [5, 5, 6, 5, 5], L: [4, 4, 4, 4, 7],
@@ -271,6 +274,8 @@ interface Pop {
   col: string;
   /** Pixel scale 1–3: how big this payout is next to recent ones. */
   sc: number;
+  /** The outlined text, drawn once and then copied every frame. */
+  img?: HTMLCanvasElement;
 }
 
 /** Pops this many times the recent average get the bigger sizes. */
@@ -281,7 +286,7 @@ export class CasinoFloor {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: HTMLCanvasElement;
-  private readonly g: CanvasRenderingContext2D;
+  private g: CanvasRenderingContext2D;
   private readonly carpet: CanvasPattern | null;
   private readonly ro: ResizeObserver;
   private readonly offs: (() => void)[] = [];
@@ -344,7 +349,7 @@ export class CasinoFloor {
       class: 'casino-floor__canvas',
       aria: { label: 'Casino floor. Drag to scroll, click a table to sit down.' },
     }) as HTMLCanvasElement;
-    this.ctx = this.canvas.getContext('2d')!;
+    this.ctx = this.canvas.getContext('2d', { alpha: false })!;
     applyLayout(!!this.lockMq?.matches);
     this.world = document.createElement('canvas');
     this.world.width = W;
@@ -366,7 +371,9 @@ export class CasinoFloor {
     );
 
     this.useLayout();
-    this.ro = new ResizeObserver(() => this.resize());
+    // Not while a table is open: on phones the hidden floor is stretched to the
+    // table's full height (a canvas thousands of pixels tall). show() resizes.
+    this.ro = new ResizeObserver(() => { if (this.raf !== null) this.resize(); });
     this.ro.observe(this.el);
     this.lockMq?.addEventListener('change', this.onLockChange);
     this.bindPointer();
@@ -552,13 +559,29 @@ export class CasinoFloor {
     if (r.width === 0 || r.height === 0) return;
     this.cssW = r.width; this.cssH = r.height;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.canvas.width = Math.max(1, Math.round(this.cssW * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(this.cssH * this.dpr));
+    this.sizeCanvas(false);
     // Phones: keep the whole room in view as the box resizes.
     if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 4) {
       this.savedZoom = this.cam.tz = this.fitZoom();
       this.clamp();
     }
+  }
+  /** Phones, whole room in view: the canvas is one pixel per art pixel and
+   *  the browser scales it up (image-rendering: pixelated), which is about a
+   *  tenth of the pixels to draw and send to the screen every frame. */
+  private small = false;
+  private sizeCanvas(small: boolean): void {
+    this.small = small;
+    const w = small ? W : Math.max(1, Math.round(this.cssW * this.dpr));
+    const hgt = small ? H : Math.max(1, Math.round(this.cssH * this.dpr));
+    // (Setting a size clears the canvas, so only when it changes.)
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== hgt) this.canvas.height = hgt;
+  }
+  /** Is the camera resting on the whole room of a phone? */
+  private wholeRoom(): boolean {
+    return this.locked() && this.cam.z === this.cam.tz && this.cam.z <= this.fitZoom() + 1e-6
+      && Math.abs(this.cam.x - W / 2) < 0.1 && Math.abs(this.cam.y - H / 2) < 0.1;
   }
   /** Device pixels per world pixel. Once the camera settles, snap it to a
    *  whole number so every art pixel is the same size (Windows display
@@ -570,6 +593,7 @@ export class CasinoFloor {
     return this.cam.z === this.cam.tz ? Math.max(1, Math.round(s)) : s;
   }
   private toWorld(sx: number, sy: number): { x: number; y: number } {
+    if (this.small) return { x: (sx / this.cssW) * W, y: (sy / this.cssH) * H };
     const s = this.pxScale();
     const ox = Math.round(this.canvas.width / 2 - this.cam.x * s);
     const oy = Math.round(this.canvas.height / 2 - this.cam.y * s);
@@ -769,6 +793,12 @@ export class CasinoFloor {
 
   private blit(): void {
     const { ctx, canvas } = this;
+    this.sizeCanvas(this.wholeRoom());
+    if (this.small) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(this.world, 0, 0);
+      return;
+    }
     const s = this.pxScale();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#07060a';
@@ -791,9 +821,7 @@ export class CasinoFloor {
       const gl = FONT[ch];
       if (gl) {
         for (let r = 0; r < 5; r++) {
-          for (let b = 0; b < 3; b++) {
-            if ((gl[r]! >> (2 - b)) & 1) g.fillRect(cx + b * sc, yy + r * sc, sc, sc);
-          }
+          for (const [b, w] of RUNS[gl[r]!]!) g.fillRect(cx + b * sc, yy + r * sc, w * sc, sc);
         }
       }
       cx += 4 * sc;
@@ -830,8 +858,15 @@ export class CasinoFloor {
     this.drawPops(now);
   }
 
-  private drawRoom(now: number): void {
-    const g = this.g;
+  /** The parts of the room that never change (carpet, walls, sign), drawn once
+   *  per room shape and copied in every frame. */
+  private room: HTMLCanvasElement | null = null;
+  private staticRoom(): HTMLCanvasElement {
+    if (this.room && this.room.width === W && this.room.height === H) return this.room;
+    const room = document.createElement('canvas');
+    room.width = W; room.height = H;
+    const floor = this.g;
+    const g = this.g = room.getContext('2d')!;
     if (this.carpet) { g.fillStyle = this.carpet; g.fillRect(12, FLOOR_Y, W - 24, H - FLOOR_Y - 12); }
     // Red runner from the entrance up the centre aisle
     g.fillStyle = '#6e1b26'; g.fillRect(AISLE_X - 20, FLOOR_Y, 40, H - FLOOR_Y);
@@ -842,7 +877,6 @@ export class CasinoFloor {
     // Back wall: cap + visible face
     g.fillStyle = '#120d0b'; g.fillRect(0, 0, W, 11);
     g.fillStyle = '#3a2a22'; g.fillRect(0, 10, W, 1);
-    this.drawTicker(now);
     const faceH = FLOOR_Y - 22;
     g.fillStyle = '#3a1d2b'; g.fillRect(12, 11, W - 24, faceH);
     g.fillStyle = '#4a2638';
@@ -852,6 +886,32 @@ export class CasinoFloor {
     g.fillStyle = '#4a2c1c'; for (let x = 20; x < W - 12; x += 24) g.fillRect(x, FLOOR_Y - 9, 16, 6);
     g.fillStyle = '#0c0806'; g.fillRect(12, FLOOR_Y - 1, W - 24, 1);
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(12, FLOOR_Y, W - 24, 4);
+
+    // Marquee sign
+    const { sw, sx0 } = signBox();
+    g.fillStyle = '#000'; g.fillRect(sx0 - 2, 13, sw + 4, 24);
+    g.fillStyle = '#140d0a'; g.fillRect(sx0, 15, sw, 20);
+    this.txt(SIGN, sx0 + 10, 20, '#f0c674', 2);
+
+    // Side walls (caps only)
+    g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
+    g.fillStyle = '#3a2a22'; g.fillRect(11, 11, 1, H - 11); g.fillRect(W - 12, 11, 1, H - 11);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(12, FLOOR_Y, 3, H - FLOOR_Y - 12); g.fillRect(W - 15, FLOOR_Y, 3, H - FLOOR_Y - 12);
+
+    // Front wall cap with entrance
+    const e0 = AISLE_X - 24, e1 = AISLE_X + 24;
+    g.fillStyle = '#120d0b'; g.fillRect(0, H - 12, e0, 12); g.fillRect(e1, H - 12, W - e1, 12);
+    g.fillStyle = '#3a2a22'; g.fillRect(12, H - 12, e0 - 12, 1); g.fillRect(e1, H - 12, W - e1 - 12, 1);
+    g.fillStyle = '#c9a14a'; g.fillRect(e0, H - 12, 48, 1);
+    this.txt('ENTRANCE', AISLE_X - txtW('ENTRANCE') / 2, H - 9, '#e8c4a0');
+    this.g = floor;
+    return (this.room = room);
+  }
+
+  private drawRoom(now: number): void {
+    const g = this.g;
+    g.drawImage(this.staticRoom(), 0, 0);
+    this.drawTicker(now);
 
     // Sconces
     for (const { x: sx, y: sy } of SCONCES) {
@@ -863,13 +923,8 @@ export class CasinoFloor {
       g.fillStyle = '#f0c674'; g.fillRect(sx - 1, 21 + o, 2, 5);
     }
 
-    // Marquee sign
-    const label = '52 CLUB';
-    const sw = txtW(label, 2) + 20;
-    const sx0 = Math.round(W / 2 - sw / 2);
-    g.fillStyle = '#000'; g.fillRect(sx0 - 2, 13, sw + 4, 24);
-    g.fillStyle = '#140d0a'; g.fillRect(sx0, 15, sw, 20);
-    this.txt(label, sx0 + 10, 20, '#f0c674', 2);
+    // Marquee sign's bulbs
+    const { sw, sx0 } = signBox();
     const phase = this.reduced ? 0 : Math.floor(now / 260) % 2;
     for (let i = 0; i <= sw; i += 6) {
       g.fillStyle = (i / 6) % 2 === phase ? '#fff1c4' : '#7a5a1e';
@@ -897,18 +952,6 @@ export class CasinoFloor {
     }
 
     this.drawPopularity(now);
-
-    // Side walls (caps only)
-    g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
-    g.fillStyle = '#3a2a22'; g.fillRect(11, 11, 1, H - 11); g.fillRect(W - 12, 11, 1, H - 11);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(12, FLOOR_Y, 3, H - FLOOR_Y - 12); g.fillRect(W - 15, FLOOR_Y, 3, H - FLOOR_Y - 12);
-
-    // Front wall cap with entrance
-    const e0 = AISLE_X - 24, e1 = AISLE_X + 24;
-    g.fillStyle = '#120d0b'; g.fillRect(0, H - 12, e0, 12); g.fillRect(e1, H - 12, W - e1, 12);
-    g.fillStyle = '#3a2a22'; g.fillRect(12, H - 12, e0 - 12, 1); g.fillRect(e1, H - 12, W - e1 - 12, 1);
-    g.fillStyle = '#c9a14a'; g.fillRect(e0, H - 12, 48, 1);
-    this.txt('ENTRANCE', AISLE_X - txtW('ENTRANCE') / 2, H - 9, '#e8c4a0');
   }
 
   /**
@@ -1746,10 +1789,27 @@ export class CasinoFloor {
       this.g.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
       const tx = Math.round(x + TW / 2 - txtW(pp.text, pp.sc) / 2);
       const ty = y - 16 - rise - (pp.sc - 1) * 5;
-      this.txtOut(pp.text, tx, ty, pp.col, '#000', pp.sc);
+      if (!pp.img) {
+        // 1 px of outline all round.
+        pp.img = document.createElement('canvas');
+        pp.img.width = txtW(pp.text, pp.sc) + 2;
+        pp.img.height = 5 * pp.sc + 2;
+        const floor = this.g;
+        this.g = pp.img.getContext('2d')!;
+        this.txtOut(pp.text, 1, 1, pp.col, '#000', pp.sc);
+        this.g = floor;
+      }
+      this.g.drawImage(pp.img, tx - 1, ty - 1);
       this.g.globalAlpha = 1;
     }
   }
+}
+
+const SIGN = '52 CLUB';
+/** The sign on the back wall: width and left edge. */
+function signBox(): { sw: number; sx0: number } {
+  const sw = txtW(SIGN, 2) + 20;
+  return { sw, sx0: Math.round(W / 2 - sw / 2) };
 }
 
 function center(t: TableState): { x: number; y: number } {
