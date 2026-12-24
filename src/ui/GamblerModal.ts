@@ -109,7 +109,7 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
         ? '"Come back when your pockets are heavier, friend." (He wants at least ' + formatMoney(GAMBLE.minStake) + '.)'
         : '"Evening. You look like someone who enjoys a little risk." Pick a stake, then a game. The house tops you up.'),
       stakes,
-      h('p', { class: 'fx-gamble__prompt', aria: { live: 'polite' } }, broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, fraction)),
+      h('p', { class: 'fx-gamble__prompt', aria: { live: 'polite' } }, broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, fraction, state.cash)),
       h('div', { class: 'fx-modal__choices' },
         game('COIN FLIP', `WIN ×${GAMBLE.coinPayout}`, `Call heads or tails. Right: ${formatMoney(stake.value * GAMBLE.coinPayout)}. Wrong: lose your ${formatMoney(stake.paid)}.`, () => startCoin(stake)),
         game('RIDE THE BUS', `WIN UP TO ×${busTop}`, `Red or black, odd or even, higher or lower, then the suit. Each one right pays more, all four pays ${formatMoney(stake.value * busTop)}.`, () => startBus(stake)),

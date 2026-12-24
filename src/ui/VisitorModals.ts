@@ -45,10 +45,13 @@ function inShuffles(fee: number): string {
   return n < 1 ? 'less than one shuffle\'s pay' : `about ${formatShort(Math.round(n))} shuffle${Math.round(n) === 1 ? '\'s' : 's\''} pay`;
 }
 
-/** "YOU PUT IN $5 · THE HOUSE MAKES IT $20", or just the price when it doesn't. */
-export const putIn = (s: Stake, share: number): string => (s.value > s.paid
-  ? `YOU PUT IN ${formatMoney(s.paid)} · THE HOUSE MAKES IT ${formatMoney(s.value)}`
-  : `YOU PUT IN ${formatMoney(s.paid)} (${pct(share)} OF YOUR CASH)`);
+/** "YOU PUT IN $5 · THE HOUSE MAKES IT $20", or just the price when it doesn't.
+ *  With a hoard of cash the stake is the most the house takes, not the share. */
+export const putIn = (s: Stake, share: number, cash: number): string => {
+  if (s.value > s.paid) return `YOU PUT IN ${formatMoney(s.paid)} · THE HOUSE MAKES IT ${formatMoney(s.value)}`;
+  const capped = s.paid < Math.floor(cash * share);
+  return `YOU PUT IN ${formatMoney(s.paid)} (${capped ? 'HOUSE LIMIT' : `${pct(share)} OF YOUR CASH`})`;
+};
 
 const tooPoor = (fee: number): boolean => fee < GAMBLE.minStake;
 
@@ -63,14 +66,14 @@ function prize(d: Deal): void {
   const label = (m: number): string => '$' + formatShort(value * m);
   const wheel = prizeWheel(PRIZE.wheel.map(label), { top: label(best), hub: '$' });
   const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY'
-    : `${putIn(stake, PRIZE.feeFraction)} · WIN UP TO ${formatMoney(value * best)}`);
+    : `${putIn(stake, PRIZE.feeFraction, state.cash)} · WIN UP TO ${formatMoney(value * best)}`);
   const spin = win.btn('SPIN THE WHEEL', () => void go());
   const foot = win.foot();
   spin.disabled = broke;
   win.body.replaceChildren(
     quote(broke
       ? `"Come back with a little more in your pocket!" (Spins cost at least ${formatMoney(GAMBLE.minStake)}.)`
-      : '"Step right up! A quarter of your cash buys a spin, the house tops it up, and every slice pays out. Who\'s feeling lucky?"'),
+      : '"Step right up! A slice of your cash buys a spin, the house tops it up, and every slice pays out. Who\'s feeling lucky?"'),
     wheel.el, line, h('div', { class: 'fx-gamble__picks' }, spin), foot,
   );
   win.focusFirst();
@@ -186,7 +189,7 @@ function shark(d: Deal): void {
   place();
   flip(cards[1]!, true);
 
-  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, SHARK.feeFraction));
+  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, SHARK.feeFraction, state.cash));
   const picks = h('div', { class: 'fx-gamble__picks' });
   const deal = win.btn('DEAL ME IN', () => {
     if (win.mode !== 'open') return;
@@ -370,7 +373,7 @@ function investor(d: Deal): void {
         b.append(h('b', {}, pct(f)), h('span', {}, formatMoney(amt)));
         return b;
       })),
-    prompt(putIn(stake, stakeChoice)),
+    prompt(putIn(stake, stakeChoice, state.cash)),
     prompt('YOU CAN\'T SPEND IT WHILE HE\'S OUT · CASHING OUT LOSES IT'),
     h('div', { class: 'fx-gamble__picks' }, go),
     win.foot(),
