@@ -14,6 +14,7 @@
  * tiers, not for reading them) — we just look at `state.achievementTiers`.
  */
 
+import { ACHIEVEMENTS } from './achievements';
 import type { GameState } from './state';
 
 export type ShopUnlockId =
@@ -39,6 +40,12 @@ export interface UnlockState {
   reason: string;
 }
 
+/** "PAIR MASTER T1 (75 PAIRS)", read from the achievement itself. */
+function gateLabel(ach: string, tier: number, unit: string): string {
+  const def = ACHIEVEMENTS[ach]!;
+  return `${def.name.toUpperCase()} T${tier} (${def.tiers[tier - 1]!.toLocaleString('en-US')} ${unit})`;
+}
+
 /**
  * Achievement tier required for each unlock id. The gate is satisfied when
  * `state.achievementTiers[ach] >= tier`. For unlocks gated by multiple
@@ -46,14 +53,14 @@ export interface UnlockState {
  * check in `shopUnlockState`.
  */
 const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
-  multi_hand:            { ach: 'line_collector',         tier: 1, label: 'LINE COLLECTOR T1 (5 LINES)' },
-  booster_one_pair:      { ach: 'pair_master',            tier: 1, label: 'PAIR MASTER T1 (8 PAIRS)' },
-  booster_two_pair:      { ach: 'pair_master',            tier: 2, label: 'PAIR MASTER T2 (50 PAIRS)' },
-  booster_three_kind:    { ach: 'pair_master',            tier: 3, label: 'PAIR MASTER T3 (150 PAIRS)' },
-  booster_straight:      { ach: 'straight_shooter',       tier: 1, label: 'STRAIGHT SHOOTER T1 (50 STRAIGHTS)' },
-  booster_full_house:    { ach: 'full_house_hunter',      tier: 1, label: 'FULL HOUSE HUNTER T1 (10 FH)' },
-  booster_four_kind:     { ach: 'four_kind_hunter',       tier: 1, label: 'QUAD HUNTER T1 (3 4-OF-KIND)' },
-  booster_straight_flush:{ ach: 'straight_flush_hunter',  tier: 1, label: 'RAZOR EDGE T1 (1 STRAIGHT FLUSH)' },
+  multi_hand:            { ach: 'line_collector',         tier: 1, label: gateLabel('line_collector', 1, 'LINES') },
+  booster_one_pair:      { ach: 'pair_master',            tier: 1, label: gateLabel('pair_master', 1, 'PAIRS') },
+  booster_two_pair:      { ach: 'pair_master',            tier: 2, label: gateLabel('pair_master', 2, 'PAIRS') },
+  booster_three_kind:    { ach: 'pair_master',            tier: 3, label: gateLabel('pair_master', 3, 'PAIRS') },
+  booster_straight:      { ach: 'straight_shooter',       tier: 1, label: gateLabel('straight_shooter', 1, 'STRAIGHTS') },
+  booster_full_house:    { ach: 'full_house_hunter',      tier: 1, label: gateLabel('full_house_hunter', 1, 'FH') },
+  booster_four_kind:     { ach: 'four_kind_hunter',       tier: 1, label: gateLabel('four_kind_hunter', 1, '4-OF-KIND') },
+  booster_straight_flush:{ ach: 'straight_flush_hunter',  tier: 1, label: gateLabel('straight_flush_hunter', 1, 'STRAIGHT FLUSH') },
 };
 
 /** Compute the unlock state for a given shop item against the current save. */

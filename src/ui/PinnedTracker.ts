@@ -62,6 +62,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       casinosOwned: state.totalCharms(),
       ...staffInputs(state),
       ...setInputs(state),
+      claimedTiers: state.achievementTiers,
     });
     const pct = prog.complete ? 100 : Math.min(100, Math.floor((prog.current / Math.max(1, prog.target)) * 100));
     set(name, def.name);

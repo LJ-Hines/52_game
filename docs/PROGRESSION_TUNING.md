@@ -643,3 +643,36 @@ pay on Pairs: a Flush at ×5 then added a quarter, and Twins more than double.
 bot that never misses a visitor but doesn't tap): five runs take 20.5 to 20.7 h
 in all, against 21.2 h with the old visitors. The time to find every hand sets a
 run's length, so extra cash doesn't shorten it much.
+
+## v16 — Slower first trophies (Dec 2026)
+
+Pair Master I came after 6 shuffles and the whole Pair Master ladder after 265,
+because every scored hand on every deck adds its pairs. The hand trophies and
+Unique Finder now ask for more, in steeper steps that follow the growing count:
+
+| Trophy | Before | Now |
+|---|---|---|
+| Pair Master | 8 / 50 / 150 / 320 / 650 | 75 / 500 / 2,500 / 15,000 / 100,000 |
+| Straight Shooter | 50 / 200 / 750 | 75 / 600 / 5,000 |
+| Full House Hunter | 10 / 50 / 200 / 800 | 25 / 200 / 1,500 / 10,000 |
+| Quad Hunter | 3 / 15 / 75 / 300 | 5 / 40 / 250 / 2,000 |
+| Razor Edge | 1 / 8 / 40 | 1 / 10 / 75 |
+| Unique Finder | 100 / 1K / 10K / 100K | 250 / 2,500 / 25K / 250K |
+
+Median shuffles to get there (20 fresh games, every shuffle dealt for real):
+
+| Trophy | Before | Now |
+|---|---:|---:|
+| Pair Master I | 6 | 63 |
+| Pair Master II / III / IV | 44 / 110 / 181 | 214 / 452 / 771 |
+| Shuffle Master I (unchanged) | 93 | 95 |
+| Unique Finder I | 93 | 162 |
+| Full House Hunter I | 111 | 203 |
+| Straight Shooter I | 160 | 203 |
+| Quad Hunter I | 175 | 223 |
+
+Shuffle Master and Line Collector stay as they were: they open the deck cap and
+Multi-Hand. Razor Edge I and Royalty are still a first lucky hit at any time.
+In `sim-economy` (eager, 3 runs each) table 2 and table 6 come no later than
+before; Multi-Hand comes about 1.5 minutes later. Tiers already earned are kept
+(`claimedTiers`), and the card then shows the next tier's new goal.
