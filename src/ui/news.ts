@@ -157,7 +157,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     say({
       tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: def.icon, rank: won ? 3 : 2,
       go: 'CHALLENGES',
-      text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: out of time`,
+      text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: ${def.hand ? 'not this time' : 'out of time'}`,
       sub: won ? trialReward(state, id, state.trials.done[id]) : 'Try again whenever you like',
       to: { view: 'challenges', find: card(id) },
     });

@@ -25,7 +25,8 @@ import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
-import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore } from './trials';
+import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, trialHand, handTrialWorth } from './trials';
+import { boostShare } from './boosts';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
 
@@ -325,8 +326,11 @@ export class ShuffleEngine {
     let shuffledCount = 0;
     const fortune = ctx.fortune;
     let fortuneExtra = 0;
+    // One-table challenges count one kind of hand, at the open table.
+    const countHand = trialHand(state);
+    let trialHands = 0;
     for (const table of state.tables) {
-      // Skeleton Crew (challenge): only the table you sit at plays.
+      // Skeleton Crew and one-table challenges: only the table you sit at plays.
       if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; table.lastTopHand = null; continue; }
       let tableGain = 0;
       const tablePaid: PaidBy = {};
@@ -353,6 +357,9 @@ export class ShuffleEngine {
         sampleGain += line.lastScore;
         addPaid(paidBy, out.hands, N / k);
         addPaid(tablePaid, out.hands);
+        if (countHand) {
+          trialHands += out.hands.filter((sh) => boostShare(countHand, sh.type, []) > 0).length * handTrialWorth(countHand, table);
+        }
         for (const sh of out.hands) {
           if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
           if (sh.cardCount !== 5) continue;
@@ -398,7 +405,7 @@ export class ShuffleEngine {
     state.stats.runMoney += totalGained;
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
-    addTrialScore(state, totalGained);
+    addTrialScore(state, totalGained, trialHands);
     noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
