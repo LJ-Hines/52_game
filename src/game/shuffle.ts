@@ -24,7 +24,7 @@ import { payMults } from './payTables';
 import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
-import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
+import { activeFortune, boostMult, noteShufflePay } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
 import { boostShare } from './boosts';
 import { noteAwayCash } from './bounties';
@@ -81,7 +81,7 @@ interface TickContext {
   /** Rush Hour's multiplier for every table (1 when there's no rush). */
   rush: number;
   /** The Fortune Teller's card: one hand type pays more. */
-  fortune: FortuneCard | null;
+  fortune: { hand: HandType; mult: number } | null;
   /** Challenge handicaps + permanent challenge rewards. */
   trial: ReturnType<typeof trialHandMods>;
 }
@@ -425,7 +425,7 @@ export class ShuffleEngine {
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
     addTrialScore(state, totalGained, trialHands);
-    noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra);
+    noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra, paidBy, !opts.silent);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
     // the full batch so we can spot cross-line patterns.

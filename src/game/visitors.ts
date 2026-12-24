@@ -8,12 +8,15 @@
  * clicking one offers to hire them.
  *
  * The High Roller: click him and he offers a wager —
- *   • Coin Flip: call heads or tails; win = stake back ×2, lose = stake gone.
+ *   • Coin Flip: call heads or tails; win = stake back ×2.5, lose = it's gone.
  *   • Ride the Bus: four guesses (red/black, odd/even, higher/lower than
- *     the last card, suit); all four right = stake back ×4.
+ *     the last card, suit); each one right pays more, all four ×12.
  *
  * Cash Prize: pay 25% of your cash to spin a prize wheel; each slice pays
- * a multiple of what you paid (see PRIZE_WHEEL).
+ * a multiple of the stake (see PRIZE).
+ *
+ * The house tops up every stake (stakeFor), so these are worth playing with
+ * empty pockets too.
  *
  * The Shuffler, the Card Shark, the Fortune Teller and the Investor: see
  * offers.ts. The Investor comes twice: once to take the money, and again to
@@ -24,7 +27,7 @@
  */
 import type { GameState } from './state';
 import { freshMissions } from './dailyHands';
-import { investmentBack } from './offers';
+import { HOUSE, investmentBack, payPerMinute } from './offers';
 import { Deck } from '../core/Deck';
 import type { Card } from '../core/Card';
 import type { Suit } from '../core/types';
@@ -295,47 +298,59 @@ export const GAMBLE = {
   /** Below this the High Roller isn't interested. */
   minStake: 10,
   /** Win returns the stake ×this. */
-  coinPayout: 2,
-  busPayout: 4,
+  coinPayout: 2.5,
+  /** Ride the Bus: the stake ×this for 0, 1, 2, 3 or all 4 cards right. */
+  busPayouts: [0, 0.5, 1.5, 3, 12] as const,
 };
 
-export function stakeFor(cash: number, fraction: number): number {
-  return Math.max(0, Math.floor(cash * fraction));
+/** What the player puts in, and what's riding on it once the house has
+ *  topped it up. Payouts multiply `value`; a loss only costs `paid`. */
+export interface Stake { paid: number; value: number }
+
+/** A share of the player's cash, played as a share of at least HOUSE.minMinutes
+ *  of the casino's pay (and at most HOUSE.maxMinutes, cash and all). */
+export function stakeFor(state: GameState, fraction: number): Stake {
+  const minute = payPerMinute(state);
+  const most = minute > 0 ? minute * HOUSE.maxMinutes : Infinity;
+  const paid = Math.max(0, Math.floor(Math.min(state.cash, most) * fraction));
+  return { paid, value: Math.max(paid, Math.floor(minute * HOUSE.minMinutes * fraction)) };
 }
 
 /** Take the stake up front. Returns false if the player can't cover it. */
-export function placeStake(state: GameState, stake: number): boolean {
-  if (!(stake >= GAMBLE.minStake) || stake > state.cash) return false;
-  state.cash -= stake;
+export function placeStake(state: GameState, paid: number): boolean {
+  if (!(paid >= GAMBLE.minStake) || paid > state.cash) return false;
+  state.cash -= paid;
   state.markChanged();
   return true;
 }
 
-/** Pay out a winning wager (stake × payout). Profit counts as earnings. */
-export function payWager(state: GameState, stake: number, payout: number): number {
-  const total = stake * payout;
+/** Pay out a wager (what's riding on it × payout). Profit counts as earnings. */
+export function payWager(state: GameState, stake: Stake, payout: number): number {
+  const total = stake.value * payout;
   state.cash += total;
-  const profit = total - stake;
+  const profit = total - stake.paid;
   if (profit > 0) {
     state.stats.runMoney += profit;
     state.stats.lifetimeMoney += profit;
   }
-  state.events.emit('wagerPaid', { stake, paid: total });
+  state.events.emit('wagerPaid', { stake: stake.paid, paid: total });
   state.markChanged();
   return total;
 }
 
 // ───────────────────────── Cash Prize ─────────────────────────
 
-/** Cash Prize wheel: each slice pays fee × mult. Placeholder values. */
+/** Cash Prize wheel: each slice pays the stake × mult (×2.4 on average). */
 export const PRIZE = {
   feeFraction: 0.25,
-  wheel: [0.25, 2, 0.5, 1.5, 0.75, 5, 1, 1.25] as const,
+  wheel: [0.5, 3, 1, 2, 1, 8, 1.5, 2] as const,
 };
 
-/** What a 25%-of-cash fee comes to right now. */
-export function feeFor(cash: number, fraction: number): number {
-  return stakeFor(cash, fraction);
+/** The price of a bonus: a share of cash, and never more than
+ *  HOUSE.feeMaxMinutes of the casino's pay. */
+export function feeFor(state: GameState, fraction: number): number {
+  const most = payPerMinute(state) * HOUSE.feeMaxMinutes;
+  return Math.max(0, Math.floor(Math.min(state.cash * fraction, most > 0 ? most : Infinity)));
 }
 
 /** Pick a wheel slice (uniform). */
