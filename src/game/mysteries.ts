@@ -85,6 +85,16 @@ export function tableCapHint(s: GameState): string {
     ? `Learn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`
     : `The floor holds ${s.tableCap} tables for now. Find every poker hand to learn how to open more`;
 }
+/** What 10 tables is worth, for a player who hasn't been there: that it lasts,
+ *  not what it is. Null once they know. */
+export function tenTablesHint(s: GameState): string | null {
+  const need = STAFF_ROLES.casino.tablesNeeded;
+  if (s.staffMet.casino || !s.platinumUnlocked) return null;
+  const have = `${s.tables.length} of ${need} tables open. `;
+  return s.tableCap < need
+    ? `Reach ${need} tables in one run for something new on every table, yours for good. Learn ${ANGEL_UPGRADES.more_tables!.name} to make room.`
+    : `${have}Reach ${need} before you cash out for something new on every table, yours for good.`;
+}
 /** What stands between the player and upgrading full tables: the first full
  *  collection and cash-out, then the Talent Ledger's first talent. */
 export function tableUpgradeHint(s: GameState): string {

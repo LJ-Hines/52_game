@@ -21,6 +21,7 @@
  */
 import type { HandType, Suit } from '../core/types';
 import { boostShare, isSuitTarget } from './boosts';
+import { TABLE_CAP_BASE } from './angelPrestige';
 import { CASINO_BONUSES, timesText, type CasinoBonusType } from './casinos';
 
 /** Decks a table must hold before it can be upgraded. */
@@ -47,6 +48,10 @@ export const TABLE_TUNING = {
   /** Table 2's price; each further table costs ×newTableGrowth. */
   newTableBase: 2_000_000,          // Dec 2026: was $250K. Table 2 now costs more than Auto-Shuffle ($1M), so it's the next big buy after it
   newTableGrowth: 3.2,              // Dec 2026: 3.95 → 3.2 with the $2M Table 2, keeps 12 tables at ≈ 43h (sim eager: T2 ~74 min, T8 ~4.6h)
+  /** Growth after table 6, the last one a first run can open. Gentler, so the
+   *  run that has room for 10 tables gets there while it finds every hand
+   *  about three times (scripts/sim-campaign.ts). */
+  lateTableGrowth: 2,
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,
@@ -82,7 +87,9 @@ export function tableUpgradeCost(charmsOnTable: number): number {
 
 /** Cost of the next table, given how many tables the player owns. */
 export function newTableCost(tablesOwned: number): number {
-  return Math.ceil(TABLE_TUNING.newTableBase * Math.pow(TABLE_TUNING.newTableGrowth, Math.max(0, tablesOwned - 1)));
+  const steps = Math.max(0, tablesOwned - 1);
+  const early = Math.min(steps, TABLE_CAP_BASE - 2);
+  return Math.ceil(TABLE_TUNING.newTableBase * Math.pow(TABLE_TUNING.newTableGrowth, early) * Math.pow(TABLE_TUNING.lateTableGrowth, steps - early));
 }
 
 /**

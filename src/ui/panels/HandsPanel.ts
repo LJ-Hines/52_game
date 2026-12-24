@@ -30,7 +30,6 @@ import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
-import { roundChips } from '../../game/angelPrestige';
 import { payTablesUnlocked } from '../../game/payTables';
 import { MasteryModal } from '../MasteryModal';
 import { tagBox } from '../tagBox';
@@ -162,7 +161,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       slug: 'album-laps', title: 'Rounds', layout: 'free',
       body: h('div', { class: 'fx-laps' },
         tagBox(`FINISH ROUND ${state.runRounds + 1}`, 'mint',
-          h('p', {}, `${roundChips(state.runRounds + 1) ? `+${roundChips(state.runRounds + 1)} platinum when you cash out. ` : ''}You pick a hand to pay 10% more on every table, for good.${payTablesUnlocked(state) ? ' Every table gets a free pay table point too.' : ''}`)),
+          h('p', {}, `${state.nextRoundChips ? `+${state.nextRoundChips} platinum when you cash out. ` : ''}You pick a hand to pay 10% more on every table, for good.${payTablesUnlocked(state) ? ' Every table gets a free pay table point too.' : ''}`)),
         tagBox('LIFETIME RECORD', 'gold',
           h('b', {}, `ALL ${fmtInt(LAP_HANDS)}`),
           h('p', {}, `hands found · ${laps} time${laps === 1 ? '' : 's'} over`)),
@@ -353,7 +352,9 @@ export function HandsPanel({ state }: Deps): HTMLElement {
           blurb: state.runComplete
             ? 'Every hand found, so you can cash out this run whenever you like. This is a fresh book for the next round; a cash-out empties it.'
             : state.platinumUnlocked
-              ? 'A fresh book for this run. Find every hand and you can cash out for platinum.'
+              ? state.roundsNeeded > 1
+                ? `Find every hand ${state.roundsNeeded} times this run and you can cash out for platinum. ${state.runRounds} of ${state.roundsNeeded} done.`
+                : 'A fresh book for this run. Find every hand and you can cash out for platinum.'
               : 'Every new hand you are dealt goes in the book. Find them all to unlock something big.',
           body: progressBoard(), layout: 'free',
         }),

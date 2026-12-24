@@ -11,7 +11,7 @@
  * the first Casino Manager is hired); CM_AT=n hires him at n tables.
  * LOG=1 prints what each run has done at the end of every round.
  *
- *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80] [upgradeBase=5e9 …]
+ *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
 import './sim-shim';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,7 @@ import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../
 import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
 import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
 import { STAFF_ROLES, openRole, hireStaff } from '../src/game/visitors';
+import { tickBounties } from '../src/game/bounties';
 import { collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { computeAngelEffects } from '../src/game/angelPrestige';
@@ -114,6 +115,7 @@ function step(dt: number): void {
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
   rate = Math.max(1e-9, (st.cash - cash0) / dt);
   ach.checkAll();
+  tickBounties(st);
   // Staff join as soon as they can; full tip jars get emptied.
   for (let r = openRole(st); r; r = openRole(st)) { hireStaff(st, r); if (r === 'casino') tunePayTables(); }
   if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb, st)) collectTips(st, tb.id);
@@ -213,8 +215,8 @@ function spendPlatinum(): string[] {
 // The game clock follows simulated time.
 const T0 = Date.now();
 Date.now = () => T0 + t * 1000;
-// Cash-out targets, cycled run by run: 1 = after the first round, 3 = after
-// the second, 6 = after the third (all a run's collection pays).
+// Rounds to finish before cashing out, run by run (the last one repeats).
+// A run that needs more rounds than that to cash out plays them.
 const PATTERN = (process.env.PATTERN ?? String(CHIPS_TARGET)).split(',').map(Number);
 // KEY=value arguments override TABLE_TUNING. LOAD / SAVE carry a finished first
 // run between calls (as JSON), so later runs can be compared without replaying it.
@@ -233,7 +235,7 @@ if (process.env.LOAD) {
   spendPlatinum();
 }
 eng.shuffleAll({ silent: true, manual: false });
-console.log(`Cash-out pattern: ${PATTERN.join(', ')} platinum per run (cycled) · priority: ${PRIORITY.join(' > ')}`);
+console.log(`Cash-out pattern: ${PATTERN.join(', ')} rounds a run · priority: ${PRIORITY.join(' > ')}`);
 console.log('run  length  all hands (tables)  casino mgr  plat  total  1st full  1st upgrade  upgrades  bought');
 runStart = t;
 for (let run = firstRun; run <= MAX_RUNS; run++) {
@@ -245,8 +247,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
     if (runLog.hands !== undefined) runLog.tables ??= st.tables.length;
     if (st.runComplete && st.tables.length >= Math.min(st.tableCap, minTables) && (Math.min(st.tableCap, minTables) < STAFF_ROLES.casino.tablesNeeded || st.staff.casino)) {
-      const p = st.platinumPending;
-      if (p >= PATTERN[(run - 1) % PATTERN.length]!) break;
+      if (st.runRounds >= PATTERN[Math.min(run, PATTERN.length) - 1]!) break;
     }
     const need = nextGoal() - st.cash;
     const maxStep = t - runStart < 3600 ? 20 : 120;

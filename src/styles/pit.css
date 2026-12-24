@@ -353,6 +353,8 @@
 
 /* Cash-out desk: count + next unlock */
 .fx-desk__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; background: rgba(0, 0, 0, .3); border: 2px dashed #5a3a1c; }
+.fx-desk__stay { margin: 0; color: var(--text-dim); font-size: 17px; }
+.fx-desk__stay + .fx-desk__stay { margin-top: 6px; }
 .fx-desk__move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fx-desk__move span { color: var(--text-dim); font-size: 17px; }
 .fx-desk__move .fx-charm__pick, .fx-paged .fx-desk__move .fx-charm__pick { flex: 0 1 300px; min-width: 0; width: 100%; }

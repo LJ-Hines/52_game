@@ -26,7 +26,7 @@ import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
-import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
@@ -515,14 +515,22 @@ export class GameState {
   get manageUnlocked(): boolean {
     return this.staff.pit || this.platinumUnlocked;
   }
-  /** Every hand has been found this run, so it can be cashed out. */
-  get runComplete(): boolean {
-    return this.runRounds > 0;
+  /** Times this run has to find every hand before it can be cashed out. */
+  get roundsNeeded(): number {
+    return roundsNeeded(this.angel.cashOuts ?? 0);
   }
-  /** Platinum a cash-out would bank now: set by the rounds finished (see
-   *  ROUND_CHIPS), plus any bonus chips. */
+  /** Platinum the round under way adds when it's finished. */
+  get nextRoundChips(): number {
+    return roundChips(this.runRounds + 1, this.angel.cashOuts ?? 0);
+  }
+  /** Every hand has been found often enough this run, so it can be cashed out. */
+  get runComplete(): boolean {
+    return this.runRounds >= this.roundsNeeded;
+  }
+  /** Platinum a cash-out would bank now: 1 a round finished (see
+   *  platinumForRounds), plus any bonus chips. */
   get platinumPending(): number {
-    return this.runComplete ? platinumForRounds(this.runRounds) + this.runBonusChips : 0;
+    return this.runComplete ? platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0) + this.runBonusChips : 0;
   }
 
   /** Most tables the floor holds this run: 6, raised by the More Tables talent. */
@@ -1051,10 +1059,10 @@ export class GameState {
     const cashedOut = (this.angel.cashOuts ?? 0) > 0;
     const couldCashOut = snap.runRounds === undefined && this.staff.casino;
     this.runRounds = Math.max(0, Math.floor(Number(snap.runRounds ?? (cashedOut ? 0 : this.collectionLaps)) || 0));
-    if (couldCashOut) this.runRounds = Math.max(1, this.runRounds);
+    if (couldCashOut) this.runRounds = Math.max(this.roundsNeeded, this.runRounds);
     this.runBonusChips = Math.max(0, Math.floor(Number(snap.runBonusChips) || 0));
     // Chips that run had already earned by the clock aren't lost.
-    if (couldCashOut) this.runBonusChips = Math.max(0, oldRunTimeChips(Date.now() - this.runStartedAt) - platinumForRounds(this.runRounds));
+    if (couldCashOut) this.runBonusChips = Math.max(0, oldRunTimeChips(Date.now() - this.runStartedAt) - platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0));
     this.payTablesOpen = snap.payTablesOpen ?? (this.staff.casino || cashedOut || this.collectionLaps > 0);
     const met = (role: keyof StaffState, before: boolean): boolean => snap.staffMet ? snap.staffMet[role] === true : before || this.staff[role] || cashedOut;
     this.staffMet = {

@@ -21,7 +21,7 @@ import type { Purchases } from './purchase';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
-import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, roundChips, tableUpgradesOpen } from './angelPrestige';
+import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { STAFF_ROLES, staffTablesNeeded } from './visitors';
@@ -117,8 +117,8 @@ function steps(s: GameState): StepDef[] {
       },
     });
     const def = ANGEL_UPGRADES.table_upgrades!;
-    out.push({ id: 'table_talent', done: (st) => tableUpgradesOpen(st.angel.levels) || st.angel.angelsBanked < def.baseCost, view: () => ({
-      text: `Learn ${def.name} in the Talent Ledger (1 platinum chip)`,
+    out.push({ id: 'table_talent', done: (st, p) => tableUpgradesOpen(st.angel.levels) || !p.canBuyAngelUpgrade(def.id).ok, view: () => ({
+      text: `Learn ${def.name} in the Talent Ledger (${angelUpgradeCost(def, 0)} platinum chips)`,
       hint: 'It opens something new for every table that reaches 52 decks.',
       pct: 1, link: 'talents', talent: 'table_upgrades',
     }) });
@@ -293,21 +293,23 @@ function steps(s: GameState): StepDef[] {
     const { discovered, total } = collectionTotals(st.handCollection);
     const pct = discovered / total;
     return {
-      text: `Find every poker hand (${(Math.floor(pct * 1000) / 10).toFixed(1)}%)`,
+      text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${(Math.floor(pct * 1000) / 10).toFixed(1)}%)`,
       hint: st.platinumUnlocked
-        ? 'Every shuffle finds new ones. Find them all and you can cash out this run.'
+        ? st.roundsNeeded > 1
+          ? `Find them all ${st.roundsNeeded} times and you can cash out. Each time pays 1 platinum.`
+          : 'Every shuffle finds new ones. Find them all and you can cash out this run.'
         : 'Every shuffle finds new ones. Find them all to unlock something big.',
       pct, link: 'hands',
     };
   } });
   out.push({ id: 'cash_out', done: () => false, view: (st) => {
     const chips = st.platinumPending;
-    const more = roundChips(st.runRounds + 1);
+    const more = st.nextRoundChips;
     return {
       text: `Cash out for ${chips} platinum chip${chips === 1 ? '' : 's'} when you're ready`,
       hint: more
         ? `Or find every hand again in this run for ${more} more.`
-        : 'This run\'s collection has paid all the platinum it can.',
+        : 'Your first run pays 1 chip. Every run after it pays 1 each time you find them all.',
       pct: 1, link: 'cashout',
     };
   } });

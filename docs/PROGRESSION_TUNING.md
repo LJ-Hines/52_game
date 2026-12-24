@@ -552,3 +552,29 @@ Deep in the tree it saves next to nothing (3.0 h a run either way), because seed
 money fills Table 1 at once and finding hands sets the pace. That is why it sits
 off Table Deeds and not below Deck Buyer. The moved table doesn't count for the
 Star Table bounty.
+
+## v14 — One platinum a round (Dec 2026)
+
+Replaces v13's 1, +2, +3. Every round pays 1 with no limit, except that the
+first run pays 1 at the most, and from the fourth run on a run needs two rounds
+before it can be cashed out. More Tables costs 1 for each of its first two
+levels; every other talent starts at 3 (187 platinum for the whole ledger, was
+107). Tables after the sixth grow ×2 in price, was ×3.2 (`lateTableGrowth`), so
+Table 10 costs $3.4B, was $22B.
+
+`PATTERN=1,1,3,3,4 npx tsx scripts/sim-campaign.ts` (now with the bounties a bot
+can reach, no Pit Boss wins):
+
+| Run | Rounds | Length | Casino Manager | Platinum |
+|---|---:|---:|---:|---:|
+| 1 | 1 | 3.7 h | no | 1 |
+| 2 | 1 | 3.2 h | no | 1 |
+| 3 | 3 | 5.4 h | 4.2 h | 5 |
+| 4 | 3 | 4.6 h | 2.5 h | 5 |
+| 5 | 4 | 4.7 h | 1.6 h | 8 |
+| 6 | 4 | 4.2 h | 60 min | 8 |
+
+Leaving as early as allowed (`PATTERN=1`), he turns up 4.1 h into run 4, and
+runs 4 to 6 pay about half as much an hour. With every talent learned, 12
+rounds in one run took 42 to 48 minutes each without speeding up, because
+dealing speed sets the pace. So long runs can't run away.
