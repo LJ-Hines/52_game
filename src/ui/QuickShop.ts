@@ -4,7 +4,7 @@
  *
  *   QUICK SHOP            2 READY
  *   ◀  TABLE 2 · LV1 · 9/52  ▶     pick the table you're buying for
- *   BUY ALL                        everything it can afford, decks first
+ *   BUY ALL                        its decks and Multi-Hand, as cash allows
  *   New Deck · Multi-Hand · ×2…    that table's upgrades
  *   ── ALL TABLES ──
  *   Auto-Shuffle · Chain · Rush…   global upgrades (don't change)

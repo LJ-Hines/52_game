@@ -379,7 +379,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     class: 'fx-tv__act fx-tv__act--multi', type: 'button',
     onClick: () => { purchases.buyMultiHand(); },
   }) as HTMLButtonElement;
-  // Buy All: everything this table can afford, decks first.
+  // Buy All: the decks and Multi-Hand this table can afford.
   const allBtn = h('button', {
     class: 'fx-tv__act fx-tv__act--all', type: 'button',
     onClick: () => { purchases.buyAllForTable(); },
