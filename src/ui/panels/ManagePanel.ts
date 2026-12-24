@@ -333,7 +333,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       const boxes = state.pit.boxes;
       pages?.sync(page, {
         cash: pending() > 0 ? `CASH OUT (+${formatShort(pending())} ♛)` : 'CASH OUT',
-        talents: ready ? `TALENT LEDGER (${ready} READY)` : 'TALENT LEDGER',
+        talents: ready ? `TALENT LEDGER (${ready})` : 'TALENT LEDGER',
         charms: boxes ? `LUCKY CHARMS (${boxes} BOX${boxes === 1 ? '' : 'ES'})` : 'LUCKY CHARMS',
       });
       const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);

@@ -90,6 +90,7 @@ export function tableCapHint(s: GameState): string {
 export function tenTablesHint(s: GameState): string | null {
   const need = STAFF_ROLES.casino.tablesNeeded;
   if (s.staffMet.casino || !s.platinumUnlocked) return null;
+  if (s.tables.length >= need) return `You have ${need} tables. Hire the job applicant before you cash out: it brings something new on every table, yours for good.`;
   const have = `${s.tables.length} of ${need} tables open. `;
   return s.tableCap < need
     ? `Reach ${need} tables in one run for something new on every table, yours for good. Learn ${ANGEL_UPGRADES.more_tables!.name} to make room.`
