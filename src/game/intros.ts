@@ -30,7 +30,7 @@ export const INTRO_IDS = [
 export type IntroId = typeof INTRO_IDS[number];
 
 export interface IntroDef {
-  /** Its name in the How It Works list. */
+  /** Its name in the ? button's list. */
   name: string;
   due: (s: GameState) => boolean;
   /** Shown straight away, with no quiet spell after the last one. */

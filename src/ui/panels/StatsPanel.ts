@@ -30,7 +30,6 @@ import { RANDOM_VISITORS, VISITOR_NAMES } from '../../game/visitors';
 import { PaneFront, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { Tutorial } from '../Tutorial';
-import { shownIntros } from '../Introductions';
 import { INTRO_IDS } from '../../game/intros';
 
 interface Deps {
@@ -233,22 +232,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         onChange: (e) => setPopupOn(kind, (e.target as HTMLInputElement).checked),
       }),
       h('span', {}, label));
-  // Every walkthrough the player has had, to run again.
-  const howToBtns = h('div', { class: 'fx-paper__btns' });
-  let howToKey = '';
-  const syncHowTo = (): void => {
-    const list = shownIntros(state);
-    const key = list.map((x) => x.name).join();
-    if (key === howToKey) return;
-    howToKey = key;
-    replaceChildren(howToBtns, ...list.map((x) =>
-      h('button', { class: 'fx-paper__btn', type: 'button', onClick: x.replay }, x.name.toUpperCase())));
-  };
-  syncHowTo();
-  const howTo = paper('HOW IT WORKS',
-    h('p', {}, 'Missed something? Press one to be shown it again. New ones join the list as you unlock them.'),
-    howToBtns);
-
   const popups = paper('POP-UPS',
     h('p', {}, 'The weekly recap is always in the Hall of Fame too.'),
     popupToggle('news', 'Bubbles for achievements, rare hands and more'),
@@ -464,8 +447,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'FINISH THIS ROUND (EVERY HAND)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); pager.show('paperwork'); },
-        }, 'LIST EVERY INTRODUCTION (HOW IT WORKS)'),
+          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); },
+        }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = []; state.markChanged(); },
@@ -581,7 +564,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   });
   const code = paper('ENTER CODE', codeForm, codeNote);
 
-  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, howTo, code, popups, display, save], layout: 'free' });
+  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, code, popups, display, save], layout: 'free' });
   const sounds = shelf({ slug: 'sound', title: 'Sound', body: [audio, music, ...sfxBoxes], layout: 'free' });
   const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
   /** Put the Back Room on the page, or take it off (the phone pager follows). */
@@ -599,7 +582,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   syncDev();
 
   function sync(): void {
-    syncHowTo();
     for (const { line, el } of cells) {
       const v = line.get();
       if (el.textContent !== v) el.textContent = v;

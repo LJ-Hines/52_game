@@ -18,7 +18,7 @@ import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
 import { popularityLock } from '../game/mysteries';
-import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
+import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 
@@ -90,9 +90,9 @@ export class Hud {
     const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
       type: 'button',
-      title: 'Replay the tutorial',
-      aria: { label: 'Replay the tutorial' },
-      onClick: () => new Tutorial(TUTORIAL_STEPS).forceStart(),
+      title: 'Help: be shown anything you have unlocked again',
+      aria: { label: 'Help', haspopup: 'dialog' },
+      onClick: () => { if (!document.querySelector('.fx-helps')) document.body.appendChild(HelpModal({ state: this.deps.state })); },
     }, '?');
 
     this.el = h('header', { class: 'fx-hud' },

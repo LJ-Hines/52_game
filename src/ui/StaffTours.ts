@@ -7,7 +7,7 @@
  *     their Shop upgrades, growing every table, missions.
  *   Pit Boss (6 tables): the table ×2 payouts,
  *     Lucky Charms in the Manage tab, challenges.
- * How It Works on the Stats tab replays them; clicking a manager on the floor
+ * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
 import { TIPS, LESSONS } from '../game/floorManager';

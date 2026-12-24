@@ -261,7 +261,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
       'for you and opens up more of the casino. The ? ' +
-      'button replays this tour any time, and How It Works on the STATS tab replays the rest. Good luck!',
+      'button shows you this again any time, along with everything you unlock later. Good luck!',
   },
 ];
 

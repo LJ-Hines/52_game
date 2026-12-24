@@ -403,3 +403,34 @@ body.theme-8bit .header-controls__popover {
     transform: translateY(0) scale(1);
   }
 }
+
+/* ------------------- The ? button's list (HelpModal.ts) ------------------- */
+.fx-helps .fx-modal__card { max-width: 560px; gap: 12px; padding-bottom: 14px; }
+.fx-helps .fx-modal__card > p { padding-inline: 12px; }
+.fx-helps__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 12px; }
+.fx-helps__btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  padding: 5px 10px;
+  background: #2b180d;
+  border: 2px solid #7e4a1c;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 19px;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+}
+.fx-helps__btn:only-child { grid-column: 1 / -1; }
+.fx-helps__btn:hover, .fx-helps__btn:focus-visible { background: #472510; border-color: var(--accent-gold); outline: none; }
+.fx-helps__btn i { font-size: 12px; font-style: normal; color: var(--accent-gold); }
+.fx-helps__more { font-size: 17px; }
+@media (max-width: 600px) {
+  .fx-helps .fx-modal__card { max-width: 340px; gap: 10px; }
+  /* A long list scrolls, so it never fills a phone. The last row showing is cut in half to say so. */
+  .fx-helps__list { gap: 6px; max-height: 262px; overflow-y: auto; overscroll-behavior: contain; }
+  .fx-helps__btn { min-height: 40px; padding: 4px 8px; font-size: 17px; }
+}

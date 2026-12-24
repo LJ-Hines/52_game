@@ -6,21 +6,21 @@
  * They wait for a good moment: on the Game tab, with nothing else open, no
  * challenge or bonus on the clock and no shuffle chain running. One at a time,
  * with a quiet spell in between, so a save with a lot to hear about isn't
- * buried. Any of them can be replayed from How It Works on the Stats tab.
+ * buried. Any of them can be replayed from the ? button (HelpModal).
  */
 import { COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { getRowDef } from '../game/handUpgrades';
 import {
-  INTROS, INTRO_IDS, fullTable, introSeen, introsDue, markIntroSeen, settleOldSave, type IntroId,
+  INTROS, fullTable, introSeen, introsDue, markIntroSeen, settleOldSave, type IntroId,
 } from '../game/intros';
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
 import { FORGE_COST, autoOn } from '../game/prestigePerks';
 import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
 import { awayCashCap } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
-import { pendingLesson } from '../game/floorManager';
+import { pendingLesson, type Lesson } from '../game/floorManager';
 import { rushActive } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import type { GameState } from '../game/state';
@@ -28,6 +28,7 @@ import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
 import { formatMoney } from '../utils/format';
 import { BUSY } from './CollectionFinish';
 import { startCashOutTour } from './CashOutTour';
+import { FMLessonModal } from './HireModal';
 import { startPayTableTour } from './PayTableTour';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
@@ -293,16 +294,29 @@ export function attachIntroductions(state: GameState): void {
   }, CHECK_MS);
 }
 
-/** Everything the player has been shown so far, for How It Works. */
-export function shownIntros(state: GameState): { name: string; replay: () => void }[] {
-  const out = [{ name: 'The basics', replay: () => new Tutorial(TUTORIAL_STEPS).forceStart() }];
-  if (state.staff.floor) out.push({ name: 'Floor Manager', replay: () => startFloorManagerTour(true) });
-  if (state.staff.pit) out.push({ name: 'Pit Boss', replay: () => startPitBossTour(true) });
-  if (state.platinumUnlocked) out.push({ name: 'Cashing out and talents', replay: () => startCashOutTour(state, true) });
-  if (payTablesUnlocked(state)) out.push({ name: 'Pay tables', replay: () => startPayTableTour(state, true) });
-  for (const id of INTRO_IDS) {
-    // Learning a talent can only be shown while there's one to learn.
-    if (id !== 'first_chip' && introSeen(state, id)) out.push({ name: INTROS[id].name, replay: () => play(state, id) });
-  }
-  return out;
+interface Help { name: string; replay: () => void }
+
+/** Every walkthrough for what the player has unlocked, roughly in the order it
+ *  opens up. `more`: there are others they haven't got to yet. */
+export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean } {
+  const lesson = (which: Lesson) => (): void => { document.body.appendChild(FMLessonModal({ state, lesson: which })); };
+  const intro = (id: IntroId): [boolean, string, () => void] =>
+    [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
+  const all: [open: boolean, name: string, replay: () => void][] = [
+    [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
+    intro('hand_upgrades'), intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
+    // Managers leave at a cash-out; their tours point at what they run.
+    [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],
+    [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
+    [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
+    intro('challenges'), intro('one_table'),
+    [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
+    intro('first_charm'),
+    [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
+    intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('table_types'),
+    [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
+    intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),
+  ];
+  const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));
+  return { helps, more: helps.length < all.length };
 }
