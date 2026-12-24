@@ -706,3 +706,57 @@ export function windowArt(id: string, icon: string): (HTMLElement | null)[] {
 export function vaultArt(hash: string, type: HandType, cards: readonly Card[], icon: string): (HTMLElement | null)[] {
   return [cards.length ? picture(`vault:${hash}`, vaultScene(type, cards)) : null, symbol(icon)];
 }
+
+// ---------- One per hand type, for the Hands and Upgrades pop-ups ----------
+
+const SUIT_SCENE: Record<Suit, string> = {
+  Spades: 'flush_master_spades', Hearts: 'flush_master_hearts', Diamonds: 'flush_master_diamonds', Clubs: 'flush_master_clubs',
+};
+
+/** The hand laid on the rail, in its own colours, with something behind it. */
+const laid = (type: HandType, behind: (p: Pen) => void, ...groups: Hand[]): Scene => (p) => {
+  p.rays(...VAULT_RAYS[type]!);
+  behind(p);
+  p.rail();
+  const step = 17, gap = 9;
+  const widths = groups.map((g) => 26 + (g.length - 1) * step);
+  let x = Math.round(100 - (widths.reduce((a, b) => a + b, 0) + gap * (groups.length - 1)) / 2);
+  groups.forEach((g, i) => { p.hand(g, x, 15, { step, bow: 0 }); x += widths[i]! + gap; });
+};
+
+const HAND_SCENES: Partial<Record<HandType, Scene>> = {
+  'One Pair': laid('One Pair', (p) => { p.back(47, 19); p.back(127, 19); twinkles(p, [84, 9], [116, 8]); }, [['A', S], ['A', H]]),
+  'Two Pair': laid('Two Pair', (p) => twinkles(p, [44, 24], [156, 20], [100, 8]), [['J', S], ['J', H]], [['8', K], ['8', D]]),
+  'Three of a Kind': laid('Three of a Kind', (p) => {
+    p.suit(S, 38, 20, '#35805a', 2); p.suit(K, 141, 20, '#35805a', 2);
+    p.star(80, 9, 5); p.star(100, 7, 6); p.star(120, 9, 5);
+  }, [['9', S], ['9', H], ['9', K]]),
+  'Straight': (p) => { // climbing the stairs
+    p.rays(...VAULT_RAYS['Straight']!);
+    p.rail();
+    p.sprite((q) => STRAIGHT.forEach((_, i) => { q.rect(38 + i * 19, 55 - i * 3, 21, 2 + i * 3, C.woodDk); q.rect(38 + i * 19, 55 - i * 3, 21, 2, C.woodHi); }));
+    STRAIGHT.forEach(([r, s], i) => p.card(36 + i * 19, 20 - i * 3, r, s));
+  },
+  'Flush': (p) => {
+    p.rays(...VAULT_RAYS['Flush']!);
+    p.suit(H, 26, 6, '#33808a', 2); p.suit(D, 152, 6, '#33808a', 2);
+    p.suit(K, 34, 33, '#33808a'); p.suit(H, 157, 33, '#33808a');
+    p.rail();
+    p.hand(suited(S, '2', '6', '9', 'J', 'K'), 57, 14);
+  },
+  'Full House': SCENES.full_house_hunter,
+  'Four of a Kind': laid('Four of a Kind', (p) => twinkles(p, [48, 22], [153, 30], [146, 11]), [['Q', S], ['Q', H], ['Q', K], ['Q', D]]),
+  'Straight Flush': (p) => {
+    p.rays(...VAULT_RAYS['Straight Flush']!);
+    p.fire(100, 55, 112, 48);
+    p.rail();
+    p.hand(suited(S, '5', '6', '7', '8', '9'), 57, 16, { bow: 0 });
+  },
+  'Royal Flush': SCENES.royal_flush,
+};
+
+/** The picture for a hand type; a flush of one suit has its own. */
+export function handArt(type: HandType, suit?: Suit): HTMLElement {
+  if (suit) return picture(SUIT_SCENE[suit], SCENES[SUIT_SCENE[suit]]!);
+  return picture(`hand:${type}`, HAND_SCENES[type] ?? ((p) => p.rays(...VAULT_RAYS['High Card']!)));
+}
