@@ -114,7 +114,9 @@ async function handleStarts(store: ReturnType<typeof getStore>, preview: boolean
   ]);
   const shown = new Map(players.filter((p) => !p.hidden).map((p) => [p.id, p.name]));
   return json({ players: shareStarts(rows, shown) }, 200, {
-    'netlify-cdn-cache-control': 'public, s-maxage=600, stale-while-revalidate=600',
+    // Hour-old starts match just as well, and each run and download costs credits.
+    'cache-control': 'public, max-age=3600',
+    'netlify-cdn-cache-control': 'public, s-maxage=3600, stale-while-revalidate=3600',
   });
 }
 

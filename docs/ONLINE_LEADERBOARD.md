@@ -59,12 +59,14 @@ It also names the three players with the most unique shuffles.
 Now and then a pop-up says that you and another player both dealt a shuffle starting with
 the same six cards. The matches are real (`src/game/shuffleMatch.ts`):
 
-- Every ten minutes the game sends up to 1,000 of the six-card starts it dealt. The function
+- Every half hour the game sends up to 1,000 of the six-card starts it dealt. The function
   keeps each player's newest 5,000 (`s/<id>`, or `sp/<id>` on deploy previews).
 - `/api/leaderboard/starts` returns up to 20,000 of them, shared evenly between the players
   seen most recently. The game reads it once an hour and looks up every deck it deals.
 - There are 14,658,134,400 possible starts, so against 20,000 of them a casino dealing a
   million decks an hour finds about 1.4 an hour, and a small one hardly ever does.
+- Netlify credits: a player costs well under 0.01 credits an hour for this. The reply is held for an
+  hour by the CDN and the browser, and starts travel with a score post that was going anyway.
 - Only decks that are really dealt count, not the ones estimated on big floors or while away.
 - The pop-up shows at most once a day per device, never in the first five minutes, and only
   with 1,000 unique shuffles. Stats > Settings > Pop-ups switches it off.
