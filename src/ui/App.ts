@@ -143,7 +143,7 @@ export class App {
     }, 500);
   }
 
-  /** Follow a news bubble: open the tab, find the thing and light it up. */
+  /** Follow a news bubble (or a charm just won): open the tab, find the thing and light it up. */
   private _goTo(to: Destination): void {
     this._setMenuOpen(false);
     if (to.table !== undefined && this.state.floorMode) this.purchases.openTable(to.table);
@@ -347,6 +347,7 @@ export class App {
           state: this.state, engine: this.engine, purchases: this.purchases,
           onOpenShop: () => this.setView('shop'),
           onOpenView: (v) => this.setView(v),
+          onGoTo: (to) => this._goTo(to),
         });
         break;
       case 'shop':
