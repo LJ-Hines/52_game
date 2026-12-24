@@ -65,6 +65,9 @@ export const tableCapAt = (level: number): number => Math.min(TABLE_SLOT_COUNT, 
 /** Hot Streak: hot-table calls come this much sooner per level. */
 export const HOT_STREAK_PER_LEVEL = 0.20;
 
+/** Automatic buying: its last level also works while the player is away. */
+const awayNote = (l: number): string => l >= 2 ? ', also while away' : '';
+
 const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(0)}K` : `$${n}`;
 
 /**
@@ -214,9 +217,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_decks: {
     id: 'auto_decks', name: 'Automation: Deck Buyer', icon: '▤',
     at: { tier: 5, col: 1 }, after: [{ id: 'table_deeds', level: 1 }],
-    desc: 'The Floor Manager, once hired in a run, buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Floor Manager buys decks' : 'You buy every deck',
+    desc: 'The Floor Manager, once hired in a run, buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades. LV2 keeps it going while you are away.',
+    maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
+    describe: (l) => l ? `Floor Manager buys decks${awayNote(l)}` : 'You buy every deck',
   },
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
@@ -228,23 +231,23 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',
     at: { tier: 6, col: 1 }, after: [{ id: 'auto_decks', level: 1 }], needsStaff: 'casino',
-    desc: 'The Casino Manager buys the next table as soon as you can afford it. Once learned, he does it from the start of every run, before he is back on the floor.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Casino Manager buys new tables' : 'You buy every table',
+    desc: 'The Casino Manager buys the next table as soon as you can afford it. Once learned, he does it from the start of every run, before he is back on the floor. LV2 keeps it going while you are away.',
+    maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
+    describe: (l) => l ? `Casino Manager buys new tables${awayNote(l)}` : 'You buy every table',
   },
   auto_shop: {
     id: 'auto_shop', name: 'Automation: Shop Steward', icon: '✚',
     at: { tier: 5, col: 2 }, after: [{ id: 'operations', level: 1 }],
-    desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, Flush and Straight ×2, Lucky Slots) when one costs half your cash or less.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Shop upgrades buy themselves' : 'You buy shop upgrades',
+    desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, Flush and Straight ×2, Lucky Slots) when one costs half your cash or less. LV2 keeps it going while you are away.',
+    maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
+    describe: (l) => l ? `Shop upgrades buy themselves${awayNote(l)}` : 'You buy shop upgrades',
   },
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
     at: { tier: 6, col: 2 }, after: [{ id: 'auto_shop', level: 1 }],
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its ×2 payout the first time. The table restarts at 1 deck, as usual.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Full tables upgrade themselves' : 'You upgrade full tables',
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its ×2 payout the first time. The table restarts at 1 deck, as usual. LV2 keeps it going while you are away.',
+    maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
+    describe: (l) => l ? `Full tables upgrade themselves${awayNote(l)}` : 'You upgrade full tables',
   },
   table_deeds: {
     id: 'table_deeds', name: 'Table Deeds', icon: '▦',

@@ -598,3 +598,9 @@ decks, Multi-Hand, ×2, Lucky Slots and upgrades being bought for it. With every
 table off, the Shop Steward stops buying Auto-Shuffle and speed too, so all cash
 goes to the next table. New tables still open if Floor Expansion is on, and start
 off. A cash-out turns the switches back on.
+
+Deck Buyer, Floor Expansion, Shop Steward and Renovations have a second level,
+3 chips each (12 in all), that keeps them buying while the player is away. They
+shop 60 times over the trip with the normal spending rules, and what they buy
+earns from then on, but the trip's total takings stay under the Night Safe's cap.
+Tip Runs and Pit Boss Runs have one level: tips and challenges wait for the player.

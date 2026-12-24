@@ -32,13 +32,13 @@ import './styles/card-art.css';
 import './styles/news.css';
 
 import { GameState } from './game/state';
-import { ShuffleEngine } from './game/shuffle';
+import { ShuffleEngine, type AwayResult } from './game/shuffle';
 import { Purchases } from './game/purchase';
 import { SaveSystem } from './game/saveSystem';
 import { AchievementEngine } from './game/achievementEngine';
 import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
-import { WelcomeBackModal, type WelcomeBackSummary } from './ui/WelcomeBackModal';
+import { WelcomeBackModal } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
@@ -46,7 +46,7 @@ import { h, clearNode } from './utils/dom';
 import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
 import { startMusic } from './game/music';
 import { tickVisitors } from './game/visitors';
-import { tickAutomation } from './game/prestigePerks';
+import { awayBuyer, tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
 import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
@@ -83,17 +83,17 @@ installExitFlush(state);
 // (the table shows "SHUFFLE TO DEAL" until then).
 
 // ============ Offline catch-up ============
-// We run the simulation eagerly so unique-shuffle hashes, daily-hand progress
-// and leaderboards are all credited before the player starts interacting.
+// Away = the game is closed, or its tab is in the background, for more than
+// 10 seconds. Only unique shuffles and cash move then (engine.catchUpOffline).
+// We credit them eagerly, before the player starts interacting.
 // The cash is also already added — the WelcomeBackModal is a celebratory
 // reveal, not the actual transfer.
-let offlineSummary: WelcomeBackSummary | null = null;
+let offlineSummary: AwayResult | null = null;
 /** Trips long enough for the Welcome Back pop-up are held to the Night Safe's cap. */
 const awayCap = (ms: number): number =>
   ms >= ECONOMY.awayMinMs ? awayCashCap(state.shop.nightSafeTier) : Infinity;
 if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
   const delta = Date.now() - state.lastSaveAt;
-  const interval = autoIntervalMs(state);
   if (delta > 10_000) {
     // Mute achievement toasts during the offline simulation — the
     // WelcomeBackModal aggregates earned tiers so the player gets one
@@ -102,7 +102,7 @@ if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
     achievements.silent = true;
     let result;
     try {
-      result = engine.catchUpOffline(delta, interval, awayCap(delta));
+      result = engine.catchUpOffline(delta, awayCap(delta), awayBuyer(state, purchases));
     } finally {
       achievements.silent = false;
     }
@@ -188,8 +188,13 @@ showTitle();
 //      auto-shuffle tick loop (the tick itself doesn't fire 'purchase').
 //   3) Save on tab hide / page hide / unload, for normal close paths.
 const AUTO_SAVE_INTERVAL = 10_000;
+/** When the tab went into the background (0 = on screen). */
+let hiddenAt = document.hidden ? Date.now() : 0;
 
 function saveNow(): void {
+  // In the background nothing moves until the player is back. Saving would only
+  // restamp the save, and closing the game there would lose the time away.
+  if (hiddenAt) return;
   try { saveSystem.save(); } catch { /* ignore */ }
 }
 
@@ -211,8 +216,7 @@ state.events.on('bounty',          saveNow);
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
 // there. While hidden we stop ticking, and on return we credit the gap the
-// same way as offline time (a short real sample, then an estimate).
-let hiddenAt = 0;
+// same way as offline time, so the same few things move.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     saveNow();
@@ -224,16 +228,15 @@ document.addEventListener('visibilitychange', () => {
   lastTickMs = performance.now();
   if (!since || !state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled) return;
   const away = Date.now() - since;
-  const interval = autoIntervalMs(state);
   if (away <= 10_000) {
-    engine.tickAutoShuffle(away, interval);
+    engine.tickAutoShuffle(away, autoIntervalMs(state));
     return;
   }
   achievements.silent = true;
   setCatchingUp(true);
   let result;
   try {
-    result = engine.catchUpOffline(away, interval, awayCap(away));
+    result = engine.catchUpOffline(away, awayCap(away), awayBuyer(state, purchases));
   } finally {
     achievements.silent = false;
     setCatchingUp(false);
@@ -286,6 +289,8 @@ setInterval(() => {
   tickTrials(state);
   tickBounties(state);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
+  // While hidden it waits: catchUpOffline does the buying that works then.
+  if (document.hidden) return;
   setAutomating(true);
   try { tickAutomation(state, purchases); } finally { setAutomating(false); }
 }, 1000);

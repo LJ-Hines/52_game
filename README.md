@@ -58,7 +58,7 @@ No backend required.
 - ✅ Shop: Lines, Multi-Hand, Turbo Cut, Auto-Shuffle, Speed, Flush/Straight ×2, Royal Flush Charm
 - ✅ Achievements (11 defs, multi-tier) with auto-claim + toast
 - ✅ Prestige: finding every hand lets you cash out a run for platinum chips (1, then +2 and +3 for finding them all again) and spend them on the Talent Ledger
-- ✅ Offline catch-up: every auto-shuffle counts however long you're away; the cash is capped at $1M per return, raised ×10 a level (to $1T) by the Night Safe in the Shop
+- ✅ Time away (game closed or in a background tab for over 10 seconds): only unique shuffles and cash move, plus automatic buying at its last talent level. Every auto-shuffle counts however long you're away; the cash is capped at $1M per return, raised ×10 a level (to $1T) by the Night Safe in the Shop. Missions, the Hands book, Hand Upgrades, bounties, challenges, tips and the jackpot wait (`catchUpOffline` in `src/game/shuffle.ts`)
 - ✅ LocalStorage save with backup, import/export codes
 - ✅ PWA (installable, offline shell)
 - ✅ Retro VT323 + Press Start 2P typography, midnight-atelier palette
