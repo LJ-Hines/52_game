@@ -99,6 +99,8 @@ export interface TableState {
   luckySlots: number;
   /** Came from the run before (Moving Day). */
   kept?: boolean;
+  /** Automatic buying is switched off for this table. */
+  autoOff?: boolean;
 }
 
 /** Hands a table's ×2 payout upgrade can double (one per table). */
@@ -132,6 +134,7 @@ export interface TableSnapshot {
   doubler?: TableDoubler | null;
   luckySlots?: number;
   kept?: boolean;
+  autoOff?: boolean;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -939,6 +942,7 @@ export class GameState {
         doubler: t.doubler,
         luckySlots: t.luckySlots,
         ...(t.kept ? { kept: true } : {}),
+        ...(t.autoOff ? { autoOff: true } : {}),
       })),
       keepTableId: this.keepTableId,
       activeTableId: this.activeTableId,
@@ -1116,6 +1120,7 @@ export class GameState {
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
         kept: t.kept === true,
+        autoOff: t.autoOff === true,
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,

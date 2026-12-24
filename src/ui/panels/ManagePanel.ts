@@ -306,7 +306,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
     return [
       TalentLedger({ state, purchases }),
-      ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: 'Switch the automation talents you own on or off.', body: autoToggles(owned), layout: 'free' })] : []),
+      ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: 'Switch the automation talents you own on or off. To stop buying for one table, use AUTO-BUY at the table or in the Quick Shop.', body: autoToggles(owned), layout: 'free' })] : []),
     ];
   }
 

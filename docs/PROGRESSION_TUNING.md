@@ -592,3 +592,9 @@ Both are platinum talents, 3 chips each, with an on/off switch under Automation:
 
 The cheapest way there is 21 chips for Deck Buyer and 24 for both. At the v14
 pace (1, 1, 5, 5, 8, 8 chips a run) that is after run 6.
+
+Each table has an AUTO-BUY switch (Quick Shop and the table's header) that stops
+decks, Multi-Hand, ×2, Lucky Slots and upgrades being bought for it. With every
+table off, the Shop Steward stops buying Auto-Shuffle and speed too, so all cash
+goes to the next table. New tables still open if Floor Expansion is on, and start
+off. A cash-out turns the switches back on.
