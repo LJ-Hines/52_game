@@ -460,7 +460,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'best manual combo',
     tiers: [SET_TUNING.comboKingChain],
     describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain}-shuffle manual combo`,
-    rewardHint: () => 'Combo Insurance is free forever: a lapsed combo is always saved',
+    rewardHint: () => 'Free Combo Insurance: a lapsed chain always gets one more chance before it resets',
   },
 
   // ============ Rare Moments ============

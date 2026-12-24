@@ -1,5 +1,4 @@
 import { GameState, ViewId } from '../game/state';
-import { permanentComboInsurance } from '../game/sets';
 import { ShuffleEngine } from '../game/shuffle';
 import { Purchases } from '../game/purchase';
 import { SaveSystem } from '../game/saveSystem';
@@ -24,13 +23,12 @@ import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
-import { COMBO_CONFIG } from '../game/combo';
+import { settleCombo } from '../game/comboLapse';
 import { attachNews } from './news';
 import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
-import { HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 
 interface AppDeps {
   state: GameState;
@@ -89,39 +87,10 @@ export class App {
     // Same for a test win, so its coins have a table to come from.
     document.addEventListener(CASH_DEMO_EVENT, () => this.setView('game'), true);
 
-    // Combo-decay ticker: 8Hz is plenty for the visual fade. Uses the
-    // effective combo window, which doubles+ during a Hot Streak Token
-    // buff (see consumables.ts).
-    //
-    // Combo Insurance hook: when the window expires, before zeroing the
-    // chain, consume one insurance charge to "save" it — refreshes the
-    // lastClickAt so the chain continues from where it was. One charge
-    // per save. Stops the player from losing a 100-chain to one slow click.
+    // Shuffle-chain ticker: ends the chain (or spends its one save) soon
+    // after the window runs out. 8Hz is plenty for the visual fade.
     this._comboTimer = window.setInterval(() => {
-      const c = this.state.combo;
-      const before = c.count;
-      const hotStreakUp = this.state.consumables.hotStreakUntil > Date.now();
-      const windowMs = hotStreakUp ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
-      if (c.count > 0 && Date.now() - c.lastClickAt > windowMs) {
-        // Combo King (set bonus) saves every lapsed chain for free.
-        const free = permanentComboInsurance(this.state);
-        if (free || this.state.chipShop.comboInsurance > 0) {
-          if (!free) this.state.chipShop.comboInsurance -= 1;
-          c.lastClickAt = Date.now();
-          this.state.events.emit('toast', {
-            message: free
-              ? `♚  COMBO KING — chain ${c.count} saved`
-              : `🛡  COMBO INSURANCE — chain ${c.count} saved (${this.state.chipShop.comboInsurance} left)`,
-            variant: 'info',
-          });
-          this.state.markChanged();
-        } else {
-          c.count = 0;
-        }
-      }
-      if (c.count !== before) {
-        this.state.events.emit('comboChange', { count: c.count, multiplier: 1 });
-      }
+      settleCombo(this.state);
     }, 125);
 
     // Hourly daily-fresh check (also runs on every shuffle through engine).

@@ -16,6 +16,7 @@ import { h } from '../utils/dom';
 import { replayClass } from './replayClass';
 
 export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => void } {
+  const tag = h('b', { class: 'fx-tagbox__tag' }, 'SHUFFLE CHAIN');
   const mult = h('span', { class: 'fx-combo__mult' }, '×1.00');
   const count = h('span', { class: 'fx-combo__count' }, '');
   const fill = h('i', {});
@@ -24,7 +25,7 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     role: 'status',
     title: 'Shuffle chain: every SHUFFLE within 3 seconds of the last adds +5% to the payout.',
   },
-    h('b', { class: 'fx-tagbox__tag' }, 'SHUFFLE CHAIN'),
+    tag,
     mult,
     count,
     h('span', { class: 'fx-combo__bar', aria: { hidden: 'true' } }, fill),
@@ -43,6 +44,9 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     // Hidden until the Shuffle Chain is bought in the Pro Shop.
     el.hidden = !state.shop.comboUnlocked;
     const n = state.combo.count;
+    // Say why the bar refilled: the chain was saved, once.
+    const tt = n > 0 && state.combo.saved ? 'CHAIN SAVED' : 'SHUFFLE CHAIN';
+    if (tag.textContent !== tt) tag.textContent = tt;
     const c = cap();
     const m = computeMultiplier(n, c);
     const atCap = n >= COMBO_CONFIG.MIN_ACTIVE && m >= c - 1e-9;
@@ -79,6 +83,8 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     state.events.on('purchase', kick),
   ];
   paint();
+  // Opened mid-chain: keep the timer bar moving.
+  if (state.combo.count > 0) kick();
   return {
     el,
     destroy: () => {

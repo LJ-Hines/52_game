@@ -139,7 +139,7 @@ Zero new mechanics, satisfying meta-goals.
 | **Statistician** | 1,000 unique shuffles + 50,000 lifetime shuffles | +1 max Multi-Hand cap (first way to break the 5-tier wall) |
 | **Daily Devotee** | 7-day daily-login streak | Daily Hands give 2× cash, +1 extra objective slot |
 | **Coin Counter** | 10K chips earned lifetime | Chip drops +25% for the rest of the save |
-| **Combo King** | 250-shuffle combo achieved | Combo Insurance becomes permanent (no need to buy charges) |
+| **Combo King** | 250-shuffle combo achieved | Combo Insurance becomes permanent (no need to buy charges); it saves a chain once per pause |
 
 **Implementation:** new achievement category `set` in
 `src/game/achievements.ts`. Tier-based progress already exists; sets

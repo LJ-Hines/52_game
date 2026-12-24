@@ -12,6 +12,7 @@ import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
+import { settleCombo } from './comboLapse';
 import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
 import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
@@ -288,6 +289,8 @@ export class ShuffleEngine {
       // Cap: ×2 base, raised by platinum talents and Combo Chainer tiers.
       const angelEff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
       const cap = effectiveComboCap(angelEff.comboCap, state.achievementTiers['combo_chainer'] ?? 0);
+      // A click just after the window closed can still use the save.
+      settleCombo(state);
       const bestBefore = state.combo.bestChain;
       comboMult = tickManualClick(state.combo, Date.now(), windowMs, cap);
       // A new best chain goes straight onto the leaderboard.
