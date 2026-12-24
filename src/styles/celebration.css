@@ -257,6 +257,14 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 .ms-pool__body section > span { font-size: 18px; color: var(--text-muted); }
 .ms-pool .fx-ranks__row { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 5px 9px 4px; text-align: left; }
 .ms-pool__ok { margin-inline: 12px; }
+/* Matched shuffles (ui/ShuffleMatch.ts) */
+.ms-match__cards { display: grid; grid-template-columns: repeat(6, minmax(0, 46px)); justify-content: center; gap: 5px; padding: 4px 0 8px; }
+.ms-match__cards .fx-pcard__suit { font-size: 24px; padding-top: 10px; }
+/* Small cards: the corner is just the rank. */
+.ms-match__cards .fx-pcard__corner { left: 3px; top: 3px; height: 1.2em; overflow: hidden; }
+.ms-match__cards .fx-pcard__corner--br { display: none; }
+.ms-match__line { margin: 0; font-size: 20px; text-wrap: balance; overflow-wrap: anywhere; }
+.ms-match__odds { margin: 6px 0 0; font-size: 18px; color: var(--text-muted); text-wrap: balance; }
 @media (max-width: 600px) { .ms-pool > .fx-modal__card { max-width: 320px; } .ms-pool__num { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .ms-pool > .fx-modal__card { animation: none; } }
 

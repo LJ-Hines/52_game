@@ -92,6 +92,7 @@ import {
 } from './dailyHands';
 import { submit as submitLB, loadStore, saveStore } from './localLeaderboard';
 import { submitScores } from './onlineLeaderboard';
+import { noteDeal } from './shuffleMatch';
 
 /**
  * Shuffle engine — performs a "tick" shuffle across one or all lines,
@@ -609,6 +610,7 @@ export class ShuffleEngine {
     // ===== Unique-shuffle tracking =====
     const hash = hashDeck(line.deck.cards);
     const firstSeen = state.hashLRU.add(hash);
+    noteDeal(line.deck.cards);
     const bestHand = pickBestHandType(outcome.highlighted);
 
     // Per-line moment detection (single-line moments only — batch ones run later)
