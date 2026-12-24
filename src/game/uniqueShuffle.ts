@@ -4,7 +4,8 @@
  * Strategy:
  *   1. Encode each line's deck order as a compact 52-byte string.
  *   2. Compute a fast 64-bit-ish hash for in-memory dedupe.
- *   3. Track cumulative `uniqueCount` (incremented when we see a new hash).
+ *   3. Track cumulative `uniqueCount` (see UNIQUE_CURVE: past a million
+ *      shuffles, a growing share of new ones counts as repeats).
  *   4. Maintain a bounded session-side hash set (LRU window) to dedupe; the
  *      odds of a real-RNG collision in 52! are astronomical, so this is
  *      effectively a no-op in practice but defensive against bad RNGs and
@@ -79,6 +80,34 @@ export function hashDeck(cards: ReadonlyArray<{ suit: Suit; rank: Rank }>): stri
   return cyrb53(encodeDeck(cards));
 }
 
+/**
+ * How many of a player's shuffles count as unique. In truth all of them would
+ * (a deck has about 8 × 10^67 orders), and checking against everyone's isn't
+ * possible, so repeats are made up: a count where some shuffles have been
+ * seen before is more believable than one that never misses.
+ *
+ * Every shuffle counts up to `from`. After that the share that does shrinks
+ * with the logarithm of the total: 82% of 10M, 67% of 100M, 57% of 1B.
+ */
+export const UNIQUE_CURVE = { from: 1_000_000, perTenfold: 0.25 } as const;
+
+/** Uniques in a player's first `shuffles` shuffles. Always rises. */
+export function uniquesIn(shuffles: number): number {
+  const { from, perTenfold } = UNIQUE_CURVE;
+  if (shuffles <= from) return shuffles;
+  return Math.floor(from + (shuffles - from) / (1 + perTenfold * Math.log10(shuffles / from)));
+}
+
+/** Count `n` more shuffles; returns how many were unique. Uniques are only
+ *  ever added, so a total from before the curve is kept in full. */
+export function addShuffles(archive: ShuffleArchive, n: number): number {
+  const before = archive.observed;
+  archive.observed += n;
+  const unique = uniquesIn(archive.observed) - uniquesIn(before);
+  archive.uniqueCount += unique;
+  return unique;
+}
+
 /** What we keep in the archive — only the "trophy" details. */
 export interface ShuffleRecord {
   /** Hash of the deck order — also the dedupe key. */
@@ -102,10 +131,9 @@ export interface ShuffleRecord {
 }
 
 export interface ShuffleArchive {
-  /** Cumulative count of distinct hashes ever observed. */
+  /** Unique shuffles, all time (see UNIQUE_CURVE). Never goes down. */
   uniqueCount: number;
-  /** Total shuffles attempted (== state.stats.totalShuffles + something
-   *  similar; tracked here in case we want per-line stats later). */
+  /** Every shuffle counted here, all time: where the player is on the curve. */
   observed: number;
   /** Bounded list of trophy shuffles. Most-recent first. */
   records: ShuffleRecord[];
@@ -226,8 +254,8 @@ export function ingestRecord(
   archive: ShuffleArchive,
   input: RecordIngestInput,
 ): { archived: boolean; record: ShuffleRecord | null } {
-  archive.observed++;
-  if (input.firstSeen) archive.uniqueCount++;
+  if (input.firstSeen) addShuffles(archive, 1);
+  else archive.observed++;
   if (input.score > archive.bestScore) archive.bestScore = input.score;
 
   const isBestLine = input.score > (archive.bestLine?.score ?? 0);
@@ -325,6 +353,8 @@ export function trimArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = 
  */
 export function repairArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = false): void {
   if (!Array.isArray(archive.records)) archive.records = [];
+  // Every unique shuffle was also a shuffle.
+  archive.observed = Math.max(Number(archive.observed) || 0, archive.uniqueCount);
   if (!archive.playerBookmarks) {
     const starredRoyals = archive.records.filter((r) => r.bookmarked && !r.momentId && r.bestHand === 'Royal Flush').length;
     const dropRoyals = keepRoyals && starredRoyals > AUTO_ROYAL_STARS;
