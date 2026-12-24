@@ -25,6 +25,7 @@ import { formatMoney } from '../../utils/format';
 import { tableUpgradesOpen } from '../../game/angelPrestige';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
+import type { Destination } from '../NewsBubble';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
@@ -59,6 +60,8 @@ interface Deps {
   onOpenShop?: () => void;
   /** Open another tab (the floor's scoreboards link to Archive / Leaderboard). */
   onOpenView?: (view: 'archive' | 'leaderboard' | 'hands' | 'achievements' | 'manage') => void;
+  /** Go to one thing on another tab and light it up. */
+  onGoTo?: (to: Destination) => void;
 }
 
 const HAND_VAR: Partial<Record<HandType, string>> = {
@@ -121,7 +124,7 @@ const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
   cashout: ['CASH OUT ›', 'the cash-out desk'],
 };
 
-export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: Deps): HTMLElement {
+export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, onGoTo }: Deps): HTMLElement {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Stage ───────────────────────────────────────────────────────────
@@ -158,7 +161,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** Reward boxes: the case-opening popup. */
   function openBoxes(): void {
     if (document.querySelector('.fx-case')) return;
-    document.body.appendChild(RewardBoxModal({ state, onManage: () => onOpenView?.('manage') }));
+    document.body.appendChild(RewardBoxModal({
+      state,
+      onManage: (charm) => onGoTo?.({ view: 'manage', office: 'charms', find: `.fx-charm[data-charm="${charm.id}"]` }),
+    }));
   }
   function openStaffBrief(role: StaffRole): void {
     if (briefOpen) return;

@@ -106,7 +106,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const sortCharms = (a: LuckyCharm, b: LuckyCharm): number => rarityRank(b) - rarityRank(a) || a.id - b.id;
   function charmChip(c: LuckyCharm, removable: boolean): HTMLElement {
     const d = RARITIES[c.rarity];
-    return h('div', { class: `fx-charm is-${c.rarity}`, style: { '--rc': d.color, '--hc': charmColor(c.target) }, title: `${d.label} ${charmName(c)} · ${charmText(c)} on its table` },
+    return h('div', { class: `fx-charm is-${c.rarity}`, dataset: { charm: String(c.id) }, style: { '--rc': d.color, '--hc': charmColor(c.target) }, title: `${d.label} ${charmName(c)} · ${charmText(c)} on its table` },
       charmArt(c.target),
       h('span', { class: 'fx-charm__txt' },
         h('b', {}, charmLabel(c.target)),
