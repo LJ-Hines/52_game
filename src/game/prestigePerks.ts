@@ -63,11 +63,14 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
 
   // Spending order: new tables first (the big goal), then shop upgrades and
   // table upgrades (≤ half your cash each), then decks (≤ a quarter).
+  // The Casino Manager buys tables, without moving you off the one you're at.
   if (autoOn(s, 'tables')) {
+    const at = s.activeTableId;
     for (let i = 0; i < 12 && purchases.canBuyTable().ok; i++) {
       if (!purchases.buyTable()) break;
       changed = true;
     }
+    s.activeTableId = at;
   }
   if (autoOn(s, 'shop')) {
     const items: [() => { ok: boolean; cost: number }, () => boolean][] = [
@@ -108,9 +111,9 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
     }
   }
 
-  // Deck buyer: the cheapest deck on the floor, while it costs at most a
-  // quarter of your cash (several a tick when they're that cheap).
-  if (autoOn(s, 'decks')) {
+  // Deck buyer: the Floor Manager buys the cheapest deck on the floor, while it
+  // costs at most a quarter of your cash (several a tick when they're that cheap).
+  if (autoOn(s, 'decks') && s.staff.floor) {
     for (let i = 0; i < 25; i++) {
       let best: { t: GameState['tables'][number]; cost: number } | null = null;
       for (const t of s.tables) {

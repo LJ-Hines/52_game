@@ -2,7 +2,7 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
-import { VALET, valetCost, visitorsOpen } from './visitors';
+import { STAFF_ROLES, VALET, valetCost, visitorsOpen } from './visitors';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
@@ -652,6 +652,9 @@ export class Purchases {
       return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
     const cost = angelUpgradeCost(def, lvl);
+    if (lvl === 0 && def.needsStaff && !st.staffMet[def.needsStaff]) {
+      return { ok: false, cost, reason: `Hire the ${STAFF_ROLES[def.needsStaff].title} first`, locked: true };
+    }
     const from = def.cashOuts?.[lvl] ?? 0;
     if ((st.angel.cashOuts ?? 0) < from) return { ok: false, cost, reason: `After cash-out ${from}`, wait: true };
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };

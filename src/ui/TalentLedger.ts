@@ -14,7 +14,7 @@
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import {
-  ANGEL_UPGRADES, TALENT_COLS, TALENT_TIERS, angelUpgradeCost, computeAngelEffects, perkLevel, talentOpen,
+  ANGEL_UPGRADES, TALENT_COLS, TALENT_TIERS, angelUpgradeCost, computeAngelEffects, perkLevel,
   type AngelUpgradeDef,
 } from '../game/angelPrestige';
 import { formatShort } from '../utils/format';
@@ -57,15 +57,15 @@ export function selectTalent(id: string): void {
 
 /** Everything in the ledger that can change, for ManagePanel's rebuild check. */
 export function talentLedgerKey(state: GameState): unknown {
-  return [selected, expanded, state.angel.angelsBanked, state.angel.levels];
+  return [selected, expanded, state.angel.angelsBanked, state.angel.levels, state.staffMet];
 }
 
 export function TalentLedger({ state, purchases }: { state: GameState; purchases: Purchases }): HTMLElement {
   const levels = state.angel.levels;
   const stateOf = (d: AngelUpgradeDef): NodeState => {
     if (perkLevel(levels, d.id) >= d.maxLevel) return 'full';
-    if (!talentOpen(levels, d)) return 'locked';
-    return purchases.canBuyAngelUpgrade(d.id).ok ? 'ready' : 'open';
+    const c = purchases.canBuyAngelUpgrade(d.id);
+    return c.locked ? 'locked' : c.ok ? 'ready' : 'open';
   };
 
   // ── Inked lines ─────────────────────────────────────────────────────
