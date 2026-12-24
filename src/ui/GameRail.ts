@@ -63,13 +63,17 @@ export function GameRail({ state, onOpenShop }: Deps): HTMLElement {
   // you sit down / stand up.
   let recentAt = 0;
   let lastTable: number | null | undefined;
+  let recentHtml = '';
   function syncRecent(): void {
     const now = Date.now();
     const tableId = sitting();
     if (tableId === lastTable && now - recentAt < 1000) return;
     recentAt = now;
     lastTable = tableId;
-    recentBody.replaceChildren(RareHandsList({ state, limit: 6, tableId }));
+    const list = RareHandsList({ state, limit: 6, tableId });
+    if (list.outerHTML === recentHtml) return;
+    recentHtml = list.outerHTML;
+    recentBody.replaceChildren(list);
   }
 
   sync();

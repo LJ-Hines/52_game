@@ -337,8 +337,7 @@ export function ingestHands(
     if (start < 0 || start + 5 > cards.length) return;
     const set = collection.found[type];
     if (!set) return;
-    const slice = cards.slice(start, start + 5);
-    const idx = handIndex(slice.map((c) => ({ suit: c.suit, rank: c.rank })));
+    const idx = handIndex(cards.slice(start, start + 5));
     if (idx < 0) return;
     if (!set.has(idx)) {
       set.add(idx);

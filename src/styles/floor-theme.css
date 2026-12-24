@@ -1309,8 +1309,8 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 @media (max-width: 860px) {
   /* Only <html> scrolls. A scrolling <body> (with overscroll-behavior: none)
      swallowed touch swipes on phones, so the page could not be scrolled. */
-  html:has(body.fx-body), body.fx-body { height: auto; }
-  html:has(body.fx-body) { overflow: auto; }
+  html.fx-html, body.fx-body { height: auto; }
+  html.fx-html { overflow: auto; }
   body.fx-body { overflow: visible; }
   body.fx-body #app { height: auto; min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .fx-app { height: auto; }
@@ -4099,40 +4099,16 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 @media (max-width: 600px) {
   /* A tile's pop-up (and its dimmed screen) goes over the pinned header. */
-  .fx-app:has(.fx-pop) .fx-top { z-index: 0; }
+  .fx-app.app-pop .fx-top { z-index: 0; }
 }
 
 /* =====================================================================
-   HUD marquee: a ring of bulbs on all four sides (Marquee.ts) with a
-   light show that rotates every 30 s: chase → run → blink.
+   HUD marquee: a ring of bulbs on all four sides, drawn on one
+   canvas by Marquee.ts.
    ===================================================================== */
 .fx-hud::before, .fx-hud::after { display: none; }
-.fx-marquee { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.fx-marquee { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
 .fx-hud > :not(.fx-marquee) { position: relative; z-index: 1; }
-.fx-marquee i {
-  position: absolute;
-  width: 6px; height: 6px; margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  will-change: opacity;
-}
-.fx-marquee i.a { background: radial-gradient(circle, #fff 0 1px, #fff1c4 1.5px); box-shadow: 0 0 4px 1px rgba(255, 241, 196, .55), 0 1px 0 rgba(0, 0, 0, .5); }
-.fx-marquee i.b { background: radial-gradient(circle, #ffe2a8 0 1px, #ff9a3c 1.5px); box-shadow: 0 0 4px 1px rgba(255, 154, 60, .5), 0 1px 0 rgba(0, 0, 0, .5); }
-/* Chase: the two colours swap places on every beat. */
-.fx-marquee.is-chase i { animation: fx-bulb-chase .7s steps(1) infinite; }
-.fx-marquee.is-chase i.b { animation-delay: -.35s; }
-@keyframes fx-bulb-chase { 0% { opacity: 1; } 50% { opacity: .22; } }
-/* Run: one bright light (with a short fading tail) laps the border. */
-.fx-marquee.is-run i {
-  opacity: .22;
-  /* Four lights, a quarter of the ring apart: the loop is a quarter-lap long. */
-  animation: fx-bulb-run calc(var(--n, 80) * 45ms / 4) linear infinite;
-  animation-delay: calc(var(--i, 0) * 45ms - var(--n, 80) * 45ms);
-}
-@keyframes fx-bulb-run { 0% { opacity: 1; } 12% { opacity: .55; } 24%, 100% { opacity: .22; } }
-/* Blink: everything on, everything off. */
-.fx-marquee.is-blink i { animation: fx-bulb-blink .5s steps(1) infinite; }
-@keyframes fx-bulb-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
-@media (prefers-reduced-motion: reduce) { .fx-marquee i { animation: none !important; opacity: 1 !important; } }
 
 /* Phones: logo takes the left third, the cash box the other two thirds
    with its number centred; a little more side room for the side bulbs. */
@@ -4192,7 +4168,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 
   /* Decks: one row of 5 big cards each. */
   .fx-tableview .fx-lines { gap: 6px; }
-  .fx-tableview .fx-ln { padding: 3px 4px 4px; gap: 3px; }
+  /* Rows off screen are skipped until they scroll in (60px: a usual row). */
+  .fx-tableview .fx-ln { padding: 3px 4px 4px; gap: 3px; content-visibility: auto; contain-intrinsic-size: auto 60px; }
   .fx-tableview .fx-ln__head { gap: 6px; min-height: 20px; }
   .fx-tableview .fx-ln__score { font-size: 18px; }
   .fx-tableview .fx-tag { font-size: 15px; }
@@ -4211,7 +4188,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-shufbar { display: none; }
 @media (max-width: 600px) {
   /* Room under the page's last item (the ? button) for the bar. */
-  .fx-app:has(.fx-shufbar) { padding-bottom: 96px; }
+  .fx-app.app-game { padding-bottom: 96px; }
   .fx-shufbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     display: grid;
@@ -4230,7 +4207,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
   .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
   /* A tile pop-up or open menu covers the bar. */
-  .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
+  .fx-app.app-pop .fx-shufbar { z-index: 0; }
 }
 
 @media (max-width: 600px) {

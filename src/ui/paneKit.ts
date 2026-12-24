@@ -269,6 +269,8 @@ export function compactCards(
       if (el.dataset[key] !== openId) { el.classList.remove('fx-pop', 'is-open'); boxInfo(el, false); el.querySelector(':scope > .fx-prod__close')?.remove(); }
     }
     const card = findOpen();
+    // The pinned header steps back while a pop-up is open (App.renderView).
+    root.closest('.fx-app')?.classList.toggle('app-pop', !!card);
     if (!card) { if (openId) close(); return; }
     if (!card.classList.contains('fx-pop')) {
       card.classList.add('fx-pop', 'is-open');

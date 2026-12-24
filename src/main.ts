@@ -194,8 +194,15 @@ function saveNow(): void {
 
 setInterval(saveNow, AUTO_SAVE_INTERVAL);
 state.events.on('purchase',        saveNow);
-state.events.on('achievement',     saveNow);
-state.events.on('handUpgradeTier', saveNow);
+// These two come from shuffling, often several at once. Saving writes the whole
+// game, so doing it on the spot made SHUFFLE hitch: save once, a moment later.
+// (Leaving the page still saves straight away.)
+let saveSoonTimer = 0;
+function saveSoon(): void {
+  if (!saveSoonTimer) saveSoonTimer = window.setTimeout(() => { saveSoonTimer = 0; saveNow(); }, 2000);
+}
+state.events.on('achievement',     saveSoon);
+state.events.on('handUpgradeTier', saveSoon);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
 

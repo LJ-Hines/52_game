@@ -130,11 +130,17 @@ export function phonePager(root: HTMLElement, opts: {
     return out;
   }
 
+  /** The app needs to know too, to leave room for the bar (see App.renderView). */
+  function setPager(on: boolean): void {
+    root.classList.toggle('has-pager', on);
+    root.closest('.fx-app')?.classList.toggle('app-pager', on);
+  }
+
   function layout(): void {
     const all = pages();
     if (!mq.matches || !all.length) {
       for (const el of root.querySelectorAll('.fx-off')) isOff(el, false);
-      root.classList.remove('has-pager');
+      setPager(false);
       return;
     }
     let cur = all.findIndex((p) => p.slug === at.shelf);
@@ -150,7 +156,7 @@ export function phonePager(root: HTMLElement, opts: {
       for (const el of within(page, '.fx-off')) isOff(el, false);
       const freed = within(page, FIRST_PART_ONLY).reduce((n, el) => n + el.offsetHeight, 0);
       const fit = (withBar: boolean): number[] => {
-        root.classList.toggle('has-pager', withBar);
+        setPager(withBar);
         return measure(items, window.innerHeight - window.scrollY - (withBar ? bar.offsetHeight : 0) - BOTTOM_GAP, freed);
       };
       cuts = fit(all.length > 1);

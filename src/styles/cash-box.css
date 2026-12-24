@@ -1,6 +1,6 @@
 /* =====================================================================
-   cash-box.css — the CASH window's rolling digits, the LAST SHUFFLE box, the
-   gold window for a big win, and the coins that fly in (ui/CashBox.ts).
+   cash-box.css — the CASH window's rolling digits, the LAST SHUFFLE box and
+   the gold window for a big win (ui/CashBox.ts).
    Flat colours and hard edges.
    ===================================================================== */
 
@@ -58,7 +58,7 @@
   font-variant-numeric: tabular-nums;
 }
 .fx-hud__last > b.is-tick { animation: fx-last-tick .3s ease-out; }
-@keyframes fx-last-tick { 0% { transform: translateY(-3px); color: #fff; } }
+@keyframes fx-last-tick { 0% { transform: translateY(-3px); } }
 
 /* ---------- Big win: the whole window turns gold ---------- */
 .fx-hud__win {
@@ -95,21 +95,6 @@
 .fx-hud__win.is-on > small { animation: fx-cash-words .3s steps(1) 2; }
 @keyframes fx-cash-words { 0% { opacity: 1; } 50% { opacity: 0; } }
 
-/* ---------- Coins in the air: over the game, under news and pop-ups ---------- */
-.fx-coins { position: fixed; inset: 0; z-index: 75; overflow: hidden; pointer-events: none; }
-.fx-coins__coin {
-  position: absolute;
-  left: -11px;
-  top: -11px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #f0c674;
-  border: 2px solid #1a0e06;
-  box-shadow: inset 0 0 0 2px #fff1c4, inset 0 0 0 4px #b8862f;
-  will-change: transform;
-}
-
 @media (max-width: 600px) {
   .fx-hud__money { gap: 7px; }
   /* Too short here to sit under the heading tag: centred in the room
@@ -118,7 +103,6 @@
   .fx-hud__last > b { font-size: min(24px, calc(190px / var(--len, 6))); }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(290px / var(--len, 8))); }
   .fx-hud__win > small { font-size: 8px; }
-  .fx-coins__coin { left: -9px; top: -9px; width: 18px; height: 18px; }
 }
 @media (max-width: 380px) {
   .fx-hud__last > b { font-size: min(23px, calc(166px / var(--len, 6))); }

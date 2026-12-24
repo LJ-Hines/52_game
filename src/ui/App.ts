@@ -86,7 +86,7 @@ export class App {
     });
     // A visitor walking in from the dev button: show the Game tab.
     document.addEventListener(VISITOR_SHOW_EVENT, () => this.setView('game'));
-    // Same for a test win, so its coins have a table to come from.
+    // Same for a test win.
     document.addEventListener(CASH_DEMO_EVENT, () => this.setView('game'), true);
 
     // Combo-decay ticker: 8Hz is plenty for the visual fade. Uses the
@@ -182,6 +182,7 @@ export class App {
 
   private render(): void {
     clearNode(this.root);
+    document.documentElement.classList.add('fx-html');
     document.body.classList.add('fx-body');
     this.hud = new Hud({
       state: this.state,
@@ -390,6 +391,14 @@ export class App {
     for (const child of Array.from(this.viewHost.children)) teardownTree(child);
     this.viewHost.classList.toggle('fx-main--pane', this.state.currentView !== 'game');
     replaceChildren(this.viewHost, view);
+    // What's on show, as classes on the app for the CSS. Not `.fx-app:has(...)`:
+    // that makes the browser restyle the whole page whenever anything inside
+    // changes, which is every shuffle.
+    const app = this.viewHost.closest('.fx-app');
+    app?.classList.toggle('app-game', this.state.currentView === 'game');
+    app?.classList.toggle('app-paged', view.classList.contains('fx-paged'));
+    app?.classList.toggle('app-pager', view.classList.contains('has-pager'));
+    app?.classList.remove('app-pop');
   }
 
   /** Detach external listeners (used by tests; in beta App lives for session). */
