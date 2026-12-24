@@ -312,9 +312,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   const AUTO_LABEL: Record<AutoKind, [string, string]> = {
     tips: ['TIP RUNS', 'Floor Manager empties full tip jars'],
-    decks: ['DECK BUYER', 'Buys the cheapest deck when it costs ≤ 25% of your cash'],
+    decks: ['DECK BUYER', 'Floor Manager buys the cheapest deck when it costs ≤ 25% of your cash'],
     pit: ['PIT BOSS RUNS', 'Starts challenges, opens boxes, places charms'],
-    tables: ['FLOOR EXPANSION', 'Buys the next table as soon as you can afford it'],
+    tables: ['FLOOR EXPANSION', 'Casino Manager buys the next table as soon as you can afford it'],
     shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
     upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
   };

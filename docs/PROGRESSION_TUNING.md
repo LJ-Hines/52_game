@@ -578,3 +578,17 @@ Leaving as early as allowed (`PATTERN=1`), he turns up 4.1 h into run 4, and
 runs 4 to 6 pay about half as much an hour. With every talent learned, 12
 rounds in one run took 42 to 48 minutes each without speeding up, because
 dealing speed sets the pace. So long runs can't run away.
+
+## Automatic buying (Dec 2026)
+
+Both are platinum talents, 3 chips each, with an on/off switch under Automation:
+
+- **Deck Buyer** (after Table Deeds): the Floor Manager buys decks, so it starts
+  each run once he is hired (2 tables, or 1 with Staff Contracts 2).
+- **Floor Expansion** (after Deck Buyer): the Casino Manager buys tables. It can
+  only be learned once he has been hired in some run, then works from the start
+  of every run. If it waited for him each run it would only ever buy Tables 11
+  and 12.
+
+The cheapest way there is 21 chips for Deck Buyer and 24 for both. At the v14
+pace (1, 1, 5, 5, 8, 8 chips a run) that is after run 6.

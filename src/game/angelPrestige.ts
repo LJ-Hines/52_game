@@ -36,6 +36,8 @@ export interface AngelUpgradeDef {
   /** Talents above it in the tree. It opens once ANY of them reaches
    *  `level` (the top talent has none). */
   after?: readonly { id: string; level: number }[];
+  /** Staff who must have been hired once, in any run, before it can be learned. */
+  needsStaff?: 'floor' | 'pit' | 'casino';
   /** Where it's drawn in the ledger. */
   at: { tier: number; col: number };
   /** What the upgrade does at a level (for "now → next" lines). */
@@ -81,7 +83,7 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
  *   tier 5   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
- *   tier 6            Expansion   Renovate
+ *   tier 6   Moving   Expansion   Renovate
  */
 export const TALENT_TIERS = 7;
 export const TALENT_COLS = 5;
@@ -212,9 +214,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_decks: {
     id: 'auto_decks', name: 'Automation: Deck Buyer', icon: '▤',
     at: { tier: 5, col: 1 }, after: [{ id: 'table_deeds', level: 1 }],
-    desc: 'Buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3, 2, 2, 3],
-    describe: (l) => l ? 'Decks buy themselves' : 'You buy every deck',
+    desc: 'The Floor Manager, once hired in a run, buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades.',
+    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
+    describe: (l) => l ? 'Floor Manager buys decks' : 'You buy every deck',
   },
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
@@ -225,10 +227,10 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   },
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',
-    at: { tier: 6, col: 1 }, after: [{ id: 'auto_decks', level: 1 }],
-    desc: 'Buys the next table on the floor as soon as you can afford it.',
+    at: { tier: 6, col: 1 }, after: [{ id: 'auto_decks', level: 1 }], needsStaff: 'casino',
+    desc: 'The Casino Manager buys the next table as soon as you can afford it. Once learned, he does it from the start of every run, before he is back on the floor.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'New tables buy themselves' : 'You buy every table',
+    describe: (l) => l ? 'Casino Manager buys new tables' : 'You buy every table',
   },
   auto_shop: {
     id: 'auto_shop', name: 'Automation: Shop Steward', icon: '✚',
