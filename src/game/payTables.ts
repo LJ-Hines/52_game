@@ -1,5 +1,5 @@
 /**
- * Pay Tables — unlocked by finding the whole Hands collection.
+ * Pay Tables — unlocked by the first Casino Manager (10 tables).
  *
  * Every table has its own pay table. Cutting a hand there pays it 10% less
  * on that table and gives one point; each point adds +10% to another hand
@@ -25,9 +25,9 @@ export const PAY_MAX = 20;
 /** The hands a pay table covers, rarest first. */
 export const PAY_HANDS: readonly HandType[] = TRACKED_HANDS;
 
-/** True from the first time every hand in the collection was found, for good. */
+/** True from the first Casino Manager on, for good. */
 export function payTablesUnlocked(s: GameState): boolean {
-  return s.collectionLaps > 0;
+  return s.payTablesOpen;
 }
 
 function rowOf(s: GameState, tableId: number): Partial<Record<HandType, number>> {
@@ -73,7 +73,7 @@ type Result = { ok: true } | { ok: false; reason: string };
 
 /** Cut a hand by 10% (gives a point), or undo the cut (takes one back). */
 export function setPayCut(s: GameState, tableId: number, hand: HandType, cut: boolean): Result {
-  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Find every hand in the collection to unlock pay tables' };
+  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Hire the Casino Manager to unlock pay tables' };
   const v = paySteps(s, tableId, hand);
   if (cut) {
     if (v === -1) return { ok: true };
@@ -89,7 +89,7 @@ export function setPayCut(s: GameState, tableId: number, hand: HandType, cut: bo
 
 /** Put one free point (+10%) on a hand. */
 export function addPayPoint(s: GameState, tableId: number, hand: HandType): Result {
-  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Find every hand in the collection to unlock pay tables' };
+  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Hire the Casino Manager to unlock pay tables' };
   const v = paySteps(s, tableId, hand);
   if (v === -1) return { ok: false, reason: 'This hand is cut on this table' };
   if (v >= PAY_MAX) return { ok: false, reason: `This hand is at its most: +${Math.round(PAY_MAX * PAY_STEP * 100)}%` };

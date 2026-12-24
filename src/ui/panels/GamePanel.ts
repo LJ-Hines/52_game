@@ -112,6 +112,15 @@ const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" 
   + '<rect x="6" y="8" width="2" height="6" fill="#f6ecd8"/><rect x="5" y="10" width="4" height="2" fill="#f6ecd8"/>'
   + '</svg>';
 
+/** Goal card: the button's label, and the page it opens, by link. */
+const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
+  shop: ['SHOP ›', 'the Shop'],
+  achievements: ['TROPHIES ›', 'Achievements'],
+  talents: ['LEDGER ›', 'the Talent Ledger'],
+  hands: ['HANDS ›', 'the Collection'],
+  cashout: ['CASH OUT ›', 'the cash-out desk'],
+};
+
 export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: Deps): HTMLElement {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -314,7 +323,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     }
   }
   const tvSub = h('div', { class: 'fx-tv__sub' }, '');
-  // Pay table (unlocked by the full Hands collection): this table's tuning.
+  // Pay table (unlocked by the Casino Manager): this table's tuning.
   function openPayTable(tableId: number): void {
     if (document.querySelector('.fx-paytable')) return;
     document.body.appendChild(PayTableModal({ state, tableId, onClose: () => syncHead() }));
@@ -448,7 +457,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   // Most steps are bought in the Shop; achievement steps open Achievements.
   goal.addEventListener('click', () => {
     if (goalLink === 'achievements') onOpenView?.('achievements');
-    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent('table_upgrades'); onOpenView?.('manage'); }
+    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent(goalTalent); onOpenView?.('manage'); }
+    else if (goalLink === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
+    else if (goalLink === 'hands') onOpenView?.('hands');
     else if (goalLink === 'shop') onOpenShop?.();
   });
   // Pinned achievement sits just above the goal card.
@@ -467,6 +478,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** One clear next step, like a quest tracker: the guided path first
    *  (src/game/guide.ts), then the endless fill-and-upgrade goal. */
   let goalLink: GuideLink = null;
+  let goalTalent = 'table_upgrades';
   /** Step number shown last (Infinity once the path is done). */
   let lastStepN: number | undefined;
   let starTimer = 0;
@@ -481,6 +493,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const canUpgrade = tableUpgradesOpen(state.angel.levels);
     if (g) {
       text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
+      if (g.talent) goalTalent = g.talent;
       step = `STEP ${g.n} OF ${g.total}`;
     } else if (t.lines.length < TABLE_DECK_COUNT || !canUpgrade) {
       text = `Fill Table ${t.id} to 52 decks${canUpgrade ? ' to upgrade it' : ''} (${t.lines.length}/52)`;
@@ -505,9 +518,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const link = goalLink !== null;
     goal.classList.toggle('is-link', link);
     goalGo.hidden = !link;
-    const go = goalLink === 'achievements' ? 'TROPHIES ›' : goalLink === 'talents' ? 'LEDGER ›' : 'SHOP ›';
+    const [go, opens] = GOAL_GO[goalLink ?? 'shop'];
     if (goalGo.textContent !== go) goalGo.textContent = go;
-    goal.title = hint + (link ? (hint ? '\n' : '') + (goalLink === 'achievements' ? 'Click to open Achievements' : goalLink === 'talents' ? 'Click to open the Talent Ledger' : 'Click to open the Shop') : '');
+    goal.title = hint + (link ? (hint ? '\n' : '') + `Click to open ${opens}` : '');
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
     if (goalText.textContent !== text) goalText.textContent = text;
@@ -765,7 +778,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       if (up.locked) {
         // Full, but upgrading waits for the first cash-out's talent.
         const known = tableUpgradeKnown(state);
-        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.staff.casino ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
+        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.platinumUnlocked ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
       } else {
         setBtn(upBtn, `UPGRADE → LV${t.charms.length + 2}`, formatMoney(up.cost), up.ok,
           up.ok ? 'Pick its type: the table goes back to 1 deck, keeps its level and type' : (up.reason ?? 'Not enough cash'));

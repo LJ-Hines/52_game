@@ -16,6 +16,8 @@ import type { GameState } from '../game/state';
 import type { Suit } from '../core/types';
 import { decodeHand, HAND_TOTALS, TRACKED_HANDS } from '../game/handCollection';
 import type { HandType } from '../core/types';
+import { roundChips } from '../game/angelPrestige';
+import { payTablesUnlocked } from '../game/payTables';
 import { cueNow } from '../game/gameAudio';
 import type { CueId } from '../game/cues';
 import { h } from '../utils/dom';
@@ -75,12 +77,20 @@ export function showRoyalFlushCelebration(suit: Suit = 'Spades'): void {
 }
 
 /** Every unique poker hand in the Hands collection has been found. */
-export function showCollectionCelebration(lap: number, onGone?: () => void): void {
+export function showCollectionCelebration(state: GameState, onGone?: () => void): void {
+  const lap = state.collectionLaps;
   const first = lap <= 1;
+  const point = payTablesUnlocked(state);
+  const chips = roundChips(state.runRounds);
+  const extras = [
+    chips ? `+${chips} PLATINUM` : '',
+    first ? 'CASHING OUT UNLOCKED' : '1 HAND TO MASTER',
+    !first && point ? '+1 PAY TABLE POINT' : '',
+  ].filter(Boolean).join(' · ');
   const total = TRACKED_HANDS.reduce((n, t) => n + HAND_TOTALS[t], 0);
   showCelebration({
     kicker: '★ EVERY HAND FOUND ★',
-    title: first ? 'COLLECTION COMPLETE' : `LAP ${lap} COMPLETE`,
+    title: first ? 'COLLECTION COMPLETE' : `ROUND ${state.runRounds} COMPLETE`,
     titleClass: 'is-long',
     centerpiece: h('div', { class: 'rf-cel__tiles' },
       ...TRACKED_HANDS.map((t, i) => h('div', {
@@ -91,13 +101,13 @@ export function showCollectionCelebration(lap: number, onGone?: () => void): voi
         h('span', { class: 'rf-cel__tile-count' }, HAND_TOTALS[t].toLocaleString('en-US')),
       )),
     ),
-    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `Every hand found ${lap} times over. Lap ${lap + 1} starts now.`,
+    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `You have found every hand ${lap} times now. ${roundChips(state.runRounds + 1) ? `Cash out, or find them again for ${roundChips(state.runRounds + 1)} more platinum.` : 'Cash out whenever you like.'}`,
     counterLabel: 'UNIQUE HANDS', counterTo: total, counterPrefix: '',
-    footnote: first ? '☰ PAY TABLES UNLOCKED ON EVERY TABLE' : '+1 PAY TABLE POINT ON EVERY TABLE · 1 HAND TO MASTER',
+    footnote: `♛ ${extras}`,
     unlock: true,
     ariaLabel: first
-      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Pay tables are unlocked on every table.`
-      : `Lap ${lap} complete! One more pay table point on every table, and a hand to master.`,
+      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Cashing out is unlocked.`
+      : `Round ${state.runRounds} complete! You can cash out this run, and you have a hand to master.`,
     onGone,
     redConfetti: true,
     sound: 'royal',

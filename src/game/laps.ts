@@ -3,10 +3,15 @@
  *
  * Finding every hand ends a lap: the book starts again from empty and
  * `state.collectionLaps` goes up by one. The lifetime record needs no list of
- * its own, since one finished lap means every hand has been found. Laps run
- * on through cash-outs.
+ * its own, since one finished lap means every hand has been found.
  *
- *   Lap 1          opens pay tables (payTables.ts)
+ * It also completes the run: from then on it can be cashed out (state.runRounds).
+ * A cash-out clears the book, so every run has to find them all itself.
+ * Staying in a finished run starts another round, worth more platinum than the
+ * last (ROUND_CHIPS in angelPrestige.ts). Players only see the word "round";
+ * laps are the same thing counted over a lifetime.
+ *
+ *   Lap 1          opens cashing out and the Talent Ledger for good
  *   Lap 2 onwards  one free point on every table's pay table, and one hand to
  *                  master: it pays 10% more on every table, for good
  *
@@ -39,9 +44,10 @@ export const currentLap = (s: GameState): number => s.collectionLaps + 1;
 /** Laps finished after the first, each worth a point and a mastered hand. */
 export const rewardLaps = (s: GameState): number => Math.max(0, s.collectionLaps - 1);
 
-/** Every hand found: bank the lap and start a fresh book. */
+/** Every hand found: bank the lap, open the cash-out and start a fresh book. */
 export function finishLap(s: GameState): void {
   s.collectionLaps += 1;
+  s.runRounds += 1;
   s.handCollection = emptyCollection();
   s.collectionPartyDue = true;
 }

@@ -307,8 +307,10 @@ export class App {
     this.tabsToggleLabel.textContent = (inGame || !cur ? 'Menu' : cur.label).toUpperCase();
   }
 
-  /** Manage is hidden until the Pit Boss (charms) or Casino Manager
-   *  (platinum) opens it; each shows a NEW badge until the tab is opened.
+  /** Whether platinum was unlocked when the Manage tab was last checked. */
+  private managePlat = false;
+  /** Manage is hidden until the Pit Boss (charms) or the first full
+   *  collection (platinum) opens it; each shows a NEW badge until the tab is opened.
    *  Leaves the tab if it locked again. */
   private _syncLockedTabs(): void {
     const st = this.state;
@@ -320,6 +322,12 @@ export class App {
     // Carry the NEW badge onto the collapsed phone button.
     this.tabsToggle.classList.toggle('is-new', btn.classList.contains('is-new'));
     if (!open && st.currentView === 'manage') this.setView('game');
+    // Its pages are laid out when it opens: lay them out again if the last
+    // hand is found (or platinum opens some other way) while it's showing.
+    if (this.managePlat !== st.platinumUnlocked) {
+      this.managePlat = st.platinumUnlocked;
+      if (open && st.currentView === 'manage') { st.platinumSeen = true; this.renderView(); }
+    }
   }
 
   private setView(id: ViewId): void {

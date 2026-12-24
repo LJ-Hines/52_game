@@ -3,18 +3,19 @@
  *
  *   Lucky Charms (Pit Boss, 6 tables): reward boxes to open, your charms,
  *     and which table each one is on (luckySlots per table).
- *   Cash out + platinum (Casino Manager, 10 tables): locked until then.
+ *   Cash out + platinum (the first time every hand is found): locked until then.
  *
- * With the Casino Manager the office has three pages (header buttons):
- *   CASH OUT       the cash-out desk (progress to the next chip, what
+ * After that the office has three pages (header buttons):
+ *   CASH OUT       the cash-out desk (progress to the next chips, what
  *                  resets and what you keep)
- *   TALENT LEDGER  the platinum skill tree in his open ledger
+ *   TALENT LEDGER  the platinum skill tree in an open ledger
  *                  (TalentLedger.ts), plus switches for owned automation
  *   LUCKY CHARMS   the Pit Boss's charms
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
-import { MYSTERY_ICON, MYSTERY_NAME, staffHint } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint } from '../../game/mysteries';
+import { collectionTotals } from '../../game/handCollection';
 import { payTablesUnlocked } from '../../game/payTables';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
@@ -24,12 +25,13 @@ import { boxTag, tagBox } from '../tagBox';
 import { formatMoney, formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
-  PLATINUM_MAX,
-  nextPlatinumAtMs,
+  ROUND_CHIPS,
+  roundChips,
   computeAngelEffects,
   handKeep,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { startCashOutTour } from '../CashOutTour';
 import { phonePager } from '../phonePager';
 import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
@@ -60,7 +62,7 @@ export function openOfficePage(to: OfficePage): void {
 export function ManagePanel(deps: Deps): HTMLElement {
   const { state, purchases, saveSystem } = deps;
 
-  // Platinum opens with the Casino Manager; before that the office only
+  // Platinum opens once every hand has been found; before that the office only
   // holds the Pit Boss's Lucky Charms.
   const plat = state.platinumUnlocked;
   const pages = plat ? segmented<OfficePage>('Back Office pages', [
@@ -74,7 +76,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     title: 'THE BACK OFFICE',
     sub: plat
       ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
-      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. There is more to this office once you hire the Casino Manager.',
+      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. There is more to this office once you find every poker hand.',
     purses: plat
       ? [
         { label: 'READY TO CASH OUT', icon: '♛', tone: 'silver' },
@@ -92,21 +94,11 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   const pending = (): number => state.platinumPending;
 
-  /** Progress up the platinum ladder this run (by run time): time left
-   *  to the next chip, or null without a Casino Manager. */
-  function nextChip(): { leftMs: number; pct: number; chips: number } | null {
-    if (!state.staff.casino) return null;
-    const chips = pending();
-    const target = nextPlatinumAtMs(chips);
-    if (target === null) return { leftMs: 0, pct: 1, chips };
-    const ran = Date.now() - state.runStartedAt;
-    const from = chips > 0 ? nextPlatinumAtMs(chips - 1)! : 0;
-    return { leftMs: Math.max(0, target - ran), pct: Math.max(0, Math.min(1, (ran - from) / Math.max(1, target - from))), chips };
+  /** Share of this round's book that's filled. */
+  function bookShare(): number {
+    const { discovered, total } = collectionTotals(state.handCollection);
+    return discovered / total;
   }
-  const clock = (ms: number): string => {
-    const m = Math.ceil(ms / 60_000);
-    return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;
-  };
 
   // ── Lucky Charms ─────────────────────────────────────────────────────
   const rarityRank = (c: LuckyCharm): number => RARITY_ORDER.indexOf(c.rarity);
@@ -202,7 +194,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
       h('div', {},
         h('b', {}, MYSTERY_NAME),
-        h('span', {}, `🔒 ${staffHint(state, 'casino')}`)),
+        h('span', {}, `🔒 ${cashOutHint()}`)),
     );
   }
 
@@ -220,7 +212,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : 'NOTHING TO CASH OUT YET'),
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
-            : state.staff.casino ? 'Your first platinum chip comes 30 minutes into the run.' : 'Hire the Casino Manager this run to earn platinum.'),
+            : 'Find every poker hand this run to cash out.'),
           h('span', { class: 'fx-prod__meter' },
             h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
             h('span', { class: 'fx-prod__meter-text fx-desk__next' }, '')),
@@ -233,10 +225,11 @@ export function ManagePanel(deps: Deps): HTMLElement {
         h('span', {}, state.angel.angelsBanked > 0
           ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Ledger.`
           : 'Platinum buys permanent talents on the Talent Ledger.'),
-        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
+        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶'),
+        h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME AGAIN')),
       h('div', { class: 'fx-desk__lists' },
-        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, ' + (payTablesUnlocked(state) ? 'collection laps and their rewards, pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }
@@ -244,7 +237,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      plat ? [page, pending(), state.staff.casino, talentLedgerKey(state)] : 0,
+      plat ? [page, pending(), state.runRounds, talentLedgerKey(state)] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
@@ -314,13 +307,14 @@ export function ManagePanel(deps: Deps): HTMLElement {
       front.setPurse(0, formatShort(pending()));
       front.setPurse(1, formatShort(state.angel.angelsBanked), `Lifetime: ${formatShort(state.angel.angelsLifetime)}`);
       front.setPurse(2, `×${eff.incomeMult.toFixed(2)}`, `Includes +${Math.round(eff.bankedBonus * 100)}% from platinum earned (+${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% per chip, ever)`);
-      const n = nextChip();
+      const next = roundChips(state.runRounds + 1);
+      const share = next ? bookShare() : 1;
       const fill = host.querySelector<HTMLElement>('.fx-desk__fill');
-      if (fill) fill.style.width = `${Math.floor((n?.pct ?? 0) * 100)}%`;
+      if (fill) fill.style.width = `${Math.floor(share * 100)}%`;
       const txt = host.querySelector<HTMLElement>('.fx-desk__next');
-      const t = !n ? `Hire the Casino Manager, then platinum grows with run time: 30m → 1 · 1h → 2 · 3h → 3 · 6h → 4 · 12h → 5`
-        : n.chips >= PLATINUM_MAX ? `Platinum maxed for this run (${PLATINUM_MAX}). Cash out whenever you're ready.`
-        : `Platinum ${n.chips + 1} of ${PLATINUM_MAX} in ${clock(n.leftMs)} (run time, keeps counting while you're away)`;
+      const t = next
+        ? `Round ${state.runRounds + 1}: ${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found · finish it for +${next} ♛`
+        : `All ${ROUND_CHIPS.length} paid rounds are done. Cash out whenever you're ready.`;
       if (txt && txt.textContent !== t) txt.textContent = t;
     }
   }
@@ -347,6 +341,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (!document.querySelector('.fx-case')) document.body.appendChild(RewardBoxModal({ state }));
       return;
     }
+    if (t.closest('[data-cash-tour]')) { startCashOutTour(state, true); return; }
     const go = t.closest<HTMLElement>('[data-page]');
     if (go) { openOfficePage(go.dataset.page as OfficePage); return; }
     const pick = t.closest<HTMLElement>('[data-talent]');
@@ -380,7 +375,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       if (p > 0 && confirm(
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
         (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
-        'This resets your run (cash, tables, decks, shop upgrades).\n' +
+        'This resets your run (cash, tables, decks, shop upgrades), and the Hands book starts again from empty.\n' +
         `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
         'Platinum, talents, achievements and lifetime stats are kept.',
       )) {

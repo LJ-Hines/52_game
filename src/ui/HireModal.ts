@@ -10,8 +10,8 @@
  *   Floor Manager (2 tables): missions, tip jars, popularity and Rush Hour. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
  *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
- *   Casino Manager (10 tables): opens the Back Office (Manage tab) and
- *     platinum chips, and walks you through them (CasinoManagerTour).
+ *   Casino Manager (10 tables): opens pay tables for good, and walks you
+ *     through one (PayTableTour).
  *
  * StaffBriefModal (bottom): click a hired manager on the floor and they go
  * over everything they do again — plus what's happening right now.
@@ -25,10 +25,10 @@ import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
-import { ANGEL_CONFIG, PLATINUM_MAX } from '../game/angelPrestige';
-import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, CM_TOUR_FLAG_KEY } from './Tutorial';
+import { PAY_STEP } from '../game/payTables';
+import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
-import { startCasinoManagerTour } from './CasinoManagerTour';
+import { startPayTableTour } from './PayTableTour';
 
 interface Deps {
   state: GameState;
@@ -39,7 +39,7 @@ interface Deps {
 const PITCH: Record<StaffRole, string> = {
   floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
   pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables. I\'ll open up the ×2 payouts too."',
-  casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and I\'ll open the Back Office."',
+  casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and you\'ll set the prices at every table."',
 };
 
 /** What each manager does, as [heading, text] pairs. */
@@ -61,9 +61,9 @@ function duties(role: StaffRole): [string, string][] {
     ];
   }
   return [
-    ['CASHING OUT', `Close the casino and start a new run with platinum chips. The longer the run, the more you get: 1 chip after 30 minutes, up to ${PLATINUM_MAX} after 12 hours.`],
-    ['PLATINUM CHIPS', `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all payouts for good, even once it's spent.`],
-    ['TALENT LEDGER', 'The big book in the MANAGE tab. Spend platinum on permanent talents that make every new run stronger.'],
+    ['PAY TABLES', 'Every table has its own pay table: sit down and press ☰ PAY TABLE under its name. You decide which hands pay more there.'],
+    ['CUTS AND POINTS', `Cut a hand and it pays ${PAY_STEP * 100}% less at that table, which gives you a point. Each point adds ${PAY_STEP * 100}% to another hand there, and points stack.`],
+    ['YOURS FOR GOOD', 'Change your prices any time. They stay when you cash out: buy a table again and it opens with the same ones.'],
   ];
 }
 
@@ -116,8 +116,8 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       // The Floor Manager and Pit Boss show you around instead (once per browser).
       if (role === 'floor' && !Tutorial.hasSeenKey(FM_TOUR_FLAG_KEY)) { close(); startFloorManagerTour(); return; }
       if (role === 'pit' && !Tutorial.hasSeenKey(PB_TOUR_FLAG_KEY)) { close(); startPitBossTour(); return; }
-      // So does the Casino Manager, in the Back Office.
-      if (role === 'casino' && !Tutorial.hasSeenKey(CM_TOUR_FLAG_KEY)) { close(); startCasinoManagerTour(state); return; }
+      // So does the Casino Manager, at Table 1's pay table.
+      if (role === 'casino' && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) { close(); startPayTableTour(state); return; }
       welcome();
     },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
@@ -138,16 +138,14 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
         ? '"Right, here\'s how I work."'
         : role === 'pit'
           ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a challenge. Your charms live in the new MANAGE tab."'
-          : '"The Back Office is open. You\'ll find it in the new MANAGE tab."'),
+          : '"Good to be back, boss. Your pay tables are just how you left them."'),
     ));
     const ok = h('button', {
       class: 'fx-hire__yes', type: 'button',
       onClick: () => close(),
     }, 'GOT IT') as HTMLButtonElement;
     foot.replaceChildren(ok);
-    if (role === 'casino') {
-      state.events.emit('toast', { message: '⚙ MANAGE · PLATINUM UNLOCKED — cash out for chips, spend them on talents', variant: 'success' });
-    } else if (role === 'pit') {
+    if (role === 'pit') {
       state.events.emit('toast', { message: '🎯 NEW TAB · MANAGE — your Lucky Charms live here', variant: 'success' });
     }
     requestAnimationFrame(() => ok.focus());
@@ -290,7 +288,7 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
       now.push(h('li', {}, '🔥 No hot table right now. Keep an ear out.'));
     }
   } else {
-    quote = '"Books are balanced, boss. Here\'s what the Back Office does."';
+    quote = '"Books are balanced, boss. Here\'s what I look after."';
     rows = duties('casino');
   }
 
@@ -306,7 +304,7 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
   if (role === 'casino') {
     foot.append(h('button', {
       class: 'fx-modal__cancel fx-hire__no', type: 'button',
-      onClick: () => { close(); startCasinoManagerTour(state, true); },
+      onClick: () => { close(); startPayTableTour(state, true); },
     }, 'SHOW ME AGAIN'));
   }
   foot.append(ok);

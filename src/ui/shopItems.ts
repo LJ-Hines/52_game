@@ -244,11 +244,11 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const n = state.tables.length;
     speedItems.push({
       id: 'table', icon: '▦', title: 'New Table',
-      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : `${n} → ${n + 1} tables`,
+      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : tb.locked ? `${n} of ${state.tableCap} tables open` : `${n} → ${n + 1} tables`,
       desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own upgrades.',
       price: tb.cost, currency: 'cash',
-      state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked),
-      lockReason: 'Unlock Auto-Shuffle',
+      state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked && !tb.locked),
+      lockReason: tb.locked ? tb.reason : 'Unlock Auto-Shuffle',
     });
     actions.set('table', () => { purchases.buyTable(); });
   }

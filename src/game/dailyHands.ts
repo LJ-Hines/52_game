@@ -339,8 +339,9 @@ export function snapshotBaseline(state: GameState | null): DailyProgress['baseli
 }
 
 function collectionSize(state: GameState): number {
-  // Finished laps count too, so a mission keeps its progress when one ends.
-  let n = state.collectionLaps * LAP_HANDS;
+  // Finished laps and books cleared by a cash-out count too, so a mission
+  // keeps its progress when one ends.
+  let n = state.collectionLaps * LAP_HANDS + state.handsBanked;
   for (const s of Object.values(state.handCollection.found)) n += s?.size ?? 0;
   return n;
 }

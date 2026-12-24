@@ -2,8 +2,9 @@
  * The guided "NEXT STEP" path — a light hand-hold through the first hours.
  *
  * One ordered list of steps, from the first SHUFFLE presses through Multi-Hand
- * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables) and
- * the Casino Manager (10 tables). The goal
+ * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables, all a
+ * first run holds), finding every hand and cashing out. Later runs have room
+ * for more tables, up to the Casino Manager (10 tables). The goal
  * card shows the first step that isn't done yet, with a progress bar.
  *
  * Every step is read straight from the save (nothing extra is stored), so
@@ -11,23 +12,23 @@
  * Royal Flush buys Auto-Shuffle early) never gets stuck on a step behind
  * them: everything before Auto-Shuffle counts as done once it's bought.
  * After a cash-out the run-scoped steps (tables, staff) simply come back,
- * led by the first talent and joined by the first table upgrade.
+ * led by the first talents and joined by the first table upgrade.
  *
- * When every step is done the goal card falls back to the endless goal:
- * fill a table to 52 decks and upgrade it (see GamePanel.syncGoal).
+ * Cashing out is the last step and ends the run, so the path never runs out.
  */
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
-import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
+import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, roundChips, tableUpgradesOpen } from './angelPrestige';
+import { collectionTotals } from './handCollection';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
-import { staffTablesNeeded } from './visitors';
+import { STAFF_ROLES, staffTablesNeeded } from './visitors';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
-export type GuideLink = 'shop' | 'achievements' | 'talents' | null;
+export type GuideLink = 'shop' | 'achievements' | 'talents' | 'hands' | 'cashout' | null;
 
 export interface GuideStep {
   id: string;
@@ -38,6 +39,8 @@ export interface GuideStep {
   /** 0..1 */
   pct: number;
   link: GuideLink;
+  /** The talent a 'talents' link opens at. */
+  talent?: string;
 }
 
 export interface GuideView extends GuideStep {
@@ -48,7 +51,7 @@ export interface GuideView extends GuideStep {
 
 interface StepDef {
   id: string;
-  done: (s: GameState) => boolean;
+  done: (s: GameState, p: Purchases) => boolean;
   view: (s: GameState, p: Purchases) => Omit<GuideStep, 'id'>;
 }
 
@@ -99,11 +102,25 @@ function steps(s: GameState): StepDef[] {
 
   // ── After a cash-out: spend the first chip ──
   if ((s.angel.cashOuts ?? 0) > 0) {
+    // Up to 10 tables, where the Casino Manager is. After that it's their call.
+    const more = ANGEL_UPGRADES.more_tables!;
+    out.push({
+      id: 'more_tables',
+      done: (st, p) => st.tableCap >= STAFF_ROLES.casino.tablesNeeded || !p.canBuyAngelUpgrade(more.id).ok,
+      view: (st) => {
+        const cost = angelUpgradeCost(more, perkLevel(st.angel.levels, more.id));
+        return {
+          text: `Learn ${more.name} in the Talent Ledger (${cost} platinum chip${cost === 1 ? '' : 's'})`,
+          hint: `Your floor holds ${st.tableCap} tables. This makes room for 2 more, in every run.`,
+          pct: 1, link: 'talents', talent: more.id,
+        };
+      },
+    });
     const def = ANGEL_UPGRADES.table_upgrades!;
     out.push({ id: 'table_talent', done: (st) => tableUpgradesOpen(st.angel.levels) || st.angel.angelsBanked < def.baseCost, view: () => ({
       text: `Learn ${def.name} in the Talent Ledger (1 platinum chip)`,
-      hint: 'The first talent in the book. It opens something new for every table that reaches 52 decks.',
-      pct: 1, link: 'talents',
+      hint: 'It opens something new for every table that reaches 52 decks.',
+      pct: 1, link: 'talents', talent: 'table_upgrades',
     }) });
   }
 
@@ -257,26 +274,50 @@ function steps(s: GameState): StepDef[] {
     hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
   }) });
-  // ── On to the Casino Manager ──
+  // ── Later runs: as far as the floor goes, or to the Casino Manager ──
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
-  for (let n = Math.max(pitAt + 1, 4); n <= casinoAt; n++) {
+  for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
     if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
     openTable(n, n === casinoAt
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
   }
-  out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
+  if (s.tableCap >= casinoAt) out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
     text: 'Hire the Casino Manager: click the job applicant',
     hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_casino' ? 1 : 0.5, link: null,
   }) });
+
+  // ── Finishing the run ──
+  out.push({ id: 'find_hands', done: (st) => st.runComplete, view: (st) => {
+    const { discovered, total } = collectionTotals(st.handCollection);
+    const pct = discovered / total;
+    return {
+      text: `Find every poker hand (${(Math.floor(pct * 1000) / 10).toFixed(1)}%)`,
+      hint: st.platinumUnlocked
+        ? 'Every shuffle finds new ones. Find them all and you can cash out this run.'
+        : 'Every shuffle finds new ones. Find them all to unlock something big.',
+      pct, link: 'hands',
+    };
+  } });
+  out.push({ id: 'cash_out', done: () => false, view: (st) => {
+    const chips = st.platinumPending;
+    const more = roundChips(st.runRounds + 1);
+    return {
+      text: `Cash out for ${chips} platinum chip${chips === 1 ? '' : 's'} when you're ready`,
+      hint: more
+        ? `Or find every hand again in this run for ${more} more.`
+        : 'This run\'s collection has paid all the platinum it can.',
+      pct: 1, link: 'cashout',
+    };
+  } });
   return out;
 }
 
 /** The step to show now, or null when the guided path is finished. */
 export function currentGuideStep(s: GameState, p: Purchases): GuideView | null {
   const list = steps(s);
-  const i = list.findIndex((d) => !d.done(s));
+  const i = list.findIndex((d) => !d.done(s, p));
   if (i < 0) return null;
   const d = list[i]!;
   const v = d.view(s, p);

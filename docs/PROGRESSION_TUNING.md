@@ -499,3 +499,27 @@ dealt, so finds stop growing. With 12 full tables at top speed a lap is about
 
 Limits: a hand can be mastered 5 times (+50%) and a table holds 20 points a hand
 (+200%).
+
+## v13 — Runs end with every hand found (Dec 2026)
+
+Person's ask: finding every hand opens the cash-out and the Talent Ledger, and
+the Casino Manager opens pay tables. The first run holds 6 tables; More Tables
+raises it to 8, 10 and 12, one level per cash-out at the most. Platinum comes
+from rounds of the collection (1, +2, +3 a run) instead of run time.
+
+`sim-campaign.ts <chips>`, one campaign each, bot always on. It leaves out Rush
+Hour, visitors, hot tables, charms, missions and challenges.
+
+| Cash out after | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 | Chips an hour, run 1 / 5 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Round 1 (1 chip) | 3.8 h | 2.9 h | 2.8 h | 2.8 h | 2.7 h | 2.6 h | 0.26 / 0.37 |
+| Round 2 (3 chips) | 5.4 h | 4.0 h | 3.7 h | 3.6 h | 3.5 h | 3.5 h | 0.56 / 0.86 |
+| Round 3 (6 chips) | 6.8 h | 5.1 h | 4.6 h | 4.3 h | 3.0 h | 2.8 h | 0.88 / 2.0 |
+
+A round after the first takes 65 to 95 minutes, against 2 to 4 hours for the
+first in a new run, so staying pays better until the third round. The cap is
+what makes cashing out right after that.
+
+The Casino Manager comes at the earliest in run 3. The bot reaches 10 tables 3.5
+hours into run 4 when it plays three rounds a run. Cashing out after round 1
+every time, it doesn't get there in 12 runs unless it stays on for him.

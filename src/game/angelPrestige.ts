@@ -3,6 +3,7 @@
  * for angels, which grant permanent % multipliers and let you buy prestige upgrades.
  */
 import { COMBO_CONFIG } from './combo';
+import { TABLE_SLOT_COUNT } from './tables';
 
 export const ANGEL_CONFIG = Object.freeze({
   /** Income bonus per platinum chip ever earned (spending never lowers it). */
@@ -20,6 +21,8 @@ export interface AngelUpgradeDef {
   costMult: number;
   /** Exact price of each level (overrides baseCost × costMult^level). */
   costs?: readonly number[];
+  /** Cash-outs needed before each level can be learned. */
+  cashOuts?: readonly number[];
   /** Per-level income multiplier bump (0.10 = +10%/lvl) */
   incomeMultPerLevel?: number;
   /** Per-level auto-interval cut (0.035 = -3.5%/lvl) */
@@ -33,7 +36,7 @@ export interface AngelUpgradeDef {
   /** Talents above it in the tree. It opens once ANY of them reaches
    *  `level` (the top talent has none). */
   after?: readonly { id: string; level: number }[];
-  /** Where it's drawn in the Casino Manager's ledger. */
+  /** Where it's drawn in the ledger. */
   at: { tier: number; col: number };
   /** What the upgrade does at a level (for "now → next" lines). */
   describe?: (lvl: number) => string;
@@ -53,21 +56,27 @@ export const HAND_KEEP = [0.20, 0.50, 0.65, 0.80, 0.90] as const;
 export function handKeep(levels: Record<string, number>): number {
   return HAND_KEEP[Math.min(HAND_KEEP.length - 1, perkLevel(levels, 'hand_memory'))]!;
 }
+/** Tables the floor holds before any More Tables, and what each level adds. */
+export const TABLE_CAP_BASE = 6;
+export const TABLE_CAP_STEP = 2;
+export const tableCapAt = (level: number): number => Math.min(TABLE_SLOT_COUNT, TABLE_CAP_BASE + TABLE_CAP_STEP * level);
 /** Hot Streak: hot-table calls come this much sooner per level. */
 export const HOT_STREAK_PER_LEVEL = 0.20;
 
 const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(0)}K` : `$${n}`;
 
 /**
- * The talent tree, drawn in the Casino Manager's ledger (TalentLedger.ts).
+ * The talent tree, drawn in the ledger (TalentLedger.ts).
  *
- * Table Upgrades is the first thing anyone buys: it opens upgrading full
- * tables, and House Edge below it. Filling House Edge opens Seed Money and
+ * Two talents are open from the start, 1 chip each. More Tables paces the
+ * floor over the first runs: 6 tables, then 8, then 10 (where the Casino
+ * Manager applies), then all 12, one level per cash-out at the most. Table
+ * Upgrades opens upgrading full tables. Either opens House Edge. Filling House Edge opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
  * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
- *   tier 0                       Table Upgrades
- *   tier 1                       House Edge
+ *   tier 0            More Tables  Table Upgrades
+ *   tier 1                         House Edge
  *   tier 2            Seed Money            Faster Deals
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
@@ -78,6 +87,12 @@ export const TALENT_TIERS = 7;
 export const TALENT_COLS = 5;
 
 export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.freeze({
+  more_tables: {
+    id: 'more_tables', name: 'More Tables', icon: '⊞', at: { tier: 0, col: 1 },
+    desc: 'Room for 2 more tables on the floor, in every run from now on. At 10 tables a Casino Manager applies for the job, and brings something new for every table.',
+    maxLevel: 3, baseCost: 1, costMult: 1, costs: [1, 1, 2], cashOuts: [1, 2, 3],
+    describe: (l) => `Up to ${tableCapAt(l)} tables${tableCapAt(l) === 10 ? ' · Casino Manager' : ''}`,
+  },
   table_upgrades: {
     id: 'table_upgrades', name: 'Table Upgrades', icon: '★', at: { tier: 0, col: 2 },
     desc: 'Tables with 52 decks can be upgraded. An upgraded table earns more, and you pick a poker hand or a suit that pays extra there, like a Flush Table. Decks also cost 75% less. Works in every run.',
@@ -85,7 +100,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     describe: (l) => l ? 'Upgrade full tables · decks 75% off' : 'Full tables stop at 52 decks',
   },
   house_edge: {
-    id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 1, col: 2 }, after: [{ id: 'table_upgrades', level: 1 }],
+    id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 1, col: 2 }, after: [{ id: 'table_upgrades', level: 1 }, { id: 'more_tables', level: 1 }],
     desc: '+10% cash from every shuffle, on every table, in every run from now on. Fill all 5 levels to open the rest of the tree.',
     maxLevel: 5, baseCost: 1, costMult: 1,
     incomeMultPerLevel: 0.10,
@@ -288,25 +303,20 @@ export function perkLevel(levels: Record<string, number>, id: string): number {
 }
 
 /**
- * Platinum for a run is set by how long the run has lasted (real time,
- * including time away), once its Casino Manager is hired. Multipliers and
- * head starts can't shortcut the clock, so a quick reset pays 1–2 and a
- * run left overnight pays the most:
- *   30 min → 1 · 1 h → 2 · 3 h → 3 · 6 h → 4 · 12 h → 5 (the cap)
+ * Platinum comes from finding every hand. The first time in a run opens the
+ * cash-out and pays 1; the book then starts again, and each further round in
+ * the same run adds one more than the last. After the last entry a run's
+ * rounds pay no more platinum, so cashing out always wins in the end.
  */
-export const PLATINUM_LADDER_MIN = [30, 60, 180, 360, 720] as const;
-export const PLATINUM_MAX = PLATINUM_LADDER_MIN.length;
-/** Platinum a run of `runMs` has earned (needs the Casino Manager). */
-export function platinumForRunTime(runMs: number): number {
-  const min = Math.max(0, runMs) / 60_000;
-  let chips = 0;
-  for (const m of PLATINUM_LADDER_MIN) if (min >= m) chips++;
-  return chips;
-}
-/** Run length (ms) at which the next chip lands, or null at the cap. */
-export function nextPlatinumAtMs(chips: number): number | null {
-  const m = PLATINUM_LADDER_MIN[chips];
-  return m === undefined ? null : m * 60_000;
+export const ROUND_CHIPS: readonly number[] = [1, 2, 3];
+/** What finishing round `n` (1 = first) adds. */
+export const roundChips = (n: number): number => ROUND_CHIPS[n - 1] ?? 0;
+/** What `rounds` finished rounds have paid in all. */
+export const platinumForRounds = (rounds: number): number => ROUND_CHIPS.slice(0, rounds).reduce((a, b) => a + b, 0);
+/** Before Dec 2026 a run was paid by how long it lasted. Only used to carry
+ *  over a run that was already under way. */
+export function oldRunTimeChips(runMs: number): number {
+  return [30, 60, 180, 360, 720].filter((min) => runMs >= min * 60_000).length;
 }
 
 export function angelUpgradeCost(def: AngelUpgradeDef, currentLevel: number): number {

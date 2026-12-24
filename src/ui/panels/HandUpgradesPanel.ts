@@ -26,7 +26,6 @@ import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
 import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '../../game/achievementBonuses';
 import { setHandMults } from '../../game/sets';
-import { staffKnown } from '../../game/mysteries';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { phonePager } from '../phonePager';
@@ -149,8 +148,8 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     theme: 'workshop',
     title: 'THE WORKSHOP',
     sub: 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
-      // Cashing out is a secret until the Casino Manager is around.
-      + (staffKnown(state, 'casino') ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : ''),
+      // Cashing out is a secret until every hand has been found once.
+      + (state.platinumUnlocked ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : ''),
     purses: [
       { label: 'TOTAL TIERS', icon: '▲', tone: 'blue' },
       { label: 'TOP MULTIPLIER', icon: '×', tone: 'gold' },

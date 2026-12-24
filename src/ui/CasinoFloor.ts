@@ -1248,11 +1248,15 @@ export class CasinoFloor {
     const can = check.ok;
     // Before Auto-Shuffle the spot is a mystery: only how to unlock it shows.
     const secret = !newTablesKnown(this.deps.state);
-    const price = secret ? 'NEEDS AUTO-SHUFFLE' : '$' + formatShort(check.cost);
-    const label = secret ? MYSTERY_NAME : 'TABLE FOR SALE';
+    // Same once every table the floor holds for now is open, until the
+    // Talent Ledger can be named.
+    const capped = !secret && !!check.locked;
+    const named = this.deps.state.platinumUnlocked;
+    const price = secret ? 'NEEDS AUTO-SHUFFLE' : capped ? (named ? 'NEEDS A TALENT' : 'FIND EVERY HAND') : '$' + formatShort(check.cost);
+    const label = secret || (capped && !named) ? MYSTERY_NAME : capped ? 'MORE TABLES' : 'TABLE FOR SALE';
     this.txt(label, x + TW / 2 - txtW(label) / 2, y + 16, can ? '#f0c674' : 'rgba(240,198,116,0.7)');
     this.txt(price, x + TW / 2 - txtW(price) / 2, y + 25, can ? '#fff1c4' : 'rgba(232,196,160,0.6)');
-    if (this.hoverSpot && !secret) {
+    if (this.hoverSpot && !secret && !capped) {
       g.fillStyle = '#f0c674';
       g.fillRect(x - 2, y - 2, TW + 4, 1); g.fillRect(x - 2, y + TH + FH + 1, TW + 4, 1);
       g.fillRect(x - 2, y - 2, 1, TH + FH + 4); g.fillRect(x + TW + 1, y - 2, 1, TH + FH + 4);

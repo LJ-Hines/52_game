@@ -8,7 +8,7 @@ import { handIndex } from '../../game/handCollection';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { finishLap } from '../../game/laps';
-import { forgetPayTableTour } from '../CollectionFinish';
+import { forgetCashOutTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
@@ -425,15 +425,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'GIVE 3 REWARD BOXES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => {
-            // A 12-hour run pays the most platinum (needs the Casino Manager).
-            state.runStartedAt -= 12 * 3600_000;
-            state.events.emit('toast', { message: 'TEST · run is 12 hours older: 5 platinum ready to cash out', variant: 'info' });
-            state.markChanged();
-          },
-        }, 'AGE RUN 12 HOURS (5 ♛)'),
-        h('button', {
-          class: 'fx-paper__btn', type: 'button',
           onClick: () => document.dispatchEvent(new CustomEvent(ROYAL_CELEBRATE_EVENT, {
             detail: { suit: (['Spades', 'Hearts', 'Diamonds', 'Clubs'] as const)[Math.floor(Math.random() * 4)] },
           })),
@@ -441,13 +432,13 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            // As if the last missing hand was just found. The first lap ends
-            // with the pay table tour, later ones with a hand to master.
-            if (state.collectionLaps === 0) forgetPayTableTour();
+            // As if the last missing hand was just found. The first round ends
+            // with the cash-out tour, later ones with a hand to master.
+            if (state.collectionLaps === 0) forgetCashOutTour();
             finishLap(state);
             state.markChanged();
           },
-        }, 'FINISH THIS COLLECTION LAP'),
+        }, 'FINISH THIS ROUND (EVERY HAND)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => showOwnMilestone(50_000),

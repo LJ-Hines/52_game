@@ -11,7 +11,7 @@ import {
   TRIALS, TRIAL_IDS, TRIAL_TIERS, TRIAL_MS, activeTrial, canStartTrial, startTrial, abandonTrial,
   trialGoal, roman, type TrialId,
 } from '../../game/trials';
-import { rushKnown, staffKnown, trialReward } from '../../game/mysteries';
+import { rushKnown, trialReward } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
@@ -22,7 +22,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   const front = PaneFront({
     theme: 'challenge',
     title: 'THE BACK ROOM',
-    sub: `Optional challenges. Switch one on and play under its rule for 3 minutes. Hit the goal to beat that tier and keep its reward for good${staffKnown(state, 'casino') ? ', even after you cash out' : ''}. The goals never shrink, so a challenge that looks impossible now gets easier as your casino grows.`,
+    sub: `Optional challenges. Switch one on and play under its rule for 3 minutes. Hit the goal to beat that tier and keep its reward for good${state.platinumUnlocked ? ', even after you cash out' : ''}. The goals never shrink, so a challenge that looks impossible now gets easier as your casino grows.`,
     purses: [
       { label: 'TIERS BEATEN', icon: '♛' },
       { label: 'RUNNING', icon: '⏱', tone: 'red' },

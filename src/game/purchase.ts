@@ -23,7 +23,7 @@ import {
   angelUpgradeCost,
   tableUpgradesOpen,
 } from './angelPrestige';
-import { tableUpgradeHint } from './mysteries';
+import { tableCapHint, tableUpgradeHint } from './mysteries';
 import {
   CONSUMABLES,
   type ConsumableId,
@@ -319,11 +319,13 @@ export class Purchases {
   /** ================= Tables (casino floor) ================= */
 
   /** Buy the next table. Needs Auto-Shuffle (the floor itself is always open). */
-  canBuyTable(): { ok: boolean; cost: number; reason?: string } {
+  /** `locked`: every table the floor holds for now is open (More Tables). */
+  canBuyTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const cost = newTableCost(st.tables.length);
     if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
     if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
+    if (st.tables.length >= st.tableCap) return { ok: false, cost, reason: tableCapHint(st), locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -618,7 +620,7 @@ export class Purchases {
     const st = this.state;
     const pending = st.platinumPending;
     if (pending <= 0) {
-      return { ok: false, angels: 0, reason: 'No new platinum chips yet — earn more $' };
+      return { ok: false, angels: 0, reason: 'No platinum chips to cash out yet' };
     }
     return { ok: true, angels: pending };
   }
@@ -639,7 +641,8 @@ export class Purchases {
     return true;
   }
 
-  canBuyAngelUpgrade(id: string): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** `wait`: open, but its next level needs more cash-outs first. */
+  canBuyAngelUpgrade(id: string): { ok: boolean; cost: number; reason?: string; locked?: boolean; wait?: boolean } {
     const def = ANGEL_UPGRADES[id];
     if (!def) return { ok: false, cost: 0, reason: 'Unknown upgrade' };
     const st = this.state;
@@ -649,6 +652,8 @@ export class Purchases {
       return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
     const cost = angelUpgradeCost(def, lvl);
+    const from = def.cashOuts?.[lvl] ?? 0;
+    if ((st.angel.cashOuts ?? 0) < from) return { ok: false, cost, reason: `After cash-out ${from}`, wait: true };
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };
     return { ok: true, cost };
   }
