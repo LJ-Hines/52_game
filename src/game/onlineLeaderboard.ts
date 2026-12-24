@@ -6,7 +6,7 @@
  *   at most once a minute (and once more when the tab is hidden/closed).
  * - Reads the shared board for the Hall of Fame tab, and the weekly scores
  *   for the recap (ui/WeeklyRecap.ts).
- * - Every ten minutes, sends a sample of the six-card starts dealt here along
+ * - Every half hour, sends a sample of the six-card starts dealt here along
  *   with the numbers, and reads everyone else's (game/shuffleMatch.ts).
  *
  * Where it points:
@@ -74,7 +74,7 @@ export interface WeeklySnapshot {
 }
 
 const SUBMIT_EVERY_MS = 60_000;
-const STARTS_EVERY_MS = 10 * 60_000;
+const STARTS_EVERY_MS = 30 * 60_000;
 const ME_KEY = '52game:leaderboard:online-id';
 
 function endpoint(): string {
@@ -193,8 +193,8 @@ export async function fetchBoard(): Promise<OnlineSnapshot> {
 
 /** Read the other players' six-card starts, to match this player's deals against. */
 export async function fetchStarts(state: GameState): Promise<void> {
-  // Ten-minute buckets, like the CDN's copy.
-  const res = await fetch(`${endpoint()}/starts?v=${Math.floor(Date.now() / 600_000)}`, { headers: { accept: 'application/json' } });
+  // The same address all hour, so a reload uses the browser's copy.
+  const res = await fetch(`${endpoint()}/starts?v=${Math.floor(Date.now() / 3_600_000)}`, { headers: { accept: 'application/json' } });
   if (!res.ok) throw new Error(`starts ${res.status}`);
   const data = (await res.json()) as { players?: PlayerStarts[] };
   if (!Array.isArray(data?.players)) throw new Error('starts: bad reply');
