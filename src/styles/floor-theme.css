@@ -1484,6 +1484,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-bus { display: grid; grid-template-columns: repeat(4, minmax(0, 76px)); justify-content: center; gap: 12px; }
 .fx-bus__slot { display: grid; gap: 6px; justify-items: center; }
 .fx-bus__label { font-family: var(--font-title); font-size: 8px; color: var(--text-dim); }
+.fx-bus__pays { margin-top: -2px; font-family: var(--font-title); font-size: 10px; color: var(--fx-brass); }
 .fx-bus__slot.is-current .fx-bus__label { color: var(--fx-brass); }
 .fx-bus__slot.is-current .fx-pcard { transform: translateY(-4px); }
 .fx-bus__slot.is-right .fx-bus__label { color: #8fe0b0; }

@@ -374,6 +374,8 @@ So the first level jumps straight to 50%.
 
 ## v10 — Visitors' prices (Dec 2026)
 
+(The prices and prizes here were replaced by v15, below. Arrival times still hold.)
+
 All numbers are in `src/game/offers.ts`. Measured with the simulator's bot (eager and upgrade policies, 24h) from 4 tables on, when visitors start.
 
 **Cash in hand, in shuffles' worth of pay** (median): about 170 at 4 to 5 tables, 120 to 200 at 6 to 7, 520 to 720 at 8 to 9, 850 at 10+. The top tenth is around 1,000. A player who saves up holds more, so a fee that is a share of cash costs them more. Auto-Shuffle deals every 0.7 to 1 s. Tapping 3 times a second with a full ×2 chain earns 6 shuffles' pay a second.
@@ -598,3 +600,40 @@ decks, Multi-Hand, ×2, Lucky Slots and upgrades being bought for it. With every
 table off, the Shop Steward stops buying Auto-Shuffle and speed too, so all cash
 goes to the next table. New tables still open if Floor Expansion is on, and start
 off. A cash-out turns the switches back on.
+
+## v15 — Visitors worth a visit (Dec 2026)
+
+Everything a visitor paid was a share of cash in hand, and a player who spends
+as they go holds little: a median of about 1 minute of the casino's pay from 4
+tables on, 2.5 on average, next to nothing at the end of a run. So most visits
+came to a few seconds of income. Now `HOUSE` (offers.ts) sets what's at stake:
+
+- A stake still costs a share of cash, but plays as a share of at least **6
+  minutes of the casino's pay**. The house puts up the difference.
+- Cash above **30 minutes** of pay isn't counted, so a hoard can't snowball.
+- The Shuffler and Fortune Teller cost 10% of cash, never over 1 minute of pay.
+- "Pay" is Auto-Shuffle's pace, or real recent income if tapping makes more. One
+  shuffle counts for at most ten usual ones, so a Royal Flush can't set stakes.
+
+Average worth of a visit after its price, in minutes of pay, holding 2.5 minutes
+of cash. The Shuffler and Fortune Teller rows are measured in the simulator, the
+rest worked out from the odds:
+
+| Visitor | Before | Now | What else changed |
+|---|---:|---:|---|
+| High Roller, coin at 50% | 0 | 2.5 | pays ×2.5, was ×2 |
+| High Roller, Ride the Bus at 50% | -1.0 | 2.6 | ×0.5 / 1.5 / 3 / 12 for 1 to 4 right, was ×4 for all four |
+| Cash Prize | 0.3 | 2.9 | wheel averages ×2.4, was ×1.5 |
+| Card Shark, stopping after round 2 | 0.3 | 2.5 | pays ×2 / 4 / 8, was ×1.5 / 2.5 / 5 (finding her 90%, then 70%) |
+| Investor at 50% | 0.4 | 3.7 | averages ×1.65, was ×1.3; loses 15 in 100, was 40 |
+| Fortune Teller, Auto only | 0.4 | about 4 | 3 minutes, was 2; see below |
+| Shuffler, 2 taps a second | 2.6 | about 7 | +50 to 300% for 30 s to 2 min, was +25 to 200% for 10 s to 2 min |
+
+**Fortune cards** now multiply a hand by however much adds 125% to all pay, given
+its share lately (up to ×40). Fixed numbers broke once pay tables put 85% of the
+pay on Pairs: a Flush at ×5 then added a quarter, and Twins more than double.
+
+**Pace** (`PATTERN=1,1,3,3,4 VISITORS=1 npx tsx scripts/sim-campaign.ts 1 5`, a
+bot that never misses a visitor but doesn't tap): five runs take 20.5 to 20.7 h
+in all, against 21.2 h with the old visitors. The time to find every hand sets a
+run's length, so extra cash doesn't shorten it much.

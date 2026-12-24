@@ -13,11 +13,11 @@
 import type { GameState } from '../game/state';
 import { Card } from '../core/Card';
 import {
-  PRIZE, GAMBLE, feeFor, placeStake, payWager, spinPrizeWheel, VISITOR_NAMES, type VisitorKind,
+  PRIZE, GAMBLE, feeFor, stakeFor, placeStake, payWager, spinPrizeWheel, VISITOR_NAMES, type Stake, type VisitorKind,
 } from '../game/visitors';
 import {
   SHUFFLER, SHARK, FORTUNE, INVESTOR, recentPay, spinShuffler, startBoost,
-  dealFortunes, startFortune, startInvestment, collectInvestment,
+  dealFortunes, cardMult, startFortune, startInvestment, collectInvestment,
 } from '../game/offers';
 import { gameAudio } from '../game/gameAudio';
 import { formatMoney, formatShort } from '../utils/format';
@@ -45,26 +45,32 @@ function inShuffles(fee: number): string {
   return n < 1 ? 'less than one shuffle\'s pay' : `about ${formatShort(Math.round(n))} shuffle${Math.round(n) === 1 ? '\'s' : 's\''} pay`;
 }
 
+/** "YOU PUT IN $5 · THE HOUSE MAKES IT $20", or just the price when it doesn't. */
+export const putIn = (s: Stake, share: number): string => (s.value > s.paid
+  ? `YOU PUT IN ${formatMoney(s.paid)} · THE HOUSE MAKES IT ${formatMoney(s.value)}`
+  : `YOU PUT IN ${formatMoney(s.paid)} (${pct(share)} OF YOUR CASH)`);
+
 const tooPoor = (fee: number): boolean => fee < GAMBLE.minStake;
 
 // ───────────────────────── Cash Prize ─────────────────────────
 
 function prize(d: Deal): void {
   const { state, win } = d;
-  const fee = feeFor(state.cash, PRIZE.feeFraction);
+  const stake = stakeFor(state, PRIZE.feeFraction);
+  const { paid: fee, value } = stake;
   const broke = tooPoor(fee);
   const best = Math.max(...PRIZE.wheel);
-  const label = (m: number): string => '$' + formatShort(fee * m);
+  const label = (m: number): string => '$' + formatShort(value * m);
   const wheel = prizeWheel(PRIZE.wheel.map(label), { top: label(best), hub: '$' });
   const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY'
-    : `PAY ${formatMoney(fee)} (${pct(PRIZE.feeFraction)}) · SPIN TO WIN UP TO ${formatMoney(fee * best)}`);
+    : `${putIn(stake, PRIZE.feeFraction)} · WIN UP TO ${formatMoney(value * best)}`);
   const spin = win.btn('SPIN THE WHEEL', () => void go());
   const foot = win.foot();
   spin.disabled = broke;
   win.body.replaceChildren(
     quote(broke
       ? `"Come back with a little more in your pocket!" (Spins cost at least ${formatMoney(GAMBLE.minStake)}.)`
-      : '"Step right up! A quarter of your cash buys a spin, and every slice pays out. Who\'s feeling lucky?"'),
+      : '"Step right up! A quarter of your cash buys a spin, the house tops it up, and every slice pays out. Who\'s feeling lucky?"'),
     wheel.el, line, h('div', { class: 'fx-gamble__picks' }, spin), foot,
   );
   win.focusFirst();
@@ -80,8 +86,8 @@ function prize(d: Deal): void {
     const idx = spinPrizeWheel();
     await wheel.spinTo(idx, d.reduced ? 150 : 3600);
     const mult = PRIZE.wheel[idx]!;
-    const won = payWager(state, fee, mult);
-    if (mult >= 1) gameAudio.coinWin(); else gameAudio.coinLose();
+    const won = payWager(state, stake, mult);
+    if (won >= fee) gameAudio.coinWin(); else gameAudio.coinLose();
     line.textContent = `×${mult} SLICE`;
     const profit = won - fee;
     win.body.appendChild(win.result(profit >= 0, `YOU WIN ${formatMoney(won)}`,
@@ -95,7 +101,7 @@ function prize(d: Deal): void {
 
 function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
   const { state, win } = d;
-  const fee = feeFor(state.cash, SHUFFLER.feeFraction);
+  const fee = feeFor(state, SHUFFLER.feeFraction);
   const broke = tooPoor(fee);
   const bonusLabel = (b: number): string => `+${pct(b)}`;
   const secs = (ms: number): string => (ms < 60_000 ? `${ms / 1000}S` : `${ms / 60_000}M`);
@@ -107,14 +113,14 @@ function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
   const won1 = h('span', { class: 'fx-wheels__won' }, '?');
   const won2 = h('span', { class: 'fx-wheels__won' }, '?');
   const worth = inShuffles(fee);
-  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : `PAY ${formatMoney(fee)} (${pct(SHUFFLER.feeFraction)})${worth ? ` · ${worth.toUpperCase()}` : ''}`);
+  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : `PAY ${formatMoney(fee)}${worth ? ` · ${worth.toUpperCase()}` : ''}`);
   const spin = win.btn('SPIN BOTH WHEELS', () => void go());
   const foot = win.foot();
   spin.disabled = broke;
   win.body.replaceChildren(
     quote(broke
       ? `"No cash, no tricks." (He wants at least ${formatMoney(GAMBLE.minStake)}.)`
-      : '"A fifth of your cash, and I\'ll put some magic in those hands. How much, and for how long? Ask the wheels." Only shuffles you make yourself get the bonus.'),
+      : '"A small fee, and I\'ll put some magic in those hands. How much, and for how long? Ask the wheels." Only shuffles you make yourself get the bonus.'),
     h('div', { class: 'fx-wheels' },
       h('div', { class: 'fx-tagbox' }, boxTag('SHUFFLES PAY'), w1.el, won1),
       h('div', { class: 'fx-tagbox fx-tagbox--mint' }, boxTag('FOR'), w2.el, won2),
@@ -158,11 +164,12 @@ function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
 
 function shark(d: Deal): void {
   const { state, win } = d;
-  const fee = feeFor(state.cash, SHARK.feeFraction);
+  const stake = stakeFor(state, SHARK.feeFraction);
+  const { paid: fee, value } = stake;
   const broke = tooPoor(fee);
   const { rounds } = SHARK;
   const ladder = h('div', { class: 'fx-monte__ladder' }, ...rounds.map((r, i) =>
-    h('span', {}, h('b', {}, `ROUND ${i + 1}`), formatMoney(fee * r.payout))));
+    h('span', {}, h('b', {}, `ROUND ${i + 1}`), formatMoney(value * r.payout))));
 
   const queen = new Card('Hearts', 'Q');
   const faces = [new Card('Spades', '7'), queen, new Card('Clubs', '4')];
@@ -179,7 +186,7 @@ function shark(d: Deal): void {
   place();
   flip(cards[1]!, true);
 
-  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : `STAKE ${formatMoney(fee)} (${pct(SHARK.feeFraction)}) · FIND THE QUEEN`);
+  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, SHARK.feeFraction));
   const picks = h('div', { class: 'fx-gamble__picks' });
   const deal = win.btn('DEAL ME IN', () => {
     if (win.mode !== 'open') return;
@@ -256,10 +263,10 @@ function shark(d: Deal): void {
       win.body.appendChild(win.result(false, `YOU LOSE ${formatMoney(fee)}`, '"So close. She does that to people."'));
       return;
     }
-    const pot = fee * r.payout;
+    const pot = value * r.payout;
     const take = (): void => {
       if (win.mode !== 'playing') return;
-      payWager(state, fee, r.payout);
+      payWager(state, stake, r.payout);
       gameAudio.coinWin();
       picks.replaceChildren();
       win.body.appendChild(win.result(true, `YOU WIN ${formatMoney(pot)}`,
@@ -270,7 +277,7 @@ function shark(d: Deal): void {
     line.textContent = 'FOUND HER! STOP HERE, OR GO FASTER?';
     picks.replaceChildren(
       win.btn(`TAKE ${formatMoney(pot)}`, take),
-      win.btn(`GO FOR ${formatMoney(fee * rounds[n + 1]!.payout)}`, () => void round(n + 1)),
+      win.btn(`GO FOR ${formatMoney(value * rounds[n + 1]!.payout)}`, () => void round(n + 1)),
     );
     win.focusFirst();
   }
@@ -280,25 +287,26 @@ function shark(d: Deal): void {
 
 function fortune(d: Deal, onWon: (restart: () => void) => void): void {
   const { state, win } = d;
-  const fee = feeFor(state.cash, FORTUNE.feeFraction);
+  const fee = feeFor(state, FORTUNE.feeFraction);
   const broke = tooPoor(fee);
   const dealt = dealFortunes();
+  const mults = dealt.map(cardMult);
   const cards = dealt.map((id, i) => {
     const c = FORTUNE.cards[id]!;
     return h('button', {
       class: 'fx-tarot', type: 'button', disabled: broke, aria: { label: `Face-down card ${i + 1}` }, onClick: () => void turn(i),
     }, h('span', { class: 'fx-tarot__inner' },
       h('span', { class: 'fx-tarot__back', aria: { hidden: 'true' } }, '☾'),
-      h('span', { class: 'fx-tarot__face' }, h('b', {}, c.name), h('i', {}, `×${c.mult}`), h('span', {}, c.hand.toUpperCase())),
+      h('span', { class: 'fx-tarot__face' }, h('b', {}, c.name), h('i', {}, `×${mults[i]!}`), h('span', {}, c.hand.toUpperCase())),
     ));
   });
   const worth = inShuffles(fee);
-  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : `PAY ${formatMoney(fee)} (${pct(FORTUNE.feeFraction)})${worth ? ` · ${worth.toUpperCase()}` : ''} · PICK A CARD`);
+  const line = prompt(broke ? 'NOT ENOUGH CASH TO PLAY' : `PAY ${formatMoney(fee)}${worth ? ` · ${worth.toUpperCase()}` : ''} · PICK A CARD`);
   const foot = win.foot();
   win.body.replaceChildren(
     quote(broke
       ? `"The spirits don't work for free." (She wants at least ${formatMoney(GAMBLE.minStake)}.)`
-      : `"Cross my palm and turn a card. The hand it names will shine for you." That hand pays several times more on every table for ${clock(FORTUNE.lengthMs).toLowerCase()}, by hand or on Auto.`),
+      : `"Cross my palm and turn a card. The hand it names will shine for you." That hand pays many times more on every table for ${clock(FORTUNE.lengthMs).toLowerCase()}, by hand or on Auto.`),
     h('div', { class: 'fx-tarots' }, ...cards), line, foot,
   );
   win.focusFirst();
@@ -313,15 +321,16 @@ function fortune(d: Deal, onWon: (restart: () => void) => void): void {
     gameAudio.coinSpin();
     cards[i]!.classList.add('is-up', 'is-picked');
     const card = FORTUNE.cards[dealt[i]!]!;
-    cards[i]!.setAttribute('aria-label', `${card.name}: ${card.hand} pays ×${card.mult}`);
+    const mult = mults[i]!;
+    cards[i]!.setAttribute('aria-label', `${card.name}: ${card.hand} pays ×${mult}`);
     // Running from now, and started afresh when the window closes.
-    startFortune(state, dealt[i]!, fee);
-    onWon(() => startFortune(state, dealt[i]!, fee));
+    startFortune(state, dealt[i]!, mult, fee);
+    onWon(() => startFortune(state, dealt[i]!, mult, fee));
     await wait(d.reduced ? 100 : 900);
     cards.forEach((el) => el.classList.add('is-up'));
     gameAudio.coinWin();
     line.remove();
-    win.body.appendChild(win.result(true, `${card.plural.toUpperCase()} PAY ×${card.mult}`,
+    win.body.appendChild(win.result(true, `${card.plural.toUpperCase()} PAY ×${mult}`,
       `For ${clock(FORTUNE.lengthMs).toLowerCase()} on every table, starting when you close this.`, 'SO BE IT'));
   }
 }
@@ -333,15 +342,16 @@ let stakeChoice: number = INVESTOR.stakeFractions[0];
 function investor(d: Deal): void {
   const { state, win } = d;
   if (state.offers.invest) { investorBack(d); return; }
-  const fee = feeFor(state.cash, stakeChoice);
+  const stake = stakeFor(state, stakeChoice);
+  const fee = stake.paid;
   const { stakeFractions, returns } = INVESTOR;
-  const broke = tooPoor(feeFor(state.cash, stakeFractions[stakeFractions.length - 1]!));
+  const broke = tooPoor(stakeFor(state, stakeFractions[stakeFractions.length - 1]!).paid);
   const mults = returns.map((r) => r.mult);
   const away = clock(INVESTOR.awayMs).toLowerCase().replace('min', 'minutes');
   const go = win.btn(`HAND OVER ${formatMoney(fee)}`, () => {
     if (win.mode !== 'open') return;
     if (!placeStake(state, fee)) { investor(d); return; }
-    startInvestment(state, fee);
+    startInvestment(state, stake);
     win.body.replaceChildren(win.result(true, `${formatMoney(fee)} INVESTED`,
       `"Pleasure doing business." He's back in about ${away}, even if you close the game.`));
   });
@@ -349,10 +359,10 @@ function investor(d: Deal): void {
   win.body.replaceChildren(
     quote(broke
       ? `"Call me when you have some capital." (He wants at least ${formatMoney(GAMBLE.minStake)}.)`
-      : `"I have a sure thing. Well, nearly sure. Give me ${away} with your money." He brings back anything from ×${Math.min(...mults)} to ×${Math.max(...mults)} of it, and more often than not it's a profit.`),
+      : `"I have a sure thing. Well, nearly sure. Give me ${away} with your money." He brings back anything from ×${Math.min(...mults)} to ×${Math.max(...mults)} of the stake, and it's usually a profit.`),
     h('div', { class: 'fx-gamble__stakes', role: 'radiogroup', aria: { label: 'How much to invest' } },
       ...stakeFractions.map((f) => {
-        const amt = feeFor(state.cash, f);
+        const amt = stakeFor(state, f).paid;
         const b = win.btn('', () => { stakeChoice = f; investor(d); }, `fx-gamble__stake${f === stakeChoice ? ' is-on' : ''}`);
         b.setAttribute('role', 'radio');
         b.setAttribute('aria-checked', String(f === stakeChoice));
@@ -360,6 +370,7 @@ function investor(d: Deal): void {
         b.append(h('b', {}, pct(f)), h('span', {}, formatMoney(amt)));
         return b;
       })),
+    prompt(putIn(stake, stakeChoice)),
     prompt('YOU CAN\'T SPEND IT WHILE HE\'S OUT · CASHING OUT LOSES IT'),
     h('div', { class: 'fx-gamble__picks' }, go),
     win.foot(),
@@ -369,9 +380,9 @@ function investor(d: Deal): void {
 /** He's back: open the case. */
 function investorBack(d: Deal): void {
   const { state, win } = d;
-  const { stake } = state.offers.invest!;
+  const { paid } = state.offers.invest!;
   const box = h('div', { class: 'fx-case-shut', aria: { hidden: 'true' } }, h('span', {}, '$'));
-  const line = prompt(`YOU GAVE HIM ${formatMoney(stake)}`);
+  const line = prompt(`YOU GAVE HIM ${formatMoney(paid)}`);
   const open = win.btn('OPEN THE CASE', () => void go());
   win.body.replaceChildren(
     quote('He sets the case down on the table and gives nothing away. "Go on. Have a look."'),
@@ -388,14 +399,15 @@ function investorBack(d: Deal): void {
     await wait(d.reduced ? 100 : 1100);
     const r = collectInvestment(state);
     if (!r) { win.mode = 'done'; win.close(); return; }
-    const profit = r.paid - r.stake;
+    const profit = r.back - r.put;
     if (profit >= 0) gameAudio.coinWin(); else gameAudio.coinLose();
     box.classList.remove('is-shaking');
     box.classList.add('is-open');
     line.textContent = `×${r.mult}`;
-    win.body.appendChild(win.result(profit >= 0, `${formatMoney(r.paid)} BACK`,
-      profit >= 0 ? `That's ${formatMoney(profit)} profit. "${r.mult >= 2.5 ? 'I told you it was a sure thing!' : 'Steady money. My favourite kind.'}"`
-        : `${formatMoney(-profit)} down. "${r.mult < 0.5 ? 'We do not speak of this.' : 'The market was in a mood.'}"`));
+    win.body.appendChild(win.result(profit >= 0, `${formatMoney(r.back)} BACK`,
+      profit === 0 ? 'Your money back, to the dollar. "Quiet day at the office."'
+        : profit > 0 ? `That's ${formatMoney(profit)} profit. "${r.mult >= 2.5 ? 'I told you it was a sure thing!' : 'Steady money. My favourite kind.'}"`
+        : `${formatMoney(-profit)} down. "${r.mult <= 0.5 ? 'We do not speak of this.' : 'The market was in a mood.'}"`));
   }
 }
 

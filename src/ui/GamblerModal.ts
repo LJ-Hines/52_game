@@ -2,9 +2,9 @@
  * GamblerModal — what happens when you click the High Roller.
  *
  *   intro  → pick a stake (10 / 25 / 50% of cash) and a game
- *   coin   → call heads or tails; win = stake ×2
+ *   coin   → call heads or tails; win = stake ×2.5
  *   bus    → Ride the Bus: red/black, odd/even, higher/lower, suit;
- *            all four right = stake ×4
+ *            the more right in a row, the more it pays
  *   result → DONE, and he walks back out
  *
  * The stake leaves your cash the moment you commit, so closing mid-game
@@ -16,19 +16,21 @@ import type { Suit } from '../core/types';
 import { SUIT_SYMBOL } from '../core/types';
 import {
   GAMBLE, BUS_STEPS, RideTheBus, flipCoin, payWager, placeStake, stakeFor,
-  engageVisitor, releaseVisitor, dismissVisitor, type BusGuess, type CoinSide,
+  engageVisitor, releaseVisitor, dismissVisitor, type BusGuess, type CoinSide, type Stake,
 } from '../game/visitors';
 import { gameAudio } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
 import { boxTag } from './tagBox';
 import { playingCard } from './playingCard';
+import { putIn } from './VisitorModals';
 
 interface Deps {
   state: GameState;
   onClose?: () => void;
 }
 
+const busTop = GAMBLE.busPayouts[4];
 const SUITS: Suit[] = ['Spades', 'Hearts', 'Diamonds', 'Clubs'];
 
 export function GamblerModal({ state, onClose }: Deps): HTMLElement {
@@ -79,11 +81,11 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
   let fraction: number = GAMBLE.stakeFractions[0];
 
   function intro(): void {
-    const stake = stakeFor(state.cash, fraction);
-    const broke = stakeFor(state.cash, GAMBLE.stakeFractions[GAMBLE.stakeFractions.length - 1]!) < GAMBLE.minStake;
+    const stake = stakeFor(state, fraction);
+    const broke = stakeFor(state, GAMBLE.stakeFractions[GAMBLE.stakeFractions.length - 1]!).paid < GAMBLE.minStake;
     const stakes = h('div', { class: 'fx-gamble__stakes', role: 'radiogroup', aria: { label: 'Stake' } },
       ...GAMBLE.stakeFractions.map((f) => {
-        const amt = stakeFor(state.cash, f);
+        const amt = stakeFor(state, f).paid;
         const b = btn('', () => { fraction = f; intro(); }, 'fx-gamble__stake');
         b.setAttribute('role', 'radio');
         b.setAttribute('aria-checked', String(f === fraction));
@@ -99,17 +101,18 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
         h('span', { class: 'fx-gamble__odds' }, odds),
         h('span', {}, text),
       ) as HTMLButtonElement;
-      b.disabled = broke || stake < GAMBLE.minStake;
+      b.disabled = broke || stake.paid < GAMBLE.minStake;
       return b;
     };
     body.replaceChildren(
       h('p', {}, broke
         ? '"Come back when your pockets are heavier, friend." (He wants at least ' + formatMoney(GAMBLE.minStake) + '.)'
-        : '"Evening. You look like someone who enjoys a little risk." Pick a stake, then a game.'),
+        : '"Evening. You look like someone who enjoys a little risk." Pick a stake, then a game. The house tops you up.'),
       stakes,
+      h('p', { class: 'fx-gamble__prompt', aria: { live: 'polite' } }, broke ? 'NOT ENOUGH CASH TO PLAY' : putIn(stake, fraction)),
       h('div', { class: 'fx-modal__choices' },
-        game('COIN FLIP', `WIN ×${GAMBLE.coinPayout}`, `Call heads or tails. Right: ${formatMoney(stake * GAMBLE.coinPayout)} back. Wrong: lose ${formatMoney(stake)}.`, () => startCoin(stake)),
-        game('RIDE THE BUS', `WIN ×${GAMBLE.busPayout}`, `Red or black, odd or even, higher or lower, then the suit. All four right: ${formatMoney(stake * GAMBLE.busPayout)} back.`, () => startBus(stake)),
+        game('COIN FLIP', `WIN ×${GAMBLE.coinPayout}`, `Call heads or tails. Right: ${formatMoney(stake.value * GAMBLE.coinPayout)}. Wrong: lose your ${formatMoney(stake.paid)}.`, () => startCoin(stake)),
+        game('RIDE THE BUS', `WIN UP TO ×${busTop}`, `Red or black, odd or even, higher or lower, then the suit. Each one right pays more, all four pays ${formatMoney(stake.value * busTop)}.`, () => startBus(stake)),
       ),
       h('div', { class: 'fx-gamble__foot' },
         btn('MAYBE LATER', () => close(), 'fx-modal__cancel fx-gamble__alt'),
@@ -120,11 +123,13 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
   }
 
   // ── Result footer (shared) ──────────────────────────────────────────
-  function finish(won: boolean, stake: number, payout: number, line: string): HTMLElement {
+  function finish(stake: Stake, payout: number, line: string): HTMLElement {
     mode = 'done';
-    if (won) { payWager(state, stake, payout); gameAudio.coinWin(); } else gameAudio.coinLose();
+    const back = payout > 0 ? payWager(state, stake, payout) : 0;
+    const won = back >= stake.paid;
+    if (won) gameAudio.coinWin(); else gameAudio.coinLose();
     const res = h('div', { class: `fx-gamble__result ${won ? 'is-win' : 'is-lose'}`, aria: { live: 'assertive' } },
-      h('b', {}, won ? `YOU WIN ${formatMoney(stake * payout)}` : `YOU LOSE ${formatMoney(stake)}`),
+      h('b', {}, won ? `YOU WIN ${formatMoney(back)}` : `YOU LOSE ${formatMoney(stake.paid - back)}`),
       h('span', {}, line),
     );
     const done = btn('DONE', () => close(), 'fx-modal__cancel');
@@ -133,15 +138,15 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
   }
 
   // ── Coin flip ───────────────────────────────────────────────────────
-  function startCoin(stake: number): void {
+  function startCoin(stake: Stake): void {
     const coin = h('div', { class: 'fx-coin3d', aria: { hidden: 'true' } },
       h('div', { class: 'fx-coin3d__face fx-coin3d__face--h' }, 'H'),
       h('div', { class: 'fx-coin3d__face fx-coin3d__face--t' }, 'T'),
     );
-    const prompt = h('p', { class: 'fx-gamble__prompt' }, `STAKE ${formatMoney(stake)} · CALL IT`);
+    const prompt = h('p', { class: 'fx-gamble__prompt' }, `${formatMoney(stake.value)} ON THE TABLE · CALL IT`);
     const call = (side: CoinSide) => async () => {
       if (mode !== 'open') return;
-      if (!placeStake(state, stake)) { intro(); return; }
+      if (!placeStake(state, stake.paid)) { intro(); return; }
       mode = 'playing';
       picks.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
       const result = flipCoin();
@@ -151,7 +156,7 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
       await wait(1300);
       const won = result === side;
       prompt.textContent = `${result.toUpperCase()}!`;
-      body.appendChild(finish(won, stake, GAMBLE.coinPayout,
+      body.appendChild(finish(stake, won ? GAMBLE.coinPayout : 0,
         won ? '"Well called." He slides the chips across.' : '"Better luck next time." He pockets your stake.'));
     };
     const picks = h('div', { class: 'fx-gamble__picks' },
@@ -161,18 +166,19 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
   }
 
   // ── Ride the Bus ────────────────────────────────────────────────────
-  function startBus(stake: number): void {
-    if (!placeStake(state, stake)) { intro(); return; }
+  function startBus(stake: Stake): void {
+    if (!placeStake(state, stake.paid)) { intro(); return; }
     mode = 'playing';
     const game = new RideTheBus();
     const slots = game.cards.map((c, i) => {
       const el = playingCard(c);
-      return h('div', { class: 'fx-bus__slot' }, el, h('span', { class: 'fx-bus__label' }, BUS_STEPS[i]!.short));
+      return h('div', { class: 'fx-bus__slot' }, el, h('span', { class: 'fx-bus__label' }, BUS_STEPS[i]!.short),
+        h('span', { class: 'fx-bus__pays' }, `×${GAMBLE.busPayouts[i + 1]}`));
     });
     const prompt = h('p', { class: 'fx-gamble__prompt', aria: { live: 'polite' } }, '');
     const picks = h('div', { class: 'fx-gamble__picks' });
     body.replaceChildren(
-      h('p', {}, `Stake ${formatMoney(stake)} is on the table. Get all four right for ${formatMoney(stake * GAMBLE.busPayout)}.`),
+      h('p', {}, `${formatMoney(stake.value)} is on the table. The further you ride, the more it pays.`),
       h('div', { class: 'fx-bus' }, ...slots),
       prompt,
       picks,
@@ -212,13 +218,14 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
         // Show the cards you didn't reach, for the "so close" feeling.
         await wait(250);
         slots.forEach((el) => el.querySelector('.fx-pcard')!.classList.add('is-up'));
-        body.appendChild(finish(false, stake, GAMBLE.busPayout, `"Off the bus at card ${g.step + 1}." He gathers the cards.`));
+        body.appendChild(finish(stake, GAMBLE.busPayouts[g.step],
+          `"Off the bus at card ${g.step + 1}." ${g.step ? `${g.step} right pays ×${GAMBLE.busPayouts[g.step]}.` : 'He gathers the cards.'}`));
         return;
       }
       if (game.won) {
         prompt.textContent = 'ALL FOUR! YOU RODE THE BUS.';
         picks.replaceChildren();
-        body.appendChild(finish(true, stake, GAMBLE.busPayout, '"Four for four. I don\'t see that often."'));
+        body.appendChild(finish(stake, busTop, '"Four for four. I don\'t see that often."'));
         return;
       }
       await wait(250);
