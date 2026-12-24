@@ -2953,6 +2953,18 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* Archive: SHOW MORE tile at the end of the grid */
+/* Archive: one switch per hand, and the best line laid out in full */
+.fx-vault__hands[hidden] { display: none; }
+.fx-front__filter.fx-vault__hand.is-on { background: var(--acc); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .3); }
+.fx-vault__hand abbr { display: none; }
+/* Plain blocks on purpose: the deck row's container-sized cards inside a grid
+   here send Chromium's layout into an endless loop. */
+.fx-bestline { display: block; text-align: center; }
+.fx-bestline > .archive-deck-row--single { margin: 18px 9px 0; padding-top: 24px; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 20px 4px; }
+.fx-bestline > .archive-legend { margin-top: 18px; justify-content: center; }
+.fx-bestline__score { font-family: var(--font-title); font-size: 22px; font-weight: normal; color: var(--fx-brass-hi); }
+.fx-bestline__what, .fx-bestline__note { margin: 6px 0 0; font-size: 18px; line-height: 1.1; color: var(--text-muted); }
+.fx-bestline__note { color: var(--text-dim); }
 .fx-archive__more { align-self: stretch; min-height: 120px; display: grid; place-content: center; gap: 6px; }
 
 /* =====================================================================
