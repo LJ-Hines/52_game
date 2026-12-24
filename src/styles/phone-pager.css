@@ -114,6 +114,15 @@
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { display: grid; align-content: center; min-height: 20px; padding: 0 2px; }
   .fx-paged .fx-archive__more { display: none; }
 
+  /* Archive: hand switches shrink to their short names; a deck is four rows of 13 cards */
+  .fx-vault__hand > span { display: none; }
+  .fx-vault__hand > abbr { display: inline; text-decoration: none; }
+  .fx-paged.archive-view .fx-front__filter { font-size: 15px; }
+  :is(.modal--archive, .fx-bestline) > .archive-deck-row--single { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 16px 3px; padding: 18px 6px 8px; border-width: 4px; }
+  /* The cards are already tagged, and the page has to fit the screen. */
+  .fx-shelf--bestline > .fx-shelf__sign, .fx-bestline > .archive-legend { display: none; }
+  .fx-bestline__score { font-size: 17px; }
+
   /* Challenges and bounties: only four of each, so goal and reward fit on the tile */
   .fx-paged.fx-compact :is(.fx-shelf--trials, .fx-shelf--bounties) .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__title { min-height: 0; padding-top: 2px; }
