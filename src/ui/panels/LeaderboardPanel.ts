@@ -9,6 +9,7 @@
 
 import { GameState } from '../../game/state';
 import {
+  BOARD_GAP_MS,
   fetchBoard,
   cachedBoard,
   submitScores,
@@ -31,7 +32,10 @@ interface Deps {
   state: GameState;
 }
 
-const REFRESH_MS = 30_000;
+/** How often an open board reads itself again. Players' scores arrive no faster. */
+const REFRESH_MS = 10 * 60_000;
+/** After it couldn't be read. */
+const RETRY_MS = 60_000;
 /** 52! — the number of possible deck orders. */
 const DECK_ORDERS = 8.065817517094388e67;
 
@@ -115,10 +119,12 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   });
 
   let alive = true;
+  let loadedAt = 0;
   const load = async (): Promise<void> => {
+    loadedAt = Date.now();
     try {
       // Post our latest numbers first so the board includes them.
-      await submitScores(state, { force: true });
+      await submitScores(state, { gapMs: BOARD_GAP_MS });
       snap = await fetchBoard();
       status = 'ok';
     } catch {
@@ -127,7 +133,10 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     if (alive) view.refresh();
   };
   void load();
-  const timer = window.setInterval(() => { void load(); }, REFRESH_MS);
+  const timer = window.setInterval(() => {
+    if (document.hidden) return;
+    if (status !== 'ok' || Date.now() - loadedAt >= REFRESH_MS) void load();
+  }, RETRY_MS);
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     alive = false;

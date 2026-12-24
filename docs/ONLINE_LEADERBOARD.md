@@ -14,8 +14,11 @@ a board, because they come out almost the same as unique shuffles.
 - `netlify/functions/leaderboard.mts` is a Netlify Function at `/api/leaderboard`.
   It stores one small JSON blob per player in Netlify Blobs (store `leaderboard`).
   Nothing to set up: Netlify Blobs is on for every Netlify site.
-- `src/game/onlineLeaderboard.ts` posts the player's numbers at most once a minute,
-  again when the tab is hidden or closed, and when the Hall of Fame tab opens.
+- `src/game/onlineLeaderboard.ts` posts the player's numbers every ten minutes
+  while they change, and also when the game is closed, on a cash-out, when the tab is hidden
+  (at most every two minutes) and when the Hall of Fame opens (at most every minute).
+  An open Hall of Fame reads the board again every ten minutes. Each call costs Netlify
+  credits, so think twice before making any of these more frequent.
 - The website uses its own `/api/leaderboard`. The single-file playtest `.html`,
   the `.exe` and `npm run dev` use `https://52factorial.netlify.app`.
   Set `VITE_LEADERBOARD_URL` at build time to point somewhere else.

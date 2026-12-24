@@ -654,7 +654,7 @@ export class Purchases {
     // Jackpot Seed starts the next run from a share of this run's best.
     st.angel.lastJackpotPeak = st.pit.runPeak;
     // The run's final money, for the weekly board (it is about to be reset).
-    void submitScores(st, { force: true });
+    void submitScores(st, { gapMs: 0 });
     st.resetRun();
     st.events.emit('cashout', { angelsGained: c.angels });
     st.markChanged();

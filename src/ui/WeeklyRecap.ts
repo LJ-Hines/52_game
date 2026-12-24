@@ -8,7 +8,7 @@
  * scores, the button shows the week in progress instead.
  */
 import {
-  fetchWeekly, myPublicId, sortedFor, submitScores, type WeekPlayer, type WeekScores, type WeeklySnapshot,
+  BOARD_GAP_MS, fetchWeekly, myPublicId, sortedFor, submitScores, type WeekPlayer, type WeekScores, type WeeklySnapshot,
 } from '../game/onlineLeaderboard';
 import { setWeeklySeen } from '../game/popups';
 import type { GameState } from '../game/state';
@@ -39,7 +39,7 @@ const ranking = (week: WeekScores, board: Board): WeekPlayer[] =>
 
 /** Read the latest scores and open the recap. Rejects if the board can't be reached. */
 export async function openWeeklyRecap(state: GameState): Promise<void> {
-  await submitScores(state, { force: true });
+  await submitScores(state, { gapMs: BOARD_GAP_MS });
   showWeeklyRecap(await fetchWeekly(), myPublicId(state.profile.clientId));
 }
 
