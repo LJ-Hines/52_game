@@ -915,7 +915,7 @@ export class ShuffleEngine {
       state.speedrunSubmitted = true;
     }
     if (changed) saveStore(store);
-    // Online board: throttles itself to one post a minute.
+    // Online board: throttles itself to one post every ten minutes.
     void submitScores(state);
   }
 
