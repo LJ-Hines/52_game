@@ -11,6 +11,8 @@
  * re-runs after the player wipes their save.
  */
 
+import type { ViewId } from '../game/state';
+import { turnToPageWith } from './phonePager';
 import { uiZoom } from './uiScale';
 
 const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
@@ -34,8 +36,8 @@ export interface TutorialStep {
   body: string;
   /** Where to place the popup relative to the target. Defaults to 'auto'. */
   placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center';
-  /** Open the Manage tab (on one of its pages) for this step. */
-  view?: 'manage';
+  /** Open this tab for this step (Manage: on one of its pages). */
+  view?: ViewId;
   office?: OfficePage;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
@@ -64,11 +66,13 @@ export interface TourEventDetail {
   end?: boolean;
   scene?: 'floor' | 'table';
   action?: 'wall' | 'fit' | 'shuffle';
-  view?: 'manage';
+  view?: ViewId;
   office?: OfficePage;
   payTable?: boolean;
 }
 export const TOUR_EVENT = 'fx:tour';
+/** Presses this soon after a tour opens were meant for something else. */
+const PRESS_GUARD_MS = 600;
 /** At this width and under, panels stack below the stage. */
 const PHONE_W = 860;
 function tourEvent(detail: TourEventDetail): void {
@@ -181,7 +185,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'The Tabs',
     body:
       'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
-      'ACHIEVEMENTS unlock shop items and more decks. HANDS is your collection, UPGRADES boosts each hand type. ' +
+      'ACHIEVEMENTS unlock shop items and more decks. CHALLENGES can wait: we\'ll tell you when you\'re ready. HANDS is your collection, UPGRADES boosts each hand type. ' +
       'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
       'Hire staff as the casino grows and more opens up.',
   },
@@ -246,7 +250,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'Grow the Table',
     body:
       'The title shows the table and its level. BUY DECK adds decks here. ' +
-      'Fill it to 52 decks and something new happens. ◀ FLOOR takes you back to the casino floor.',
+      'A table holds up to 52 of them. ◀ FLOOR takes you back to the casino floor.',
   },
   {
     id: 'done',
@@ -257,9 +261,15 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
       'for you and opens up more of the casino. The ? ' +
-      'button in the top bar replays this tour any time. Good luck!',
+      'button replays this tour any time, and How It Works on the STATS tab replays the rest. Good luck!',
   },
 ];
+
+/** The first match that's on show (some buttons are drawn twice, one per layout). */
+function visible(selector: string | null): HTMLElement | null {
+  if (!selector) return null;
+  return [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
+}
 
 export class Tutorial {
   private idx = 0;
@@ -268,6 +278,7 @@ export class Tutorial {
   private popup: HTMLDivElement | null = null;
   private active = false;
   private timers: number[] = [];
+  private startedAt = 0;
 
   private readonly resizeHandler = (): void => this.reposition();
   private readonly keyHandler = (e: KeyboardEvent): void => {
@@ -280,12 +291,20 @@ export class Tutorial {
   /** @param flagKey localStorage key that marks this tour as seen (the
    *  opening tour by default; mini-tours such as the Floor Manager's pass
    *  their own). */
-  constructor(private readonly steps: TutorialStep[], private readonly flagKey = TUTORIAL_FLAG_KEY) {}
+  constructor(
+    private readonly steps: TutorialStep[],
+    /** Null: whoever starts it keeps track (Introductions.ts). */
+    private readonly flagKey: string | null = TUTORIAL_FLAG_KEY,
+    /** After the last step, or Skip. */
+    private readonly onDone?: () => void,
+  ) {}
 
   private seen(): boolean {
+    if (!this.flagKey) return false;
     try { return localStorage.getItem(this.flagKey) === '1'; } catch { return false; }
   }
   private markMine(): void {
+    if (!this.flagKey) return;
     try { localStorage.setItem(this.flagKey, '1'); } catch { /* ignore */ }
   }
 
@@ -312,7 +331,7 @@ export class Tutorial {
 
   /** Force-show even if previously seen. Used by a "Replay tutorial" button. */
   forceStart(): void {
-    try { localStorage.removeItem(this.flagKey); } catch { /* ignore */ }
+    try { if (this.flagKey) localStorage.removeItem(this.flagKey); } catch { /* ignore */ }
     this.start();
   }
 
@@ -321,7 +340,9 @@ export class Tutorial {
     if (this.seen()) return;
     if (this.steps.length === 0) return;
     this.idx = 0;
-    tourEvent({ start: true });
+    const { view } = this.steps[0]!;
+    tourEvent({ start: true, ...(view ? { view } : {}) });
+    this.startedAt = performance.now();
     this.mount();
     this.active = true;
     this.render();
@@ -354,6 +375,7 @@ export class Tutorial {
     window.removeEventListener('resize', this.resizeHandler);
     window.removeEventListener('scroll', this.resizeHandler, true);
     window.removeEventListener('keydown', this.keyHandler);
+    this.onDone?.();
   }
 
   // ---------- internals ----------
@@ -414,7 +436,7 @@ export class Tutorial {
     }
     // Sitting down at a table makes a phone page much longer, which pushes
     // the target away again: line it up once more when the scene is in.
-    if (step.scene || step.payTable) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
+    if (step.scene || step.payTable || step.view) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
     this.popup.innerHTML = '';
@@ -422,6 +444,7 @@ export class Tutorial {
     const counter = document.createElement('div');
     counter.className = 'tut-popup__counter';
     counter.textContent = `Step ${this.idx + 1} of ${this.steps.length}`;
+    counter.hidden = this.steps.length === 1;
 
     const title = document.createElement('div');
     title.className = 'tut-popup__title';
@@ -439,6 +462,7 @@ export class Tutorial {
     skipBtn.type = 'button';
     skipBtn.textContent = 'Skip';
     skipBtn.addEventListener('click', () => this.finish());
+    skipBtn.hidden = this.steps.length === 1;
 
     const spacer = document.createElement('div');
     spacer.className = 'tut-popup__spacer';
@@ -454,7 +478,8 @@ export class Tutorial {
     nextBtn.className = 'tut-btn tut-btn--next';
     nextBtn.type = 'button';
     nextBtn.textContent = isLast ? 'Got it' : 'Next';
-    nextBtn.addEventListener('click', () => this.next());
+    // It can turn up under a SPACE or a tap meant for SHUFFLE.
+    nextBtn.addEventListener('click', () => { if (performance.now() - this.startedAt > PRESS_GUARD_MS) this.next(); });
 
     actions.appendChild(skipBtn);
     actions.appendChild(spacer);
@@ -475,12 +500,17 @@ export class Tutorial {
   /** Scroll the step's target into view if it's off-screen (phones: the
    *  Quick Shop sits below the stage). */
   private reveal(step: TutorialStep): void {
-    const tgt = step.target ? document.querySelector<HTMLElement>(step.target) : null;
-    if (!tgt || tgt.getClientRects().length === 0) return;
+    // Phones: turn the tab to the page it's on first.
+    if (step.view && step.target && !visible(step.target)) {
+      const hidden = document.querySelector(step.target);
+      if (hidden) turnToPageWith(hidden);
+    }
+    const tgt = visible(step.target);
+    if (!tgt) return;
     const r = tgt.getBoundingClientRect();
     // Manage scrolls inside its own frame (and under the phone header), so
     // being on screen isn't enough there: always line the target up.
-    if (step.view) { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
+    if (step.view && step.view !== 'game') { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
     // Phones: a panel goes right under the pinned header, so its top stays
     // readable above the popup.
     const besideOnly = step.placement === 'left' || step.placement === 'right' || step.showTop;
@@ -495,9 +525,8 @@ export class Tutorial {
     const step = this.steps[this.idx];
     if (!step) return;
 
-    const found = step.target ? document.querySelector<HTMLElement>(step.target) : null;
     // A hidden target (e.g. a tab folded into the phone menu) counts as missing.
-    const target = found && found.getClientRects().length > 0 ? found : null;
+    const target = visible(step.target);
     const padding = step.padding ?? 8;
 
     // Centered (no spotlight) when target is missing or placement is 'center'

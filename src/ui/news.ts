@@ -163,16 +163,6 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     });
   }));
 
-  // Bounties open with the first cash-out, under the Challenges.
-  offs.push(events.on('cashout', () => {
-    if (state.angel.cashOuts !== 1) return;
-    say({
-      tag: 'NEW', tone: 'silver', icon: '♛', rank: 4, go: 'BOUNTIES',
-      text: 'Run Bounties',
-      sub: 'Reach them for extra platinum, every run',
-      to: { view: 'challenges', find: card('bounty_royals') },
-    });
-  }));
   offs.push(events.on('bounty', ({ id, tier }) => {
     const def = BOUNTIES[id];
     say({

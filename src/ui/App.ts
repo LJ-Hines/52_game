@@ -21,6 +21,7 @@ import { ChallengesPanel } from './panels/ChallengesPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
+import { attachIntroductions } from './Introductions';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { settleCombo } from '../game/comboLapse';
@@ -60,6 +61,7 @@ export class App {
     attachToastManager(this.state, document.body);
     attachRoyalFlushCelebration(this.state);
     attachCollectionFinish(this.state);
+    attachIntroductions(this.state);
     attachMilestones(this.state);
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();
@@ -74,12 +76,14 @@ export class App {
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
     this._offNews = attachNews(this.state, this.purchases, (to) => this._goTo(to));
-    // Guided tours live on the Game tab, except for steps that open Manage.
+    // Guided tours live on the Game tab, except for steps that open another.
     document.addEventListener(TOUR_EVENT, (e) => {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
-      if (d.view === 'manage') {
+      // (The Game tab clears this itself, but isn't there if a tour ends elsewhere.)
+      if (d.end) this.state.floorTour = false;
+      if (d.view) {
         if (d.office) openOfficePage(d.office);
-        this.setView('manage');
+        this.setView(d.view);
       } else if (d.start || d.scene) this.setView('game');
     });
     // A visitor walking in from the dev button: show the Game tab.

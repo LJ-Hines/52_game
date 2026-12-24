@@ -11,6 +11,7 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
+import { loadIntrosSeen, type IntroId } from './intros';
 import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
@@ -331,6 +332,7 @@ export interface StateSnapshot {
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
   fmLessons?: { hot?: boolean; visitors?: boolean };
+  introsSeen?: IntroId[];
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
@@ -513,6 +515,9 @@ export class GameState {
   /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
    *  visitors at 4. Each feature runs once its lesson is heard. */
   fmLessons = { hot: false, visitors: false };
+  /** Introductions shown so far (intros.ts). Null: a save from before they
+   *  existed, settled when the game opens. */
+  introsSeen: IntroId[] | null = [];
   /** Manage tab: opened by the Pit Boss (Lucky Charms) or the first full collection.
    *  Saves that already earned platinum keep access after a cash-out. */
   get manageUnlocked(): boolean {
@@ -903,6 +908,7 @@ export class GameState {
       missionsUnlocked: this.missionsUnlocked,
       visitorIntroDone: this.visitorIntroDone,
       fmLessons: { ...this.fmLessons },
+      ...(this.introsSeen ? { introsSeen: this.introsSeen } : {}),
       gameRailTab: this.gameRailTab,
       shopSubTab: this.shopSubTab,
       shuffleArchive: this.shuffleArchive,
@@ -996,6 +1002,7 @@ export class GameState {
     this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
     this.visitorIntroDone = snap.visitorIntroDone === true;
     this.fmLessons = { hot: snap.fmLessons?.hot === true, visitors: snap.fmLessons?.visitors === true };
+    this.introsSeen = loadIntrosSeen(snap.introsSeen);
     this.shopSubTab = snap.shopSubTab ?? 'cash';
 
     if (snap.shuffleArchive) {

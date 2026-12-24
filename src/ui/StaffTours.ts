@@ -7,7 +7,7 @@
  *     their Shop upgrades, growing every table, missions.
  *   Pit Boss (6 tables): the table ×2 payouts,
  *     Lucky Charms in the Manage tab, challenges.
- * The ? in the top bar doesn't replay them; clicking a manager on the floor
+ * How It Works on the Stats tab replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
 import { TIPS, LESSONS } from '../game/floorManager';
@@ -179,11 +179,13 @@ function pitSteps(): TutorialStep[] {
   ];
 }
 
-/** Start the Floor Manager's walkthrough (no-op if this browser saw it). */
-export function startFloorManagerTour(): void {
-  new Tutorial(floorSteps(), FM_TOUR_FLAG_KEY).start();
+/** Start the Floor Manager's walkthrough (no-op if this browser saw it, unless `replay`). */
+export function startFloorManagerTour(replay = false): void {
+  const tour = new Tutorial(floorSteps(), FM_TOUR_FLAG_KEY);
+  if (replay) tour.forceStart(); else tour.start();
 }
-/** Start the Pit Boss's walkthrough (no-op if this browser saw it). */
-export function startPitBossTour(): void {
-  new Tutorial(pitSteps(), PB_TOUR_FLAG_KEY).start();
+/** Start the Pit Boss's walkthrough (no-op if this browser saw it, unless `replay`). */
+export function startPitBossTour(replay = false): void {
+  const tour = new Tutorial(pitSteps(), PB_TOUR_FLAG_KEY);
+  if (replay) tour.forceStart(); else tour.start();
 }
