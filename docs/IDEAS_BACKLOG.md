@@ -10,7 +10,11 @@
 
 ---
 
-## A. Consumable charms — ✅ SHIPPED
+## A. Consumable charms — ⏸ PARKED (Dec 2026)
+
+Built, but switched off with `FEATURES.consumables` in `src/game/features.ts`
+until we come back to them. The activated ones (Re-Cut, Speed Run, Hot
+Streak) have no USE button at the moment, so they need one first.
 
 Lucky Cut, Re-Cut, Speed Run Token, Wild Pip, Hot Streak Token.
 See `src/game/consumables.ts` and the "Consumable charms" section in

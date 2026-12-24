@@ -29,6 +29,7 @@ import {
   type ConsumableId,
   costFor,
 } from './consumables';
+import { FEATURES } from './features';
 import {
   HAND_BOOSTERS,
   type HandBoosterId,
@@ -412,7 +413,7 @@ export class Purchases {
   /** ================= Consumables ================= */
   canBuyConsumable(id: ConsumableId): { ok: boolean; cost: number; reason?: string } {
     const def = CONSUMABLES[id];
-    if (!def) return { ok: false, cost: 0, reason: 'Unknown item' };
+    if (!def || !FEATURES.consumables) return { ok: false, cost: 0, reason: 'Unknown item' };
     const st = this.state;
     const cost = costFor(id, st.consumables.bought[id] ?? 0);
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
@@ -444,7 +445,7 @@ export class Purchases {
     helpers: { reCutLine1?: () => void } = {},
   ): boolean {
     const def = CONSUMABLES[id];
-    if (!def) return false;
+    if (!def || !FEATURES.consumables) return false;
     if (def.activation === 'queued') return false;
     const st = this.state;
     const owned = st.consumables.inventory[id] ?? 0;

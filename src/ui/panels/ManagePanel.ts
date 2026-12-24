@@ -235,7 +235,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶')),
       h('div', { class: 'fx-desk__lists' },
-        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades,${FEATURES.consumables ? ' consumables,' : ''} and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
         tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, the hand collection, ' + (payTablesUnlocked(state) ? 'collection laps and their rewards, pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );

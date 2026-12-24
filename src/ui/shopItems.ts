@@ -21,6 +21,7 @@ import {
   isSpeedRunActive,
   type ConsumableId,
 } from '../game/consumables';
+import { FEATURES } from '../game/features';
 import { VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
@@ -293,9 +294,9 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });
   }
 
-  // Consumables
+  // Consumables (parked: FEATURES.consumables)
   const bag: Item[] = [];
-  for (const id of CONSUMABLE_IDS) {
+  for (const id of FEATURES.consumables ? CONSUMABLE_IDS : []) {
     const def = CONSUMABLES[id];
     const c = purchases.canBuyConsumable(id);
     let note: string | undefined;
@@ -315,10 +316,13 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     actions.set(`c_${id}`, () => { purchases.buyConsumable(id as ConsumableId); });
   }
 
-  return [
+  const shelves: Shelf[] = [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
     { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain, new tables and visitors.', items: speedItems },
     { slug: 'rush', title: rushKnown(state) ? 'Rush Hour' : MYSTERY_NAME, blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
-    { slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag },
   ];
+  if (FEATURES.consumables) {
+    shelves.push({ slug: 'bag', title: 'Consumables', blurb: 'One-shot charms. Buy now, they wait in your bag until used.', items: bag });
+  }
+  return shelves;
 }

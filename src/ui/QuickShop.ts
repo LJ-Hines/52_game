@@ -12,8 +12,9 @@
  *   from the same item list as the Shop tab (shopItems.ts).
  * - Rows you can't afford yet are greyed out with a savings bar; the moment
  *   one becomes affordable it lights up, pulses, and counts in "N READY".
- * - Clicking a lit row buys it. Consumables stay in the Shop tab.
+ * - Clicking a lit row buys it.
  */
+import { FEATURES } from '../game/features';
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
@@ -130,7 +131,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
       h('div', { class: 'fx-qs__sect' }, h('span', {}, 'ALL TABLES')),
       globalItems.length
         ? h('div', { class: 'fx-qs__rows' }, ...globalItems.map((it) => row(it, false)))
-        : h('div', { class: 'fx-qs__empty' }, 'All caught up. Consumables are in the Shop tab.'),
+        : h('div', { class: 'fx-qs__empty' }, FEATURES.consumables ? 'All caught up. Consumables are in the Shop tab.' : 'All caught up. Nothing more to buy right now.'),
     ];
   }
 
