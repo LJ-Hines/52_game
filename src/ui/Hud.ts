@@ -15,7 +15,7 @@ import type { GameState } from '../game/state';
 import { CashBox } from './CashBox';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
-import { autoIntervalMs, activeTrial, TRIALS, trialGoal, roman } from '../game/trials';
+import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
 import { popularityLock } from '../game/mysteries';
 import { Tutorial, TUTORIAL_STEPS } from './Tutorial';
@@ -57,6 +57,8 @@ export class Hud {
   private readonly savedPill: HTMLElement;
   private readonly rushPill: HTMLElement;
   private readonly trialPill: HTMLElement;
+  private readonly trialName: HTMLElement;
+  private readonly trialScore: HTMLElement;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
 
@@ -79,7 +81,9 @@ export class Hud {
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
-    this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, '');
+    this.trialName = h('span', { class: 'fx-pill__name' }, '');
+    this.trialScore = h('span', {}, '');
+    this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, this.trialName, this.trialScore);
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
 
@@ -186,7 +190,9 @@ export class Hud {
     if (tr) {
       const secs = Math.max(0, Math.ceil((tr.endsAt - now) / 1000));
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      setText(this.trialPill, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)} · ${formatShort(tr.score)}/${formatShort(trialGoal(tr.id, tr.tier))} · ${clock}`);
+      const left = TRIALS[tr.id].hand ? ` · ${HAND_TRIAL_SHUFFLES - tr.shuffles} LEFT` : '';
+      setText(this.trialName, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)}`);
+      setText(this.trialScore, `${formatShort(tr.score)}/${formatShort(trialGoal(tr.id, tr.tier))}${left} · ${clock}`);
     }
 
     this.refreshSaved();

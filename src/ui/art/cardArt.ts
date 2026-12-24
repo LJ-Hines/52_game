@@ -13,6 +13,7 @@
  */
 import type { Card } from '../../core/Card';
 import type { HandType, Rank, Suit } from '../../core/types';
+import { CASINO_BONUSES, type CasinoBonusType } from '../../game/casinos';
 import { SET_IDS } from '../../game/sets';
 import { h } from '../../utils/dom';
 import { ART_H, ART_W, C, Pen, type Pt } from './pixelKit';
@@ -104,6 +105,19 @@ const doubled = (cards: Hand, a: string, b: string, rise = 0): Scene => (p) => {
   p.rail();
   p.hand(cards, 50, rise ? 21 : 13, { rise, bow: rise ? 0 : 1 });
   p.burst(146, 38, 19, 'x2');
+};
+
+/** One-table challenges: the hand, dealt at the only table with its lights on. */
+const oneTable = (cards: Hand, type: CasinoBonusType): Scene => (p) => {
+  const [hi, felt, dk] = CASINO_BONUSES[type].felt;
+  p.rect(0, 0, ART_W, ART_H, '#17132b');
+  p.rect(0, 42, ART_W, 22, '#241a2e');
+  table(p, 22, 42, 18, 7, '#2b3a3a', '#334646', '#4a3a34'); table(p, 180, 42, 18, 7, '#2b3a3a', '#334646', '#4a3a34');
+  p.poly([[88, 0], [113, 0], [164, 64], [37, 64]], '#4d4568');
+  table(p, 100, 45, 62, 14, felt, hi, C.gold);
+  const w = 26 + (cards.length - 1) * 15;
+  p.rect(Math.round(100 - w / 2) + 2, 47, w - 4, 3, dk);
+  p.hand(cards, Math.round(100 - w / 2), 11, { step: 15 });
 };
 
 // ---------- The scenes ----------
@@ -607,6 +621,14 @@ const SCENES: Record<string, Scene> = {
     });
     hand(1); hand(-1);
   },
+  only_pairs: oneTable([['8', S], ['8', H]], 'one_pair'),
+  only_two_pairs: oneTable([['J', S], ['J', D], ['4', K], ['4', H]], 'two_pair'),
+  only_trips: oneTable([['7', S], ['7', H], ['7', K]], 'three_kind_25'),
+  only_straights: oneTable(STRAIGHT, 'straight_10'),
+  only_flushes: oneTable(FLUSH, 'flush_10'),
+  only_full_houses: oneTable(FULL_HOUSE, 'full_house'),
+  only_quads: oneTable([['Q', S], ['Q', H], ['Q', K], ['Q', D]], 'four_kind'),
+  only_straight_flushes: oneTable(suited(S, '6', '7', '8', '9', '10'), 'straight_flush'),
   skeleton_crew: (p) => {
     p.rect(0, 0, ART_W, ART_H, '#17132b');
     p.rect(0, 40, ART_W, 24, '#2a1730');

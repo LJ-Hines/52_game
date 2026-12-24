@@ -25,7 +25,8 @@ import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { activeFortune, boostMult, noteShufflePay, type FortuneCard } from './offers';
-import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs } from './trials';
+import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
+import { boostShare } from './boosts';
 import { noteAwayCash } from './bounties';
 import type { AwayBuyer, AwayBuys } from './prestigePerks';
 
@@ -344,8 +345,11 @@ export class ShuffleEngine {
     let shuffledCount = 0;
     const fortune = ctx.fortune;
     let fortuneExtra = 0;
+    // One-table challenges count one kind of hand, at the open table.
+    const countHand = trialHand(state);
+    let trialHands = 0;
     for (const table of state.tables) {
-      // Skeleton Crew (challenge): only the table you sit at plays.
+      // Skeleton Crew and one-table challenges: only the table you sit at plays.
       if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; table.lastTopHand = null; continue; }
       let tableGain = 0;
       const tablePaid: PaidBy = {};
@@ -372,6 +376,9 @@ export class ShuffleEngine {
         sampleGain += line.lastScore;
         addPaid(paidBy, out.hands, N / k);
         addPaid(tablePaid, out.hands);
+        if (countHand) {
+          trialHands += out.hands.filter((sh) => boostShare(countHand, sh.type, []) > 0).length * handTrialWorth(countHand, table);
+        }
         for (const sh of out.hands) {
           if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
           if (sh.cardCount !== 5) continue;
@@ -417,7 +424,7 @@ export class ShuffleEngine {
     state.stats.runMoney += totalGained;
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
-    addTrialScore(state, totalGained);
+    addTrialScore(state, totalGained, trialHands);
     noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
@@ -992,7 +999,7 @@ export class ShuffleEngine {
       }
       buyer?.shop();
     }
-    out.unique = out.simulated;
+    out.unique = addShuffles(state.shuffleArchive, out.simulated);
     out.bought = buyer?.bought() ?? null;
 
     state.stats.runMoney += out.earnings;
@@ -1000,8 +1007,6 @@ export class ShuffleEngine {
     noteAwayCash(state, out.earnings);
     state.stats.totalShuffles += out.simulated;
     for (const set of [state.daily, state.weekly]) set.baseline.totalShuffles += out.simulated;
-    state.shuffleArchive.observed += out.simulated;
-    state.shuffleArchive.uniqueCount += out.unique;
     this._updateLeaderboards(true);
 
     // The totals above can finish an achievement. The engine is muted

@@ -5,18 +5,28 @@
  *
  *   npm run sim:challenges            # checkpoints up to 72h
  *   npm run sim:challenges -- 24      # up to 24h
+ *   npm run sim:challenges -- hands   # only the one-table challenges
  *
  * For each checkpoint the bot's state is copied (save → load) and each
  * challenge is switched on in the copy. Auto-Shuffle runs at its real
  * speed; Hands Only assumes MANUAL_CPS clicks a second instead.
  * A sample of real shuffles is run and scaled up to 3 minutes. Rush Hour
  * isn't counted (the bot never keeps the game open).
+ *
+ * The one-table challenges don't depend on income, so they get a table of
+ * their own: the chance of beating each tier with a plain table, one upgraded
+ * to that hand's type, and one upgraded to it twice, at several deck counts.
  */
 import './sim-shim';
 import { GameState } from '../src/game/state';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { simulate } from './sim-economy';
-import { TRIALS, TRIAL_IDS, TRIAL_MS, startTrial, type TrialId } from '../src/game/trials';
+import { Deck } from '../src/core/Deck';
+import { CASINO_BONUSES, CASINO_BONUS_IDS } from '../src/game/casinos';
+import { boostShare } from '../src/game/boosts';
+import {
+  TRIALS, CASH_TRIAL_IDS as TRIAL_IDS, HAND_TRIAL_IDS, HAND_TRIAL_SHUFFLES, TRIAL_MS, startTrial, handTrialWorth, type TrialId,
+} from '../src/game/trials';
 import { autoIntervalMs } from '../src/game/trials';
 
 const MANUAL_CPS = 5;
@@ -63,12 +73,47 @@ function threeMinutes(st: GameState, id: TrialId | null): number {
   return per * perSec * (TRIAL_MS / 1000);
 }
 
-const maxH = Number(process.argv[2] ?? 72) || 72;
+const maxH = process.argv[2] === 'hands' ? 0 : Number(process.argv[2] ?? 72) || 72;
 const hours = [0.25, 0.5, 1, 2, 4, 8, 16, 24, 48, 72].filter((h) => h <= maxH);
 const eager = { name: 'eager', upgradeTables: true, buyTables: true, tablesFirst: true };
 
-console.log('Goals: ' + TRIAL_IDS.map((id) => `${TRIALS[id].name} ${TRIALS[id].goals.map(fmt).join('/')}`).join(' · '));
-console.log('hours   normal     ' + TRIAL_IDS.map((id) => TRIALS[id].name.padEnd(20)).join(''));
+// ── One-table challenges ──
+{
+  const det = new GameState().handDetector;
+  const deck = new Deck();
+  /** Normal tail: P(count of mean m, variance v ≥ need). */
+  const atLeast = (need: number, m: number, v: number): number => {
+    const z = (need - 0.5 - m) / Math.sqrt(Math.max(1e-9, v));
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const q = 0.3989423 * Math.exp(-z * z / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return z > 0 ? q : 1 - q;
+  };
+  const BUILDS: [string, number, number][] = [
+    ['30 plain', 30, 0], ['45 plain', 45, 0], ['52 plain', 52, 0],
+    ['15 typed', 15, 1], ['20 typed', 20, 1], ['40 typed', 40, 1], ['52 typed', 52, 1],
+    ['35 twice', 35, 2], ['45 twice', 45, 2], ['52 twice', 52, 2],
+  ];
+  console.log(`One-table challenges: chance of beating tier I / II / III in ${HAND_TRIAL_SHUFFLES} shuffles, by decks and matching upgrades`);
+  console.log(''.padEnd(17) + BUILDS.map(([n]) => n.padStart(13)).join(''));
+  for (const id of HAND_TRIAL_IDS) {
+    const { hand, goals } = TRIALS[id];
+    const type = CASINO_BONUS_IDS.find((c) => CASINO_BONUSES[c].target === hand)!;
+    // Multi-Hand and Line Collector at their most: 10 hands a deck.
+    const opts = { handsPerLineLimit: 10, handFilter: (t: Parameters<typeof boostShare>[1]) => boostShare(hand!, t, []) > 0 };
+    const n = hand === 'Straight Flush' ? 150_000 : hand === 'Four of a Kind' ? 60_000 : 10_000;
+    let sum = 0, sq = 0;
+    for (let i = 0; i < n; i++) { deck.shuffle(); const x = det.detect(deck.cards, opts).hands.length; sum += x; sq += x * x; }
+    const mean = sum / n, varr = sq / n - mean * mean;
+    console.log(id.replace('only_', '').padEnd(17) + BUILDS.map(([, decks, ups]) => {
+      const worth = handTrialWorth(hand!, { charms: Array(ups).fill(type) });
+      const k = decks * HAND_TRIAL_SHUFFLES;
+      return goals.map((g) => Math.round(atLeast(Math.ceil(g / worth), mean * k, varr * k) * 100)).join('/').padStart(13);
+    }).join(''));
+  }
+}
+
+if (maxH) console.log('Goals: ' + TRIAL_IDS.map((id) => `${TRIALS[id].name} ${TRIALS[id].goals.map(fmt).join('/')}`).join(' · '));
+if (maxH) console.log('hours   normal     ' + TRIAL_IDS.map((id) => TRIALS[id].name.padEnd(20)).join(''));
 for (const h of hours) {
   const st = simulate(eager, h, true).state as GameState;
   const base = threeMinutes(st, null);
@@ -79,4 +124,4 @@ for (const h of hours) {
   });
   console.log(`${String(h).padStart(5)}h  ${fmt(base).padStart(8)}   ${cells.join('')}`);
 }
-console.log('(* = tiers that score beats; % = share of a normal 3 minutes)');
+if (maxH) console.log('(* = tiers that score beats; % = share of a normal 3 minutes)');
