@@ -357,6 +357,8 @@ export class Purchases {
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
     st.fillStartingDecks(table);
+    // Auto-buy off everywhere stays off: the player is saving up.
+    table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost });

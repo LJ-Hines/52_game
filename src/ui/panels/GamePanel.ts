@@ -26,6 +26,7 @@ import { tableUpgradesOpen } from '../../game/angelPrestige';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
+import { TableAutoSwitch } from '../AutoBuySwitch';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
@@ -341,6 +342,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     title: 'Tune what this table pays for each hand',
     onClick: () => openPayTable(state.activeTable.id),
   }, '') as HTMLButtonElement;
+  // Automatic buying for this table, on or off.
+  const autoBuyBtn = TableAutoSwitch(state, 'fx-tv__auto');
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
   const tvGain = h('b', { class: 'fx-tv__gain' }, '$0');
@@ -423,7 +426,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     h('div', { class: 'fx-tv__head' },
       h('div', { class: 'fx-tv__left' },
         backBtn,
-        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvSub, payBtn, hotCallBtn, chOther),
+        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvSub, h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
       ),
       tvMid,
       tvActs,
@@ -676,6 +679,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         payBtn.classList.toggle('has-free', p.free > 0);
       }
     }
+    autoBuyBtn.sync();
     const gv = '+' + formatMoney(Math.max(0, t.lastShuffleGain));
     if (tvGain.textContent !== gv) tvGain.textContent = gv;
     // Coloured by the hand type that earned this table the most.

@@ -5,6 +5,7 @@
  *   QUICK SHOP            2 READY
  *   ◀  TABLE 2 · LV1 · 9/52  ▶     pick the table you're buying for
  *   BUY ALL                        its decks and Multi-Hand, as cash allows
+ *   AUTO-BUY  TABLE 2 ON · ALL TABLES ON  switches, once automation is learned
  *   New Deck · Multi-Hand · ×2…    that table's upgrades
  *   ── ALL TABLES ──
  *   Auto-Shuffle · Chain · Rush…   global upgrades (don't change)
@@ -23,6 +24,7 @@ import { liveRender } from './paneKit';
 import { cashShelves, type Item } from './shopItems';
 import { TablePicker } from './TablePicker';
 import { BuyAllButton } from './BuyAllButton';
+import { AutoBuyRow } from './AutoBuySwitch';
 
 interface Deps {
   state: GameState;
@@ -48,6 +50,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
   const tiles = window.matchMedia(TILE_MQ);
   const picker = TablePicker(state, purchases);
   const buyAll = BuyAllButton(state, purchases);
+  const auto = AutoBuyRow(state);
   const count = h('span', { class: 'fx-qs__count' }, '');
   const list = h('div', { class: 'fx-qs__list' });
   const root = h('aside', { class: 'fx-item fx-win fx-qs', aria: { label: 'Quick shop' } },
@@ -55,6 +58,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
     h('div', { class: 'fx-win__body' },
       picker.el,
       buyAll.el,
+      auto.el,
       list,
       h('button', { class: 'fx-qs__more', type: 'button', onClick: onOpenShop }, 'ALL UPGRADES IN THE SHOP ›'),
     ),
@@ -142,6 +146,7 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
   function live(): void {
     picker.sync();
     buyAll.sync();
+    auto.sync();
     const n = all().filter((i) => i.state === 'buy').length;
     const txt = n ? `${n} READY` : '';
     if (count.textContent !== txt) count.textContent = txt;

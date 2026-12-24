@@ -46,7 +46,7 @@ export function moveTable(s: GameState, t: TableState): TableState {
     if (first) s.payTables[t.id] = first;
   }
   return {
-    ...t, id: 1, slot: 0, kept: true, tips: 0, earned: 0, boostUntil: 0,
+    ...t, id: 1, slot: 0, kept: true, autoOff: false, tips: 0, earned: 0, boostUntil: 0,
     lastShuffleGain: 0, bestShuffleGain: 0, lastTopHand: null, lastBestHand: null, lastBestCards: [], lastShuffleAt: 0,
   };
 }
