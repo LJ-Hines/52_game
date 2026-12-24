@@ -23,6 +23,7 @@ import { type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
+import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
@@ -309,6 +310,7 @@ export interface StateSnapshot {
   rush?: unknown;
   offers?: unknown;
   trials?: unknown;
+  bounties?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   collectionLaps?: number;
@@ -410,6 +412,8 @@ export type GameEvents = {
   hotTable: { phase: 'call' | 'claim'; tableId: number };
   /** A Challenge (trials.ts) started, was beaten, or ran out / was abandoned (`quit`). */
   trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId; quit?: boolean };
+  /** A run bounty's tier was reached and paid. */
+  bounty: { id: BountyId; tier: number };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -462,6 +466,8 @@ export class GameState {
   offers: OffersState = emptyOffers();
   /** Challenges: the one running and the tiers beaten (permanent). */
   trials: TrialsState = emptyTrials();
+  /** Run bounties: what this run has been paid for, and where it began. */
+  bounties: BountiesState = freshBounties();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
@@ -770,6 +776,7 @@ export class GameState {
     this.rush.levels = { boost: 0, length: 0, buzz: 0 };
     // Challenges are permanent, but one in progress ends with the run.
     this.trials.active = null;
+    this.bounties = freshBounties(this.stats.royalFlushesFound, this.pit.completed);
     this.offers = emptyOffers();
 
     // Consumables are cash-purchased — they reset alongside the rest of the
@@ -855,6 +862,7 @@ export class GameState {
       rush: this.rush,
       offers: this.offers,
       trials: this.trials,
+      bounties: this.bounties,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
@@ -951,6 +959,7 @@ export class GameState {
     this.rush = loadRush(snap.rush);
     this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
+    this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
     this.payTables = loadPayTables(snap.payTables);

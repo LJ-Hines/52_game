@@ -51,6 +51,7 @@ import { tickFloorManager } from './game/floorManager';
 import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
+import { tickBounties } from './game/bounties';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -198,6 +199,7 @@ state.events.on('achievement',     saveNow);
 state.events.on('handUpgradeTier', saveNow);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
+state.events.on('bounty',          saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
@@ -275,6 +277,7 @@ setInterval(() => {
   tickRush(state, Date.now(), !document.hidden);
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
+  tickBounties(state);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   setAutomating(true);
   try { tickAutomation(state, purchases); } finally { setAutomating(false); }

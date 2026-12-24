@@ -5,12 +5,16 @@
  * permanent reward so far and next, and START (or the live meter + clock
  * and GIVE UP while it runs). Goals are fixed amounts, so they start out
  * almost impossible and get easier as the casino grows.
+ *
+ * Run Bounties sit underneath from the first cash-out on: nothing to start,
+ * they count by themselves and pay platinum (game/bounties.ts).
  */
 import { GameState } from '../../game/state';
 import {
   TRIALS, TRIAL_IDS, TRIAL_TIERS, TRIAL_MS, activeTrial, canStartTrial, startTrial, abandonTrial,
   trialGoal, roman, type TrialId,
 } from '../../game/trials';
+import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS, bountiesOpen, bountiesPaid, type BountyId } from '../../game/bounties';
 import { rushKnown, trialReward } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatMoney } from '../../utils/format';
@@ -86,12 +90,41 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     );
   }
 
+  /** A run bounty: same card as a challenge, with a meter and no button. */
+  function bountyCard(id: BountyId): HTMLElement {
+    const def = BOUNTIES[id];
+    const paid = state.bounties.paid[id];
+    const tiers = def.targets.length;
+    const done = paid >= tiers;
+    const blocked = done ? null : def.blocked?.(state) ?? null;
+    return h('article', { class: `fx-prod fx-trial fx-bounty${done ? ' is-complete' : ''}`, dataset: { id: `bounty_${id}` } },
+      h('div', { class: 'fx-prod__window' },
+        ...windowArt(def.art, def.icon),
+        h('div', { class: 'fx-prod__pips', aria: { label: `${paid} of ${tiers} tiers reached this run` } },
+          ...def.targets.map((_, i) => h('span', { class: i < paid ? 'on' : '' }))),
+        h('span', { class: 'fx-prod__badge' }, done ? '★ DONE' : `TIER ${roman(paid + 1)}`),
+        done ? h('span', { class: 'fx-prod__stamp' }, 'PAID') : null,
+      ),
+      cardInfo(def.name,
+        h('p', { class: 'fx-prod__desc' }, def.desc),
+        h('div', { class: 'fx-prod__rows' },
+          paid ? h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'THIS RUN'), h('b', {}, `+${paid * BOUNTY_CHIPS} ♛`)) : null,
+          done ? null : h('p', { class: 'fx-prod__row' }, h('span', {}, 'GOAL'), h('b', {}, def.goal(def.targets[paid]!))),
+          done ? null : h('p', { class: 'fx-prod__row' }, h('span', {}, 'REWARD'), h('b', {}, `+${BOUNTY_CHIPS} platinum chip`)))),
+      done ? h('div', { class: 'fx-prod__sold' }, '★ BACK NEXT RUN')
+        : blocked ? h('div', { class: 'fx-prod__lock' }, `🔒 ${blocked}`)
+          : h('div', { class: 'fx-prod__meter' },
+            h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', dataset: { fill: `bounty_${id}` } })),
+            h('span', { class: 'fx-prod__meter-text', dataset: { text: `bounty_${id}` } }, '')),
+    );
+  }
+
   const view = liveRender({
     state, root, host,
     also: ['trial'],
     key: () => {
       const a = activeTrial(state);
-      return JSON.stringify([state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state),
+      return JSON.stringify([bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
     render: () => [shelf({
@@ -100,10 +133,27 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
       badge: `${TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0)}/${TRIAL_IDS.length * TRIAL_TIERS} TIERS`,
       body: TRIAL_IDS.map(card),
-    })],
+    }), ...(bountiesOpen(state) ? [shelf({
+      slug: 'bounties',
+      title: 'Run Bounties',
+      blurb: 'Nothing to start: these count by themselves, and begin again each run. Their platinum joins your cash-out.',
+      badge: `+${bountiesPaid(state) * BOUNTY_CHIPS} OF ${BOUNTY_TIERS * BOUNTY_CHIPS} ♛ THIS RUN`,
+      body: BOUNTY_IDS.map(bountyCard),
+    })] : [])],
     live: () => {
       const beaten = TRIAL_IDS.reduce((n, id) => n + state.trials.done[id], 0);
       front.setPurse(0, `${beaten}/${TRIAL_IDS.length * TRIAL_TIERS}`);
+      if (bountiesOpen(state)) for (const id of BOUNTY_IDS) {
+        const def = BOUNTIES[id];
+        const goal = def.targets[state.bounties.paid[id]];
+        const bar = host.querySelector<HTMLElement>(`[data-fill="bounty_${id}"]`);
+        const say = host.querySelector<HTMLElement>(`[data-text="bounty_${id}"]`);
+        if (!goal || !bar || !say) continue;
+        const have = Math.min(goal, def.have(state));
+        bar.style.width = `${Math.floor((have / goal) * 100)}%`;
+        const line = `${def.show(have)} / ${def.show(goal)}`;
+        if (say.textContent !== line) say.textContent = line;
+      }
       const a = activeTrial(state);
       front.setPurse(1, a ? `${TRIALS[a.id].name.toUpperCase()} ${clock(a.endsAt - Date.now())}` : 'NONE');
       if (!a) return;
@@ -124,7 +174,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: {} });
+  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

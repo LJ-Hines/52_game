@@ -212,7 +212,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
           h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : 'NOTHING TO CASH OUT YET'),
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
-            : 'Find every poker hand this run to cash out.'),
+            : `Find every poker hand this run to cash out.${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
+          p > 0 && state.runBonusChips ? h('span', {}, `Rounds +${p - state.runBonusChips} ♛ · extras +${state.runBonusChips} ♛`) : null,
           h('span', { class: 'fx-prod__meter' },
             h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
             h('span', { class: 'fx-prod__meter-text fx-desk__next' }, '')),
@@ -237,7 +238,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      plat ? [page, pending(), state.runRounds, talentLedgerKey(state)] : 0,
+      plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state)] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),

@@ -523,3 +523,15 @@ what makes cashing out right after that.
 The Casino Manager comes at the earliest in run 3. The bot reaches 10 tables 3.5
 hours into run 4 when it plays three rounds a run. Cashing out after round 1
 every time, it doesn't get there in 12 runs unless it stays on for him.
+
+### Run bounties
+
+One chip a tier, 8 a run at the most, on top of the 6 from rounds. Set against
+the same bot with `LOG=1`.
+
+| Bounty | Tier 1 | Tier 2 | When the bot gets there |
+|---|---:|---:|---|
+| Royal Run | 150 | 400 Royal Flushes | tier 1 late in a run's rounds |
+| Big Earner | $50B | $1T | run 2 round 2; run 5 round 3 |
+| Star Table | level 2 | level 4 | run 2 round 3; run 6 round 3 |
+| Boss's Favourite | 5 | 15 Pit Boss wins | not in the sim |

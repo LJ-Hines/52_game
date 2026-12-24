@@ -1714,6 +1714,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--bag      { --acc: #8fbc9d; }
 .fx-shelf--rush     { --acc: #ffb347; }
 .fx-shelf--trials   { --acc: #ff8a6a; }
+.fx-shelf--bounties { --acc: #c8d0d8; }
 
 /* Challenges tab: live meter + GIVE UP while one runs. */
 .fx-trial.is-running { box-shadow: 0 0 0 2px #ff8a6a, 0 0 18px rgba(255, 138, 106, .35); }

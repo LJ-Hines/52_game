@@ -9,6 +9,7 @@
  *
  * TABLES=n also waits for n tables (or all the floor holds) before cashing out (UNTIL_CM=1: only until
  * the first Casino Manager is hired); CM_AT=n hires him at n tables.
+ * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [chipsTarget=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
@@ -56,6 +57,7 @@ const ach = new AchievementEngine(st);
 ach.silent = true;
 
 let t = 0, carry = 0, rate = 1;
+let runStart = 0, royalsFrom = 0;
 // Hands collection estimate: windows seen while on screen.
 let windowsSeen = 0;
 const N_ALL = 2_598_960;
@@ -70,6 +72,7 @@ function endLap(): void {
   lapEnds.push(t);
   windowsSeen = 0;
   runLog.hands ??= t;
+  if (process.env.LOG) console.log(`     round at ${fmtT(t - runStart)}: ${st.stats.royalFlushesFound - royalsFrom} royals · earned ${st.stats.runMoney.toExponential(1)} · top table level ${1 + Math.max(...st.tables.map((x) => x.charms.length))}`);
   if (st.collectionLaps >= REWARDED_LAPS) { st.runRounds++; return; }
   finishLap(st);
   while (masteryPicks(st) > 0) masterHand(st, BOOST_HANDS.find((x) => masteryOf(st, x) < MASTERY_MAX)!);
@@ -232,7 +235,7 @@ if (process.env.LOAD) {
 eng.shuffleAll({ silent: true, manual: false });
 console.log(`Cash-out pattern: ${PATTERN.join(', ')} platinum per run (cycled) · priority: ${PRIORITY.join(' > ')}`);
 console.log('run  length  all hands (tables)  casino mgr  plat  total  1st full  1st upgrade  upgrades  bought');
-let runStart = t;
+runStart = t;
 for (let run = firstRun; run <= MAX_RUNS; run++) {
   let hiredAt: number | null = null;
   const minTables = process.env.UNTIL_CM && st.staffMet.casino ? 0 : Number(process.env.TABLES ?? 0);
@@ -259,6 +262,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   const since = (x?: number): string => x === undefined ? '-' : fmtT(x - runStart);
   console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${`${since(runLog.hands)} (${runLog.tables})`.padStart(18)}  ${since(hiredAt ?? undefined).padStart(10)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
   runStart = t;
+  royalsFrom = st.stats.royalFlushesFound;
   runLog = { upgrades: 0 };
   eng.shuffleAll({ silent: true, manual: false });
   if (allMaxed()) { console.log(`\nEVERYTHING BOUGHT after ${run} runs · ${fmtT(t)} of play · income mult ×${computeAngelEffects(st.angel.levels, st.angel.angelsLifetime).incomeMult.toFixed(2)}`); break; }
