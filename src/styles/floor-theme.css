@@ -3880,11 +3880,42 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tpick__sub { font-size: 14px; line-height: 1; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* In the Shop tab: its own row, centred over the shelf. The width is fixed,
    so the arrows stay put whatever each table's text says. */
-.fx-shelf__sign .fx-tpick { width: 340px; max-width: 100%; margin: 6px auto 0; }
+.fx-shelf__sign .fx-tpick { width: 340px; max-width: 100%; margin: 6px max(0px, calc(50% - 170px)) 0; }
 .fx-shelf__sign .fx-tpick:not(.is-solo) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
 .fx-shelf__sign .fx-tpick__nav { width: auto; }
 .fx-shelf__sign .fx-tpick__sub { font-size: 16px; }
 .fx-shelf__none { grid-column: 1 / -1; padding: 18px 12px; text-align: center; font-size: 18px; color: var(--text-dim); }
+
+/* BUY ALL: everything the picked table can afford (BuyAllButton.ts). Green,
+   so it doesn't read as one more item. The text line keeps its height. */
+.fx-buyall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 7px 8px 8px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-body);
+  color: #0f2a1a;
+  background: #8fe0b0;
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: inset 0 2px 0 #c8f5d8, inset 0 -3px 0 #3fae73, 2px 2px 0 rgba(0, 0, 0, .5);
+}
+.fx-buyall b { font-family: var(--font-title); font-size: 10px; font-weight: normal; letter-spacing: 1px; }
+.fx-buyall__price { min-height: 18px; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fx-buyall__what { grid-column: 1 / -1; font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-buyall:hover:not(:disabled) { filter: brightness(1.06); }
+.fx-buyall:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 #c8f5d8, inset 0 -1px 0 #3fae73; }
+.fx-buyall:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 2px; }
+.fx-buyall:disabled { cursor: not-allowed; color: var(--text-dim); background: var(--fx-disabled); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .35); }
+.fx-shelf__sign .fx-buyall { width: 340px; max-width: 100%; margin: 0 max(0px, calc(50% - 170px)); }
+/* Narrow Quick Shop on computers: two lines, so the ×2 it picks is readable. */
+@media (min-width: 861px) {
+  .fx-qs .fx-buyall__what { white-space: normal; height: 2em; }
+}
+.fx-tv__act--all:not(:disabled) { color: #0f2a1a; background: #8fe0b0; box-shadow: inset 0 3px 0 #c8f5d8, inset 0 -4px 0 #3fae73, 3px 3px 0 rgba(0, 0, 0, .5); }
 
 /* =====================================================================
    Phones: the tab strip becomes one wooden button with a drop-down list

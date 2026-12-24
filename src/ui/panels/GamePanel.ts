@@ -30,6 +30,8 @@ import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
 import { QuickShop } from '../QuickShop';
+import { buyAllTitle } from '../BuyAllButton';
+import { planBuyAll } from '../../game/buyAll';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
@@ -362,6 +364,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     class: 'fx-tv__act fx-tv__act--multi', type: 'button',
     onClick: () => { purchases.buyMultiHand(); },
   }) as HTMLButtonElement;
+  // Buy All: everything this table can afford, decks first.
+  const allBtn = h('button', {
+    class: 'fx-tv__act fx-tv__act--all', type: 'button',
+    onClick: () => { purchases.buyAllForTable(); },
+  }) as HTMLButtonElement;
   // Hot-table bonus countdown (Floor Manager's call, claimed by sitting down).
   const flames = (): HTMLElement => h('span', { class: 'fx-fire', aria: { hidden: 'true' } },
     ...[0, 1, 2, 3, 4].map((i) => h('i', { style: { '--i': String(i) } })));
@@ -395,7 +402,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }, '') as HTMLButtonElement;
   const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue, hotBadge, chBadge);
   let gainShownAt = 0;
-  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn);
+  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
   const tableview = h('div', { class: 'fx-tableview' },
     h('div', { class: 'fx-tv__head' },
@@ -747,6 +754,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         setBtn(multiBtn, `MULTI-HAND ${now}→${now + 1}`, mh.locked ? 'LOCKED' : formatMoney(mh.cost), mh.ok,
           mh.locked ? (mh.reason ?? 'Locked') : `Every deck scores ${now + 1} hands per shuffle (now ${now})`);
       }
+    }
+    // Buy All
+    {
+      const plan = planBuyAll(state, purchases);
+      setBtn(allBtn, 'BUY ALL', plan.count ? formatMoney(plan.cost) : '—', plan.count > 0, buyAllTitle(plan, t.id));
     }
     // Felt print shows this table
     const fl = `TABLE ${t.id} · LEVEL ${t.charms.length + 1}`;

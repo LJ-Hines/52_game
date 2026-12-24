@@ -679,18 +679,22 @@ export class GameState {
     return line;
   }
 
+  /** Put `n` freshly shuffled decks on a table. */
+  addDecks(t: TableState, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const deck = new Deck();
+      deck.shuffle();
+      t.lines.push({ id: t.lines.length, deck, highlighted: {}, lastScore: 0 });
+    }
+  }
+
   /** Extra decks a new table opens with (Head Start), within the deck cap. */
   startingDecks(): number {
     return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
   }
   /** Put a new table's Head Start decks on it. */
   fillStartingDecks(t: TableState): void {
-    const target = 1 + this.startingDecks();
-    while (t.lines.length < target) {
-      const deck = new Deck();
-      deck.shuffle();
-      t.lines.push({ id: t.lines.length, deck, highlighted: {}, lastScore: 0 });
-    }
+    this.addDecks(t, 1 + this.startingDecks() - t.lines.length);
   }
 
   resetRun(): void {

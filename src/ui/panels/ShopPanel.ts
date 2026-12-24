@@ -34,6 +34,7 @@ import {
 import { HAND_UPGRADE_ROWS, ensureRow } from '../../game/handUpgrades';
 import { shopUnlockState, type ShopUnlockId } from '../../game/shopUnlocks';
 import { TablePicker } from '../TablePicker';
+import { BuyAllButton } from '../BuyAllButton';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
 import { compactCards, cardInfo, mysteryCard } from '../paneKit';
@@ -192,6 +193,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
   // ── Rendering ───────────────────────────────────────────────────────
   let key = '';
   let flashId: string | null = null;
+  const buyAll = BuyAllButton(state, purchases);
 
   function card(it: Item): HTMLElement {
     if (it.mystery) return mysteryCard(it.id, it.lockReason ?? '');
@@ -256,6 +258,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
           h('p', {}, s.blurb),
           // Table upgrades: pick which table they're for.
           picks ? TablePicker(state, purchases).el : null,
+          picks ? buyAll.el : null,
         ),
         h('div', { class: 'fx-shelf__items' }, ...(items.length ? items.map(card) : [
           h('p', { class: 'fx-shelf__none' }, prefs.filter === 'ready'
@@ -278,6 +281,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
   /** Wallet, savings bars, tabs: cheap in-place updates every change. */
   function syncLive(shelves: Shelf[]): void {
     cashEl.textContent = formatMoney(state.cash);
+    buyAll.sync();
     chipsEl.textContent = state.chipShop.chips.toLocaleString();
     for (const s of shelves) for (const it of s.items) {
       if (it.state !== 'poor') continue;
