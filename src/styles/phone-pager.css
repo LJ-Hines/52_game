@@ -172,7 +172,7 @@
   .fx-paged .fx-desk__chip { width: 44px; height: 44px; font-size: 20px; }
   .fx-paged .fx-desk__copy { gap: 3px; }
   .fx-paged .fx-desk__big { font-size: 11px; }
-  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-desk__move span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
   .fx-paged .fx-desk__btn { grid-column: 1 / -1; padding-block: 11px 10px; }
   .fx-paged .fx-desk__count { padding: 5px 8px; gap: 4px 10px; align-items: center; }
   .fx-paged .fx-desk__count .fx-desk__go { order: 1; margin-left: auto; }

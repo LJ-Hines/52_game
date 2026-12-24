@@ -52,9 +52,9 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
   },
   level: {
     name: 'Star Table', icon: '★', art: 'casino_owner', targets: [2, 4],
-    desc: 'Fill a table to 52 decks and upgrade it to raise its level.',
+    desc: 'Fill a table to 52 decks and upgrade it to raise its level. A table from an earlier run doesn\'t count.',
     goal: (n) => `Get one table to level ${n}`,
-    have: (s) => 1 + Math.max(0, ...s.tables.map((t) => t.charms.length)), show: (n) => `Level ${n}`,
+    have: (s) => 1 + Math.max(0, ...s.tables.filter((t) => !t.kept).map((t) => t.charms.length)), show: (n) => `Level ${n}`,
     blocked: (s) => tableUpgradesOpen(s.angel.levels) ? null : `Learn ${ANGEL_UPGRADES.table_upgrades!.name} in the Talent Ledger`,
   },
   pit: {

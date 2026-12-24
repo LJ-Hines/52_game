@@ -535,3 +535,20 @@ the same bot with `LOG=1`.
 | Big Earner | $50B | $1T | run 2 round 2; run 5 round 3 |
 | Star Table | level 2 | level 4 | run 2 round 3; run 6 round 3 |
 | Boss's Favourite | 5 | 15 Pit Boss wins | not in the sim |
+
+### Moving Day (one table comes along)
+
+5 chips, opened by Table Deeds, and only when the cash-out pays 3 platinum or
+more. Same bot, one run each, starting a fourth run with 9 to 10 chips of early
+talents:
+
+| Start | Round 1 | Whole run (3 rounds) |
+|---|---:|---:|
+| Without it | 2.5 h | 4.7 h |
+| With a full level 2 table | 1.8 h | 4.0 h |
+| Comps & Draws 4 + Seed Money 2 instead | 1.7 h | 3.8 h |
+
+Deep in the tree it saves next to nothing (3.0 h a run either way), because seed
+money fills Table 1 at once and finding hands sets the pace. That is why it sits
+off Table Deeds and not below Deck Buyer. The moved table doesn't count for the
+Star Table bounty.

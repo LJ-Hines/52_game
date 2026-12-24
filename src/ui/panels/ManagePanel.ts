@@ -16,6 +16,7 @@
  */
 import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint } from '../../game/mysteries';
 import { collectionTotals } from '../../game/handCollection';
+import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
 import { payTablesUnlocked } from '../../game/payTables';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
@@ -38,7 +39,7 @@ import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { LUCKY_SLOTS, luckySlots, assignCharm, autoPlaceCharms } from '../../game/challenges';
 import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, charmText, charmsOn, type LuckyCharm } from '../../game/luckyCharms';
-import { charmSummary } from '../../game/tables';
+import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import type { TableState } from '../../game/state';
 import { charmArt } from '../art/charmArt';
 import { RewardBoxModal } from '../RewardBoxModal';
@@ -201,6 +202,23 @@ export function ManagePanel(deps: Deps): HTMLElement {
   /** Share of Hand Upgrade tiers a cash-out leaves, in percent. */
   const keepPct = (): number => Math.round(handKeep(state.angel.levels) * 100);
 
+  const isFull = (t: TableState): boolean => t.lines.length >= TABLE_DECK_COUNT;
+  /** "Table 3 · LV2 · full · Flush ×3", for the Moving Day picker. */
+  const tableLine = (t: TableState): string =>
+    [`Table ${t.id}`, `LV${t.charms.length + 1}`, isFull(t) ? 'full' : 'not full yet', tableStyle(t)].filter(Boolean).join(' · ');
+
+  /** Moving Day: pick the table that comes along. */
+  function movingBox(): HTMLElement {
+    const pick = chosenTable(state);
+    return h('div', { class: 'fx-desk__move fx-tagbox fx-tagbox--gold' },
+      boxTag('BRING A TABLE'),
+      h('select', { class: 'fx-charm__pick', dataset: { keepTable: '1' }, aria: { label: 'Table to bring into the next run' } },
+        ...state.tables.map((t) => h('option', { value: String(t.id), selected: t.id === pick.id }, tableLine(t)))),
+      h('span', {}, movingTable(state)
+        ? 'Opens your next run as Table 1, as it stands now.'
+        : `Comes along when a cash-out pays ♛ ${KEEP_TABLE_CHIPS} or more.`));
+  }
+
   function cashDesk(): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
@@ -228,9 +246,10 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME AGAIN')),
+      keepTableOwned(state) ? movingBox() : null,
       h('div', { class: 'fx-desk__lists' },
         tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, ' + (movingTable(state) ? `Table ${chosenTable(state).id}, ` : '') + 'Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
   }
@@ -238,7 +257,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state)] : 0,
+      plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
@@ -321,6 +340,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
   }
 
   host.addEventListener('change', (e) => {
+    const keep = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-keep-table]');
+    if (keep) { state.keepTableId = Number(keep.value); state.markChanged(); return; }
     const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-assign]');
     if (!sel || !sel.value) return;
     assignCharm(state, Number(sel.dataset.assign), Number(sel.value));
@@ -378,6 +399,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
         (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
         'This resets your run (cash, tables, decks, shop upgrades), and the Hands book starts again from empty.\n' +
         `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
+        (movingTable(state) ? `Table ${chosenTable(state).id} comes with you.\n` : '') +
         'Platinum, talents, achievements and lifetime stats are kept.',
       )) {
         purchases.cashOut();

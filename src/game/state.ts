@@ -49,6 +49,7 @@ import {
   loadChipShop,
 } from './chipShop';
 import { TABLE_DECK_COUNT } from './tables';
+import { movingTable, moveTable } from './keptTable';
 import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
@@ -96,6 +97,8 @@ export interface TableState {
   doubler: TableDoubler | null;
   /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
   luckySlots: number;
+  /** Came from the run before (Moving Day). */
+  kept?: boolean;
 }
 
 /** Hands a table's ×2 payout upgrade can double (one per table). */
@@ -128,6 +131,7 @@ export interface TableSnapshot {
   multiHand?: number;
   doubler?: TableDoubler | null;
   luckySlots?: number;
+  kept?: boolean;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -328,6 +332,8 @@ export interface StateSnapshot {
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
   tables?: TableSnapshot[];
+  /** Table picked to come along at the next cash-out. */
+  keepTableId?: number | null;
   /** Selected table id. */
   activeTableId?: number;
   /** LEGACY — Casinos from older saves. Migrated into charms on Table 1. */
@@ -472,6 +478,8 @@ export class GameState {
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
   collectionLaps = 0;
+  /** The table picked to come along at the next cash-out (Moving Day); null = the strongest. */
+  keepTableId: number | null = null;
   /** Finds from unfinished books that a cash-out cleared, so counts of hands
    *  found (missions) never go backwards. */
   handsBanked = 0;
@@ -726,9 +734,13 @@ export class GameState {
 
   resetRun(): void {
     const lv = (id: string): number => perkLevel(this.angel.levels, id);
+    const moving = movingTable(this);
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
+    // Moving Day: one table comes along and opens the run as Table 1.
+    if (moving) this.tables[0] = moveTable(this, moving);
+    this.keepTableId = null;
     for (const t of this.tables) this.fillStartingDecks(t);
     this.staff = { floor: false, pit: false, casino: false };
     // Every run fills its own book: finding them all is what ends a run.
@@ -736,8 +748,8 @@ export class GameState {
     this.handCollection = emptyCollection();
     this.runRounds = 0;
     this.runBonusChips = 0;
-    // Lucky Charms are kept, but come off the tables (the tables are gone).
-    for (const c of this.pit.charms) c.tableId = null;
+    // Lucky Charms are kept, but come off the tables that are gone.
+    for (const c of this.pit.charms) c.tableId = moving && c.tableId === moving.id ? 1 : null;
     this.pit.active = null;
     this.pit.offer = null;
     // The jackpot is run money: it starts again from zero, or from a share
@@ -918,7 +930,9 @@ export class GameState {
         multiHand: t.multiHand,
         doubler: t.doubler,
         luckySlots: t.luckySlots,
+        ...(t.kept ? { kept: true } : {}),
       })),
+      keepTableId: this.keepTableId,
       activeTableId: this.activeTableId,
       lastSaveAt: Date.now(),
     };
@@ -1093,6 +1107,7 @@ export class GameState {
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
+        kept: t.kept === true,
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,
@@ -1109,6 +1124,7 @@ export class GameState {
     this.activeTableId = typeof snap.activeTableId === 'number' && this.tables.some((t) => t.id === snap.activeTableId)
       ? snap.activeTableId
       : this.tables[0]!.id;
+    this.keepTableId = typeof snap.keepTableId === 'number' ? snap.keepTableId : null;
     this.floorOpenTableId = null;
     this.migrateGlobalTableUpgrades();
     // Upgrading tables became a talent in Dec 2026. Anyone who could already

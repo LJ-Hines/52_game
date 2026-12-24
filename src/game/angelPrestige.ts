@@ -255,6 +255,16 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     describe: (l) => `Start runs with ${1 + l} table${l ? 's' : ''}`,
   },
 
+  keep_table: {
+    id: 'keep_table', name: 'Moving Day', icon: '⇥',
+    at: { tier: 6, col: 0 }, after: [{ id: 'table_deeds', level: 1 }],
+    desc: 'Bring one table with you when a cash-out pays 3 platinum or more. It keeps its decks, level, types, ×2, Multi-Hand and Lucky Charms, and opens the next run as Table 1. Pick the table at the cash-out desk.',
+    // Saves the most (~40 min of a run) around the 4th run, before seed money
+    // fills tables by itself.
+    maxLevel: 1, baseCost: 5, costMult: 1,
+    describe: (l) => l ? 'One table moves to the next run' : 'Every table is left behind',
+  },
+
   // ── Casino perks ──────────────────────────────────────────────────────
   charm_forge: {
     id: 'charm_forge', name: 'Charm Forge', icon: '⚒',
