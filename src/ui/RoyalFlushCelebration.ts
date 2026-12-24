@@ -81,7 +81,7 @@ export function showCollectionCelebration(state: GameState, onGone?: () => void)
   const lap = state.collectionLaps;
   const first = lap <= 1;
   const point = payTablesUnlocked(state);
-  const chips = roundChips(state.runRounds);
+  const chips = roundChips(state.runRounds, state.angel.cashOuts ?? 0);
   const extras = [
     chips ? `+${chips} PLATINUM` : '',
     first ? 'CASHING OUT UNLOCKED' : '1 HAND TO MASTER',
@@ -101,13 +101,13 @@ export function showCollectionCelebration(state: GameState, onGone?: () => void)
         h('span', { class: 'rf-cel__tile-count' }, HAND_TOTALS[t].toLocaleString('en-US')),
       )),
     ),
-    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `You have found every hand ${lap} times now. ${roundChips(state.runRounds + 1) ? `Cash out, or find them again for ${roundChips(state.runRounds + 1)} more platinum.` : 'Cash out whenever you like.'}`,
+    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `You have found every hand ${lap} times now. ${!state.runComplete ? `Find them ${state.roundsNeeded - state.runRounds === 1 ? 'once' : `${state.roundsNeeded - state.runRounds} times`} more and you can cash out this run.` : state.nextRoundChips ? 'Cash out, or find them again for 1 more platinum.' : 'Cash out whenever you like.'}`,
     counterLabel: 'UNIQUE HANDS', counterTo: total, counterPrefix: '',
     footnote: `♛ ${extras}`,
     unlock: true,
     ariaLabel: first
       ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Cashing out is unlocked.`
-      : `Round ${state.runRounds} complete! You can cash out this run, and you have a hand to master.`,
+      : `Round ${state.runRounds} complete! ${state.runComplete ? 'You can cash out this run, and you' : 'You'} have a hand to master.`,
     onGone,
     redConfetti: true,
     sound: 'royal',

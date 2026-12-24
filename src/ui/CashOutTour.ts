@@ -5,7 +5,7 @@
  * spotlighting each. SHOW ME AGAIN on the cash-out desk replays it.
  */
 import type { GameState } from '../game/state';
-import { ANGEL_CONFIG, ROUND_CHIPS, roundChips, TABLE_CAP_STEP, handKeep } from '../game/angelPrestige';
+import { ANGEL_CONFIG, ANGEL_UPGRADES, TABLE_CAP_STEP, angelUpgradeCost, handKeep } from '../game/angelPrestige';
 import { LAP_HANDS } from '../game/laps';
 import { payTablesUnlocked } from '../game/payTables';
 import { Tutorial, CASH_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
@@ -38,9 +38,9 @@ function steps(state: GameState): TutorialStep[] {
       title: 'New: Cashing Out',
       body:
         `Finding every hand earned you ${ready} platinum chip${ready === 1 ? '' : 's'}. ` +
-        `Now you choose: cash out, or stay and find them all again for ${roundChips(state.runRounds + 1)} more. ` +
-        `Each round adds more than the last, for ${ROUND_CHIPS.length} rounds. ` +
-        'The bar shows how far along this one is.',
+        ((state.angel.cashOuts ?? 0) === 0
+          ? 'Your first run stops at 1. Every run after it pays 1 each time you find them all, as many times as you like before you cash out.'
+          : 'Now you choose: cash out, or stay and earn 1 more each time you find them all again. The bar shows how far along this round is.'),
     },
     {
       id: 'cash-keep',
@@ -103,11 +103,10 @@ function steps(state: GameState): TutorialStep[] {
       view: 'manage',
       office: 'talents',
       padding: 10,
-      title: 'Or Table Upgrades',
+      title: 'Then Stay for More',
       body:
-        'Also 1 chip. A table with 52 decks can be upgraded: it earns more, and ' +
-        'you pick what it becomes, like a Flush Table or a Spades Table. Decks ' +
-        'get 75% cheaper too. Click a circle to read its entry, then press LEARN.',
+        `Two levels of ${ANGEL_UPGRADES.more_tables!.name} open the rest of the page. Talents there start at ${angelUpgradeCost(ANGEL_UPGRADES.table_upgrades!, 0)} chips, ` +
+        'so it pays to keep a good run going and find every hand a few times before you cash out. Click a circle to read its entry.',
     },
     {
       id: 'cash-done',
@@ -117,8 +116,10 @@ function steps(state: GameState): TutorialStep[] {
       office: 'cash',
       title: 'When to Cash Out',
       body:
-        `Cash out now for ${ready} chip${ready === 1 ? '' : 's'}, or keep this run going for more: ` +
-        `round ${state.runRounds + 1} has already started. Press CASH OUT when you're ready.`,
+        `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` +
+        ((state.angel.cashOuts ?? 0) === 0
+          ? 'You can play on first, but this run won\'t pay more.'
+          : `Or keep this run going: round ${state.runRounds + 1} has already started.`),
     },
   ];
 }

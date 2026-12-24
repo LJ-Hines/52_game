@@ -90,7 +90,7 @@ No backend required.
 ## Finishing a run: every hand found
 
 - Each run fills its own Hands book. Finding every hand from a pair up finishes a **round** (`finishLap` in `src/game/laps.ts`): the run can be cashed out from then on (`state.runRounds`), and the book starts again from empty.
-- Platinum comes from rounds: 1, then +2, then +3 (`ROUND_CHIPS` in `src/game/angelPrestige.ts`, the one place to change it). Later rounds in the same run pay no platinum, so a run always has a point to end. `state.runBonusChips` holds what the run's bounties add.
+- Platinum: every round pays 1, as many as a run can fit (`platinumForRounds` in `src/game/angelPrestige.ts`, the one place to change it). The first run ever pays 1 at the most, and after 3 cash-outs (`TWO_ROUND_CASH_OUTS`) a run needs two rounds before it can be cashed out. `state.runBonusChips` holds what the run's bounties add.
 - The first time ever, the party leads into the cash-out walkthrough (`src/ui/CashOutTour.ts`) and the Talent Ledger opens for good. `src/ui/CollectionFinish.ts` runs what follows a round.
 - From the second round of a lifetime on (`collectionLaps`), each one also gives a hand to **master** (+10% on every table for good, up to 5 times a hand, `src/ui/MasteryModal.ts`) and one free pay table point on every table.
 - A cash-out empties the book. Unfinished finds are kept in `handsBanked` so missions never count backwards. Hand trophies count hits, not finds.
@@ -105,7 +105,7 @@ No backend required.
 
 ## Talent Ledger (platinum skill tree)
 
-- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). More Tables and Table Upgrades are open from the start, either opens House Edge (+10% cash, 5 levels), and that opens the rest. `cashOuts` makes a level wait for a number of cash-outs.
+- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Only More Tables is open from the start, at 1 platinum a level. Its second level (10 tables) opens Table Upgrades and House Edge (+10% cash, 5 levels), and House Edge opens the rest. Every other talent starts at 3. `cashOuts` makes a level wait for a number of cash-outs.
 - Screen: `src/ui/TalentLedger.ts` + `src/styles/talents.css`, on the Manage tab's TALENT LEDGER page. Walkthrough: `src/ui/CashOutTour.ts`.
 - Levels are saved by talent id and never reset. Levels owned from before the tree still work, and stay upgradable even if the talents above them were skipped.
 - `npx tsx scripts/sim-campaign.ts` plays run after run until every talent is bought.

@@ -14,7 +14,7 @@
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
-import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint, tenTablesHint } from '../../game/mysteries';
 import { collectionTotals } from '../../game/handCollection';
 import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
 import { payTablesUnlocked } from '../../game/payTables';
@@ -26,8 +26,8 @@ import { boxTag, tagBox } from '../tagBox';
 import { formatMoney, formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
-  ROUND_CHIPS,
-  roundChips,
+  TWO_ROUND_CASH_OUTS,
+  roundsNeeded,
   computeAngelEffects,
   handKeep,
 } from '../../game/angelPrestige';
@@ -219,6 +219,18 @@ export function ManagePanel(deps: Deps): HTMLElement {
         : `Comes along when a cash-out pays ♛ ${KEEP_TABLE_CHIPS} or more.`));
   }
 
+  /** Reasons to keep this run going: 10 tables, and the two-round rule coming up. */
+  function stayBox(): HTMLElement | null {
+    const outs = state.angel.cashOuts ?? 0;
+    const lines = [
+      tenTablesHint(state),
+      outs === TWO_ROUND_CASH_OUTS - 1 ? `After your next cash-out, a run needs every hand found ${roundsNeeded(outs + 1)} times before it can be cashed out.` : null,
+    ].filter((x) => x !== null);
+    return lines.length
+      ? tagBox('BEFORE YOU GO', 'gold', ...lines.map((x) => h('p', { class: 'fx-desk__stay' }, x)))
+      : null;
+  }
+
   function cashDesk(): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
@@ -230,7 +242,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : 'NOTHING TO CASH OUT YET'),
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
-            : `Find every poker hand this run to cash out.${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
+            : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run to cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
           p > 0 && state.runBonusChips ? h('span', {}, `Rounds +${p - state.runBonusChips} ♛ · extras +${state.runBonusChips} ♛`) : null,
           h('span', { class: 'fx-prod__meter' },
             h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
@@ -246,6 +258,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME AGAIN')),
+      stayBox(),
       keepTableOwned(state) ? movingBox() : null,
       h('div', { class: 'fx-desk__lists' },
         tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
@@ -258,7 +271,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     state, root, host,
     key: () => JSON.stringify([
       plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
-      state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
+      state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk,
     ]),
     render: () => {
@@ -327,14 +340,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
       front.setPurse(0, formatShort(pending()));
       front.setPurse(1, formatShort(state.angel.angelsBanked), `Lifetime: ${formatShort(state.angel.angelsLifetime)}`);
       front.setPurse(2, `×${eff.incomeMult.toFixed(2)}`, `Includes +${Math.round(eff.bankedBonus * 100)}% from platinum earned (+${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% per chip, ever)`);
-      const next = roundChips(state.runRounds + 1);
+      const next = state.nextRoundChips;
       const share = next ? bookShare() : 1;
+      const goal = state.roundsNeeded > 1 && !state.runComplete ? ` of ${state.roundsNeeded}` : '';
       const fill = host.querySelector<HTMLElement>('.fx-desk__fill');
       if (fill) fill.style.width = `${Math.floor(share * 100)}%`;
       const txt = host.querySelector<HTMLElement>('.fx-desk__next');
       const t = next
-        ? `Round ${state.runRounds + 1}: ${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found · finish it for +${next} ♛`
-        : `All ${ROUND_CHIPS.length} paid rounds are done. Cash out whenever you're ready.`;
+        ? `Round ${state.runRounds + 1}${goal}: ${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found · finish it for +${next} ♛`
+        : 'Your first run pays 1 ♛. After that, every round pays 1.';
       if (txt && txt.textContent !== t) txt.textContent = t;
     }
   }
@@ -399,6 +413,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
         (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
         'This resets your run (cash, tables, decks, shop upgrades), and the Hands book starts again from empty.\n' +
         `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
+        (tenTablesHint(state) ? `\n${tenTablesHint(state)}\n\n` : '') +
         (movingTable(state) ? `Table ${chosenTable(state).id} comes with you.\n` : '') +
         'Platinum, talents, achievements and lifetime stats are kept.',
       )) {

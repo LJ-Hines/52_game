@@ -7,8 +7,8 @@
  *
  * It also completes the run: from then on it can be cashed out (state.runRounds).
  * A cash-out clears the book, so every run has to find them all itself.
- * Staying in a finished run starts another round, worth more platinum than the
- * last (ROUND_CHIPS in angelPrestige.ts). Players only see the word "round";
+ * Staying in a finished run starts another round, worth 1 more platinum
+ * (platinumForRounds in angelPrestige.ts). Players only see the word "round";
  * laps are the same thing counted over a lifetime.
  *
  *   Lap 1          opens cashing out and the Talent Ledger for good
