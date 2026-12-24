@@ -6,28 +6,34 @@
  *   pool   a little pop-up when everyone's shuffles together pass a big one,
  *          with a shout-out to the three players who found the most.
  *
- * The weekly recap (ui/WeeklyRecap.ts) takes its turn here too. All of them
- * wait while the tab is hidden or another pop-up is open. If several
- * were passed at once (time away), only the highest is shown.
+ * The weekly recap (ui/WeeklyRecap.ts) and matched shuffles
+ * (ui/ShuffleMatch.ts) take their turn here too. All of them wait while the
+ * tab is hidden or another pop-up is open. If several milestones were passed
+ * at once (time away), only the highest is shown.
  */
 import type { GameState } from '../game/state';
 import {
   ownMilestones, poolMilestones, milestoneShort, milestoneName, POOL_MIN_OWN,
 } from '../game/milestones';
 import {
-  cachedBoard, cachedWeekly, fetchBoard, fetchWeekly, myPublicId, sortedFor, type OnlinePlayer,
+  cachedBoard, cachedWeekly, fetchBoard, fetchStarts, fetchWeekly, myPublicId, sortedFor, type OnlinePlayer,
 } from '../game/onlineLeaderboard';
-import { popupOn, weeklySeen } from '../game/popups';
+import { matchLastAt, popupOn, setMatchLastAt, weeklySeen } from '../game/popups';
+import { matchMayShow, takeMatch } from '../game/shuffleMatch';
 import { h } from '../utils/dom';
 import { cueNow } from '../game/gameAudio';
+import { autoClose } from './autoClose';
 import { startConfetti } from './RoyalFlushCelebration';
 import { tagBox } from './tagBox';
 import { rankRow } from './podium';
+import { showShuffleMatch } from './ShuffleMatch';
 import { showWeeklyRecap } from './WeeklyRecap';
 
 const CHECK_MS = 1_000;
 /** How often the shared pool is looked up while playing. */
 const POOL_EVERY_MS = 10 * 60_000;
+/** How often other players' six-card starts are fetched, to match against. */
+const STARTS_EVERY_MS = 60 * 60_000;
 const OWN_SHOW_MS = 6_500;
 const POOL_SHOW_MS = 25_000;
 /** Anything that already has the player's attention. */
@@ -36,8 +42,10 @@ const BUSY = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen, 
 const SUITS = ['♠', '♥', '♣', '♦'] as const;
 
 export function attachMilestones(state: GameState): void {
-  let askedAt = Date.now() - POOL_EVERY_MS + 5_000; // first look 5 s in
+  const openedAt = Date.now();
+  let askedAt = openedAt - POOL_EVERY_MS + 5_000; // first look 5 s in
   let askedWeekAt = askedAt;
+  let askedStartsAt = openedAt - STARTS_EVERY_MS + 8_000;
   window.setInterval(() => {
     if (document.hidden) return;
     const now = Date.now();
@@ -50,6 +58,10 @@ export function attachMilestones(state: GameState): void {
     if (joined && popupOn('weekly') && !cachedWeekly() && now - askedWeekAt >= POOL_EVERY_MS) {
       askedWeekAt = now;
       fetchWeekly().catch(() => { /* offline: ask again later */ });
+    }
+    if (joined && popupOn('match') && now - askedStartsAt >= STARTS_EVERY_MS) {
+      askedStartsAt = now;
+      fetchStarts(state).catch(() => { /* offline: ask again later */ });
     }
     if (document.querySelector(BUSY)) return;
 
@@ -73,25 +85,19 @@ export function attachMilestones(state: GameState): void {
     const week = cachedWeekly();
     if (joined && week && popupOn('weekly') && week.last.players.length && week.last.key > weeklySeen()) {
       showWeeklyRecap(week, myPublicId(state.profile.clientId));
+      return;
+    }
+    if (joined && popupOn('match') && matchMayShow(now, openedAt, matchLastAt())) {
+      const match = takeMatch();
+      if (match) {
+        setMatchLastAt(now);
+        showShuffleMatch(match);
+      }
     }
   }, CHECK_MS);
 }
 
 const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-
-/** Fade an overlay out after `ms`, or sooner through the returned function. */
-function autoClose(root: HTMLElement, ms: number, onGone?: () => void): () => void {
-  let done = false;
-  const close = (): void => {
-    if (done) return;
-    done = true;
-    window.clearTimeout(timer);
-    root.classList.add('is-leaving');
-    window.setTimeout(() => { root.remove(); onGone?.(); }, 400);
-  };
-  const timer = window.setTimeout(close, ms);
-  return close;
-}
 
 export function showOwnMilestone(n: number): void {
   const chars = [...milestoneShort(n)];

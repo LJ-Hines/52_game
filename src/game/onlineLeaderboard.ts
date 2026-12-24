@@ -6,6 +6,8 @@
  *   at most once a minute (and once more when the tab is hidden/closed).
  * - Reads the shared board for the Hall of Fame tab, and the weekly scores
  *   for the recap (ui/WeeklyRecap.ts).
+ * - Every ten minutes, sends a sample of the six-card starts dealt here along
+ *   with the numbers, and reads everyone else's (game/shuffleMatch.ts).
  *
  * Where it points:
  *   - Served from a website (Netlify, any domain): the same site's /api.
@@ -16,6 +18,7 @@
  * Dev builds only read the board; they never post, so dev cheats can't
  * land on the shared board.
  */
+import { forgetStarts, setOtherStarts, unsentStarts, type PlayerStarts } from './shuffleMatch';
 import type { GameState } from './state';
 
 export const LIVE_SITE = 'https://52factorial.netlify.app';
@@ -71,6 +74,7 @@ export interface WeeklySnapshot {
 }
 
 const SUBMIT_EVERY_MS = 60_000;
+const STARTS_EVERY_MS = 10 * 60_000;
 const ME_KEY = '52game:leaderboard:online-id';
 
 function endpoint(): string {
@@ -107,6 +111,8 @@ function rememberId(clientId: string, id: string): void {
 let lastSentAt = 0;
 let lastSentKey = '';
 let inFlight = false;
+/** The first starts go two minutes in. */
+let startsSentAt = Date.now() - STARTS_EVERY_MS + 2 * 60_000;
 
 function payload(state: GameState) {
   return {
@@ -134,15 +140,20 @@ export async function submitScores(state: GameState, opts: { force?: boolean; ke
   if (!opts.force && now - lastSentAt < SUBMIT_EVERY_MS) return;
   lastSentAt = now;
   inFlight = true;
+  const starts = now - startsSentAt >= STARTS_EVERY_MS ? unsentStarts() : '';
   try {
     const res = await fetch(endpoint(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: key,
+      body: starts ? JSON.stringify({ ...body, starts }) : key,
       keepalive: !!opts.keepalive,
     });
     if (res.ok) {
       lastSentKey = key;
+      if (starts) {
+        startsSentAt = now;
+        forgetStarts(starts);
+      }
       const data = (await res.json().catch(() => null)) as { id?: string } | null;
       if (data?.id) rememberId(body.clientId, data.id);
     }
@@ -178,6 +189,16 @@ export async function fetchBoard(): Promise<OnlineSnapshot> {
   if (!data || !Array.isArray(data.players) || !data.totals) throw new Error('leaderboard: bad reply');
   cache = data;
   return data;
+}
+
+/** Read the other players' six-card starts, to match this player's deals against. */
+export async function fetchStarts(state: GameState): Promise<void> {
+  // Ten-minute buckets, like the CDN's copy.
+  const res = await fetch(`${endpoint()}/starts?v=${Math.floor(Date.now() / 600_000)}`, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`starts ${res.status}`);
+  const data = (await res.json()) as { players?: PlayerStarts[] };
+  if (!Array.isArray(data?.players)) throw new Error('starts: bad reply');
+  setOtherStarts(data.players, myPublicId(state.profile.clientId));
 }
 
 let weekly: WeeklySnapshot | null = null;

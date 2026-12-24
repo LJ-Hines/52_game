@@ -3,7 +3,8 @@
  *
  *   GET  /api/leaderboard          → every visible player + shared totals
  *   GET  /api/leaderboard/weekly   → last week's and this week's scores
- *   POST /api/leaderboard          → submit { clientId, name, lifetime, shuffles, unique, run, runStart }
+ *   GET  /api/leaderboard/starts   → a sample of the six-card starts players dealt
+ *   POST /api/leaderboard          → submit { clientId, name, lifetime, shuffles, unique, run, runStart, starts }
  *   POST /api/leaderboard/admin    → { id, action: 'hide' | 'show' | 'delete' }
  *                                     with header  x-admin-key: <LEADERBOARD_ADMIN_KEY>
  *
@@ -12,16 +13,18 @@
  * the server, so nobody can read another player's id off the board and post
  * as them. Weekly scores (lib/weekly.mts) are one more blob per player per
  * week. Deploy previews keep theirs apart, so testing stays out of the recap.
+ * Six-card starts (lib/starts.mts) are one blob per player, kept apart too.
  *
  * Scores come from the player's browser, so they can be faked. The checks
  * below only stop junk and accidental drops (values can never go down);
  * the admin endpoint is there to hide anyone who cheats.
  */
 import { getStore } from '@netlify/blobs';
+import { addStarts, shareStarts, type StartsRow } from '../lib/starts.mts';
 import { scoreWeek, weekAt, type Week, type WeekRow } from '../lib/weekly.mts';
 
 const STORE = 'leaderboard';
-const MAX_BODY = 2_000;
+const MAX_BODY = 8_000;
 const MAX_VALUE = 1e300;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -101,6 +104,20 @@ async function handleWeekly(store: ReturnType<typeof getStore>, preview: boolean
   return json({ at: now, current: board(current, weeks[0]!), last: board(last, weeks[1]!) }, 200, CDN_CACHE);
 }
 
+/** Where the six-card starts live. */
+const startsPrefix = (preview: boolean): string => (preview ? 'sp/' : 's/');
+
+async function handleStarts(store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
+  const [players, rows] = await Promise.all([
+    readRows<PlayerRow>(store, 'p/'),
+    readRows<StartsRow>(store, startsPrefix(preview)),
+  ]);
+  const shown = new Map(players.filter((p) => !p.hidden).map((p) => [p.id, p.name]));
+  return json({ players: shareStarts(rows, shown) }, 200, {
+    'netlify-cdn-cache-control': 'public, s-maxage=600, stale-while-revalidate=600',
+  });
+}
+
 // Let Netlify's CDN hold the board for a few seconds so a crowd of
 // open Hall of Fame tabs doesn't re-read every blob.
 const CDN_CACHE = { 'netlify-cdn-cache-control': 'public, s-maxage=10, stale-while-revalidate=20' };
@@ -166,6 +183,11 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>, prev
   if (row.unique > row.shuffles) row.unique = row.shuffles;
   const weekRow = scoreWeek(id, week, prevWeek, prev, { unique: row.unique, run, runStart }, now);
   await Promise.all([store.setJSON(key, row), store.setJSON(weekKey, weekRow)]);
+  if (body.starts !== undefined) {
+    const startsKey = startsPrefix(preview) + id;
+    const added = addStarts(id, (await store.get(startsKey, { type: 'json' })) as StartsRow | null, body.starts, now);
+    if (added) await store.setJSON(startsKey, added);
+  }
   return json({ ok: true, id });
 }
 
@@ -211,6 +233,9 @@ export default async (req: Request, context?: FnContext): Promise<Response> => {
     if (path.endsWith('/weekly')) {
       return req.method === 'GET' ? await handleWeekly(store, preview) : json({ error: 'method' }, 405);
     }
+    if (path.endsWith('/starts')) {
+      return req.method === 'GET' ? await handleStarts(store, preview) : json({ error: 'method' }, 405);
+    }
     if (req.method === 'GET') return await handleGet(store);
     if (req.method === 'POST') return await handlePost(req, store, preview);
     return json({ error: 'method' }, 405);
@@ -221,5 +246,5 @@ export default async (req: Request, context?: FnContext): Promise<Response> => {
 };
 
 export const config = {
-  path: ['/api/leaderboard', '/api/leaderboard/weekly', '/api/leaderboard/admin'],
+  path: ['/api/leaderboard', '/api/leaderboard/weekly', '/api/leaderboard/starts', '/api/leaderboard/admin'],
 };

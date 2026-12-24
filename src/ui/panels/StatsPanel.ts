@@ -1,11 +1,13 @@
 import { tipCap, forceHotCall } from '../../game/floorManager';
 import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
+import { showShuffleMatch } from '../ShuffleMatch';
 import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
+import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
@@ -233,6 +235,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     popupToggle('news', 'Bubbles for achievements, rare hands and more'),
     popupToggle('weekly', 'Weekly recap, every Monday'),
     popupToggle('pool', 'Shared shuffle milestones'),
+    popupToggle('match', 'Matched shuffles with other players'),
   );
 
   const scaleNote = h('p', { class: 'fx-paper__fine' }, '');
@@ -458,6 +461,10 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             void fetchBoard().then(show, show);
           },
         }, 'PREVIEW 1 MILLION POP-UP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => showShuffleMatch(sampleMatch()),
+        }, 'PREVIEW MATCHED SHUFFLE'),
         // Real money, a slice of what's in the box, shown at the chosen size.
         ...([['SMALL', 1, 0.004], ['GOOD', 2, 0.03], ['BIG', 3, 0.2]] as [string, WinSize, number][]).map(([name, size, share]) =>
           h('button', {
