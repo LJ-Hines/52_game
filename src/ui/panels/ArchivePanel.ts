@@ -1,6 +1,10 @@
 /**
  * Archive panel — "The Vault": gallery of memorable shuffles.
  *
+ * RECENT / BY SCORE / MOMENTS list the hands switched on in the second row
+ * (Royal and Straight Flushes until the player adds more). BOOKMARKED shows
+ * every ☆, and BEST LINE lays out the highest-scoring single line ever.
+ *
  * Each card shows: best hand, score tag, deck, time, a ☆ bookmark (keeps
  * the entry safe from eviction) and VIEW, which opens the 52-card modal.
  */
@@ -8,11 +12,15 @@
 import { GameState } from '../../game/state';
 import {
   type ShuffleRecord,
+  ARCHIVE_HANDS,
   decodeDeck,
+  shownHands,
   toggleBookmark,
+  toggleShownHand,
 } from '../../game/uniqueShuffle';
 import { h, clearNode } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo } from '../paneKit';
+import { tagBox } from '../tagBox';
 import { vaultArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
@@ -21,7 +29,7 @@ import { Card } from '../../core/Card';
 import { HandDetector } from '../../core/HandDetector';
 import type { ScoredHand, HandType } from '../../core/types';
 
-type ArchiveFilter = 'all' | 'bookmarked' | 'moments' | 'recent';
+type ArchiveFilter = 'all' | 'best' | 'bookmarked' | 'moments' | 'recent';
 
 interface Deps {
   state: GameState;
@@ -62,30 +70,47 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   const filters = segmented<ArchiveFilter>('Show', [
     { id: 'recent', label: 'RECENT' },
     { id: 'all', label: 'BY SCORE' },
+    { id: 'best', label: 'BEST LINE' },
     { id: 'bookmarked', label: 'BOOKMARKED' },
     { id: 'moments', label: 'MOMENTS' },
-  ], (f) => { filter = f; limit = PAGE; view.refresh(true); pager.reset(); });
+  ], (f) => { filter = f; relist(); });
+
+  /** One switch per hand; any mix can be on. */
+  const switches = ARCHIVE_HANDS.map((type) => ({
+    type,
+    el: h('button', {
+      class: 'fx-front__filter fx-vault__hand', type: 'button', style: { '--acc': handColor(type) },
+      aria: { label: type },
+      onClick: () => { toggleShownHand(state.shuffleArchive, type); relist(); state.markChanged(); },
+    }, h('span', {}, type.toUpperCase()), h('abbr', { aria: { hidden: 'true' } }, shortHand(type))),
+  }));
+  const handBar = h('div', { class: 'fx-front__filters fx-vault__hands', role: 'group', aria: { label: 'Hands to show' } },
+    ...switches.map((x) => x.el));
+
+  function relist(): void { limit = PAGE; view.refresh(true); pager.reset(); }
 
   const front = PaneFront({
     theme: 'vault',
     title: 'THE VAULT',
-    sub: 'Every memorable shuffle the universe has dealt you. Press ☆ to bookmark one and keep it safe; VIEW lays out all 52 cards.',
+    sub: 'The rarest shuffles the universe has dealt you. Switch on more hands to see your high-scoring ones too. Press ☆ to bookmark one and keep it safe; VIEW lays out all 52 cards.',
     purses: [
       { label: 'UNIQUE SHUFFLES', icon: '◆', tone: 'blue' },
       { label: 'BEST SCORE', icon: '$', tone: 'gold' },
       { label: 'IN THE VAULT', icon: '▤', tone: 'silver' },
     ],
-    tools: [filters.el],
+    tools: [filters.el, handBar],
   });
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane archive-view' }, front.el, host);
 
   function recordsForFilter(): ShuffleRecord[] {
-    const recs = state.shuffleArchive.records;
+    const all = state.shuffleArchive.records;
+    if (filter === 'bookmarked') return all.filter((r) => r.bookmarked);
+    const on = shownHands(state.shuffleArchive);
+    const recs = all.filter((r) => on.includes(r.bestHand));
     switch (filter) {
-      case 'bookmarked': return recs.filter((r) => r.bookmarked);
       case 'moments':    return recs.filter((r) => r.momentId);
-      case 'all':        return [...recs].sort((a, b) => b.score - a.score);
+      case 'all':        return recs.sort((a, b) => b.score - a.score);
       case 'recent':
       default:           return recs;
     }
@@ -117,6 +142,31 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     );
   }
 
+  /** The highest-scoring line ever, laid out in full. */
+  function bestLineShelf(): HTMLElement {
+    const a = state.shuffleArchive;
+    const rec = a.bestLine;
+    if (!rec) {
+      return h('div', { class: 'fx-shop__empty' },
+        h('b', {}, 'NO BEST LINE YET'),
+        h('span', {}, 'Your highest-scoring line from a single shuffle will be laid out here.'));
+    }
+    const { deckRow, legend } = deckLayout(rec, false);
+    return shelf({
+      slug: 'bestline',
+      title: 'Best Line Ever',
+      layout: 'free',
+      body: tagBox('ONE LINE, ONE SHUFFLE', 'gold', h('div', { class: 'fx-bestline' },
+        h('b', { class: 'fx-bestline__score' }, `+${formatMoney(rec.score)}`),
+        h('p', { class: 'fx-bestline__what' }, `Best hand: ${rec.bestHand} · Deck ${rec.lineId + 1} · ${new Date(rec.ts).toLocaleString()}`),
+        // Older saves kept the record score but not always its cards.
+        rec.score < a.bestScore
+          ? h('p', { class: 'fx-bestline__note' }, `Your record is +${formatMoney(a.bestScore)}, but its cards weren't saved back then. This is the best line still on file.`)
+          : null,
+        deckRow, legend)),
+    });
+  }
+
   // Auto-shuffle can add records many times a second; rebuilding up to
   // 250 cards each time froze the tab. New records show at most every 4s.
   let headShown: string | undefined;
@@ -127,20 +177,25 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => {
+      if (filter === 'best') return JSON.stringify([filter, state.shuffleArchive.bestLine?.hash]);
       const recs = state.shuffleArchive.records;
       const head = recs[0]?.hash;
       const now = performance.now();
       if (head !== headShown && (headShown === undefined || now - headAt >= 4000)) { headShown = head; headAt = now; }
-      return JSON.stringify([filter, limit, headShown, recs.filter((r) => r.bookmarked).map((r) => r.hash)]);
+      return JSON.stringify([filter, limit, headShown, shownHands(state.shuffleArchive), recs.filter((r) => r.bookmarked).map((r) => r.hash)]);
     },
     render: () => {
+      if (filter === 'best') return [bestLineShelf()];
+      const on = shownHands(state.shuffleArchive);
       const visible = recordsForFilter();
       if (!visible.length) {
         return [h('div', { class: 'fx-shop__empty' },
-          h('b', {}, filter === 'bookmarked' ? 'NO BOOKMARKS YET' : filter === 'moments' ? 'NO MOMENTS YET' : 'THE VAULT IS EMPTY'),
+          h('b', {}, filter === 'bookmarked' ? 'NO BOOKMARKS YET' : !on.length ? 'NO HANDS SWITCHED ON' : filter === 'moments' ? 'NO MOMENTS YET' : 'NOTHING HERE YET'),
           h('span', {}, filter === 'bookmarked'
             ? 'Press ☆ on any shuffle to keep it here for good.'
-            : 'Shuffle the tables. Big hands and high scores are saved here automatically.'))];
+            : !on.length ? 'Switch on a hand above to see its shuffles.'
+            : on.length < ARCHIVE_HANDS.length ? 'Rare hands are saved here automatically. Switch on more hands above to see the rest.'
+            : 'Shuffle the tables. Rare hands and high scores are saved here automatically.'))];
       }
       return [shelf({
         slug: 'vault',
@@ -159,9 +214,16 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
       front.setPurse(0, formatShort(a.uniqueCount), `${a.uniqueCount.toLocaleString('en-US')} found, all time`);
       front.setPurse(1, `+${formatMoney(a.bestScore)}`);
       front.setPurse(2, String(a.records.length));
+      const on = shownHands(a);
+      handBar.hidden = filter === 'best' || filter === 'bookmarked';
+      for (const x of switches) {
+        const lit = on.includes(x.type);
+        x.el.classList.toggle('is-on', lit);
+        x.el.setAttribute('aria-pressed', String(lit));
+      }
       filters.sync(filter, {
         bookmarked: `BOOKMARKED (${a.records.filter((r) => r.bookmarked).length})`,
-        moments: `MOMENTS (${a.records.filter((r) => r.momentId).length})`,
+        moments: `MOMENTS (${a.records.filter((r) => r.momentId && on.includes(r.bestHand)).length})`,
       });
     },
   });
@@ -188,15 +250,17 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   return root;
 }
 
-/** Modal showing the full 52-card layout as a single row with scoring
- *  hands highlighted. Detection is re-run on the decoded deck so we can
+/** The full 52-card layout as a single row with scoring hands highlighted,
+ *  and a legend of those hands. Detection is re-run on the decoded deck so we can
  *  display the same colour-coded windows the player would have seen
  *  during the shuffle itself.
  *
  *  Interaction: clicking a legend chip isolates that hand on the deck —
  *  the matching cards stay full-colour, everything else dims. Click again
- *  (or press the "Show all" chip) to clear. */
-function openShuffleModal(rec: ShuffleRecord): void {
+ *  (or press the "Show all" chip) to clear.
+ *
+ *  `scores` prints each hand's base value, before the player's upgrades. */
+function deckLayout(rec: ShuffleRecord, scores: boolean): { deckRow: HTMLElement; legend: HTMLElement } {
   const decoded = decodeDeck(rec.encoded);
   const cards = decoded.map((c) => new Card(c.suit, c.rank));
 
@@ -217,8 +281,6 @@ function openShuffleModal(rec: ShuffleRecord): void {
     }
   }
 
-  const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--archive' });
-
   /** Currently isolated hand by start position; null = show all. */
   let selectedHandStart: number | null = null;
 
@@ -232,7 +294,7 @@ function openShuffleModal(rec: ShuffleRecord): void {
       const colorClass = c.suit === 'Hearts' || c.suit === 'Diamonds' ? 'red' : 'black';
       const tooltipParts = [
         `${c.rank}${suitSym(c.suit)}  ·  pos ${i + 1}`,
-        info ? `Part of ${info.hand.type}  +${formatMoney(info.hand.score)}` : null,
+        info ? `Part of ${info.hand.type}${scores ? `  +${formatMoney(info.hand.score)}` : ''}` : null,
       ].filter(Boolean);
       return h('div', {
         class: `archive-deck-card archive-deck-card--${colorClass}${handClass}${firstClass}`,
@@ -303,7 +365,7 @@ function openShuffleModal(rec: ShuffleRecord): void {
       },
         h('span', { class: 'archive-legend__chip' }),
         h('span', { class: 'archive-legend__name' }, hand.type),
-        h('span', { class: 'archive-legend__score' }, `+${formatMoney(hand.score)}`),
+        scores ? h('span', { class: 'archive-legend__score' }, `+${formatMoney(hand.score)}`) : null,
       ) as HTMLButtonElement;
       legendChips.push(btn);
       return btn;
@@ -314,6 +376,13 @@ function openShuffleModal(rec: ShuffleRecord): void {
     legend = h('p', { class: 'muted archive-legend--empty' }, 'No scoring hands in this layout.');
   }
 
+  return { deckRow, legend };
+}
+
+/** Modal showing one saved shuffle in full. */
+function openShuffleModal(rec: ShuffleRecord): void {
+  const { deckRow, legend } = deckLayout(rec, true);
+  const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--archive' });
   const modal = h('div', { class: 'modal modal--archive' },
     h('div', { class: 'archive-modal-header' },
       h('h3', {},
