@@ -57,10 +57,14 @@ It also names the three players with the most unique shuffles.
 ## Why the pool is a sum
 
 A deck has 52! ≈ 8.07 × 10^67 orders. Even a trillion shuffles across all players
-gives roughly a 1 in 10^44 chance that any two ever match, so adding up each
-player's unique count is exact in practice. Checking every shuffle against every
+gives roughly a 1 in 10^44 chance that any two ever match, so there is nothing to
+take off the sum for shuffles two players share. Checking every shuffle against every
 other player's would mean storing every deck order ever dealt (billions of rows)
 to confirm something that will never happen.
+
+Each player's own count does include made-up repeats, because a number that never misses
+looked fake: past a million shuffles, a growing share of new ones isn't counted as unique
+(`UNIQUE_CURVE` in `src/game/uniqueShuffle.ts`). Totals from before that change were kept.
 
 ## Removing a cheater or a rude name
 

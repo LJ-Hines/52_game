@@ -7,7 +7,7 @@ import type { Card } from '../core/Card';
 import { computeAngelEffects } from './angelPrestige';
 import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
-import { hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
+import { addShuffles, hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
@@ -203,7 +203,6 @@ export class ShuffleEngine {
       fourOfAKindsFound: st.fourOfAKindsFound,
       fullHousesFound: st.fullHousesFound,
       straightsFound: st.straightsFound,
-      unique: state.shuffleArchive.uniqueCount,
       observed: state.shuffleArchive.observed,
       chips: state.chipShop.chips,
       chipsLifetime: state.chipShop.chipsLifetime,
@@ -242,8 +241,7 @@ export class ShuffleEngine {
       if (key.startsWith('$')) continue;
       const n = whole(key, a - (before[key] ?? 0));
       if (!n) continue;
-      if (key === 'unique') state.shuffleArchive.uniqueCount += n;
-      else if (key === 'observed') state.shuffleArchive.observed += n;
+      if (key === 'observed') addShuffles(state.shuffleArchive, n);
       else if (key === 'chips') state.chipShop.chips += n;
       else if (key === 'chipsLifetime') state.chipShop.chipsLifetime += n;
       else if (key.startsWith('flush_')) st.flushesBySuit[key.slice(6) as Suit] += n;
