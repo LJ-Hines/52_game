@@ -6,6 +6,7 @@ import { STAFF_ROLES, VALET, valetCost, visitorsOpen } from './visitors';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
+import { planBuyAll } from './buyAll';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { GameState } from './state';
@@ -81,12 +82,12 @@ export class Purchases {
     return { ok: true, cost };
   }
 
-  /** Price of the next deck on the selected table. */
-  deckCost(tableId = this.state.activeTableId): number {
+  /** Price of the next deck on a table (or of the one after `decks` decks). */
+  deckCost(tableId = this.state.activeTableId, decks?: number): number {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(lineCost(t.lines.length - 1) * tableDeckPriceMult(ordinal, t.charms.length)
+    return Math.ceil(lineCost((decks ?? t.lines.length) - 1) * tableDeckPriceMult(ordinal, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1));
   }
 
@@ -130,9 +131,9 @@ export class Purchases {
   }
 
   /** Multi-Hand is per table: each table buys its own tiers. */
-  multiHandCostFor(tableId: number = this.state.activeTableId): number {
+  multiHandCostFor(tableId: number = this.state.activeTableId, tier?: number): number {
     const t = this.state.tableById(tableId) ?? this.state.activeTable;
-    return Math.ceil(multiHandCost(t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
+    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
   }
   canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
@@ -293,6 +294,24 @@ export class Purchases {
     t.luckySlots += 1;
     st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost });
     st.events.emit('toast', { message: `♣ LUCKY SLOT · Table ${t.id} now holds ${luckySlots(st, t.id)} Lucky Charms`, variant: 'success' });
+    st.markChanged();
+    return true;
+  }
+
+  /** Buy All: decks, then Multi-Hand, then the rest, as far as the cash goes
+   *  (see buyAll.ts). One purchase event for the lot, so it saves and sounds once. */
+  buyAllForTable(tableId: number = this.state.activeTableId): boolean {
+    const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
+    const plan = planBuyAll(st, this, t.id);
+    if (!plan.count) return false;
+    st.cash -= plan.cost;
+    st.addDecks(t, plan.decks);
+    st.stats.totalLinesBought += plan.decks;
+    t.multiHand += plan.multiHand;
+    if (plan.doubler) t.doubler = plan.doubler;
+    t.luckySlots += plan.luckySlots;
+    st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost });
     st.markChanged();
     return true;
   }

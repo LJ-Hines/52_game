@@ -79,6 +79,17 @@
   .fx-paged .fx-shelf__sign .fx-tpick__sub { font-size: 14px; }
   .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { grid-area: 1 / 1; }
   .fx-paged .fx-shelf__sign:has(.fx-tpick)[data-part]::after { grid-area: 1 / 3; justify-self: end; }
+  /* BUY ALL gets one slim line of its own under the picker. */
+  .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 2 / 1 / auto / -1; width: 100%; margin: 0; grid-template-columns: auto auto minmax(0, 1fr); padding: 4px 8px 6px; }
+  .fx-paged .fx-shelf__sign .fx-buyall__what { grid-column: auto; text-align: right; }
+  /* Short screens have no line to spare: it takes READY's place instead (each
+     tile's price already shows what's ready). */
+  @media (max-height: 690px) and (min-width: 390px) {
+    .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { display: none; }
+    .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 6px 2px 7px; }
+    .fx-paged .fx-shelf__sign .fx-buyall b { font-size: 8px; letter-spacing: 0; white-space: nowrap; }
+    .fx-paged .fx-shelf__sign .fx-buyall__what { display: none; }
+  }
 
   /* Three tiles to a row, names in the readable face */
   .fx-paged.fx-compact .fx-shelf__items, .fx-paged.fx-compact .fx-hrows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
