@@ -1,6 +1,6 @@
 /**
- * BuyAllButton — "BUY ALL · 14 / $4.2M": buys everything the selected table
- * can afford, decks first (game/buyAll.ts). Used by the Quick Shop and the
+ * BuyAllButton — "BUY ALL · 14 / $4.2M": buys the decks and Multi-Hand the
+ * selected table can afford, decks first (game/buyAll.ts). Used by the Quick Shop and the
  * Shop tab, right by the table picker. It never hides, so nothing under it
  * moves; with nothing affordable it's greyed out.
  */
@@ -13,8 +13,8 @@ import { formatMoney } from '../utils/format';
 /** The button's tooltip, shared with the one on the table itself. */
 export function buyAllTitle(p: BuyAllPlan, tableId: number): string {
   return p.count
-    ? `Buy for Table ${tableId}: ${buyAllText(p)}. Decks first, then Multi-Hand, then the rest.`
-    : `Nothing you can afford for Table ${tableId} right now`;
+    ? `Buy for Table ${tableId}: ${buyAllText(p)}. Decks first, then Multi-Hand.`
+    : `No decks or Multi-Hand to buy for Table ${tableId} right now`;
 }
 
 export function BuyAllButton(state: GameState, purchases: Purchases): { el: HTMLButtonElement; sync(): void } {
@@ -30,7 +30,7 @@ export function BuyAllButton(state: GameState, purchases: Purchases): { el: HTML
   function sync(): void {
     const p = planBuyAll(state, purchases);
     put(price, p.count ? formatMoney(p.cost) : '');
-    put(what, p.count ? buyAllText(p) : 'Nothing you can afford yet');
+    put(what, p.count ? buyAllText(p) : 'No decks or Multi-Hand to buy yet');
     el.disabled = !p.count;
     const title = buyAllTitle(p, state.activeTableId);
     if (el.title !== title) {

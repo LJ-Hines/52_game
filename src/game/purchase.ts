@@ -298,7 +298,7 @@ export class Purchases {
     return true;
   }
 
-  /** Buy All: decks, then Multi-Hand, then the rest, as far as the cash goes
+  /** Buy All: decks, then Multi-Hand, as far as the cash goes
    *  (see buyAll.ts). One purchase event for the lot, so it saves and sounds once. */
   buyAllForTable(tableId: number = this.state.activeTableId): boolean {
     const st = this.state;
@@ -309,8 +309,6 @@ export class Purchases {
     st.addDecks(t, plan.decks);
     st.stats.totalLinesBought += plan.decks;
     t.multiHand += plan.multiHand;
-    if (plan.doubler) t.doubler = plan.doubler;
-    t.luckySlots += plan.luckySlots;
     st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost });
     st.markChanged();
     return true;

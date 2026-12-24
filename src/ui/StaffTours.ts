@@ -89,7 +89,7 @@ function floorSteps(): TutorialStep[] {
         'Each table earns from its decks and its Multi-Hand (hands per deck), ' +
         'and every table buys its own. Kit out each new table the same way: ' +
         'pick it with ◀ TABLE ▶ here in the Quick Shop, and with cash to ' +
-        'spare BUY ALL gets everything it can, decks first. At ' +
+        'spare BUY ALL gets its decks and Multi-Hand in one go. At ' +
         `${STAFF_ROLES.pit.tablesNeeded} tables a Pit Boss applies, and he ` +
         'knows what some of those ? upgrades in the Shop are.',
     },
