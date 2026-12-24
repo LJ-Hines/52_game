@@ -480,7 +480,7 @@ export class ShuffleEngine {
     shuffleOpts: { applyConsumables?: boolean; table?: TableState; ctx?: TickContext; detectOpts?: DetectOptions } = {},
   ): { bestHand: HandType; archived: ShuffleRecord | null; hands: ScoredHand[] } {
     const { state } = this;
-    const applyConsumables = shuffleOpts.applyConsumables ?? false;
+    const applyConsumables = FEATURES.consumables && (shuffleOpts.applyConsumables ?? false);
     const table = shuffleOpts.table ?? state.activeTable;
 
     // Lucky Cut — queued, eligible only on a real manual Line 1 shuffle.

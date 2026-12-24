@@ -261,7 +261,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       stayBox(),
       keepTableOwned(state) ? movingBox() : null,
       h('div', { class: 'fx-desk__lists' },
-        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades, consumables, staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades,${FEATURES.consumables ? ' consumables,' : ''} staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
         tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, ' + (movingTable(state) ? `Table ${chosenTable(state).id}, ` : '') + 'Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
       ),
     );
