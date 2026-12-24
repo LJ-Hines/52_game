@@ -6,9 +6,9 @@
  * what's still a secret and words the hint; shopItems, the Trophy Room, the
  * Back Office, the guide and the floor all ask here, so they always agree.
  *
- * Nothing extra is saved. A secret stays out once it's known: anyone who has
- * cashed out has seen the whole casino, so nothing turns back into a "?"
- * when a new run locks it again (it shows as a plain locked item instead).
+ * A secret stays out once it's known, so nothing turns back into a "?" when
+ * a new run locks it again (it shows as a plain locked item instead). What a
+ * manager brings is known once they've been hired in any run (staffMet).
  */
 import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
@@ -29,7 +29,7 @@ export const MYSTERY_ICON = '?';
 const FIND_OUT = 'to find out what this is';
 const tier = (s: GameState, id: string): number => s.achievementTiers[id] ?? 0;
 
-/** Has cashed out before: every part of the casino has been seen. */
+/** Has cashed out before: everything a first run opens by itself has been seen. */
 const veteran = (s: GameState): boolean => (s.angel.cashOuts ?? 0) > 0;
 
 export function multiHandKnown(s: GameState): boolean {
@@ -43,10 +43,7 @@ export function tableUpgradeKnown(s: GameState): boolean {
     || s.tables.some((t) => t.charms.length > 0);
 }
 export function staffKnown(s: GameState, role: StaffRole): boolean {
-  if (veteran(s) || s.staff[role]) return true;
-  if (role === 'floor') return s.missionsUnlocked || s.tipJarsCollected > 0;
-  if (role === 'pit') return s.pit.completed > 0 || s.pit.charms.length > 0 || s.pit.boxes > 0;
-  return s.platinumUnlocked;
+  return s.staffMet[role];
 }
 export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
@@ -78,11 +75,32 @@ export function staffHint(s: GameState, role: StaffRole): string {
   const more = s.tables.length < need ? ` They apply at ${need} tables.` : '';
   return `Hire the ${STAFF_ROLES[role].title} ${FIND_OUT}.${more}`;
 }
-/** What stands between the player and upgrading full tables: the first
- *  cash-out, then the Talent Ledger's first talent. */
+/** Cashing out, before the first time every hand is found. */
+export function cashOutHint(): string {
+  return `Find every poker hand ${FIND_OUT}. The Hands page keeps count.`;
+}
+/** Why the floor can't take another table yet. */
+export function tableCapHint(s: GameState): string {
+  return s.platinumUnlocked
+    ? `Learn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`
+    : `The floor holds ${s.tableCap} tables for now. Find every poker hand to learn how to open more`;
+}
+/** What 10 tables is worth, for a player who hasn't been there: that it lasts,
+ *  not what it is. Null once they know. */
+export function tenTablesHint(s: GameState): string | null {
+  const need = STAFF_ROLES.casino.tablesNeeded;
+  if (s.staffMet.casino || !s.platinumUnlocked) return null;
+  if (s.tables.length >= need) return `You have ${need} tables. Hire the job applicant before you cash out: it brings something new on every table, yours for good.`;
+  const have = `${s.tables.length} of ${need} tables open. `;
+  return s.tableCap < need
+    ? `Reach ${need} tables in one run for something new on every table, yours for good. Learn ${ANGEL_UPGRADES.more_tables!.name} to make room.`
+    : `${have}Reach ${need} before you cash out for something new on every table, yours for good.`;
+}
+/** What stands between the player and upgrading full tables: the first full
+ *  collection and cash-out, then the Talent Ledger's first talent. */
 export function tableUpgradeHint(s: GameState): string {
   if (tableUpgradeKnown(s)) return `Learn ${ANGEL_UPGRADES.table_upgrades!.name} in the Talent Ledger`;
-  return s.staff.casino ? `Cash out once ${FIND_OUT}.` : staffHint(s, 'casino');
+  return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
 }
 /** Something the Floor Manager explains once you have enough tables. */
 function lessonHint(s: GameState, lesson: Lesson): string {
@@ -102,9 +120,9 @@ export function multiHandHint(s: GameState): string {
  * locked, and use their own lock reason, e.g. "Unlock Auto-Shuffle".
  */
 export function shopMystery(s: GameState, id: string, lockReason?: string): string | null {
-  if (veteran(s)) return null;
   switch (id) {
     case 'line': return null; // on sale from the first minute; only ever capped
+    case 'table': if (newTablesKnown(s)) return null; break; // later only capped
     case 'table_upgrade': return tableUpgradeKnown(s) ? null : tableUpgradeHint(s);
     case 'multi': return multiHandKnown(s) ? null : multiHandHint(s);
     case 'flush':
@@ -115,8 +133,9 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'rush_length':
     case 'rush_buzz': return rushKnown(s) ? null : staffHint(s, 'floor');
     case 'valet': return s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
-    default: return lockReason ? `${lockReason} ${FIND_OUT}.` : 'Keep playing to find out what this is.';
   }
+  if (veteran(s)) return null;
+  return lockReason ? `${lockReason} ${FIND_OUT}.` : 'Keep playing to find out what this is.';
 }
 
 /** How to unlock a trophy whose whole subject is still a secret, or null. */
@@ -152,7 +171,7 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'jackpot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'table': return newTablesKnown(s) ? null : `Unlock Auto-Shuffle ${FIND_OUT}.`;
     case 'tableUp': return tableUpgradeKnown(s) ? null : tableUpgradeHint(s);
-    case 'cashout': return staffKnown(s, 'casino') ? null : staffHint(s, 'casino');
+    case 'cashout': return s.platinumUnlocked ? null : cashOutHint();
     default: return null;
   }
 }

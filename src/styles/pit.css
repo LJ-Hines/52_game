@@ -283,6 +283,30 @@
 .fx-tv__pay:hover { filter: brightness(1.15); }
 .fx-tv__pay.has-free { color: #1a0e06; background: #f0c674; box-shadow: inset 0 2px 0 #fff1c4, inset 0 -3px 0 #c9a14a, 2px 2px 0 rgba(0, 0, 0, .5); }
 .fx-tv__pay[hidden] { display: none; }
+.fx-tv__tools { display: flex; flex-wrap: wrap; gap: 0 8px; }
+
+/* Auto-buy switches (AutoBuySwitch.ts): Quick Shop row and table header */
+.fx-autobuy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: center; }
+.fx-autobuy[hidden], .fx-autobuy__btn[hidden] { display: none; }
+.fx-autobuy > b { grid-column: 1 / -1; font-family: var(--font-title); font-size: 8px; font-weight: normal; letter-spacing: 1px; color: var(--fx-brass); }
+.fx-autobuy > small { grid-column: 1 / -1; order: 1; color: var(--text-dim); font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-autobuy__btn {
+  display: flex; align-items: center; gap: 6px; padding: 7px 7px 6px; cursor: pointer; white-space: nowrap;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: 0;
+  color: var(--text); background: var(--fx-glass); border: 2px solid var(--fx-wood-edge);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .4), 2px 2px 0 rgba(0, 0, 0, .5);
+}
+.fx-autobuy__btn:hover { filter: brightness(1.2); }
+.fx-autobuy__btn:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 2px; }
+.fx-autobuy__btn i { flex: none; width: 10px; height: 10px; background: #3a2a1a; border: 2px solid #000; }
+.fx-autobuy__btn.is-on i { background: #5dff9a; }
+.fx-autobuy__btn.is-some i { background: #f0c674; }
+.fx-autobuy__btn em { margin-left: auto; font-style: normal; color: var(--text-dim); }
+.fx-autobuy__btn.is-on em { color: #8fe0b0; }
+.fx-autobuy__btn.is-some em { color: #f0c674; }
+.fx-tv__auto { margin-top: 6px; }
+/* The Quick Shop is narrow beside the stage: one switch under the other. */
+@media (min-width: 861px) { .fx-qs .fx-autobuy__btn { grid-column: 1 / -1; } }
 
 /* Pay table modal */
 .fx-paytable .fx-modal__card { max-width: 620px; }
@@ -353,4 +377,9 @@
 
 /* Cash-out desk: count + next unlock */
 .fx-desk__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; background: rgba(0, 0, 0, .3); border: 2px dashed #5a3a1c; }
+.fx-desk__stay { margin: 0; color: var(--text-dim); font-size: 17px; }
+.fx-desk__stay + .fx-desk__stay { margin-top: 6px; }
+.fx-desk__move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fx-desk__move span { color: var(--text-dim); font-size: 17px; }
+.fx-desk__move .fx-charm__pick, .fx-paged .fx-desk__move .fx-charm__pick { flex: 0 1 300px; min-width: 0; width: 100%; }
 .fx-desk__count span { color: var(--text-dim); font-size: 17px; }

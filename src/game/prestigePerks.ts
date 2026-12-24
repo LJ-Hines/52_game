@@ -31,6 +31,26 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
   return autoOwned(s, kind) && s.autoDesk[kind];
 }
 
+// ── Auto-buy, table by table ─────────────────────────────────────────────
+/** Is there automation on that spends cash on tables? (New tables themselves
+ *  have only the switch in the Back Office.) */
+export function autoBuys(s: GameState): boolean {
+  return autoOn(s, 'decks') || autoOn(s, 'shop') || autoOn(s, 'upgrades');
+}
+/** What it buys, for labels: "decks, Multi-Hand, ×2". */
+export function autoBuyText(s: GameState): string {
+  const parts = [
+    autoOn(s, 'decks') ? 'decks' : null,
+    autoOn(s, 'shop') ? 'Multi-Hand, ×2' : null,
+    autoOn(s, 'upgrades') ? 'upgrades' : null,
+  ].filter((x) => x !== null);
+  return parts.join(', ');
+}
+export function setAutoBuy(s: GameState, tables: readonly GameState['tables'][number][], on: boolean): void {
+  for (const t of tables) t.autoOff = !on;
+  s.markChanged();
+}
+
 /** The Deck Buyer only spends up to this share of your cash on one deck. */
 export const AUTO_DECK_CASH_SHARE = 0.25;
 /** Shop Steward and Renovations spend up to this share on one purchase. */
@@ -63,20 +83,26 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
 
   // Spending order: new tables first (the big goal), then shop upgrades and
   // table upgrades (≤ half your cash each), then decks (≤ a quarter).
+  // The Casino Manager buys tables, without moving you off the one you're at.
   if (autoOn(s, 'tables')) {
+    const at = s.activeTableId;
     for (let i = 0; i < 12 && purchases.canBuyTable().ok; i++) {
       if (!purchases.buyTable()) break;
       changed = true;
     }
+    s.activeTableId = at;
   }
-  if (autoOn(s, 'shop')) {
+  // Tables with auto-buy off are left alone. With every table off nothing
+  // else is bought either, so the cash is saved for the next table.
+  const buying = s.tables.filter((t) => !t.autoOff);
+  if (autoOn(s, 'shop') && buying.length) {
     const items: [() => { ok: boolean; cost: number }, () => boolean][] = [
       [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
       [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
     ];
     // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 (the first one unlocked of
     // Full House, Flush, Straight) for every table.
-    for (const t of s.tables) {
+    for (const t of buying) {
       items.push([() => purchases.canBuyMultiHand(t.id), () => purchases.buyMultiHand(t.id)]);
       items.push([() => purchases.canBuyLuckySlot(t.id), () => purchases.buyLuckySlot(t.id)]);
       const pick = (): TableDoubler | null => DOUBLER_PREFERENCE.find((d) => !purchases.canBuyDoubler(d, t.id).locked) ?? null;
@@ -97,7 +123,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
     }
   }
   if (autoOn(s, 'upgrades')) {
-    for (const t of s.tables) {
+    for (const t of buying) {
       if (t.lines.length < TABLE_DECK_COUNT) continue;
       const prev = s.activeTableId;
       s.activeTableId = t.id;
@@ -108,12 +134,12 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
     }
   }
 
-  // Deck buyer: the cheapest deck on the floor, while it costs at most a
-  // quarter of your cash (several a tick when they're that cheap).
-  if (autoOn(s, 'decks')) {
+  // Deck buyer: the Floor Manager buys the cheapest deck on the floor, while it
+  // costs at most a quarter of your cash (several a tick when they're that cheap).
+  if (autoOn(s, 'decks') && s.staff.floor) {
     for (let i = 0; i < 25; i++) {
       let best: { t: GameState['tables'][number]; cost: number } | null = null;
-      for (const t of s.tables) {
+      for (const t of buying) {
         if (t.lines.length > s.maxLines || t.lines.length >= TABLE_DECK_COUNT) continue;
         const cost = purchases.deckCost(t.id);
         if (!best || cost < best.cost) best = { t, cost };

@@ -23,9 +23,10 @@ import { type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
+import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
 import { type ComboState, emptyCombo } from './combo';
-import { platinumForRunTime, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
@@ -35,6 +36,7 @@ import {
   serializeCollection,
   loadCollection,
   collectionComplete,
+  collectionTotals,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -47,6 +49,7 @@ import {
   loadChipShop,
 } from './chipShop';
 import { TABLE_DECK_COUNT } from './tables';
+import { movingTable, moveTable } from './keptTable';
 import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
@@ -94,6 +97,10 @@ export interface TableState {
   doubler: TableDoubler | null;
   /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
   luckySlots: number;
+  /** Came from the run before (Moving Day). */
+  kept?: boolean;
+  /** Automatic buying is switched off for this table. */
+  autoOff?: boolean;
 }
 
 /** Hands a table's ×2 payout upgrade can double (one per table). */
@@ -126,6 +133,8 @@ export interface TableSnapshot {
   multiHand?: number;
   doubler?: TableDoubler | null;
   luckySlots?: number;
+  kept?: boolean;
+  autoOff?: boolean;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -308,9 +317,15 @@ export interface StateSnapshot {
   rush?: unknown;
   offers?: unknown;
   trials?: unknown;
+  bounties?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   collectionLaps?: number;
+  handsBanked?: number;
+  runRounds?: number;
+  runBonusChips?: number;
+  payTablesOpen?: boolean;
+  staffMet?: StaffState;
   handMastery?: HandMastery;
   collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
@@ -320,6 +335,8 @@ export interface StateSnapshot {
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
   tables?: TableSnapshot[];
+  /** Table picked to come along at the next cash-out. */
+  keepTableId?: number | null;
   /** Selected table id. */
   activeTableId?: number;
   /** LEGACY — Casinos from older saves. Migrated into charms on Table 1. */
@@ -404,6 +421,8 @@ export type GameEvents = {
   hotTable: { phase: 'call' | 'claim'; tableId: number };
   /** A Challenge (trials.ts) started, was beaten, or ran out / was abandoned (`quit`). */
   trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId; quit?: boolean };
+  /** A run bounty's tier was reached and paid. */
+  bounty: { id: BountyId; tier: number };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -456,11 +475,26 @@ export class GameState {
   offers: OffersState = emptyOffers();
   /** Challenges: the one running and the tiers beaten (permanent). */
   trials: TrialsState = emptyTrials();
+  /** Run bounties: what this run has been paid for, and where it began. */
+  bounties: BountiesState = freshBounties();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
-  /** Times the whole Hands collection was found (laps.ts). The first opens
-   *  pay tables. Kept for good. */
+  /** Times the whole Hands collection was found (laps.ts). Kept for good. */
   collectionLaps = 0;
+  /** The table picked to come along at the next cash-out (Moving Day); null = the strongest. */
+  keepTableId: number | null = null;
+  /** Finds from unfinished books that a cash-out cleared, so counts of hands
+   *  found (missions) never go backwards. */
+  handsBanked = 0;
+  /** Times every hand has been found this run. The first opens the cash-out. */
+  runRounds = 0;
+  /** Platinum this run has earned besides its rounds. */
+  runBonusChips = 0;
+  /** Pay tables, opened by the first Casino Manager. Kept for good. */
+  payTablesOpen = false;
+  /** Managers hired in any run: what they bring is no longer a secret, and
+   *  only they can sign on again by themselves (Staff Contracts). */
+  staffMet: StaffState = { floor: false, pit: false, casino: false };
   /** Hands mastered with lap rewards: +10% each on every table, for good. */
   handMastery: HandMastery = {};
   /** The collection was just finished and its party hasn't been shown yet
@@ -479,21 +513,37 @@ export class GameState {
   /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
    *  visitors at 4. Each feature runs once its lesson is heard. */
   fmLessons = { hot: false, visitors: false };
-  /** Manage tab: opened by the Pit Boss (Lucky Charms) or the Casino Manager.
+  /** Manage tab: opened by the Pit Boss (Lucky Charms) or the first full collection.
    *  Saves that already earned platinum keep access after a cash-out. */
   get manageUnlocked(): boolean {
     return this.staff.pit || this.platinumUnlocked;
   }
-  /** Platinum + cashing out: the Casino Manager (10 tables), or already earned. */
-  /** Platinum a cash-out would bank now: set by how long this run has
-   *  lasted (30 min → 1 … 12 h → 5), once the Casino Manager is hired. */
+  /** Times this run has to find every hand before it can be cashed out. */
+  get roundsNeeded(): number {
+    return roundsNeeded(this.angel.cashOuts ?? 0);
+  }
+  /** Platinum the round under way adds when it's finished. */
+  get nextRoundChips(): number {
+    return roundChips(this.runRounds + 1, this.angel.cashOuts ?? 0);
+  }
+  /** Every hand has been found often enough this run, so it can be cashed out. */
+  get runComplete(): boolean {
+    return this.runRounds >= this.roundsNeeded;
+  }
+  /** Platinum a cash-out would bank now: 1 a round finished (see
+   *  platinumForRounds), plus any bonus chips. */
   get platinumPending(): number {
-    if (!this.staff.casino) return 0;
-    return platinumForRunTime(Date.now() - this.runStartedAt);
+    return this.runComplete ? platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0) + this.runBonusChips : 0;
   }
 
+  /** Most tables the floor holds this run: 6, raised by the More Tables talent. */
+  get tableCap(): number {
+    return tableCapAt(perkLevel(this.angel.levels, 'more_tables'));
+  }
+  /** Platinum, cashing out and the Talent Ledger: from the first time every
+   *  hand is found, for good. */
   get platinumUnlocked(): boolean {
-    return this.staff.casino || this.angel.angelsLifetime > 0 || this.angel.angelsBanked > 0;
+    return this.runComplete || (this.angel.cashOuts ?? 0) > 0 || this.angel.angelsLifetime > 0 || this.angel.angelsBanked > 0;
   }
   /** The Game tab always has the casino floor now (it used to stay locked
    *  until Auto-Shuffle). Kept as a getter so callers read one flag. */
@@ -679,29 +729,42 @@ export class GameState {
     return line;
   }
 
-  /** Extra decks a new table opens with (Head Start), within the deck cap. */
-  startingDecks(): number {
-    return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
-  }
-  /** Put a new table's Head Start decks on it. */
-  fillStartingDecks(t: TableState): void {
-    const target = 1 + this.startingDecks();
-    while (t.lines.length < target) {
+  /** Put `n` freshly shuffled decks on a table. */
+  addDecks(t: TableState, n: number): void {
+    for (let i = 0; i < n; i++) {
       const deck = new Deck();
       deck.shuffle();
       t.lines.push({ id: t.lines.length, deck, highlighted: {}, lastScore: 0 });
     }
   }
 
+  /** Extra decks a new table opens with (Head Start), within the deck cap. */
+  startingDecks(): number {
+    return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
+  }
+  /** Put a new table's Head Start decks on it. */
+  fillStartingDecks(t: TableState): void {
+    this.addDecks(t, 1 + this.startingDecks() - t.lines.length);
+  }
+
   resetRun(): void {
     const lv = (id: string): number => perkLevel(this.angel.levels, id);
+    const moving = movingTable(this);
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
+    // Moving Day: one table comes along and opens the run as Table 1.
+    if (moving) this.tables[0] = moveTable(this, moving);
+    this.keepTableId = null;
     for (const t of this.tables) this.fillStartingDecks(t);
     this.staff = { floor: false, pit: false, casino: false };
-    // Lucky Charms are kept, but come off the tables (the tables are gone).
-    for (const c of this.pit.charms) c.tableId = null;
+    // Every run fills its own book: finding them all is what ends a run.
+    this.handsBanked += collectionTotals(this.handCollection).discovered;
+    this.handCollection = emptyCollection();
+    this.runRounds = 0;
+    this.runBonusChips = 0;
+    // Lucky Charms are kept, but come off the tables that are gone.
+    for (const c of this.pit.charms) c.tableId = moving && c.tableId === moving.id ? 1 : null;
     this.pit.active = null;
     this.pit.offer = null;
     // The jackpot is run money: it starts again from zero, or from a share
@@ -740,6 +803,7 @@ export class GameState {
     this.rush.levels = { boost: 0, length: 0, buzz: 0 };
     // Challenges are permanent, but one in progress ends with the run.
     this.trials.active = null;
+    this.bounties = freshBounties(this.stats.royalFlushesFound, this.pit.completed);
     this.offers = emptyOffers();
 
     // Consumables are cash-purchased — they reset alongside the rest of the
@@ -825,9 +889,15 @@ export class GameState {
       rush: this.rush,
       offers: this.offers,
       trials: this.trials,
+      bounties: this.bounties,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
+      handsBanked: this.handsBanked,
+      runRounds: this.runRounds,
+      runBonusChips: this.runBonusChips,
+      payTablesOpen: this.payTablesOpen,
+      staffMet: { ...this.staffMet },
       handMastery: this.handMastery,
       collectionPartyDue: this.collectionPartyDue,
       missionsUnlocked: this.missionsUnlocked,
@@ -875,7 +945,10 @@ export class GameState {
         multiHand: t.multiHand,
         doubler: t.doubler,
         luckySlots: t.luckySlots,
+        ...(t.kept ? { kept: true } : {}),
+        ...(t.autoOff ? { autoOff: true } : {}),
       })),
+      keepTableId: this.keepTableId,
       activeTableId: this.activeTableId,
       lastSaveAt: Date.now(),
     };
@@ -916,6 +989,7 @@ export class GameState {
     this.rush = loadRush(snap.rush);
     this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
+    this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
     this.payTables = loadPayTables(snap.payTables);
@@ -934,7 +1008,7 @@ export class GameState {
       ? snap.runShufflesFrom
       : this.angel.cashOuts > 0 ? this.stats.totalShuffles : 0;
     if (snap.combo) {
-      this.combo = { count: 0, lastClickAt: 0, bestChain: snap.combo.bestChain ?? 0 };
+      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0 };
     }
     if (snap.daily) this.daily = snap.daily;
     if (snap.weekly && typeof snap.weekly.dateKey === 'string' && Array.isArray(snap.weekly.objectives)) this.weekly = snap.weekly;
@@ -987,6 +1061,23 @@ export class GameState {
       this.collectionLaps += 1;
       this.handCollection = emptyCollection();
     }
+    this.handsBanked = Math.max(0, Math.floor(Number(snap.handsBanked) || 0));
+    // Until Dec 2026 the Casino Manager opened cashing out and the first full
+    // collection opened pay tables. Older saves keep whatever they had.
+    const cashedOut = (this.angel.cashOuts ?? 0) > 0;
+    const couldCashOut = snap.runRounds === undefined && this.staff.casino;
+    this.runRounds = Math.max(0, Math.floor(Number(snap.runRounds ?? (cashedOut ? 0 : this.collectionLaps)) || 0));
+    if (couldCashOut) this.runRounds = Math.max(this.roundsNeeded, this.runRounds);
+    this.runBonusChips = Math.max(0, Math.floor(Number(snap.runBonusChips) || 0));
+    // Chips that run had already earned by the clock aren't lost.
+    if (couldCashOut) this.runBonusChips = Math.max(0, oldRunTimeChips(Date.now() - this.runStartedAt) - platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0));
+    this.payTablesOpen = snap.payTablesOpen ?? (this.staff.casino || cashedOut || this.collectionLaps > 0);
+    const met = (role: keyof StaffState, before: boolean): boolean => snap.staffMet ? snap.staffMet[role] === true : before || this.staff[role] || cashedOut;
+    this.staffMet = {
+      floor: met('floor', this.missionsUnlocked),
+      pit: met('pit', this.pit.completed > 0 || this.pit.charms.length > 0 || this.pit.boxes > 0),
+      casino: met('casino', false),
+    };
 
     // Missions used to start only with Auto-Shuffle, and a locked save could
     // hold a placeholder set counted from zero (which would complete at
@@ -1032,6 +1123,8 @@ export class GameState {
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
+        kept: t.kept === true,
+        autoOff: t.autoOff === true,
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,
@@ -1048,6 +1141,7 @@ export class GameState {
     this.activeTableId = typeof snap.activeTableId === 'number' && this.tables.some((t) => t.id === snap.activeTableId)
       ? snap.activeTableId
       : this.tables[0]!.id;
+    this.keepTableId = typeof snap.keepTableId === 'number' ? snap.keepTableId : null;
     this.floorOpenTableId = null;
     this.migrateGlobalTableUpgrades();
     // Upgrading tables became a talent in Dec 2026. Anyone who could already
@@ -1055,6 +1149,13 @@ export class GameState {
     if (snap.tableUpgradeTalent !== true && (this.angel.cashOuts > 0 || (this.achievementTiers['casino_owner'] ?? 0) > 0
       || this.tables.some((t) => t.charms.length > 0 || t.lines.length >= TABLE_DECK_COUNT))) {
       this.angel.levels['table_upgrades'] = 1;
+    }
+
+    // The floor held all 12 tables before More Tables (Dec 2026). Anyone who had
+    // cashed out keeps that; a first run keeps the tables it has open.
+    if (!snap.staffMet) {
+      const level = cashedOut ? ANGEL_UPGRADES.more_tables!.maxLevel : Math.ceil((this.tables.length - TABLE_CAP_BASE) / TABLE_CAP_STEP);
+      if (level > perkLevel(this.angel.levels, 'more_tables')) this.angel.levels['more_tables'] = level;
     }
 
     // Pay Table Contracts kept pay tables through a cash-out. Everyone's are

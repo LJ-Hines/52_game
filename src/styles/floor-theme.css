@@ -1309,8 +1309,8 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 @media (max-width: 860px) {
   /* Only <html> scrolls. A scrolling <body> (with overscroll-behavior: none)
      swallowed touch swipes on phones, so the page could not be scrolled. */
-  html:has(body.fx-body), body.fx-body { height: auto; }
-  html:has(body.fx-body) { overflow: auto; }
+  html.fx-html, body.fx-body { height: auto; }
+  html.fx-html { overflow: auto; }
   body.fx-body { overflow: visible; }
   body.fx-body #app { height: auto; min-height: calc(100dvh / var(--ui-zoom, 1)); overflow: visible; }
   .fx-app { height: auto; }
@@ -1714,6 +1714,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--bag      { --acc: #8fbc9d; }
 .fx-shelf--rush     { --acc: #ffb347; }
 .fx-shelf--trials   { --acc: #ff8a6a; }
+.fx-shelf--bounties { --acc: #c8d0d8; }
 
 /* Challenges tab: live meter + GIVE UP while one runs. */
 .fx-trial.is-running { box-shadow: 0 0 0 2px #ff8a6a, 0 0 18px rgba(255, 138, 106, .35); }
@@ -2953,6 +2954,18 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* Archive: SHOW MORE tile at the end of the grid */
+/* Archive: one switch per hand, and the best line laid out in full */
+.fx-vault__hands[hidden] { display: none; }
+.fx-front__filter.fx-vault__hand.is-on { background: var(--acc); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .3); }
+.fx-vault__hand abbr { display: none; }
+/* Plain blocks on purpose: the deck row's container-sized cards inside a grid
+   here send Chromium's layout into an endless loop. */
+.fx-bestline { display: block; text-align: center; }
+.fx-bestline > .archive-deck-row--single { margin: 18px 9px 0; padding-top: 24px; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 20px 4px; }
+.fx-bestline > .archive-legend { margin-top: 18px; justify-content: center; }
+.fx-bestline__score { font-family: var(--font-title); font-size: 22px; font-weight: normal; color: var(--fx-brass-hi); }
+.fx-bestline__what, .fx-bestline__note { margin: 6px 0 0; font-size: 18px; line-height: 1.1; color: var(--text-muted); }
+.fx-bestline__note { color: var(--text-dim); }
 .fx-archive__more { align-self: stretch; min-height: 120px; display: grid; place-content: center; gap: 6px; }
 
 /* =====================================================================
@@ -3880,11 +3893,38 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tpick__sub { font-size: 14px; line-height: 1; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* In the Shop tab: its own row, centred over the shelf. The width is fixed,
    so the arrows stay put whatever each table's text says. */
-.fx-shelf__sign .fx-tpick { width: 340px; max-width: 100%; margin: 6px auto 0; }
+.fx-shelf__sign .fx-tpick { width: 340px; max-width: 100%; margin: 6px max(0px, calc(50% - 170px)) 0; }
 .fx-shelf__sign .fx-tpick:not(.is-solo) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
 .fx-shelf__sign .fx-tpick__nav { width: auto; }
 .fx-shelf__sign .fx-tpick__sub { font-size: 16px; }
 .fx-shelf__none { grid-column: 1 / -1; padding: 18px 12px; text-align: center; font-size: 18px; color: var(--text-dim); }
+
+/* BUY ALL: the picked table's decks and Multi-Hand (BuyAllButton.ts). Green,
+   so it doesn't read as one more item. The text line keeps its height. */
+.fx-buyall {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 8px;
+  width: 100%;
+  padding: 7px 8px 8px;
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--font-body);
+  color: #0f2a1a;
+  background: #8fe0b0;
+  border: 2px solid var(--fx-wood-edge);
+  box-shadow: inset 0 2px 0 #c8f5d8, inset 0 -3px 0 #3fae73, 2px 2px 0 rgba(0, 0, 0, .5);
+}
+.fx-buyall b { font-family: var(--font-title); font-size: 10px; font-weight: normal; letter-spacing: 1px; }
+.fx-buyall__price { min-height: 18px; font-size: 18px; line-height: 1; font-variant-numeric: tabular-nums; }
+.fx-buyall__what { grid-column: 1 / -1; font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-buyall:hover:not(:disabled) { filter: brightness(1.06); }
+.fx-buyall:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 #c8f5d8, inset 0 -1px 0 #3fae73; }
+.fx-buyall:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 2px; }
+.fx-buyall:disabled { cursor: not-allowed; color: var(--text-dim); background: var(--fx-disabled); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .35); }
+.fx-shelf__sign .fx-buyall { width: 340px; max-width: 100%; margin: 0 max(0px, calc(50% - 170px)); }
+.fx-tv__act--all:not(:disabled) { color: #0f2a1a; background: #8fe0b0; box-shadow: inset 0 3px 0 #c8f5d8, inset 0 -4px 0 #3fae73, 3px 3px 0 rgba(0, 0, 0, .5); }
 
 /* =====================================================================
    Phones: the tab strip becomes one wooden button with a drop-down list
@@ -4099,40 +4139,16 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 @media (max-width: 600px) {
   /* A tile's pop-up (and its dimmed screen) goes over the pinned header. */
-  .fx-app:has(.fx-pop) .fx-top { z-index: 0; }
+  .fx-app.app-pop .fx-top { z-index: 0; }
 }
 
 /* =====================================================================
-   HUD marquee: a ring of bulbs on all four sides (Marquee.ts) with a
-   light show that rotates every 30 s: chase → run → blink.
+   HUD marquee: a ring of bulbs on all four sides, drawn on one
+   canvas by Marquee.ts.
    ===================================================================== */
 .fx-hud::before, .fx-hud::after { display: none; }
-.fx-marquee { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.fx-marquee { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
 .fx-hud > :not(.fx-marquee) { position: relative; z-index: 1; }
-.fx-marquee i {
-  position: absolute;
-  width: 6px; height: 6px; margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  will-change: opacity;
-}
-.fx-marquee i.a { background: radial-gradient(circle, #fff 0 1px, #fff1c4 1.5px); box-shadow: 0 0 4px 1px rgba(255, 241, 196, .55), 0 1px 0 rgba(0, 0, 0, .5); }
-.fx-marquee i.b { background: radial-gradient(circle, #ffe2a8 0 1px, #ff9a3c 1.5px); box-shadow: 0 0 4px 1px rgba(255, 154, 60, .5), 0 1px 0 rgba(0, 0, 0, .5); }
-/* Chase: the two colours swap places on every beat. */
-.fx-marquee.is-chase i { animation: fx-bulb-chase .7s steps(1) infinite; }
-.fx-marquee.is-chase i.b { animation-delay: -.35s; }
-@keyframes fx-bulb-chase { 0% { opacity: 1; } 50% { opacity: .22; } }
-/* Run: one bright light (with a short fading tail) laps the border. */
-.fx-marquee.is-run i {
-  opacity: .22;
-  /* Four lights, a quarter of the ring apart: the loop is a quarter-lap long. */
-  animation: fx-bulb-run calc(var(--n, 80) * 45ms / 4) linear infinite;
-  animation-delay: calc(var(--i, 0) * 45ms - var(--n, 80) * 45ms);
-}
-@keyframes fx-bulb-run { 0% { opacity: 1; } 12% { opacity: .55; } 24%, 100% { opacity: .22; } }
-/* Blink: everything on, everything off. */
-.fx-marquee.is-blink i { animation: fx-bulb-blink .5s steps(1) infinite; }
-@keyframes fx-bulb-blink { 0% { opacity: 1; } 50% { opacity: .15; } }
-@media (prefers-reduced-motion: reduce) { .fx-marquee i { animation: none !important; opacity: 1 !important; } }
 
 /* Phones: logo takes the left third, the cash box the other two thirds
    with its number centred; a little more side room for the side bulbs. */
@@ -4192,12 +4208,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 
   /* Decks: one row of 5 big cards each. */
   .fx-tableview .fx-lines { gap: 6px; }
-  .fx-tableview .fx-ln { padding: 3px 4px 4px; gap: 3px; }
+  /* Rows off screen are skipped until they scroll in (67.5px: the size of a row). */
+  .fx-tableview .fx-ln { padding: 3px 4px 4px; gap: 3px; content-visibility: auto; contain-intrinsic-size: auto 67.5px; }
   .fx-tableview .fx-ln__head { gap: 6px; min-height: 20px; }
   .fx-tableview .fx-ln__score { font-size: 18px; }
   .fx-tableview .fx-tag { font-size: 15px; }
   .fx-tableview .fx-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-  .fx-tableview .fx-cards:empty { min-height: 60px; }
+  .fx-tableview .fx-cards:empty { min-height: 44px; }
   .fx-tableview .fx-c { width: auto; height: 44px; }
   .fx-tableview .fx-c b { font-size: 24px; }
   .fx-tableview .fx-c i { font-size: 21px; }
@@ -4211,7 +4228,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-shufbar { display: none; }
 @media (max-width: 600px) {
   /* Room under the page's last item (the ? button) for the bar. */
-  .fx-app:has(.fx-shufbar) { padding-bottom: 96px; }
+  .fx-app.app-game { padding-bottom: 96px; }
   .fx-shufbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
     display: grid;
@@ -4230,7 +4247,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
   .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
   /* A tile pop-up or open menu covers the bar. */
-  .fx-app:has(.fx-pop) .fx-shufbar { z-index: 0; }
+  .fx-app.app-pop .fx-shufbar { z-index: 0; }
 }
 
 @media (max-width: 600px) {

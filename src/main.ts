@@ -51,6 +51,7 @@ import { tickFloorManager } from './game/floorManager';
 import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
+import { tickBounties } from './game/bounties';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -194,10 +195,18 @@ function saveNow(): void {
 
 setInterval(saveNow, AUTO_SAVE_INTERVAL);
 state.events.on('purchase',        saveNow);
-state.events.on('achievement',     saveNow);
-state.events.on('handUpgradeTier', saveNow);
+// These two come from shuffling, often several at once. Saving writes the whole
+// game, so doing it on the spot made SHUFFLE hitch: save once, a moment later.
+// (Leaving the page still saves straight away.)
+let saveSoonTimer = 0;
+function saveSoon(): void {
+  if (!saveSoonTimer) saveSoonTimer = window.setTimeout(() => { saveSoonTimer = 0; saveNow(); }, 2000);
+}
+state.events.on('achievement',     saveSoon);
+state.events.on('handUpgradeTier', saveSoon);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
+state.events.on('bounty',          saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
@@ -275,6 +284,7 @@ setInterval(() => {
   tickRush(state, Date.now(), !document.hidden);
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
+  tickBounties(state);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   setAutomating(true);
   try { tickAutomation(state, purchases); } finally { setAutomating(false); }

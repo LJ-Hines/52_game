@@ -2,10 +2,11 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
-import { VALET, valetCost, visitorsOpen } from './visitors';
+import { STAFF_ROLES, VALET, valetCost, visitorsOpen } from './visitors';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
+import { planBuyAll } from './buyAll';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { GameState } from './state';
@@ -23,12 +24,13 @@ import {
   angelUpgradeCost,
   tableUpgradesOpen,
 } from './angelPrestige';
-import { tableUpgradeHint } from './mysteries';
+import { tableCapHint, tableUpgradeHint } from './mysteries';
 import {
   CONSUMABLES,
   type ConsumableId,
   costFor,
 } from './consumables';
+import { FEATURES } from './features';
 import {
   HAND_BOOSTERS,
   type HandBoosterId,
@@ -81,12 +83,12 @@ export class Purchases {
     return { ok: true, cost };
   }
 
-  /** Price of the next deck on the selected table. */
-  deckCost(tableId = this.state.activeTableId): number {
+  /** Price of the next deck on a table (or of the one after `decks` decks). */
+  deckCost(tableId = this.state.activeTableId, decks?: number): number {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(lineCost(t.lines.length - 1) * tableDeckPriceMult(ordinal, t.charms.length)
+    return Math.ceil(lineCost((decks ?? t.lines.length) - 1) * tableDeckPriceMult(ordinal, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1));
   }
 
@@ -130,9 +132,9 @@ export class Purchases {
   }
 
   /** Multi-Hand is per table: each table buys its own tiers. */
-  multiHandCostFor(tableId: number = this.state.activeTableId): number {
+  multiHandCostFor(tableId: number = this.state.activeTableId, tier?: number): number {
     const t = this.state.tableById(tableId) ?? this.state.activeTable;
-    return Math.ceil(multiHandCost(t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
+    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
   }
   canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
@@ -297,6 +299,22 @@ export class Purchases {
     return true;
   }
 
+  /** Buy All: decks, then Multi-Hand, as far as the cash goes
+   *  (see buyAll.ts). One purchase event for the lot, so it saves and sounds once. */
+  buyAllForTable(tableId: number = this.state.activeTableId): boolean {
+    const st = this.state;
+    const t = st.tableById(tableId) ?? st.activeTable;
+    const plan = planBuyAll(st, this, t.id);
+    if (!plan.count) return false;
+    st.cash -= plan.cost;
+    st.addDecks(t, plan.decks);
+    st.stats.totalLinesBought += plan.decks;
+    t.multiHand += plan.multiHand;
+    st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost });
+    st.markChanged();
+    return true;
+  }
+
   /** Shuffle Chain: the manual combo (+5% per shuffle in a row). */
   canBuyCombo(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
@@ -319,11 +337,13 @@ export class Purchases {
   /** ================= Tables (casino floor) ================= */
 
   /** Buy the next table. Needs Auto-Shuffle (the floor itself is always open). */
-  canBuyTable(): { ok: boolean; cost: number; reason?: string } {
+  /** `locked`: every table the floor holds for now is open (More Tables). */
+  canBuyTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const cost = newTableCost(st.tables.length);
     if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
     if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
+    if (st.tables.length >= st.tableCap) return { ok: false, cost, reason: tableCapHint(st), locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -338,6 +358,8 @@ export class Purchases {
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
     st.fillStartingDecks(table);
+    // Auto-buy off everywhere stays off: the player is saving up.
+    table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost });
@@ -412,7 +434,7 @@ export class Purchases {
   /** ================= Consumables ================= */
   canBuyConsumable(id: ConsumableId): { ok: boolean; cost: number; reason?: string } {
     const def = CONSUMABLES[id];
-    if (!def) return { ok: false, cost: 0, reason: 'Unknown item' };
+    if (!def || !FEATURES.consumables) return { ok: false, cost: 0, reason: 'Unknown item' };
     const st = this.state;
     const cost = costFor(id, st.consumables.bought[id] ?? 0);
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
@@ -444,7 +466,7 @@ export class Purchases {
     helpers: { reCutLine1?: () => void } = {},
   ): boolean {
     const def = CONSUMABLES[id];
-    if (!def) return false;
+    if (!def || !FEATURES.consumables) return false;
     if (def.activation === 'queued') return false;
     const st = this.state;
     const owned = st.consumables.inventory[id] ?? 0;
@@ -618,7 +640,7 @@ export class Purchases {
     const st = this.state;
     const pending = st.platinumPending;
     if (pending <= 0) {
-      return { ok: false, angels: 0, reason: 'No new platinum chips yet — earn more $' };
+      return { ok: false, angels: 0, reason: 'No platinum chips to cash out yet' };
     }
     return { ok: true, angels: pending };
   }
@@ -639,7 +661,8 @@ export class Purchases {
     return true;
   }
 
-  canBuyAngelUpgrade(id: string): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
+  /** `wait`: open, but its next level needs more cash-outs first. */
+  canBuyAngelUpgrade(id: string): { ok: boolean; cost: number; reason?: string; locked?: boolean; wait?: boolean } {
     const def = ANGEL_UPGRADES[id];
     if (!def) return { ok: false, cost: 0, reason: 'Unknown upgrade' };
     const st = this.state;
@@ -649,6 +672,11 @@ export class Purchases {
       return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
     const cost = angelUpgradeCost(def, lvl);
+    if (lvl === 0 && def.needsStaff && !st.staffMet[def.needsStaff]) {
+      return { ok: false, cost, reason: `Hire the ${STAFF_ROLES[def.needsStaff].title} first`, locked: true };
+    }
+    const from = def.cashOuts?.[lvl] ?? 0;
+    if ((st.angel.cashOuts ?? 0) < from) return { ok: false, cost, reason: `After cash-out ${from}`, wait: true };
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };
     return { ok: true, cost };
   }

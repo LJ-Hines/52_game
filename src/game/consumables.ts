@@ -19,6 +19,8 @@
  * `baseCost * costGrowth^boughtSoFar`, identical to the old RF Charm pattern.
  */
 
+import { FEATURES } from './features';
+
 export type ConsumableId =
   | 'lucky_cut'
   | 're_cut'
@@ -156,6 +158,8 @@ export function loadConsumables(raw: unknown): ConsumablesState {
       }
     }
   }
+  // Parked: no buff may keep running from an old save.
+  if (!FEATURES.consumables) return out;
   if (typeof r.speedRunUntil === 'number' && Number.isFinite(r.speedRunUntil)) {
     out.speedRunUntil = r.speedRunUntil;
   }

@@ -29,7 +29,8 @@ import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
-import { LAP_HANDS, MASTERY_STEP, currentLap, masteryOf, masteryPicks } from '../../game/laps';
+import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
+import { payTablesUnlocked } from '../../game/payTables';
 import { MasteryModal } from '../MasteryModal';
 import { tagBox } from '../tagBox';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
@@ -125,7 +126,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     const stones = [...MILESTONES.filter((m) => m < totals.total), totals.total];
     return h('div', { class: 'fx-cprog' },
       h('div', { class: 'fx-cprog__count' },
-        h('small', {}, state.collectionLaps ? 'FOUND THIS LAP' : 'HANDS FOUND'),
+        h('small', {}, state.collectionLaps ? 'FOUND THIS ROUND' : 'HANDS FOUND'),
         h('b', { class: 'fx-cprog__found' }, '0'),
         h('span', { class: 'fx-cprog__of' }, `of ${fmtInt(totals.total)} · `, h('em', { class: 'fx-cprog__pct' }, '0%')),
       ),
@@ -157,18 +158,18 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     const owed = masteryPicks(state);
     const mastered = TRACKED_HANDS.filter((t) => masteryOf(state, t) > 0);
     return shelf({
-      slug: 'album-laps', title: 'Laps', layout: 'free',
+      slug: 'album-laps', title: 'Rounds', layout: 'free',
       body: h('div', { class: 'fx-laps' },
-        tagBox(`FINISH LAP ${laps + 1}`, 'mint',
-          h('p', {}, 'Every table gets a free pay table point, and you pick a hand to pay 10% more everywhere.')),
+        tagBox(`FINISH ROUND ${state.runRounds + 1}`, 'mint',
+          h('p', {}, `${state.nextRoundChips ? `+${state.nextRoundChips} platinum when you cash out. ` : ''}You pick a hand to pay 10% more on every table, for good.${payTablesUnlocked(state) ? ' Every table gets a free pay table point too.' : ''}`)),
         tagBox('LIFETIME RECORD', 'gold',
           h('b', {}, `ALL ${fmtInt(LAP_HANDS)}`),
-          h('p', {}, `hands found · ${laps} lap${laps === 1 ? '' : 's'} finished`)),
+          h('p', {}, `hands found · ${laps} time${laps === 1 ? '' : 's'} over`)),
         tagBox('MASTERED HANDS', 'plum',
           mastered.length
             ? h('div', { class: 'fx-laps__list' }, ...mastered.map((t) =>
               h('span', { style: { '--acc': handColor(t) } }, t, h('em', {}, ` +${masteryOf(state, t) * Math.round(MASTERY_STEP * 100)}%`))))
-            : h('p', {}, `None yet. Lap ${Math.max(2, laps + (owed > 0 ? 0 : 1))} brings the first.`),
+            : h('p', {}, owed > 0 ? 'Pick your first.' : 'None yet. The next round brings one.'),
           owed > 0
             ? h('button', { class: 'fx-laps__pick', type: 'button', dataset: { master: '1' } }, `MASTER A HAND${owed > 1 ? ` (${owed})` : ''}`)
             : null),
@@ -339,7 +340,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     // Rebuild only when a type is first found or completed, or a lap ends.
-    key: () => JSON.stringify([state.collectionLaps, state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
+    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
     render: () => {
       // Rarest first: sort by total ascending.
       const order = [...TRACKED_HANDS].sort((a, b) => HAND_TOTALS[a] - HAND_TOTALS[b]);
@@ -347,10 +348,14 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       const started = TRACKED_HANDS.filter((t) => found(t) > 0).length;
       return [
         shelf({
-          slug: 'album-progress', title: state.collectionLaps ? `Lap ${currentLap(state)} Progress` : 'Collection Progress',
-          blurb: state.collectionLaps
-            ? 'You have found every hand there is, and this is a fresh book. Laps carry on through cash-outs.'
-            : 'Every new hand you are dealt goes in the book. Find them all to unlock something new for your tables.',
+          slug: 'album-progress', title: state.collectionLaps ? `Round ${state.runRounds + 1} Progress` : 'Collection Progress',
+          blurb: state.runComplete
+            ? 'Every hand found, so you can cash out this run whenever you like. This is a fresh book for the next round; a cash-out empties it.'
+            : state.platinumUnlocked
+              ? state.roundsNeeded > 1
+                ? `Find every hand ${state.roundsNeeded} times this run and you can cash out for platinum. ${state.runRounds} of ${state.roundsNeeded} done.`
+                : 'A fresh book for this run. Find every hand and you can cash out for platinum.'
+              : 'Every new hand you are dealt goes in the book. Find them all to unlock something big.',
           body: progressBoard(), layout: 'free',
         }),
         ...(state.collectionLaps ? [lapShelf()] : []),
@@ -406,7 +411,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const offCompact = compactCards(root, { card: '.fx-hrow', key: 'hand' });
   const pager = phonePager(root, {
     id: 'hands',
-    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'LAPS'], 'album-ladder': ['♣', 'HAND SETS'] },
+    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
     first: 'album-ladder',
   });
   (root as { __cleanup?: () => void }).__cleanup = () => {

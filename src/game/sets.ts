@@ -75,7 +75,7 @@ export function keepsRoyals(state: GameState): boolean {
   return hasSet(state, SET_IDS.royalCourt);
 }
 
-/** Combo King: a lapsed combo is saved for free, without using a charge. */
+/** Combo King: a lapsed combo is saved (once per pause) without using a charge. */
 export function permanentComboInsurance(state: GameState): boolean {
   return hasSet(state, SET_IDS.comboKing);
 }

@@ -9,7 +9,7 @@
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
  * Chasing marquee bulbs run along the top and bottom edges (CSS).
  *   † hidden while FEATURES.chips is off
- *   ‡ hidden until the Casino Manager unlocks Manage / platinum
+ *   ‡ hidden until the first full collection unlocks platinum
  */
 import type { GameState } from '../game/state';
 import { CashBox } from './CashBox';
@@ -50,7 +50,7 @@ export class Hud {
   private readonly speedPill: HTMLElement;
   private readonly streakPill: HTMLElement;
   private readonly platPending: HTMLElement;
-  /** Chips are parked (FEATURES.chips); platinum shows once the Casino Manager unlocks it. */
+  /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
   private platStat!: HTMLElement;
   private readonly cashBox: CashBox;

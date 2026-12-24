@@ -1,5 +1,4 @@
 import { GameState, ViewId } from '../game/state';
-import { permanentComboInsurance } from '../game/sets';
 import { ShuffleEngine } from '../game/shuffle';
 import { Purchases } from '../game/purchase';
 import { SaveSystem } from '../game/saveSystem';
@@ -24,13 +23,12 @@ import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
-import { COMBO_CONFIG } from '../game/combo';
+import { settleCombo } from '../game/comboLapse';
 import { attachNews } from './news';
 import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
-import { HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 
 interface AppDeps {
   state: GameState;
@@ -86,42 +84,13 @@ export class App {
     });
     // A visitor walking in from the dev button: show the Game tab.
     document.addEventListener(VISITOR_SHOW_EVENT, () => this.setView('game'));
-    // Same for a test win, so its coins have a table to come from.
+    // Same for a test win.
     document.addEventListener(CASH_DEMO_EVENT, () => this.setView('game'), true);
 
-    // Combo-decay ticker: 8Hz is plenty for the visual fade. Uses the
-    // effective combo window, which doubles+ during a Hot Streak Token
-    // buff (see consumables.ts).
-    //
-    // Combo Insurance hook: when the window expires, before zeroing the
-    // chain, consume one insurance charge to "save" it — refreshes the
-    // lastClickAt so the chain continues from where it was. One charge
-    // per save. Stops the player from losing a 100-chain to one slow click.
+    // Shuffle-chain ticker: ends the chain (or spends its one save) soon
+    // after the window runs out. 8Hz is plenty for the visual fade.
     this._comboTimer = window.setInterval(() => {
-      const c = this.state.combo;
-      const before = c.count;
-      const hotStreakUp = this.state.consumables.hotStreakUntil > Date.now();
-      const windowMs = hotStreakUp ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
-      if (c.count > 0 && Date.now() - c.lastClickAt > windowMs) {
-        // Combo King (set bonus) saves every lapsed chain for free.
-        const free = permanentComboInsurance(this.state);
-        if (free || this.state.chipShop.comboInsurance > 0) {
-          if (!free) this.state.chipShop.comboInsurance -= 1;
-          c.lastClickAt = Date.now();
-          this.state.events.emit('toast', {
-            message: free
-              ? `♚  COMBO KING — chain ${c.count} saved`
-              : `🛡  COMBO INSURANCE — chain ${c.count} saved (${this.state.chipShop.comboInsurance} left)`,
-            variant: 'info',
-          });
-          this.state.markChanged();
-        } else {
-          c.count = 0;
-        }
-      }
-      if (c.count !== before) {
-        this.state.events.emit('comboChange', { count: c.count, multiplier: 1 });
-      }
+      settleCombo(this.state);
     }, 125);
 
     // Hourly daily-fresh check (also runs on every shuffle through engine).
@@ -143,7 +112,7 @@ export class App {
     }, 500);
   }
 
-  /** Follow a news bubble: open the tab, find the thing and light it up. */
+  /** Follow a news bubble (or a charm just won): open the tab, find the thing and light it up. */
   private _goTo(to: Destination): void {
     this._setMenuOpen(false);
     if (to.table !== undefined && this.state.floorMode) this.purchases.openTable(to.table);
@@ -182,6 +151,7 @@ export class App {
 
   private render(): void {
     clearNode(this.root);
+    document.documentElement.classList.add('fx-html');
     document.body.classList.add('fx-body');
     this.hud = new Hud({
       state: this.state,
@@ -307,8 +277,10 @@ export class App {
     this.tabsToggleLabel.textContent = (inGame || !cur ? 'Menu' : cur.label).toUpperCase();
   }
 
-  /** Manage is hidden until the Pit Boss (charms) or Casino Manager
-   *  (platinum) opens it; each shows a NEW badge until the tab is opened.
+  /** Whether platinum was unlocked when the Manage tab was last checked. */
+  private managePlat = false;
+  /** Manage is hidden until the Pit Boss (charms) or the first full
+   *  collection (platinum) opens it; each shows a NEW badge until the tab is opened.
    *  Leaves the tab if it locked again. */
   private _syncLockedTabs(): void {
     const st = this.state;
@@ -320,6 +292,12 @@ export class App {
     // Carry the NEW badge onto the collapsed phone button.
     this.tabsToggle.classList.toggle('is-new', btn.classList.contains('is-new'));
     if (!open && st.currentView === 'manage') this.setView('game');
+    // Its pages are laid out when it opens: lay them out again if the last
+    // hand is found (or platinum opens some other way) while it's showing.
+    if (this.managePlat !== st.platinumUnlocked) {
+      this.managePlat = st.platinumUnlocked;
+      if (open && st.currentView === 'manage') { st.platinumSeen = true; this.renderView(); }
+    }
   }
 
   private setView(id: ViewId): void {
@@ -347,6 +325,7 @@ export class App {
           state: this.state, engine: this.engine, purchases: this.purchases,
           onOpenShop: () => this.setView('shop'),
           onOpenView: (v) => this.setView(v),
+          onGoTo: (to) => this._goTo(to),
         });
         break;
       case 'shop':
@@ -390,6 +369,14 @@ export class App {
     for (const child of Array.from(this.viewHost.children)) teardownTree(child);
     this.viewHost.classList.toggle('fx-main--pane', this.state.currentView !== 'game');
     replaceChildren(this.viewHost, view);
+    // What's on show, as classes on the app for the CSS. Not `.fx-app:has(...)`:
+    // that makes the browser restyle the whole page whenever anything inside
+    // changes, which is every shuffle.
+    const app = this.viewHost.closest('.fx-app');
+    app?.classList.toggle('app-game', this.state.currentView === 'game');
+    app?.classList.toggle('app-paged', view.classList.contains('fx-paged'));
+    app?.classList.toggle('app-pager', view.classList.contains('has-pager'));
+    app?.classList.remove('app-pop');
   }
 
   /** Detach external listeners (used by tests; in beta App lives for session). */

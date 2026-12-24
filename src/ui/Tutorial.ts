@@ -18,9 +18,10 @@ const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
 export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
 export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
 
-/** The Casino Manager's walkthrough (CasinoManagerTour.ts), once per browser. */
-export const CM_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
-/** The pay table walkthrough (CollectionFinish.ts), once per browser. */
+/** The cash-out walkthrough (CashOutTour.ts), once per browser. The Casino
+ *  Manager used to give it, hence the key. */
+export const CASH_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
+/** The pay table walkthrough (PayTableTour.ts), once per browser. */
 export const PAY_TOUR_FLAG_KEY = '52game:pay-tour-seen-v1';
 /** Pages of the Manage tab (see ManagePanel). */
 export type OfficePage = 'cash' | 'talents' | 'charms';
@@ -304,7 +305,7 @@ export class Tutorial {
       localStorage.removeItem(TUTORIAL_FLAG_KEY);
       localStorage.removeItem(FM_TOUR_FLAG_KEY);
       localStorage.removeItem(PB_TOUR_FLAG_KEY);
-      localStorage.removeItem(CM_TOUR_FLAG_KEY);
+      localStorage.removeItem(CASH_TOUR_FLAG_KEY);
       localStorage.removeItem(PAY_TOUR_FLAG_KEY);
     } catch { /* ignore */ }
   }

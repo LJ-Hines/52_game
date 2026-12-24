@@ -9,7 +9,7 @@
  *      odds of a real-RNG collision in 52! are astronomical, so this is
  *      effectively a no-op in practice but defensive against bad RNGs and
  *      same-frame double-fires.
- *   5. Archive "interesting" shuffles (high score / big hand / first-seen)
+ *   5. Archive "interesting" shuffles (a Straight or better that scored high)
  *      with a bounded cap so save sizes stay sane.
  */
 import type { Card } from '../core/Card';
@@ -111,24 +111,47 @@ export interface ShuffleArchive {
   records: ShuffleRecord[];
   /** Highest single-line score ever recorded. Convenience surface. */
   bestScore: number;
+  /** The highest-scoring single line ever, whatever hand it held. */
+  bestLine?: ShuffleRecord;
+  /** Hands the player has switched on in the Archive (default ARCHIVE_DEFAULT_HANDS). */
+  shownHands?: HandType[];
   /** True once bookmarks are the player's own only (see repairArchive). */
   playerBookmarks?: boolean;
+}
+
+/** Hands the Archive saves, rarest first. Three of a Kind and below are
+ *  never saved (only `bestLine` can hold one). */
+export const ARCHIVE_HANDS = [
+  'Royal Flush', 'Straight Flush', 'Four of a Kind', 'Full House', 'Flush', 'Straight',
+] as const satisfies readonly HandType[];
+/** Shown until the player switches others on. */
+export const ARCHIVE_DEFAULT_HANDS: readonly HandType[] = ['Royal Flush', 'Straight Flush'];
+
+const isArchiveHand = (t: HandType): boolean => (ARCHIVE_HANDS as readonly HandType[]).includes(t);
+const isDefaultHand = (t: HandType): boolean => ARCHIVE_DEFAULT_HANDS.includes(t);
+
+export function shownHands(archive: ShuffleArchive): readonly HandType[] {
+  return archive.shownHands ?? ARCHIVE_DEFAULT_HANDS;
+}
+
+export function toggleShownHand(archive: ShuffleArchive, hand: HandType): void {
+  const on = shownHands(archive);
+  archive.shownHands = ARCHIVE_HANDS.filter((t) => (t === hand) !== on.includes(t));
 }
 
 export const ARCHIVE_RECORD_CAP = 250;
 /** Trim only once this far over the cap: late-game tables archive hundreds
  *  of shuffles a second, and trimming on each one would be wasted work. */
 const ARCHIVE_TRIM_SLACK = 50;
-/** Records reserved per moment: the newest few and the best-scoring few. */
+/** Records reserved per moment and per opt-in hand: the newest few and the
+ *  best-scoring few. */
 export const MOMENT_KEEP_NEWEST = 12;
 export const MOMENT_KEEP_BEST = 8;
 /** More starred Royal Flushes than this in an old save were starred by Royal Court. */
 const AUTO_ROYAL_STARS = 50;
-/** Anything below this multiplier of the rolling median isn't archived
- *  unless it's a moment / first-seen. Tunable. */
+/** Full Houses, Flushes and Straights below this multiplier of the rolling
+ *  median aren't archived unless they're a moment. Tunable. */
 export const ARCHIVE_MIN_RATIO = 1.6;
-/** First N shuffles are always archived for new-player smile factor. */
-export const ARCHIVE_FREEBIE_COUNT = 12;
 
 export function emptyArchive(): ShuffleArchive {
   return { uniqueCount: 0, observed: 0, records: [], bestScore: 0, playerBookmarks: true };
@@ -197,7 +220,8 @@ export interface RecordIngestInput {
   capBonus?: number;
 }
 
-/** Decide whether to archive a shuffle and, if so, prepend it. */
+/** Decide whether to archive a shuffle and, if so, prepend it. Also keeps
+ *  the best line ever, whatever hand it held. */
 export function ingestRecord(
   archive: ShuffleArchive,
   input: RecordIngestInput,
@@ -206,22 +230,22 @@ export function ingestRecord(
   if (input.firstSeen) archive.uniqueCount++;
   if (input.score > archive.bestScore) archive.bestScore = input.score;
 
-  // Archive policy:
-  //  - first ~12 shuffles always
-  //  - explicit moments always
+  const isBestLine = input.score > (archive.bestLine?.score ?? 0);
+
+  // Archive policy: a Straight or better, and one of
+  //  - an explicit moment
   //  - score significantly above median
   //  - top-tier hand
   const significantHand =
     input.bestHand === 'Royal Flush' ||
     input.bestHand === 'Straight Flush' ||
     input.bestHand === 'Four of a Kind';
-  const interesting =
+  const interesting = isArchiveHand(input.bestHand) && (
     !!input.momentId ||
     significantHand ||
-    archive.observed <= ARCHIVE_FREEBIE_COUNT ||
-    input.score >= input.rollingMedian * ARCHIVE_MIN_RATIO;
+    input.score >= input.rollingMedian * ARCHIVE_MIN_RATIO);
 
-  if (!interesting) return { archived: false, record: null };
+  if (!interesting && !isBestLine) return { archived: false, record: null };
 
   const encoded = encodeDeck(input.cards.map((c) => ({ suit: c.suit, rank: c.rank })));
   const hash = cyrb53(encoded);
@@ -234,6 +258,8 @@ export function ingestRecord(
     ts: Date.now(),
     ...(input.momentId ? { momentId: input.momentId } : {}),
   };
+  if (isBestLine) archive.bestLine = { ...rec };
+  if (!interesting) return { archived: false, record: null };
   archive.records.unshift(rec);
   const capBonus = input.capBonus ?? 0;
   if (archive.records.length > ARCHIVE_RECORD_CAP + capBonus + ARCHIVE_TRIM_SLACK) {
@@ -242,19 +268,22 @@ export function ingestRecord(
   return { archived: true, record: rec };
 }
 
-/** Which reserved group a record belongs to, if any: its moment, or Royal
- *  Flushes once Royal Court is complete (`keepRoyals`). */
+/** Which reserved group a record belongs to, if any: its moment, Royal
+ *  Flushes once Royal Court is complete (`keepRoyals`), or its hand if it is
+ *  an opt-in one (Royal and Straight Flushes get all the unreserved room). */
 function reservedGroup(r: ShuffleRecord, keepRoyals: boolean): string | null {
   if (r.momentId) return r.momentId;
-  return keepRoyals && r.bestHand === 'Royal Flush' ? 'royal' : null;
+  if (keepRoyals && r.bestHand === 'Royal Flush') return 'royal';
+  return isDefaultHand(r.bestHand) ? null : r.bestHand;
 }
 
 /**
  * Cap the archive size. Kept, in order of priority:
  *   1. everything the player bookmarked (never dropped);
- *   2. per moment (and Royal Flushes with Royal Court): the newest
- *      MOMENT_KEEP_NEWEST plus the MOMENT_KEEP_BEST highest scores;
- *   3. the newest of everything else, up to the cap.
+ *   2. per moment and opt-in hand (and Royal Flushes with Royal Court): the
+ *      newest MOMENT_KEEP_NEWEST plus the MOMENT_KEEP_BEST highest scores;
+ *   3. the newest Royal and Straight Flushes, up to the cap;
+ *   4. the newest of everything else, up to the cap.
  * Records stay newest first. `capBonus` (chip shop) raises the cap.
  */
 export function trimArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = false): void {
@@ -274,9 +303,11 @@ export function trimArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = 
     const older = list.slice(MOMENT_KEEP_NEWEST).sort((a, b) => b.score - a.score);
     for (const r of older.slice(0, MOMENT_KEEP_BEST)) keep.add(r);
   }
-  for (const r of archive.records) {
-    if (keep.size >= cap) break;
-    keep.add(r);
+  for (const rare of [true, false]) {
+    for (const r of archive.records) {
+      if (keep.size >= cap) break;
+      if (isDefaultHand(r.bestHand) === rare) keep.add(r);
+    }
   }
   archive.records = archive.records.filter((r) => keep.has(r));
 }
@@ -288,6 +319,9 @@ export function trimArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = 
  * per save: take the automatic stars off, then apply the cap. Moments were
  * never starred by hand. Royal Flushes might have been, so their stars only
  * go when there are more than a player would plausibly have set.
+ *
+ * Every load: hands the Archive no longer shows (Three of a Kind and below)
+ * are dropped unless starred, after picking the best line out of them.
  */
 export function repairArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals = false): void {
   if (!Array.isArray(archive.records)) archive.records = [];
@@ -295,12 +329,22 @@ export function repairArchive(archive: ShuffleArchive, capBonus = 0, keepRoyals 
     const starredRoyals = archive.records.filter((r) => r.bookmarked && !r.momentId && r.bestHand === 'Royal Flush').length;
     const dropRoyals = keepRoyals && starredRoyals > AUTO_ROYAL_STARS;
     for (const r of archive.records) {
-      if (r.bookmarked && reservedGroup(r, dropRoyals)) delete r.bookmarked;
+      if (r.bookmarked && (r.momentId || (dropRoyals && r.bestHand === 'Royal Flush'))) delete r.bookmarked;
     }
     // Older trims moved bookmarks to the front; the cap needs newest first.
     archive.records.sort((a, b) => b.ts - a.ts);
     archive.playerBookmarks = true;
   }
+  if (!archive.bestLine) {
+    const best = archive.records.reduce<ShuffleRecord | null>((a, r) => (r.score > (a?.score ?? 0) ? r : a), null);
+    if (best) archive.bestLine = { ...best };
+  }
+  if (archive.shownHands !== undefined) {
+    const on = archive.shownHands;
+    if (Array.isArray(on)) archive.shownHands = ARCHIVE_HANDS.filter((t) => on.includes(t));
+    else delete archive.shownHands;
+  }
+  archive.records = archive.records.filter((r) => r.bookmarked || isArchiveHand(r.bestHand));
   trimArchive(archive, capBonus, keepRoyals);
 }
 

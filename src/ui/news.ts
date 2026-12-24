@@ -22,6 +22,7 @@ import { rushBonus, rushDurationMs } from '../game/rushHour';
 import { HOT } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { TABLE_DECK_COUNT } from '../game/tables';
+import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
 import { TRIALS, roman } from '../game/trials';
 import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
@@ -159,6 +160,26 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       text: won ? `${def.name} ${roman(state.trials.done[id])}` : `${def.name}: out of time`,
       sub: won ? trialReward(state, id, state.trials.done[id]) : 'Try again whenever you like',
       to: { view: 'challenges', find: card(id) },
+    });
+  }));
+
+  // Bounties open with the first cash-out, under the Challenges.
+  offs.push(events.on('cashout', () => {
+    if (state.angel.cashOuts !== 1) return;
+    say({
+      tag: 'NEW', tone: 'silver', icon: '♛', rank: 4, go: 'BOUNTIES',
+      text: 'Run Bounties',
+      sub: 'Reach them for extra platinum, every run',
+      to: { view: 'challenges', find: card('bounty_royals') },
+    });
+  }));
+  offs.push(events.on('bounty', ({ id, tier }) => {
+    const def = BOUNTIES[id];
+    say({
+      tag: 'BOUNTY REACHED', tone: 'silver', icon: '♛', rank: 4, go: 'BOUNTIES',
+      text: `+${BOUNTY_CHIPS} platinum for this run`,
+      sub: def.goal(def.targets[tier - 1]!),
+      to: { view: 'challenges', find: card(`bounty_${id}`) },
     });
   }));
 

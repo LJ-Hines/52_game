@@ -7,6 +7,7 @@ import type { GameState } from '../game/state';
 import type { HandType } from '../core/types';
 import { BOOST_HANDS, BOOST_LOOK } from '../game/boosts';
 import { CASINO_BONUSES, HAND_TYPE_IDS } from '../game/casinos';
+import { payTablesUnlocked } from '../game/payTables';
 import { MASTERY_MAX, MASTERY_STEP, masterHand, masteryOf, masteryPicks } from '../game/laps';
 import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
@@ -74,7 +75,7 @@ export function MasteryModal({ state }: { state: GameState }): HTMLElement {
     h('div', { class: 'fx-modal__bar' },
       h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '★'),
       h('h2', { id: 'fx-mastery-title' }, 'MASTER A HAND')),
-    h('p', {}, `Lap ${state.collectionLaps} of the collection is finished. Every table has a new free point on its pay table, and this is yours too.`),
+    h('p', {}, `You found every hand again, and this is yours for it.${payTablesUnlocked(state) ? ' Every table has a new free point on its pay table too.' : ''}`),
     tagBox('POKER HANDS', 'brass', grid),
     say,
     h('div', { class: 'fx-types__btns' },

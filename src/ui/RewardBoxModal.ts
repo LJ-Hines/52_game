@@ -18,8 +18,8 @@ import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
-  /** Go to the Manage tab (charms). */
-  onManage?: () => void;
+  /** Go to the charm just won, on the Manage tab. */
+  onManage?: (charm: LuckyCharm) => void;
   onClose?: () => void;
 }
 
@@ -205,7 +205,10 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       state.events.emit('toast', { message: `♣ ${d.label.toUpperCase()} · ${charmText(charm)}. Put it on a table in MANAGE`, variant: 'success' });
     }
     const btns: HTMLElement[] = [];
-    if (onManage && res.kind === 'charm') btns.push(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { close(); onManage(); } }, 'PUT ON A TABLE'));
+    if (onManage && res.kind === 'charm') {
+      const { charm } = res;
+      btns.push(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { close(); onManage(charm); } }, 'PUT ON A TABLE'));
+    }
     if (state.pit.boxes > 0) btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => showBox() }, `OPEN NEXT (${state.pit.boxes})`));
     else btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'NICE!'));
     foot.replaceChildren(...btns);

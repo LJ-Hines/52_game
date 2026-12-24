@@ -8,11 +8,11 @@
 @media (max-width: 600px) {
   .fx-paged .fx-off { display: none !important; }
   .fx-paged { touch-action: pan-y pinch-zoom; }
-  .fx-app:has(.fx-paged) { gap: 7px; padding-bottom: 6px; }
-  .fx-app:has(.fx-paged) .fx-main { margin-inline: -8px; }
-  .fx-app:has(.fx-paged.has-pager) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .fx-app.app-paged { gap: 7px; padding-bottom: 6px; }
+  .fx-app.app-paged .fx-main { margin-inline: -8px; }
+  .fx-app.app-pager { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   /* The ? tour button is on the Game tab; here it would only add a scroll. */
-  .fx-app:has(.fx-paged) .fx-foot { display: none; }
+  .fx-app.app-paged .fx-foot { display: none; }
   body.fx-body .fx-main--pane > .view.fx-paged:is(.fx-shop, .fx-pane) { gap: 8px; min-height: 0; padding: 0 0 8px !important; }
   .fx-paged > :is(.fx-shop__shelves, .fx-pane__host, .fx-shelf) { margin-inline: 8px !important; }
   .fx-paged :is(.fx-pane__host, .fx-shop__shelves) { gap: 8px; }
@@ -79,6 +79,17 @@
   .fx-paged .fx-shelf__sign .fx-tpick__sub { font-size: 14px; }
   .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { grid-area: 1 / 1; }
   .fx-paged .fx-shelf__sign:has(.fx-tpick)[data-part]::after { grid-area: 1 / 3; justify-self: end; }
+  /* BUY ALL gets one slim line of its own under the picker. */
+  .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 2 / 1 / auto / -1; width: 100%; margin: 0; grid-template-columns: auto auto minmax(0, 1fr); padding: 4px 8px 6px; }
+  .fx-paged .fx-shelf__sign .fx-buyall__what { grid-column: auto; text-align: right; }
+  /* Short screens have no line to spare: it takes READY's place instead (each
+     tile's price already shows what's ready). */
+  @media (max-height: 690px) and (min-width: 390px) {
+    .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { display: none; }
+    .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 6px 2px 7px; }
+    .fx-paged .fx-shelf__sign .fx-buyall b { font-size: 8px; letter-spacing: 0; white-space: nowrap; }
+    .fx-paged .fx-shelf__sign .fx-buyall__what { display: none; }
+  }
 
   /* Three tiles to a row, names in the readable face */
   .fx-paged.fx-compact .fx-shelf__items, .fx-paged.fx-compact .fx-hrows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -103,8 +114,17 @@
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { display: grid; align-content: center; min-height: 20px; padding: 0 2px; }
   .fx-paged .fx-archive__more { display: none; }
 
-  /* Challenges: only four, so goal and reward fit on the tile */
-  .fx-paged.fx-compact .fx-shelf--trials .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Archive: hand switches shrink to their short names; a deck is four rows of 13 cards */
+  .fx-vault__hand > span { display: none; }
+  .fx-vault__hand > abbr { display: inline; text-decoration: none; }
+  .fx-paged.archive-view .fx-front__filter { font-size: 15px; }
+  :is(.modal--archive, .fx-bestline) > .archive-deck-row--single { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 16px 3px; padding: 18px 6px 8px; border-width: 4px; }
+  /* The cards are already tagged, and the page has to fit the screen. */
+  .fx-shelf--bestline > .fx-shelf__sign, .fx-bestline > .archive-legend { display: none; }
+  .fx-bestline__score { font-size: 17px; }
+
+  /* Challenges and bounties: only four of each, so goal and reward fit on the tile */
+  .fx-paged.fx-compact :is(.fx-shelf--trials, .fx-shelf--bounties) .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__title { min-height: 0; padding-top: 2px; }
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__rows { display: grid; gap: 2px; }
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row { display: block; padding: 2px 4px; line-height: 1; }
@@ -172,7 +192,7 @@
   .fx-paged .fx-desk__chip { width: 44px; height: 44px; font-size: 20px; }
   .fx-paged .fx-desk__copy { gap: 3px; }
   .fx-paged .fx-desk__big { font-size: 11px; }
-  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-desk__move span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
   .fx-paged .fx-desk__btn { grid-column: 1 / -1; padding-block: 11px 10px; }
   .fx-paged .fx-desk__count { padding: 5px 8px; gap: 4px 10px; align-items: center; }
   .fx-paged .fx-desk__count .fx-desk__go { order: 1; margin-left: auto; }
@@ -216,7 +236,7 @@
     border-top: 3px solid var(--fx-wood-edge);
     box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
   }
-  .fx-app:has(.fx-pop) .fx-paged > .fx-pager { z-index: 0; }
+  .fx-app.app-pop .fx-paged > .fx-pager { z-index: 0; }
   /* The room's frame is drawn over its contents: not over a pop-up, though. */
   body.fx-body .fx-main--pane:has(> .view.fx-paged .fx-pop)::after { display: none; }
   .fx-pager button { cursor: pointer; border: 2px solid var(--fx-wood-edge); touch-action: manipulation; }

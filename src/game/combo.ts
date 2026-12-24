@@ -9,6 +9,8 @@
  *  - The cap starts at ×2 (reached at 21 in a row). Combo Mastery /
  *    Combo Amplifier (platinum upgrades) and Combo Chainer achievement
  *    tiers raise it.
+ *  - Combo Insurance / Combo King save a lapsed chain once per pause: one
+ *    more window to shuffle in, then the chain drops to 0 (`settleLapse`).
  *  - Auto-shuffles never read or write the chain.
  *  - The multiplier is applied to the manual shuffle's payout on top of
  *    all other multipliers.
@@ -21,6 +23,9 @@ export interface ComboState {
   lastClickAt: number;
   /** Best chain length ever recorded (lifetime stat). */
   bestChain: number;
+  /** This pause was already saved once (Combo Insurance / Combo King).
+   *  A second lapse with no shuffle in between ends the chain. */
+  saved: boolean;
 }
 
 export const COMBO_CONFIG: {
@@ -40,7 +45,7 @@ export const COMBO_CONFIG: {
 });
 
 export function emptyCombo(): ComboState {
-  return { count: 0, lastClickAt: 0, bestChain: 0 };
+  return { count: 0, lastClickAt: 0, bestChain: 0, saved: false };
 }
 
 /** Combo Chainer achievement: each tier earned adds +5% to the cap. */
@@ -81,26 +86,33 @@ export function tickManualClick(
     state.count += 1;
   }
   state.lastClickAt = now;
+  state.saved = false;
   if (state.count > state.bestChain) state.bestChain = state.count;
   return computeMultiplier(state.count, maxMult);
 }
 
 /**
- * Drop the chain to 0 if the effective combo window has lapsed. Called from
- * a UI ticker (~10Hz) to power the visual fade. Pass a longer `windowMs`
- * while Hot Streak Token is active. Returns true if state changed.
+ * Settle a chain whose window has run out: save it for one more window if
+ * `canSave` and this pause hasn't been saved yet, otherwise drop it to 0.
+ * If the extra window has run out too (the phone was locked, say), the chain
+ * just ends and no save is spent.
  */
-export function tickIdleReset(
+export function settleLapse(
   state: ComboState,
+  canSave: boolean,
   now = Date.now(),
   windowMs = COMBO_CONFIG.WINDOW_MS,
-): boolean {
-  if (state.count === 0) return false;
-  if (now - state.lastClickAt > windowMs) {
-    state.count = 0;
-    return true;
+): 'alive' | 'saved' | 'ended' {
+  const elapsed = now - state.lastClickAt;
+  if (state.count === 0 || elapsed <= windowMs) return 'alive';
+  if (canSave && !state.saved && elapsed <= windowMs * 2) {
+    state.saved = true;
+    state.lastClickAt += windowMs;
+    return 'saved';
   }
-  return false;
+  state.count = 0;
+  state.saved = false;
+  return 'ended';
 }
 
 /** 0..1 progress within the active window. 0 = expired, 1 = just clicked. */

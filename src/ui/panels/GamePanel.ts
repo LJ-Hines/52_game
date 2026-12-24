@@ -25,11 +25,15 @@ import { formatMoney } from '../../utils/format';
 import { tableUpgradesOpen } from '../../game/angelPrestige';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
+import type { Destination } from '../NewsBubble';
+import { TableAutoSwitch } from '../AutoBuySwitch';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
 import { QuickShop } from '../QuickShop';
+import { buyAllTitle } from '../BuyAllButton';
+import { planBuyAll } from '../../game/buyAll';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
@@ -59,6 +63,8 @@ interface Deps {
   onOpenShop?: () => void;
   /** Open another tab (the floor's scoreboards link to Archive / Leaderboard). */
   onOpenView?: (view: 'archive' | 'leaderboard' | 'hands' | 'achievements' | 'manage') => void;
+  /** Go to one thing on another tab and light it up. */
+  onGoTo?: (to: Destination) => void;
 }
 
 const HAND_VAR: Partial<Record<HandType, string>> = {
@@ -112,7 +118,16 @@ const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" 
   + '<rect x="6" y="8" width="2" height="6" fill="#f6ecd8"/><rect x="5" y="10" width="4" height="2" fill="#f6ecd8"/>'
   + '</svg>';
 
-export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: Deps): HTMLElement {
+/** Goal card: the button's label, and the page it opens, by link. */
+const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
+  shop: ['SHOP ›', 'the Shop'],
+  achievements: ['TROPHIES ›', 'Achievements'],
+  talents: ['LEDGER ›', 'the Talent Ledger'],
+  hands: ['HANDS ›', 'the Collection'],
+  cashout: ['CASH OUT ›', 'the cash-out desk'],
+};
+
+export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, onGoTo }: Deps): HTMLElement {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ── Stage ───────────────────────────────────────────────────────────
@@ -149,7 +164,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** Reward boxes: the case-opening popup. */
   function openBoxes(): void {
     if (document.querySelector('.fx-case')) return;
-    document.body.appendChild(RewardBoxModal({ state, onManage: () => onOpenView?.('manage') }));
+    document.body.appendChild(RewardBoxModal({
+      state,
+      onManage: (charm) => onGoTo?.({ view: 'manage', office: 'charms', find: `.fx-charm[data-charm="${charm.id}"]` }),
+    }));
   }
   function openStaffBrief(role: StaffRole): void {
     if (briefOpen) return;
@@ -314,7 +332,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     }
   }
   const tvSub = h('div', { class: 'fx-tv__sub' }, '');
-  // Pay table (unlocked by the full Hands collection): this table's tuning.
+  // Pay table (unlocked by the Casino Manager): this table's tuning.
   function openPayTable(tableId: number): void {
     if (document.querySelector('.fx-paytable')) return;
     document.body.appendChild(PayTableModal({ state, tableId, onClose: () => syncHead() }));
@@ -324,6 +342,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     title: 'Tune what this table pays for each hand',
     onClick: () => openPayTable(state.activeTable.id),
   }, '') as HTMLButtonElement;
+  // Automatic buying for this table, on or off.
+  const autoBuyBtn = TableAutoSwitch(state, 'fx-tv__auto');
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
   const tvGain = h('b', { class: 'fx-tv__gain' }, '$0');
@@ -362,6 +382,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     class: 'fx-tv__act fx-tv__act--multi', type: 'button',
     onClick: () => { purchases.buyMultiHand(); },
   }) as HTMLButtonElement;
+  // Buy All: the decks and Multi-Hand this table can afford.
+  const allBtn = h('button', {
+    class: 'fx-tv__act fx-tv__act--all', type: 'button',
+    onClick: () => { purchases.buyAllForTable(); },
+  }) as HTMLButtonElement;
   // Hot-table bonus countdown (Floor Manager's call, claimed by sitting down).
   const flames = (): HTMLElement => h('span', { class: 'fx-fire', aria: { hidden: 'true' } },
     ...[0, 1, 2, 3, 4].map((i) => h('i', { style: { '--i': String(i) } })));
@@ -395,13 +420,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   }, '') as HTMLButtonElement;
   const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue, hotBadge, chBadge);
   let gainShownAt = 0;
-  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn);
+  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
   const tableview = h('div', { class: 'fx-tableview' },
     h('div', { class: 'fx-tv__head' },
       h('div', { class: 'fx-tv__left' },
         backBtn,
-        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvSub, payBtn, hotCallBtn, chOther),
+        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvSub, h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
       ),
       tvMid,
       tvActs,
@@ -448,7 +473,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   // Most steps are bought in the Shop; achievement steps open Achievements.
   goal.addEventListener('click', () => {
     if (goalLink === 'achievements') onOpenView?.('achievements');
-    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent('table_upgrades'); onOpenView?.('manage'); }
+    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent(goalTalent); onOpenView?.('manage'); }
+    else if (goalLink === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
+    else if (goalLink === 'hands') onOpenView?.('hands');
     else if (goalLink === 'shop') onOpenShop?.();
   });
   // Pinned achievement sits just above the goal card.
@@ -467,6 +494,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** One clear next step, like a quest tracker: the guided path first
    *  (src/game/guide.ts), then the endless fill-and-upgrade goal. */
   let goalLink: GuideLink = null;
+  let goalTalent = 'table_upgrades';
   /** Step number shown last (Infinity once the path is done). */
   let lastStepN: number | undefined;
   let starTimer = 0;
@@ -481,6 +509,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const canUpgrade = tableUpgradesOpen(state.angel.levels);
     if (g) {
       text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
+      if (g.talent) goalTalent = g.talent;
       step = `STEP ${g.n} OF ${g.total}`;
     } else if (t.lines.length < TABLE_DECK_COUNT || !canUpgrade) {
       text = `Fill Table ${t.id} to 52 decks${canUpgrade ? ' to upgrade it' : ''} (${t.lines.length}/52)`;
@@ -505,9 +534,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     const link = goalLink !== null;
     goal.classList.toggle('is-link', link);
     goalGo.hidden = !link;
-    const go = goalLink === 'achievements' ? 'TROPHIES ›' : goalLink === 'talents' ? 'LEDGER ›' : 'SHOP ›';
+    const [go, opens] = GOAL_GO[goalLink ?? 'shop'];
     if (goalGo.textContent !== go) goalGo.textContent = go;
-    goal.title = hint + (link ? (hint ? '\n' : '') + (goalLink === 'achievements' ? 'Click to open Achievements' : goalLink === 'talents' ? 'Click to open the Talent Ledger' : 'Click to open the Shop') : '');
+    goal.title = hint + (link ? (hint ? '\n' : '') + `Click to open ${opens}` : '');
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
     if (goalText.textContent !== text) goalText.textContent = text;
@@ -637,8 +666,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
     if (menuOpen && performance.now() - menuPaintAt > 500) paintMenu();
-    tvSub.textContent = `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hpl} hand${hpl === 1 ? '' : 's'}/deck` +
+    const sub = `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hpl} hand${hpl === 1 ? '' : 's'}/deck` +
       (t.charms.length ? ` · ${charmSummary(t.charms)}` : '');
+    if (tvSub.textContent !== sub) tvSub.textContent = sub;
     {
       const on = payTablesUnlocked(state);
       payBtn.hidden = !on;
@@ -649,6 +679,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         payBtn.classList.toggle('has-free', p.free > 0);
       }
     }
+    autoBuyBtn.sync();
     const gv = '+' + formatMoney(Math.max(0, t.lastShuffleGain));
     if (tvGain.textContent !== gv) tvGain.textContent = gv;
     // Coloured by the hand type that earned this table the most.
@@ -748,6 +779,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
           mh.locked ? (mh.reason ?? 'Locked') : `Every deck scores ${now + 1} hands per shuffle (now ${now})`);
       }
     }
+    // Buy All
+    {
+      const plan = planBuyAll(state, purchases);
+      setBtn(allBtn, 'BUY ALL', plan.count ? formatMoney(plan.cost) : '—', plan.count > 0, buyAllTitle(plan, t.id));
+    }
     // Felt print shows this table
     const fl = `TABLE ${t.id} · LEVEL ${t.charms.length + 1}`;
     if (feltPlate.textContent !== fl) feltPlate.textContent = fl;
@@ -765,7 +801,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
       if (up.locked) {
         // Full, but upgrading waits for the first cash-out's talent.
         const known = tableUpgradeKnown(state);
-        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.staff.casino ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
+        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.platinumUnlocked ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
       } else {
         setBtn(upBtn, `UPGRADE → LV${t.charms.length + 2}`, formatMoney(up.cost), up.ok,
           up.ok ? 'Pick its type: the table goes back to 1 deck, keeps its level and type' : (up.reason ?? 'Not enough cash'));
@@ -795,7 +831,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
   /** key → shuffleTick when its cards were last painted. */
   const paintedAt = new Map<string, number>();
 
-  const observer = new IntersectionObserver((entries) => {
+  const onSight = (entries: IntersectionObserverEntry[]): void => {
     for (const e of entries) {
       const el = e.target as HTMLElement;
       const key = el.dataset.key!;
@@ -817,7 +853,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         paintedAt.delete(key);
       }
     }
-  }, { root: tableview, rootMargin: '120px 0px' });
+  };
+  /** On phones the whole page scrolls, not the table, so "on screen" is
+   *  measured against the window there. (Against the table every row counts
+   *  as on screen, and all of them were repainted on every shuffle.) */
+  const watchRows = (): IntersectionObserver =>
+    new IntersectionObserver(onSight, { root: goalsUnderMq.matches ? null : tableview, rootMargin: '120px 0px' });
+  let observer = watchRows();
 
   function headHtml(line: LineState, idx: number): string {
     const tags: string[] = [];
@@ -849,7 +891,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
     'Straight': 5, 'Three of a Kind': 4, 'Two Pair': 3, 'One Pair': 2, 'High Card': 1,
   };
   /** Crossing the phone width: repaint every row with the other card count. */
-  const onFive = (): void => { paintedAt.clear(); if (root.isConnected && !floorShowing()) renderRows(false); };
+  const onFive = (): void => {
+    observer.disconnect();
+    observer = watchRows();
+    for (const row of rows.values()) observer.observe(row);
+    paintedAt.clear();
+    if (root.isConnected && !floorShowing()) renderRows(false);
+  };
   fiveMq.addEventListener('change', onFive);
   /** First card of the line's best hand: highest hand type, then highest score. */
   function bestStart(line: LineState): number {
@@ -953,7 +1001,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView }: 
         observer.observe(row);
       }
       // Off-screen rows keep stale heads; they repaint when scrolled in.
-      if (visible.has(key) || !row.firstElementChild!.childElementCount) {
+      // (Like the cards, heads wait while SHUFFLE is being spammed.)
+      if (visible.has(key) && cardsThrottled) needCards = true;
+      if ((visible.has(key) && !cardsThrottled) || !row.firstElementChild!.childElementCount) {
         const hh = headHtml(line, idx);
         const head = row.firstElementChild as HTMLElement;
         if (headCache.get(head) !== hh) { headCache.set(head, hh); head.innerHTML = hh; }

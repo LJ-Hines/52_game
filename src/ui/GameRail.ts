@@ -11,6 +11,7 @@
  * Purchases live elsewhere: Multi-Hand / decks / table upgrades in the
  * table header, Auto-Shuffle beside SHUFFLE, everything else in the Shop tab.
  */
+import { FEATURES } from '../game/features';
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
@@ -34,7 +35,7 @@ export function GameRail({ state, onOpenShop }: Deps): HTMLElement {
   );
   const manageNote = h('span', {}, '');
   const note = h('div', { class: 'fx-item fx-item--note' },
-    h('p', {}, 'Auto-Shuffle, consumables and more are in the ',
+    h('p', {}, `Auto-Shuffle${FEATURES.consumables ? ', consumables' : ''} and more are in the `,
       h('button', { class: 'fx-link', type: 'button', onClick: onOpenShop }, 'Shop tab'),
       '.', manageNote),
   );
@@ -63,13 +64,17 @@ export function GameRail({ state, onOpenShop }: Deps): HTMLElement {
   // you sit down / stand up.
   let recentAt = 0;
   let lastTable: number | null | undefined;
+  let recentHtml = '';
   function syncRecent(): void {
     const now = Date.now();
     const tableId = sitting();
     if (tableId === lastTable && now - recentAt < 1000) return;
     recentAt = now;
     lastTable = tableId;
-    recentBody.replaceChildren(RareHandsList({ state, limit: 6, tableId }));
+    const list = RareHandsList({ state, limit: 6, tableId });
+    if (list.outerHTML === recentHtml) return;
+    recentHtml = list.outerHTML;
+    recentBody.replaceChildren(list);
   }
 
   sync();

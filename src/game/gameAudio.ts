@@ -408,5 +408,6 @@ export function attachGameAudio(state: GameState): void {
   };
   events.on('challenge', contest);
   events.on('trial', contest);
+  events.on('bounty', () => cue('challengeWin'));
   events.on('cashout', () => cue('cashout'));
 }

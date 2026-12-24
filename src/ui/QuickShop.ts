@@ -4,6 +4,8 @@
  *
  *   QUICK SHOP            2 READY
  *   ◀  TABLE 2 · LV1 · 9/52  ▶     pick the table you're buying for
+ *   BUY ALL                        its decks and Multi-Hand, as cash allows
+ *   AUTO-BUY  TABLE 2 ON · ALL TABLES ON  switches, once automation is learned
  *   New Deck · Multi-Hand · ×2…    that table's upgrades
  *   ── ALL TABLES ──
  *   Auto-Shuffle · Chain · Rush…   global upgrades (don't change)
@@ -12,8 +14,9 @@
  *   from the same item list as the Shop tab (shopItems.ts).
  * - Rows you can't afford yet are greyed out with a savings bar; the moment
  *   one becomes affordable it lights up, pulses, and counts in "N READY".
- * - Clicking a lit row buys it. Consumables stay in the Shop tab.
+ * - Clicking a lit row buys it.
  */
+import { FEATURES } from '../game/features';
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
@@ -21,6 +24,8 @@ import { formatMoney } from '../utils/format';
 import { liveRender } from './paneKit';
 import { cashShelves, type Item } from './shopItems';
 import { TablePicker } from './TablePicker';
+import { BuyAllButton } from './BuyAllButton';
+import { AutoBuyRow } from './AutoBuySwitch';
 
 interface Deps {
   state: GameState;
@@ -45,12 +50,16 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
 
   const tiles = window.matchMedia(TILE_MQ);
   const picker = TablePicker(state, purchases);
+  const buyAll = BuyAllButton(state, purchases);
+  const auto = AutoBuyRow(state);
   const count = h('span', { class: 'fx-qs__count' }, '');
   const list = h('div', { class: 'fx-qs__list' });
   const root = h('aside', { class: 'fx-item fx-win fx-qs', aria: { label: 'Quick shop' } },
     h('div', { class: 'fx-win__bar' }, h('h3', {}, 'QUICK SHOP'), count),
     h('div', { class: 'fx-win__body' },
       picker.el,
+      buyAll.el,
+      auto.el,
       list,
       h('button', { class: 'fx-qs__more', type: 'button', onClick: onOpenShop }, 'ALL UPGRADES IN THE SHOP ›'),
     ),
@@ -130,13 +139,15 @@ export function QuickShop({ state, purchases, onOpenShop }: Deps): HTMLElement {
       h('div', { class: 'fx-qs__sect' }, h('span', {}, 'ALL TABLES')),
       globalItems.length
         ? h('div', { class: 'fx-qs__rows' }, ...globalItems.map((it) => row(it, false)))
-        : h('div', { class: 'fx-qs__empty' }, 'All caught up. Consumables are in the Shop tab.'),
+        : h('div', { class: 'fx-qs__empty' }, FEATURES.consumables ? 'All caught up. Consumables are in the Shop tab.' : 'All caught up. Nothing more to buy right now.'),
     ];
   }
 
   /** Picker, savings bars and the READY count: cheap in-place updates. */
   function live(): void {
     picker.sync();
+    buyAll.sync();
+    auto.sync();
     const n = all().filter((i) => i.state === 'buy').length;
     const txt = n ? `${n} READY` : '';
     if (count.textContent !== txt) count.textContent = txt;

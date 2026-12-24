@@ -499,3 +499,102 @@ dealt, so finds stop growing. With 12 full tables at top speed a lap is about
 
 Limits: a hand can be mastered 5 times (+50%) and a table holds 20 points a hand
 (+200%).
+
+## v13 — Runs end with every hand found (Dec 2026)
+
+Person's ask: finding every hand opens the cash-out and the Talent Ledger, and
+the Casino Manager opens pay tables. The first run holds 6 tables; More Tables
+raises it to 8, 10 and 12, one level per cash-out at the most. Platinum comes
+from rounds of the collection (1, +2, +3 a run) instead of run time.
+
+`sim-campaign.ts <chips>`, one campaign each, bot always on. It leaves out Rush
+Hour, visitors, hot tables, charms, missions and challenges.
+
+| Cash out after | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 | Chips an hour, run 1 / 5 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Round 1 (1 chip) | 3.8 h | 2.9 h | 2.8 h | 2.8 h | 2.7 h | 2.6 h | 0.26 / 0.37 |
+| Round 2 (3 chips) | 5.4 h | 4.0 h | 3.7 h | 3.6 h | 3.5 h | 3.5 h | 0.56 / 0.86 |
+| Round 3 (6 chips) | 6.8 h | 5.1 h | 4.6 h | 4.3 h | 3.0 h | 2.8 h | 0.88 / 2.0 |
+
+A round after the first takes 65 to 95 minutes, against 2 to 4 hours for the
+first in a new run, so staying pays better until the third round. The cap is
+what makes cashing out right after that.
+
+The Casino Manager comes at the earliest in run 3. The bot reaches 10 tables 3.5
+hours into run 4 when it plays three rounds a run. Cashing out after round 1
+every time, it doesn't get there in 12 runs unless it stays on for him.
+
+### Run bounties
+
+One chip a tier, 8 a run at the most, on top of the 6 from rounds. Set against
+the same bot with `LOG=1`.
+
+| Bounty | Tier 1 | Tier 2 | When the bot gets there |
+|---|---:|---:|---|
+| Royal Run | 150 | 400 Royal Flushes | tier 1 late in a run's rounds |
+| Big Earner | $50B | $1T | run 2 round 2; run 5 round 3 |
+| Star Table | level 2 | level 4 | run 2 round 3; run 6 round 3 |
+| Boss's Favourite | 5 | 15 Pit Boss wins | not in the sim |
+
+### Moving Day (one table comes along)
+
+5 chips, opened by Table Deeds, and only when the cash-out pays 3 platinum or
+more. Same bot, one run each, starting a fourth run with 9 to 10 chips of early
+talents:
+
+| Start | Round 1 | Whole run (3 rounds) |
+|---|---:|---:|
+| Without it | 2.5 h | 4.7 h |
+| With a full level 2 table | 1.8 h | 4.0 h |
+| Comps & Draws 4 + Seed Money 2 instead | 1.7 h | 3.8 h |
+
+Deep in the tree it saves next to nothing (3.0 h a run either way), because seed
+money fills Table 1 at once and finding hands sets the pace. That is why it sits
+off Table Deeds and not below Deck Buyer. The moved table doesn't count for the
+Star Table bounty.
+
+## v14 — One platinum a round (Dec 2026)
+
+Replaces v13's 1, +2, +3. Every round pays 1 with no limit, except that the
+first run pays 1 at the most, and from the fourth run on a run needs two rounds
+before it can be cashed out. More Tables costs 1 for each of its first two
+levels; every other talent starts at 3 (187 platinum for the whole ledger, was
+107). Tables after the sixth grow ×2 in price, was ×3.2 (`lateTableGrowth`), so
+Table 10 costs $3.4B, was $22B.
+
+`PATTERN=1,1,3,3,4 npx tsx scripts/sim-campaign.ts` (now with the bounties a bot
+can reach, no Pit Boss wins):
+
+| Run | Rounds | Length | Casino Manager | Platinum |
+|---|---:|---:|---:|---:|
+| 1 | 1 | 3.7 h | no | 1 |
+| 2 | 1 | 3.2 h | no | 1 |
+| 3 | 3 | 5.4 h | 4.2 h | 5 |
+| 4 | 3 | 4.6 h | 2.5 h | 5 |
+| 5 | 4 | 4.7 h | 1.6 h | 8 |
+| 6 | 4 | 4.2 h | 60 min | 8 |
+
+Leaving as early as allowed (`PATTERN=1`), he turns up 4.1 h into run 4, and
+runs 4 to 6 pay about half as much an hour. With every talent learned, 12
+rounds in one run took 42 to 48 minutes each without speeding up, because
+dealing speed sets the pace. So long runs can't run away.
+
+## Automatic buying (Dec 2026)
+
+Both are platinum talents, 3 chips each, with an on/off switch under Automation:
+
+- **Deck Buyer** (after Table Deeds): the Floor Manager buys decks, so it starts
+  each run once he is hired (2 tables, or 1 with Staff Contracts 2).
+- **Floor Expansion** (after Deck Buyer): the Casino Manager buys tables. It can
+  only be learned once he has been hired in some run, then works from the start
+  of every run. If it waited for him each run it would only ever buy Tables 11
+  and 12.
+
+The cheapest way there is 21 chips for Deck Buyer and 24 for both. At the v14
+pace (1, 1, 5, 5, 8, 8 chips a run) that is after run 6.
+
+Each table has an AUTO-BUY switch (Quick Shop and the table's header) that stops
+decks, Multi-Hand, ×2, Lucky Slots and upgrades being bought for it. With every
+table off, the Shop Steward stops buying Auto-Shuffle and speed too, so all cash
+goes to the next table. New tables still open if Floor Expansion is on, and start
+off. A cash-out turns the switches back on.

@@ -57,7 +57,7 @@ No backend required.
 - ✅ 9 hand types scored; Multi-Hand upgrade scores 1..6 non-overlapping hands per line
 - ✅ Shop: Lines, Multi-Hand, Turbo Cut, Auto-Shuffle, Speed, Flush/Straight ×2, Royal Flush Charm
 - ✅ Achievements (11 defs, multi-tier) with auto-claim + toast
-- ✅ Prestige: the Casino Manager lets you cash out a run for platinum chips (by run length, up to 5) and spend them on his Talent Ledger
+- ✅ Prestige: finding every hand lets you cash out a run for platinum chips (1, then +2 and +3 for finding them all again) and spend them on the Talent Ledger
 - ✅ Offline catch-up: every auto-shuffle counts however long you're away; the cash is capped at $1M per return, raised ×10 a level (to $1T) by the Night Safe in the Shop
 - ✅ LocalStorage save with backup, import/export codes
 - ✅ PWA (installable, offline shell)
@@ -69,7 +69,8 @@ No backend required.
 - Until Auto-Shuffle is bought, the Game tab is the classic card table.
 - Buying Auto-Shuffle pulls the camera back to a 3/4 top-down pixel **casino floor** (`src/ui/CasinoFloor.ts`, drawn on a canvas). Drag or click the floor to scroll, wheel or +/−/FIT to zoom, click a table to open its card view, **◀ FLOOR** to go back. SHUFFLE stays in the header.
 - **New Table** (shop, or click the "TABLE FOR SALE" spot) opens another table. Every table shuffles every time; New Deck buys into the selected table.
-- At **52 decks** a table can be **upgraded**, once the Talent Ledger's first talent (Table Upgrades) is learned, so from the second run on. It goes back to 1 deck, gains a level (+×0.5 on everything) and becomes a **table type**: one of nine poker hands or four suits that pays extra there (Flush Table, Spades Table …). Types stack with each other and multiply with the ×2 payouts. Values, felts and names are in `src/game/casinos.ts`; what counts as a hand or suit is the shared rule in `src/game/boosts.ts`. `npx tsx scripts/sim-types.ts` shows what each type is worth.
+- At **52 decks** a table can be **upgraded**, once the Talent Ledger's Table Upgrades talent is learned, so from the second run on. It goes back to 1 deck, gains a level (+×0.5 on everything) and becomes a **table type**: one of nine poker hands or four suits that pays extra there (Flush Table, Spades Table …). Types stack with each other and multiply with the ×2 payouts. Values, felts and names are in `src/game/casinos.ts`; what counts as a hand or suit is the shared rule in `src/game/boosts.ts`. `npx tsx scripts/sim-types.ts` shows what each type is worth.
+- The floor holds **6 tables** at first. The More Tables talent raises that to 8, 10 (where the Casino Manager applies) and 12, one level per cash-out at the most (`state.tableCap`). Saves from before it keep what they had.
 - Tables and their types reset on a cash-out. Old saves migrate: in-progress lines become Table 1 and each Casino becomes a type on it. Saves from before the talent get it free if they had already cashed out, upgraded or filled a table.
 - Prices are first-pass placeholders in `src/game/tables.ts`.
 
@@ -83,25 +84,29 @@ No backend required.
 
 - **Rush Hour** (`src/game/rushHour.ts`): while the game is open and on screen, a POPULARITY meter under the 52 CLUB sign fills (5 minutes). It only grows for 20 seconds after the last shuffle (by hand or Auto-Shuffle; presses don't stack), then holds until the next one. When it's full a crowd walks in, gathers round every table, and every table pays ×1.5 for 30 seconds. It unlocks with the Floor Manager (2 tables), and locks again after a cash-out until he's rehired; until then the meter and its Shop upgrades show as locked. Three Shop upgrades (Crowd Pleaser, Late License, Word of Mouth) raise the bonus, lengthen the rush and speed up the meter. They reset on cash-out like the rest of the shop. The meter never fills offline.
 - **Challenges** (`src/game/trials.ts`, the Challenges tab): optional 3-minute runs under a handicap (Club Night, Small Ball, Hands Only, Skeleton Crew). Hit the goal to beat a tier and keep its reward for good, across cash-outs. Per tier: club hands +20%, every hand +10%, Auto-Shuffle 10% faster, Rush Hour +10 s. Goals are fixed amounts, so they start out of reach and get easier as the casino grows. `npm run sim:challenges` shows what each one would earn at points of a first run.
+- **Run Bounties** (`src/game/bounties.ts`, under the Challenges): open after the first cash-out, with nothing to start. Royal Flushes found, money made, a table's level and Pit Boss wins each have two tiers worth 1 platinum, counted afresh every run and banked at the cash-out.
+- **Moving Day** (`src/game/keptTable.ts`, a late talent): one table, picked at the cash-out desk, opens the next run as Table 1 with its decks, level, types, ×2, Multi-Hand, charms and pay table. The cash-out must pay 3 platinum or more.
 
-## Pay tables (finishing the Hands collection)
+## Finishing a run: every hand found
 
-- Finding every hand from a pair up opens **pay tables** for good: cut a hand by 10% on one table to get a point, and spend it on +10% for another hand there. Rules: `src/game/payTables.ts`, window: `src/ui/PayTableModal.ts`.
-- The party and the walkthrough that follow are run by `src/ui/CollectionFinish.ts`. Two of its steps let the player press the real buttons (`tryIt` in `Tutorial.ts`). Saves that finished the collection before it existed get it once.
+- Each run fills its own Hands book. Finding every hand from a pair up finishes a **round** (`finishLap` in `src/game/laps.ts`): the run can be cashed out from then on (`state.runRounds`), and the book starts again from empty.
+- Platinum: every round pays 1, as many as a run can fit (`platinumForRounds` in `src/game/angelPrestige.ts`, the one place to change it). The first run ever pays 1 at the most, and after 3 cash-outs (`TWO_ROUND_CASH_OUTS`) a run needs two rounds before it can be cashed out. `state.runBonusChips` holds what the run's bounties add.
+- The first time ever, the party leads into the cash-out walkthrough (`src/ui/CashOutTour.ts`) and the Talent Ledger opens for good. `src/ui/CollectionFinish.ts` runs what follows a round.
+- From the second round of a lifetime on (`collectionLaps`), each one also gives a hand to **master** (+10% on every table for good, up to 5 times a hand, `src/ui/MasteryModal.ts`) and one free pay table point on every table.
+- A cash-out empties the book. Unfinished finds are kept in `handsBanked` so missions never count backwards. Hand trophies count hits, not finds.
+- Saves from before (Dec 2026): a run with its Casino Manager hired can still be cashed out, for at least the chips its run time had earned.
+- Testing: FINISH THIS ROUND in the Back Room.
+
+## Pay tables (the Casino Manager)
+
+- The first Casino Manager (10 tables) opens **pay tables** for good: cut a hand by 10% on one table to get a point, and spend it on +10% for another hand there. Rules: `src/game/payTables.ts`, window: `src/ui/PayTableModal.ts`. A pay table holds at most 20 points a hand.
+- The walkthrough is `src/ui/PayTableTour.ts`. Two of its steps let the player press the real buttons (`tryIt` in `Tutorial.ts`).
 - Settings are kept by table number through a cash-out. The old Pay Table Contracts talent did that; it's gone, and its 2 chips are paid back on load.
-
-## Collection laps
-
-- When every hand is found the lap ends, the book starts again from empty and `collectionLaps` goes up (`src/game/laps.ts`). Laps run on through cash-outs. Only the current lap's hands are saved: one finished lap already means every hand has been found, so the lifetime record costs nothing.
-- Every lap after the first gives one free pay table point on every table, and one hand to **master**: +10% on every table for good, up to 5 times a hand. A pay table holds at most 20 points a hand.
-- New finds in a lap count as new for the Hands page, sounds, bubbles and missions. Hand trophies count hits, not finds, so laps don't touch them.
-- Saves that finished the collection before laps existed start on Lap 2. Picker: `src/ui/MasteryModal.ts`, and it's on the Hands page until it's used.
-- Testing: FINISH THIS COLLECTION LAP in the Back Room really ends the lap.
 
 ## Talent Ledger (platinum skill tree)
 
-- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Table Upgrades comes first, then House Edge (+10% cash, 5 levels) opens the rest.
-- Screen: `src/ui/TalentLedger.ts` + `src/styles/talents.css`, on the Manage tab's TALENT LEDGER page. Walkthrough: `src/ui/CasinoManagerTour.ts`.
+- Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Only More Tables is open from the start, at 1 platinum a level. Its second level (10 tables) opens Table Upgrades and House Edge (+10% cash, 5 levels), and House Edge opens the rest. Every other talent starts at 3. `cashOuts` makes a level wait for a number of cash-outs.
+- Screen: `src/ui/TalentLedger.ts` + `src/styles/talents.css`, on the Manage tab's TALENT LEDGER page. Walkthrough: `src/ui/CashOutTour.ts`.
 - Levels are saved by talent id and never reset. Levels owned from before the tree still work, and stay upgradable even if the talents above them were skipped.
 - `npx tsx scripts/sim-campaign.ts` plays run after run until every talent is bought.
 

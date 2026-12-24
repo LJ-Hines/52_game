@@ -4,7 +4,7 @@
  * Job applicants walk in once the player owns 2 tables (Floor Manager:
  * missions, tip jars, hot tables, and the random visitors below), 6 tables
  * (Pit Boss: challenges, Lucky Charms and the table ×2 payouts) and 10
- * tables (Casino Manager: platinum and cashing out);
+ * tables (Casino Manager: pay tables);
  * clicking one offers to hire them.
  *
  * The High Roller: click him and he offers a wager —
@@ -138,7 +138,9 @@ export function openRole(state: GameState): StaffRole | null {
 export function hireStaff(state: GameState, role: StaffRole): void {
   if (state.staff[role]) return;
   state.staff[role] = true;
-  // The Casino Manager unlocks platinum: it counts money made from here on.
+  state.staffMet[role] = true;
+  // The first Casino Manager opens pay tables, for good.
+  if (role === 'casino') state.payTablesOpen = true;
   // The first Floor Manager opens Missions: fresh sets, counted from now.
   if (role === 'floor' && !state.missionsUnlocked) {
     state.missionsUnlocked = true;
@@ -247,9 +249,10 @@ export function visitorAvailable(state: GameState): boolean {
 
 /** Advance phases and roll random arrivals. Call about once a second. */
 export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpawn?: boolean } = {}): void {
-  // Staff Contracts: staff sign straight back on, no applicant needed.
+  // Staff Contracts: staff sign straight back on, no applicant needed. Someone
+  // never hired before still applies in person, and gets introduced.
   if ((state.angel.levels['staff_contracts'] ?? 0) >= 1) {
-    for (let role = openRole(state); role; role = openRole(state)) {
+    for (let role = openRole(state); role && state.staffMet[role]; role = openRole(state)) {
       hireStaff(state, role);
       state.events.emit('toast', { message: `✎ ${STAFF_ROLES[role].title.toUpperCase()} IS BACK ON CONTRACT`, variant: 'success' });
     }
