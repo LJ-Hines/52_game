@@ -1000,7 +1000,7 @@ export class GameState {
       ? snap.runShufflesFrom
       : this.angel.cashOuts > 0 ? this.stats.totalShuffles : 0;
     if (snap.combo) {
-      this.combo = { count: 0, lastClickAt: 0, bestChain: snap.combo.bestChain ?? 0 };
+      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0 };
     }
     if (snap.daily) this.daily = snap.daily;
     if (snap.weekly && typeof snap.weekly.dateKey === 'string' && Array.isArray(snap.weekly.objectives)) this.weekly = snap.weekly;

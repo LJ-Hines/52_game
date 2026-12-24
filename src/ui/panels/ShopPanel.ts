@@ -160,7 +160,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
     utility.push({
       id: 'insurance', icon: '🛡', title: 'Combo Insurance',
       effect: `${state.chipShop.comboInsurance} → ${state.chipShop.comboInsurance + 1} charges`,
-      desc: 'Each charge saves one combo from breaking. Kept across runs.',
+      desc: 'Each charge gives a lapsed shuffle chain one more chance before it resets. Kept across runs.',
       price: COMBO_INSURANCE_COST, currency: 'chips',
       state: stateFrom(purchases.canBuyComboInsurance().ok, true),
       stack: state.chipShop.comboInsurance,
