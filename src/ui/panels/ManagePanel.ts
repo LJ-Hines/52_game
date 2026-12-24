@@ -48,6 +48,17 @@ interface Deps {
   saveSystem: SaveSystem;
 }
 
+/** Out here, not inside ManagePanel: the first draw can be the ledger page, which
+ *  needs these before a const further down the function would exist. */
+const AUTO_LABEL: Record<AutoKind, [string, string]> = {
+  tips: ['TIP RUNS', 'Floor Manager empties full tip jars'],
+  decks: ['DECK BUYER', 'Buys the cheapest deck when it costs ≤ 25% of your cash'],
+  pit: ['PIT BOSS RUNS', 'Starts challenges, opens boxes, places charms'],
+  tables: ['FLOOR EXPANSION', 'Buys the next table as soon as you can afford it'],
+  shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
+  upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
+};
+
 /** The page showing (kept while you visit other tabs). */
 let page: OfficePage = 'cash';
 const PAGE_EVENT = 'fx:office-page';
@@ -284,14 +295,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
     ];
   }
 
-  const AUTO_LABEL: Record<AutoKind, [string, string]> = {
-    tips: ['TIP RUNS', 'Floor Manager empties full tip jars'],
-    decks: ['DECK BUYER', 'Buys the cheapest deck when it costs ≤ 25% of your cash'],
-    pit: ['PIT BOSS RUNS', 'Starts challenges, opens boxes, places charms'],
-    tables: ['FLOOR EXPANSION', 'Buys the next table as soon as you can afford it'],
-    shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
-    upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
-  };
   function autoToggles(owned: AutoKind[]): HTMLElement {
     return h('div', { class: 'fx-auto-desk' }, ...owned.map((k) => {
       const on = state.autoDesk[k];
