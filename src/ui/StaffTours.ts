@@ -5,7 +5,7 @@
  * voice, showing what the hire just unlocked:
  *   Floor Manager (2 tables): tip jars, popularity and Rush Hour,
  *     their Shop upgrades, growing every table, missions.
- *   Pit Boss (6 tables): the table ×2 payouts,
+ *   Pit Boss (6 tables): Hand Upgrades, the table ×2 payouts,
  *     Lucky Charms in the Manage tab, challenges.
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
@@ -133,6 +133,20 @@ function pitSteps(): TutorialStep[] {
         `"${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious. ` +
         'I\'ll be under the 52 CLUB sign. I\'ve brought a few things with me. ' +
         'Let me walk you through them."',
+    },
+    {
+      id: 'pb-hands',
+      target: '.fx-tab[data-tab="upgrades"]',
+      placement: 'bottom',
+      scene: 'floor',
+      settleMs: 700,
+      padding: 4,
+      title: 'New: Hand Upgrades',
+      body:
+        'From now on every hand you land counts. Each kind of hand fills its ' +
+        'own bar, and a full bar is a new tier that makes that hand pay more on ' +
+        'every table. There is nothing to buy. The UPGRADES tab shows how each ' +
+        'one is doing.',
     },
     {
       id: 'pb-doublers',

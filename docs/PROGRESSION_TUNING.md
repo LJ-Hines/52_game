@@ -701,3 +701,41 @@ Everything below is sized in minutes of the casino's own play instead.
   up to about an hour and a half when a cash-out fell in the middle. The jackpot
   meter stood at 2 to 8 minutes of income once it had built up.
 - A held SPACE or Enter now shuffles once.
+
+## v18: Hand Upgrades come with the Pit Boss (Dec 2026)
+
+The first runs reached 6 tables and very large shuffles too soon. Hand Upgrades
+were the main cause: by the sixth table they had multiplied pay by about 16.
+Without them, a player who taps now and then didn't get past 4 or 5 tables in a
+first run.
+
+- **Hand Upgrades run while the Pit Boss is on the floor** (`handUpgradesOn`),
+  in every run. Until he's hired hands don't count towards them, and tiers kept
+  from the last run rest. A House Rule that keeps him out leaves them on from
+  the start. A first run already under way when this shipped keeps them until
+  its cash-out (`handUpgradesEarly`).
+- **Tables 2 to 6** cost $1.25M growing ×2 (was $2M, ×3.2), so a first run still
+  reaches him. **Tables 7 on** grow ×3.1 (was ×2). Table 6 costs $20M (was
+  $210M), Table 10 $1.8B (was $3.4B).
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`: taps
+quickly until Auto-Shuffle, then now and then. "Before" is 3 to 5 games, "now" 3:
+
+| Run | Table 6 before | Table 6 now | Run length before | Now |
+|---|---:|---:|---:|---:|
+| 1 | 61 to 84 min | 2.1 to 2.2 h | 2.3 h | 2.9 to 3.0 h |
+| 2 | 28 to 63 min | 78 to 96 min | 1.7 to 1.9 h | 2.3 to 2.5 h |
+| 3 | 26 to 57 min | 72 to 79 min | 2.5 to 2.7 h | 3.1 to 3.2 h |
+| 4 | 36 min | 32 min | 2.5 h | 2.5 h |
+
+Tapping 1.5 times a second without a break, table 6 comes at 44 to 46 min of the
+first run, was 41, but shuffles there no longer carry the ×15. Never tapping after
+Auto-Shuffle, it comes at 4.5 to 5.0 h of a 5.0 to 5.4 h run.
+
+**As a talent instead** (from the third cash-out on, not counting its price): runs
+2 and 3 took 2.7 and 3.9 h, the third stopped at 7 tables, so no Casino Manager,
+and the Pit Boss brought nothing for it. Hiring him makes a better moment, and it
+comes in the first run.
+
+House Rules in run 4: Self-Service 3.9 h, Table for One 7.7 h (measured without
+taps, one game each, just before the last price change).

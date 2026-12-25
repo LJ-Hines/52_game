@@ -74,7 +74,7 @@ export const RULES: Record<RuleId, RuleDef> = {
   },
   no_staff: {
     name: 'Self-Service', icon: '∅',
-    rule: 'No managers will work for you, so you go without everything they bring.',
+    rule: 'No managers will work for you, so you go without everything they bring, except Hand Upgrades.',
     reward: `Every hand pays +${pct(RULE_REWARD.everyHand)}`,
   },
   one_table: {

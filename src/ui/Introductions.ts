@@ -66,7 +66,7 @@ const WORDS: Record<IntroId, Intro> = {
       const row = firstTier(s);
       return [{
         target: null, placement: 'center', view: 'game',
-        title: 'New: Hand Upgrades',
+        title: 'Your First Hand Upgrade',
         body: `Your ${getRowDef(row)?.label ?? 'Pair'} hands just went up a tier, so from now on they pay more. Let's see where that's kept.`,
       }, {
         target: `.fx-urow[data-row-id="${row}"]`, view: 'upgrades', settleMs: 200, padding: 4,
@@ -333,13 +333,14 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
   const all: [open: boolean, name: string, replay: () => void][] = [
     [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
-    intro('hand_upgrades'), intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
+    intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
     // Managers leave at a cash-out; their tours point at what they run.
     [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
     intro('challenges'), intro('one_table'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
+    intro('hand_upgrades'),
     intro('first_charm'),
     intro('wanted'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],

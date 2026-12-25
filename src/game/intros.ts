@@ -21,6 +21,7 @@ import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT } from './tables';
 import { TRIALS, TRIAL_MS } from './trials';
+import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
@@ -68,7 +69,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
   moving_day: { name: 'Moving Day', prompt: true, office: true, due: keepTableOwned },
   charm_forge: { name: 'Charm Forge', prompt: true, office: true, due: forgeOwned },
 
-  hand_upgrades: { name: 'Hand Upgrades', due: (s) => Object.values(s.handUpgrades).some((r) => r.tier > 0) },
+  hand_upgrades: { name: 'Hand Upgrades', due: (s) => handUpgradesOn(s) && Object.values(s.handUpgrades).some((r) => r.tier > 0) },
   multi_hand: { name: 'Multi-Hand and Buy All', due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {
     name: 'Table upgrades and types',

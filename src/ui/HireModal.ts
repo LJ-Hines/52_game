@@ -9,7 +9,7 @@
  *
  *   Floor Manager (2 tables): missions, tip jars, popularity and Rush Hour. Later he teaches hot
  *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
- *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
+ *   Pit Boss (6 tables): Hand Upgrades, challenges, Lucky Charms, the table ×2 payouts.
  *   Casino Manager (10 tables): opens pay tables for good, and walks you
  *     through one (PayTableTour).
  *
@@ -38,7 +38,7 @@ interface Deps {
 
 const PITCH: Record<StaffRole, string> = {
   floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
-  pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables. I\'ll open up the ×2 payouts too."',
+  pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables. I\'ll open up the ×2 payouts, and teach every hand to pay more the more you land it."',
   casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and you\'ll set the prices at every table."',
 };
 
@@ -57,6 +57,7 @@ function duties(role: StaffRole): [string, string][] {
       ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
       ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 5% of every shuffle and shows on the top-left board.'],
       ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
+      ['HAND UPGRADES', 'While I\'m here, every hand you land fills its own bar. Each full bar is a new tier, and that hand pays more on every table. See them in the UPGRADES tab.'],
       ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with a table's ×2, so a Flush ×2 table loves Flush charms.`],
     ];
   }

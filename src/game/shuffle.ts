@@ -24,6 +24,7 @@ import { payMults } from './payTables';
 import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
+import { handUpgradesOn } from './visitors';
 import { handsLeft, openWanted, wantedPay } from './wanted';
 import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
@@ -157,6 +158,11 @@ export class ShuffleEngine {
     };
   }
 
+  /** A hand's Hand Upgrade multiplier: ×1 until the Pit Boss runs them. */
+  private _handUpgradeMult(type: HandType, suit?: Suit): number {
+    return handUpgradesOn(this.state) ? getHandUpgradeMult(this.state.handUpgrades, type, suit) : 1;
+  }
+
   /** Detector options for one table — built once per table per tick. */
   private _detectOptions(ctx: TickContext, table: TableState, comboMult: number): DetectOptions {
     const { state } = this;
@@ -181,7 +187,7 @@ export class ShuffleEngine {
     return {
       // Pair Master pays flat dollars, so take out the row multiplier the
       // detector is about to apply (or a pair would outpay Two Pair).
-      pairMasterBonus: ctx.pairMasterBonus / getHandUpgradeMult(state.handUpgrades, 'One Pair'),
+      pairMasterBonus: ctx.pairMasterBonus / this._handUpgradeMult('One Pair'),
       flushBonusBySuit: ctx.flushBonusBySuit,
       // This table's ×2 upgrade (Flush / Straight here, Full House below).
       flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
@@ -202,7 +208,7 @@ export class ShuffleEngine {
       //   4) Completed set bonuses (Suit Master, Royal Court) and the
       //      per-hand achievements (Straight Shooter, Quad Hunter …).
       improvementMult: (handType: HandType, cards: Card[]) =>
-        getHandUpgradeMult(state.handUpgrades, handType, cards[0]?.suit)
+        this._handUpgradeMult(handType, cards[0]?.suit)
           * chipBoosterMult(state.chipShop.handBoosters, handType)
           * (charms.length ? charmMult(charms, handType, tier, cards) : 1)
           * (lucky ? lucky(handType, cards) : 1)
@@ -562,7 +568,7 @@ export class ShuffleEngine {
         ? (HAND_VALUES['Royal Flush'] ?? 0)
         : Math.max(0, bumpedValue - baseValue);
       const suit = best?.leadSuit;
-      const handUpgradeMult = getHandUpgradeMult(state.handUpgrades, bumpedType, suit);
+      const handUpgradeMult = this._handUpgradeMult(bumpedType, suit);
       const bonus = delta * handUpgradeMult * angelEff.incomeMult * comboMult;
       outcome.totalScore += bonus;
       state.consumables.inventory.wild_pip -= 1;
@@ -832,6 +838,7 @@ export class ShuffleEngine {
   /** Credit hand-upgrade hits to a row (and to any open estimate tally). */
   private _applyHits(rowId: string, n: number): void {
     for (const t of this.hitTallies) t[rowId] = (t[rowId] ?? 0) + n;
+    if (!handUpgradesOn(this.state)) return;
     const events = recordHits(this.state.handUpgrades, rowId, n);
     for (const ev of events) {
       this.state.events.emit('handUpgradeTier', ev);
