@@ -21,6 +21,8 @@ import { popularityLock } from '../game/mysteries';
 import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
+import { collectionTotals } from '../game/handCollection';
+import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
@@ -150,8 +152,15 @@ export class Hud {
     if (pending > 0) setText(this.platPending, `+${formatShort(pending)}`);
 
     const onFloor = state.floorMode && state.floorOpenTableId === null;
-    setText(this.viewPill, onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`);
-    this.viewPill.classList.toggle('is-on', onFloor);
+    // A run under a House Rule shows the rule and how full its Hands book is.
+    const rule = state.house.active;
+    const book = collectionTotals(state.handCollection);
+    setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
+      : `${RULES[rule].name.toUpperCase()} ${state.runComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
+    this.viewPill.classList.toggle('is-on', onFloor && !rule);
+    this.viewPill.classList.toggle('fx-pill--rule', !!rule);
+    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : 'Find every hand, then cash out.'}` : '';
+    if (this.viewPill.title !== ruleTip) this.viewPill.title = ruleTip;
 
     if (!state.shop.autoShuffleUnlocked) {
       setText(this.autoPill, 'AUTO LOCKED');

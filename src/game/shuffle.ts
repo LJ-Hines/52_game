@@ -26,6 +26,7 @@ import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { activeFortune, boostMult, noteShufflePay } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
+import { ruleHandMods, ruleTableMult } from './houseRules';
 import { boostShare } from './boosts';
 import { noteAwayCash } from './bounties';
 import type { AwayBuyer, AwayBuys } from './prestigePerks';
@@ -84,6 +85,8 @@ interface TickContext {
   fortune: { hand: HandType; mult: number } | null;
   /** Challenge handicaps + permanent challenge rewards. */
   trial: ReturnType<typeof trialHandMods>;
+  /** The run's House Rule + rewards of beaten ones. */
+  rule: ReturnType<typeof ruleHandMods>;
 }
 
 /** Counter snapshot used to scale sampled work up to the full amount. */
@@ -149,6 +152,7 @@ export class ShuffleEngine {
       rush: rushMult(state),
       fortune: activeFortune(state),
       trial: trialHandMods(state),
+      rule: ruleHandMods(state),
     };
   }
 
@@ -158,6 +162,12 @@ export class ShuffleEngine {
     const charms = table.charms;
     const tier = ctx.casinoOwnerTier;
     const trialMult = ctx.trial.mult;
+    const ruleMult = ctx.rule.mult;
+    const { filter: trialFilter } = ctx.trial;
+    const { filter: ruleFilter } = ctx.rule;
+    const handFilter = trialFilter && ruleFilter
+      ? (type: HandType, cards: Card[]): boolean => trialFilter(type, cards) && ruleFilter(type, cards)
+      : trialFilter ?? ruleFilter;
     // This table's pay table (cuts / points per hand), if it has one.
     const pay = payMults(this.state, table.id);
     // Lucky Charms on this table, by hand and suit.
@@ -181,7 +191,7 @@ export class ShuffleEngine {
       // …and Rush Hour (every table, while the crowd is in).
       // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * ctx.rush * ctx.achPayout,
+        * ctx.rush * ctx.achPayout * ruleTableMult(state, table.id),
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
@@ -204,8 +214,10 @@ export class ShuffleEngine {
           // 5) The Fortune Teller's card.
           * (fortune?.hand === handType ? fortune.mult : 1)
           // 6) Challenges: the running handicap and beaten-tier rewards.
-          * (trialMult ? trialMult(handType, cards) : 1),
-      ...(ctx.trial.filter ? { handFilter: ctx.trial.filter } : {}),
+          * (trialMult ? trialMult(handType, cards) : 1)
+          // 7) House Rules: the one this run is under and beaten ones' rewards.
+          * (ruleMult ? ruleMult(handType, cards) : 1),
+      ...(handFilter ? { handFilter } : {}),
     };
   }
 

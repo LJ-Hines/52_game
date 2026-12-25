@@ -19,6 +19,7 @@ import { collectionTotals } from '../../game/handCollection';
 import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
 import { payTablesUnlocked } from '../../game/payTables';
 import { BOUNTY_CHIPS, bountiesPaid } from '../../game/bounties';
+import { RULES, RULE_CHIPS, houseRulesOpen, ruleChips } from '../../game/houseRules';
 import { GameState } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
@@ -243,6 +244,15 @@ export function ManagePanel(deps: Deps): HTMLElement {
       : null;
   }
 
+  /** The House Rule this run is under, and the one the next run starts with. */
+  function ruleBox(): HTMLElement | null {
+    const { active, next } = state.house;
+    if (!houseRulesOpen(state) || !(active || next)) return null;
+    return tagBox('HOUSE RULES', 'plum',
+      active ? h('p', { class: 'fx-desk__stay' }, `This run: ${RULES[active].name}. Cash out to beat it, for ${RULE_CHIPS} extra platinum and this for good: ${RULES[active].reward}.`) : null,
+      next ? h('p', { class: 'fx-desk__stay' }, `Next run: ${RULES[next].name}. ${RULES[next].rule}`) : null);
+  }
+
   function cashDesk(): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
@@ -255,7 +265,11 @@ export function ManagePanel(deps: Deps): HTMLElement {
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
             : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run to cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
-          p > 0 && state.runBonusChips ? h('span', {}, `Rounds +${p - state.runBonusChips} ♛ · ${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips} ♛`) : null,
+          p > 0 && (state.runBonusChips || ruleChips(state)) ? h('span', {}, [
+            `Rounds +${p - state.runBonusChips - ruleChips(state)} ♛`,
+            state.runBonusChips ? `${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips} ♛` : '',
+            ruleChips(state) ? `House Rule +${ruleChips(state)} ♛` : '',
+          ].filter(Boolean).join(' · ')) : null,
           h('span', { class: 'fx-prod__meter' },
             h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
             h('span', { class: 'fx-prod__meter-text fx-desk__next' }, '')),
@@ -270,6 +284,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
           : 'Platinum buys permanent talents on the Talent Ledger.'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶'),
         h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME AGAIN')),
+      ruleBox(),
       stayBox(),
       keepTableOwned(state) ? movingBox() : null,
       h('div', { class: 'fx-desk__lists' },
@@ -284,7 +299,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     key: () => JSON.stringify([
       plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
-      state.angel.cashOuts ?? 0, state.autoDesk,
+      state.angel.cashOuts ?? 0, state.autoDesk, state.house,
     ]),
     render: () => {
       if (plat && page === 'cash') return cashPage();
@@ -419,7 +434,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
         `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
         (tenTablesHint(state) ? `\n${tenTablesHint(state)}\n\n` : '') +
         (movingTable(state) ? `Table ${chosenTable(state).id} comes with you.\n` : '') +
-        'Platinum, talents, achievements and lifetime stats are kept.',
+        'Platinum, talents, achievements and lifetime stats are kept.' +
+        (state.house.next ? `\n\nYour next run is played under a House Rule: ${RULES[state.house.next].name}.` : ''),
       )) {
         purchases.cashOut();
         saveSystem.save();

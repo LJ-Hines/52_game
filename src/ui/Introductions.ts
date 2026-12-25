@@ -21,6 +21,7 @@ import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestig
 import { awayCashCap } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
+import { RULE_CHIPS, RULE_IDS, YOUNG_RUN_MS, ruleBeaten } from '../game/houseRules';
 import { rushActive } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import type { GameState } from '../game/state';
@@ -190,6 +191,21 @@ const WORDS: Record<IntroId, Intro> = {
       body: `You've cashed out ${TWO_ROUND_CASH_OUTS} times, so the bar goes up. A run now needs every poker hand found twice before you can cash out. Each time still pays 1 platinum chip, and NEXT STEP keeps count.`,
     }],
   },
+  house_rules: {
+    steps: (s) => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: House Rules',
+      body: 'You know how a run goes by now. So here is a way to make the next one different: play all of it under one rule, from the first deal to the cash-out.',
+    }, {
+      target: `.fx-prod[data-id="rule_${RULE_IDS.find((id) => !ruleBeaten(s, id)) ?? RULE_IDS[0]}"]`, view: 'challenges', settleMs: 200, padding: 4,
+      title: 'Pick a Rule',
+      body: `Pick one and your next run starts under it. In the first ${YOUNG_RUN_MS / 60_000} minutes of a run you can start right away. You can't lose, and you can drop the rule whenever you like.`,
+    }, {
+      target: `.fx-prod[data-id="rule_${RULE_IDS.find((id) => !ruleBeaten(s, id)) ?? RULE_IDS[0]}"]`, view: 'challenges', padding: 4,
+      title: 'Cash Out to Beat It',
+      body: `A run under a rule needs every poker hand found only once. Then cash out, and you get ${RULE_CHIPS} extra platinum and the reward on the card, for good.`,
+    }],
+  },
   challenges: {
     steps: (s) => [{
       target: null, placement: 'center', view: 'game',
@@ -313,7 +329,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('first_charm'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
-    intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('table_types'),
+    intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
     intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),
   ];

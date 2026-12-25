@@ -9,6 +9,9 @@
  * The one-table challenges have a shelf of their own: one per poker hand, won
  * by building the matching table type.
  *
+ * House Rules (game/houseRules.ts) follow once runs need two books: one rule for
+ * a whole run, picked here for the next one.
+ *
  * Run Bounties sit underneath from the first cash-out on: nothing to start,
  * they count by themselves and pay platinum (game/bounties.ts).
  */
@@ -18,6 +21,10 @@ import {
   trialGoal, trialGoalText, trialAmount, roman, type TrialId,
 } from '../../game/trials';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS, bountiesOpen, bountiesPaid, type BountyId } from '../../game/bounties';
+import {
+  RULES, RULE_CHIPS, RULE_IDS, dropRule, houseRulesOpen, pickRule, ruleBeaten, ruleOn, runIsYoung, startRuleNow, type RuleId,
+} from '../../game/houseRules';
+import { collectionTotals } from '../../game/handCollection';
 import { rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
@@ -126,12 +133,53 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     );
   }
 
+  /** A House Rule: one limit for a whole run. */
+  function ruleCard(id: RuleId): HTMLElement {
+    const def = RULES[id];
+    const done = ruleBeaten(state, id);
+    const live = ruleOn(state, id);
+    const next = state.house.next === id;
+    const button = (cls: string, data: Record<string, string>, big: string, small: string): HTMLElement =>
+      h('button', { class: cls, type: 'button', dataset: data }, h('b', {}, big), h('span', {}, small));
+    let foot: HTMLElement;
+    if (done) foot = h('div', { class: 'fx-prod__sold' }, '★ BEATEN');
+    else if (live) {
+      foot = h('div', { class: 'fx-trial__live' },
+        h('div', { class: 'fx-prod__meter' },
+          h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', dataset: { fill: `rule_${id}` } })),
+          h('span', { class: 'fx-prod__meter-text', dataset: { text: `rule_${id}` } }, '')),
+        h('button', { class: 'fx-trial__quit', type: 'button', dataset: { dropRule: id } }, 'DROP THE RULE'));
+    } else {
+      foot = h('div', { class: 'fx-trial__foot' },
+        next
+          ? button('fx-prod__buy is-picked', { pickRule: id }, 'PICKED', 'STARTS NEXT RUN')
+          : button('fx-prod__buy', { pickRule: id }, 'NEXT RUN', state.house.next ? 'PICK THIS ONE' : 'PICK'),
+        runIsYoung(state) ? button('fx-prod__buy is-now', { startRule: id }, 'START NOW', 'THIS RUN') : null);
+    }
+    return h('article', {
+      class: `fx-prod fx-trial fx-rule${live ? ' is-running' : ''}${next ? ' is-pinned' : ''}${done ? ' is-complete' : ''}`,
+      dataset: { id: `rule_${id}` },
+    },
+      h('div', { class: 'fx-prod__window' },
+        ...windowArt(`rule_${id}`, def.icon),
+        live || next ? h('span', { class: 'fx-prod__ribbon' }, live ? 'LIVE' : 'NEXT') : null,
+        done ? h('span', { class: 'fx-prod__stamp' }, 'BEATEN') : null,
+      ),
+      cardInfo(def.name,
+        h('p', { class: 'fx-prod__desc' }, def.rule),
+        h('div', { class: 'fx-prod__rows' },
+          h('p', { class: `fx-prod__row${done ? ' fx-prod__row--now' : ''}` }, h('span', {}, done ? 'NOW' : 'REWARD'), h('b', {}, def.reward)),
+          done ? null : h('p', { class: 'fx-prod__row' }, h('span', {}, 'ALSO'), h('b', {}, `+${RULE_CHIPS} platinum chips`)))),
+      foot,
+    );
+  }
+
   const view = liveRender({
     state, root, host,
-    also: ['trial'],
+    also: ['trial', 'houseRule'],
     key: () => {
       const a = activeTrial(state);
-      return JSON.stringify([bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
+      return JSON.stringify([houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
     render: () => [shelf({
@@ -146,7 +194,13 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       blurb: `One hand, one table, ${HAND_TRIAL_SHUFFLES} shuffles. Being rich won't win these: sit at the table you built for that hand.`,
       badge: tiers(HAND_TRIAL_IDS),
       body: HAND_TRIAL_IDS.map(card),
-    }), ...(bountiesOpen(state) ? [shelf({
+    }), ...(houseRulesOpen(state) ? [shelf({
+      slug: 'house',
+      title: 'House Rules',
+      blurb: 'One rule for a whole run. Find every poker hand once, then cash out to beat it. You can\'t lose: drop the rule and the run carries on as normal.',
+      badge: `${state.house.done.length}/${RULE_IDS.length} BEATEN`,
+      body: RULE_IDS.map(ruleCard),
+    })] : []), ...(bountiesOpen(state) ? [shelf({
       slug: 'bounties',
       title: 'Run Bounties',
       blurb: 'Nothing to start: these count by themselves, and begin again each run. Their platinum joins your cash-out.',
@@ -166,6 +220,16 @@ export function ChallengesPanel(state: GameState): HTMLElement {
         const line = `${def.show(have)} / ${def.show(goal)}`;
         if (say.textContent !== line) say.textContent = line;
       }
+      const rule = state.house.active;
+      if (rule) {
+        const { discovered, total } = collectionTotals(state.handCollection);
+        const share = state.runComplete ? 1 : discovered / total;
+        const bar = host.querySelector<HTMLElement>(`[data-fill="rule_${rule}"]`);
+        const say = host.querySelector<HTMLElement>(`[data-text="rule_${rule}"]`);
+        if (bar) bar.style.width = `${Math.floor(share * 100)}%`;
+        const line = state.runComplete ? 'Every hand found: cash out to beat it' : `${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found`;
+        if (say && say.textContent !== line) say.textContent = line;
+      }
       const a = activeTrial(state);
       front.setPurse(1, a ? `${TRIALS[a.id].name.toUpperCase()} ${clock(a.endsAt - Date.now())}` : 'NONE');
       if (!a) return;
@@ -182,11 +246,21 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     const el = e.target as HTMLElement;
     const start = el.closest<HTMLElement>('[data-start]');
     if (start) { startTrial(state, start.dataset.start as TrialId); return; }
-    if (el.closest('[data-quit]')) abandonTrial(state);
+    if (el.closest('[data-quit]')) { abandonTrial(state); return; }
+    const pick = el.closest<HTMLElement>('[data-pick-rule]');
+    if (pick) { pickRule(state, pick.dataset.pickRule as RuleId); return; }
+    const now = el.closest<HTMLElement>('[data-start-rule]');
+    if (now) {
+      const id = now.dataset.startRule as RuleId;
+      if (confirm(`Play this run under ${RULES[id].name}?\n\n${RULES[id].rule}\n\nAnything the rule forbids comes off the floor now, managers have to be hired again, and the Hands book starts again from empty. You keep your cash.`)) startRuleNow(state, id);
+      return;
+    }
+    const drop = el.closest<HTMLElement>('[data-drop-rule]');
+    if (drop && confirm(`Drop ${RULES[drop.dataset.dropRule as RuleId].name}?\n\nThis run carries on as a normal one and won't beat the rule. You can't put the rule back on this run.`)) dropRule(state);
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], onetable: ['♠', 'ONE TABLE'], bounties: ['♛', 'BOUNTIES'] } });
+  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'HOUSE RULES'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

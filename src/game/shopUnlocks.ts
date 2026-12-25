@@ -15,7 +15,9 @@
  */
 
 import { ACHIEVEMENTS } from './achievements';
+import { ruleReason } from './houseRules';
 import type { GameState } from './state';
+import { staffRuledOut } from './visitors';
 
 export type ShopUnlockId =
   | 'multi_hand'
@@ -67,6 +69,7 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
   // ---- The table ×2 payouts come with the Pit Boss (Dec 2026) ----
   if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
+    if (!state.staff.pit && staffRuledOut(state, 'pit')) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
     return state.staff.pit
       ? { ok: true, badge: '', reason: '' }
       : {

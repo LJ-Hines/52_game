@@ -629,6 +629,62 @@ const SCENES: Record<string, Scene> = {
   only_full_houses: oneTable(FULL_HOUSE, 'full_house'),
   only_quads: oneTable([['Q', S], ['Q', H], ['Q', K], ['Q', D]], 'four_kind'),
   only_straight_flushes: oneTable(suited(S, '6', '7', '8', '9', '10'), 'straight_flush'),
+  // House Rules (ids from game/houseRules.ts, with rule_ in front)
+  rule_spades_only: (p) => {
+    p.rays('#2b3a52', '#34465f');
+    p.suit(S, 26, 14, '#0f1622', 3); p.suit(S, 143, 14, '#0f1622', 3);
+    p.rail();
+    p.hand(suited(S, '3', '7', 'J', 'A'), 72, 14, { step: 10 });
+    twinkles(p, [66, 12], [136, 10]);
+  },
+  rule_no_pairs: (p) => {
+    p.rays('#6a2338', '#7d2c44');
+    p.rail();
+    p.card(77, 13, '8', S); p.card(98, 13, '8', H);
+    p.sprite((q) => { // NO sign over the pair
+      q.arc(100, 31, 25, 0, 1, '#f0484f', 5);
+      q.line(82, 14, 116, 47, '#f0484f', 5);
+    });
+  },
+  rule_one_hand: (p) => {
+    p.rays('#1f5b38', '#286b44');
+    p.rail();
+    for (const x of [30, 52, 122, 144]) p.back(x, 20);
+    p.sprite((q) => { q.disc(100, 34, 30, '#3f8f5c', 22); });
+    p.card(76, 14, 'K', S); p.card(98, 14, 'K', D);
+    p.burst(133, 14, 12, '1');
+  },
+  rule_short_stack: (p) => {
+    p.rays('#5a3a1c', '#6b4724');
+    p.rail();
+    p.deck(38, 12, 10); p.deck(136, 26, 2);
+    p.sprite((q) => { // snipped down to size
+      q.line(84, 14, 116, 42, C.steel, 3); q.line(116, 14, 84, 42, C.steel, 3);
+      q.arc(81, 47, 5, 0, 1, C.red, 3); q.arc(120, 47, 5, 0, 1, C.red, 3);
+    });
+    p.text('13', 143, 13, C.goldHi);
+  },
+  rule_no_staff: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#17132b');
+    p.rect(0, 42, ART_W, 22, '#2a1730');
+    table(p, 100, 46, 56, 12, '#1f7a4c', '#2f9a62', C.gold);
+    p.sprite((q) => { // the manager's hat, left on its stand
+      q.rect(38, 22, 3, 34, C.woodDk); q.rect(30, 55, 19, 3, C.woodDk);
+      q.rect(29, 10, 21, 10, C.black); q.rect(29, 17, 21, 3, C.red); q.rect(24, 20, 31, 3, C.black);
+    });
+    p.sprite((q) => { // the bell nobody answers
+      q.disc(100, 36, 15, C.gold, 11); q.rect(80, 36, 41, 12, '#2f9a62'); q.rect(83, 36, 35, 4, C.goldDk); q.rect(98, 21, 5, 4, C.goldHi);
+    });
+    p.text('?', 160, 22, C.steelDk, 2);
+  },
+  rule_one_table: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#17132b');
+    p.rect(0, 38, ART_W, 26, '#2a1730');
+    p.poly([[86, 0], [115, 0], [160, 64], [41, 64]], '#5a4f7a');
+    table(p, 100, 42, 52, 14, '#8a2c40', '#a83a50', C.gold);
+    p.card(76, 12, 'A', S); p.card(98, 12, 'A', H);
+    twinkles(p, [66, 16], [134, 18]);
+  },
   skeleton_crew: (p) => {
     p.rect(0, 0, ART_W, ART_H, '#17132b');
     p.rect(0, 40, ART_W, 24, '#2a1730');

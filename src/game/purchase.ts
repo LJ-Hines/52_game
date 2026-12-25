@@ -2,7 +2,8 @@
  * Purchase handlers — centralize all shop transactions so UI just calls
  * `purchase.buyLine()` etc. Each returns true on success.
  */
-import { STAFF_ROLES, VALET, valetCost, visitorsOpen } from './visitors';
+import { STAFF_ROLES, VALET, staffRuledOut, valetCost, visitorsOpen } from './visitors';
+import { ruleBlocksMultiHand, ruleDeckPrice, ruleOn, ruleReason, ruleTableCap, startMultiHand } from './houseRules';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
@@ -74,7 +75,7 @@ export class Purchases {
     const cost = this.deckCost();
     if (st.lines.length > st.maxLines) {
       const smTier = st.achievementTiers['shuffle_master'] ?? 0;
-      const reason = smTier === 0
+      const reason = ruleOn(st, 'short_stack') ? ruleReason(st) : smTier === 0
         ? 'Earn Shuffle Master tier 1 (100 shuffles) to unlock more decks'
         : 'Deck cap reached — raise Shuffle Master tier';
       return { ok: false, cost, reason };
@@ -89,7 +90,7 @@ export class Purchases {
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
     return Math.ceil(lineCost((decks ?? t.lines.length) - 1) * tableDeckPriceMult(ordinal, t.charms.length)
-      * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1));
+      * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 
   buyLine(): boolean {
@@ -139,6 +140,7 @@ export class Purchases {
   canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const t = st.tableById(tableId) ?? st.activeTable;
+    if (ruleBlocksMultiHand(st)) return { ok: false, cost: this.multiHandCostFor(t.id), reason: ruleReason(st), locked: true };
     if (t.multiHand >= maxMultiHandTier(st)) {
       return { ok: false, cost: 0, reason: 'Max tier reached' };
     }
@@ -282,7 +284,7 @@ export class Purchases {
     const n = luckyExtra(st, tableId);
     if (n >= LUCKY_SLOT_UPGRADES) return { ok: false, cost: 0, reason: 'All slots bought' };
     const cost = luckySlotCost(n);
-    if (!st.staff.pit) return { ok: false, cost, reason: 'Hire the Pit Boss (6 tables)', locked: true };
+    if (!st.staff.pit) return { ok: false, cost, reason: staffRuledOut(st, 'pit') ? ruleReason(st) : 'Hire the Pit Boss (6 tables)', locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -341,6 +343,7 @@ export class Purchases {
   canBuyTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const cost = newTableCost(st.tables.length);
+    if (st.tables.length >= ruleTableCap(st)) return { ok: false, cost, reason: ruleReason(st), locked: true };
     if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
     if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
     if (st.tables.length >= st.tableCap) return { ok: false, cost, reason: tableCapHint(st), locked: true };
@@ -357,6 +360,7 @@ export class Purchases {
     while (used.has(slot)) slot++;
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
+    table.multiHand = startMultiHand(st);
     st.fillStartingDecks(table);
     // Auto-buy off everywhere stays off: the player is saving up.
     table.autoOff = st.tables.every((t) => t.autoOff);
@@ -381,7 +385,7 @@ export class Purchases {
     const cost = tableUpgradeCost(t.charms.length);
     if (!tableUpgradesOpen(st.angel.levels)) return { ok: false, cost, reason: tableUpgradeHint(st), locked: true };
     if (t.lines.length < TABLE_DECK_COUNT) {
-      return { ok: false, cost, reason: `Table ${t.id} needs ${TABLE_DECK_COUNT} decks (has ${t.lines.length})` };
+      return { ok: false, cost, reason: ruleOn(st, 'short_stack') ? ruleReason(st) : `Table ${t.id} needs ${TABLE_DECK_COUNT} decks (has ${t.lines.length})` };
     }
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
@@ -655,8 +659,11 @@ export class Purchases {
     st.angel.lastJackpotPeak = st.pit.runPeak;
     // The run's final money, for the weekly board (it is about to be reset).
     void submitScores(st, { gapMs: 0 });
+    const rule = st.house.active;
     st.resetRun();
     st.events.emit('cashout', { angelsGained: c.angels });
+    if (rule) st.events.emit('houseRule', { phase: 'beaten', id: rule });
+    if (st.house.active) st.events.emit('houseRule', { phase: 'start', id: st.house.active });
     st.markChanged();
     return true;
   }

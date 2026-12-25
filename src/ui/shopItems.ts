@@ -5,6 +5,7 @@
  * what costs what and what can be bought.
  */
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../game/challenges';
+import { ruleBlocksMultiHand, ruleOn, ruleReason } from '../game/houseRules';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { DOUBLER_GATE, type Purchases } from '../game/purchase';
@@ -22,7 +23,7 @@ import {
   type ConsumableId,
 } from '../game/consumables';
 import { FEATURES } from '../game/features';
-import { VALET, visitorGapMs } from '../game/visitors';
+import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
 import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, shopMystery } from '../game/mysteries';
@@ -107,7 +108,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       desc: 'Another 52-card deck on this table. Every deck shuffles and scores on every SHUFFLE.',
       price: c.cost, currency: 'cash',
       state: full ? 'maxed' : capped ? 'locked' : stateFrom(c.ok, true),
-      lockReason: sm === 0 ? 'Earn Shuffle Master tier 1' : `Deck cap ${state.maxLines + 1} — raise Shuffle Master to tier ${sm + 1}`,
+      lockReason: ruleOn(state, 'short_stack') ? ruleReason(state) : sm === 0 ? 'Earn Shuffle Master tier 1' : `Deck cap ${state.maxLines + 1} — raise Shuffle Master to tier ${sm + 1}`,
     });
     actions.set('line', () => { purchases.buyLine(); });
   }
@@ -120,7 +121,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       desc: 'Make it a Flush Table, a Pair Table, a Spades Table and more: you pick what pays extra. The table goes back to 1 deck but keeps its level, type and other upgrades for the run.',
       price: up.cost, currency: 'cash',
       state: up.locked || L < TABLE_DECK_COUNT ? 'locked' : stateFrom(up.ok, true),
-      lockReason: up.locked ? up.reason! : `Fill Table ${t.id} to 52 decks (${L}/52)`,
+      lockReason: up.locked || ruleOn(state, 'short_stack') ? up.reason! : `Fill Table ${t.id} to 52 decks (${L}/52)`,
       buyLabel: 'UPGRADE',
     });
     actions.set('table_upgrade', () => {
@@ -135,12 +136,12 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const now = state.handsPerLineLimit(t.id);
     tableItems.push({
       id: 'multi', icon: '✦', title: 'Multi-Hand',
-      effect: lvl >= max ? `${now} hands per deck (max)` : `${now} → ${now + 1} hands per deck`,
+      effect: ruleBlocksMultiHand(state) ? '1 hand per deck' : lvl >= max ? `${now} hands per deck (max)` : `${now} → ${now + 1} hands per deck`,
       desc: `Each deck on Table ${t.id} scores one more non-overlapping hand every shuffle. Every table buys its own.`,
       price: mh.cost || purchases.multiHandCostFor(t.id), currency: 'cash',
-      state: lvl >= max ? 'maxed' : stateFrom(mh.ok, gate.ok),
-      lockReason: gate.badge || undefined,
-      pips: { current: lvl, max },
+      state: ruleBlocksMultiHand(state) ? 'locked' : lvl >= max ? 'maxed' : stateFrom(mh.ok, gate.ok),
+      lockReason: ruleBlocksMultiHand(state) ? ruleReason(state) : gate.badge || undefined,
+      ...(max ? { pips: { current: lvl, max } } : {}),
     });
     actions.set('multi', () => { purchases.buyMultiHand(); });
   }
@@ -263,7 +264,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       desc: 'Someone to park the cars, so guests get to the door sooner. Each level takes 30 seconds off the wait for the next visitor.',
       price: v.cost, currency: 'cash',
       state: v.maxed ? 'maxed' : stateFrom(v.ok, !v.locked),
-      lockReason: 'Visitors come at 4 tables',
+      lockReason: staffRuledOut(state, 'floor') ? ruleReason(state) : 'Visitors come at 4 tables',
       pips: { current: lvl, max: VALET.max },
     });
     actions.set('valet', () => { purchases.buyValet(); });
@@ -288,7 +289,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       effect, desc: def.desc,
       price: c.cost, currency: 'cash',
       state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
-      lockReason: 'Hire the Floor Manager',
+      lockReason: staffRuledOut(state, 'floor') ? ruleReason(state) : 'Hire the Floor Manager',
       pips: { current: lvl, max: def.max },
     });
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });

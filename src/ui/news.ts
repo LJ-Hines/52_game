@@ -23,6 +23,7 @@ import { HOT } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { TABLE_DECK_COUNT } from '../game/tables';
 import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
+import { RULES } from '../game/houseRules';
 import { TRIALS, roman } from '../game/trials';
 import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
@@ -170,6 +171,16 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       text: `+${BOUNTY_CHIPS} platinum for this run`,
       sub: def.goal(def.targets[tier - 1]!),
       to: { view: 'challenges', find: card(`bounty_${id}`) },
+    });
+  }));
+
+  offs.push(events.on('houseRule', ({ phase, id }) => {
+    if (phase !== 'beaten') return;
+    say({
+      tag: 'HOUSE RULE BEATEN', tone: 'gold', icon: RULES[id].icon, rank: 4, go: 'HOUSE RULES',
+      text: RULES[id].name,
+      sub: `${RULES[id].reward}, for good`,
+      to: { view: 'challenges', find: card(`rule_${id}`) },
     });
   }));
 

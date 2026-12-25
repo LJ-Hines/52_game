@@ -29,11 +29,12 @@ import { CASINO_BONUSES, tableTypeColor } from '../game/casinos';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from '../game/tables';
 import { formatShort } from '../utils/format';
 import { NEWS_LINES } from '../data/news';
-import {
+import { staffRuledOut,
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal } from '../game/challenges';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
+import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
 import { h } from '../utils/dom';
 
@@ -1094,7 +1095,7 @@ export class CasinoFloor {
       const jp = Math.floor(st.pit.jackpot);
       this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
     } else {
-      this.drawScoreboard(now, 'spare', `${staffKnown(st, 'pit') ? 'JACKPOT' : MYSTERY_NAME} AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`, 0, '');
+      this.drawScoreboard(now, 'spare', `${staffKnown(st, 'pit') ? 'JACKPOT' : MYSTERY_NAME} ${staffRuledOut(st, 'pit') ? 'OFF THIS RUN' : `AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`}`, 0, '');
     }
 
     this.drawPopularity(now);
@@ -1469,7 +1470,8 @@ export class CasinoFloor {
     // Talent Ledger can be named.
     const capped = !secret && !!check.locked;
     const named = this.deps.state.platinumUnlocked;
-    const price = secret ? 'NEEDS AUTO-SHUFFLE' : capped ? (named ? 'NEEDS A TALENT' : 'FIND EVERY HAND') : '$' + formatShort(check.cost);
+    const ruled = capped && this.deps.state.house.active !== null && this.deps.state.tables.length >= ruleTableCap(this.deps.state);
+    const price = secret ? 'NEEDS AUTO-SHUFFLE' : ruled ? 'HOUSE RULE' : capped ? (named ? 'NEEDS A TALENT' : 'FIND EVERY HAND') : '$' + formatShort(check.cost);
     const label = secret || (capped && !named) ? MYSTERY_NAME : capped ? 'MORE TABLES' : 'TABLE FOR SALE';
     const labelCol = can ? '#f0c674' : 'rgba(240,198,116,0.7)', priceCol = can ? '#fff1c4' : 'rgba(232,196,160,0.6)';
     if (slim) {

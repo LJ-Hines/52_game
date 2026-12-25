@@ -1723,6 +1723,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-shelf--rush     { --acc: #ffb347; }
 .fx-shelf--trials   { --acc: #ff8a6a; }
 .fx-shelf--onetable { --acc: #6fd0a0; }
+.fx-shelf--house    { --acc: #b89ad3; }
 .fx-shelf--bounties { --acc: #c8d0d8; }
 
 /* Challenges tab: live meter + GIVE UP while one runs. */
@@ -1733,6 +1734,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   border: 3px solid var(--fx-wood-edge); box-shadow: 2px 2px 0 rgba(0, 0, 0, .5);
 }
 .fx-trial__quit:hover { background: #5a2438; }
+.fx-prod__buy.is-picked { color: #1c1026; background: #b89ad3; }
 
 /* HUD pills for Rush Hour and a running challenge. */
 .fx-pill--rush.is-on { color: #3a1a00; background: #ffd23a; box-shadow: inset 0 0 0 1px #fff1a0; animation: fx-rush-pill .5s steps(1) infinite; }
@@ -1743,6 +1745,9 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-pill--trial > * { flex: none; }
 .fx-pill--trial > .fx-pill__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .fx-pill--trial::before { background: #ff8a6a; box-shadow: 0 0 8px #ff5a3c; animation: fx-lamp-blink .8s steps(1) infinite; }
+/* The rule this run is under. */
+.fx-pill--rule { color: #ecdcff; background: #2a1840; box-shadow: inset 0 0 0 1px #b89ad3; }
+.fx-pill--rule::before { background: #b89ad3; box-shadow: 0 0 6px #b89ad3; }
 @keyframes fx-rush-pill { 50% { background: #ffb347; } }
 @media (prefers-reduced-motion: reduce) { .fx-pill--rush.is-on, .fx-pill--trial::before { animation: none; } }
 .fx-shelf--boosters { --acc: #b89ad3; }

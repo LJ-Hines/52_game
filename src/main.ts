@@ -214,6 +214,7 @@ state.events.on('handUpgradeTier', saveSoon);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
 state.events.on('bounty',          saveNow);
+state.events.on('houseRule',       saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls

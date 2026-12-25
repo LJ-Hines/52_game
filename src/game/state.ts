@@ -26,6 +26,7 @@ import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
+import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
@@ -319,6 +320,7 @@ export interface StateSnapshot {
   offers?: unknown;
   trials?: unknown;
   bounties?: unknown;
+  house?: unknown;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   collectionLaps?: number;
@@ -425,6 +427,8 @@ export type GameEvents = {
   trial: { phase: 'start' | 'complete' | 'fail'; id: TrialId; quit?: boolean };
   /** A run bounty's tier was reached and paid. */
   bounty: { id: BountyId; tier: number };
+  /** A House Rule was picked for the next run (or un-picked), began, was dropped, or was beaten by cashing out. */
+  houseRule: { phase: 'pick' | 'start' | 'drop' | 'beaten'; id: RuleId };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -479,6 +483,8 @@ export class GameState {
   trials: TrialsState = emptyTrials();
   /** Run bounties: what this run has been paid for, and where it began. */
   bounties: BountiesState = freshBounties();
+  /** House Rules: the one this run is under, the next one, and those beaten. */
+  house: HouseState = emptyHouse();
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
@@ -525,7 +531,8 @@ export class GameState {
   }
   /** Times this run has to find every hand before it can be cashed out. */
   get roundsNeeded(): number {
-    return roundsNeeded(this.angel.cashOuts ?? 0);
+    // A run under a House Rule is slower, so one book is enough.
+    return this.house.active ? 1 : roundsNeeded(this.angel.cashOuts ?? 0);
   }
   /** Platinum the round under way adds when it's finished. */
   get nextRoundChips(): number {
@@ -536,14 +543,14 @@ export class GameState {
     return this.runRounds >= this.roundsNeeded;
   }
   /** Platinum a cash-out would bank now: 1 a round finished (see
-   *  platinumForRounds), plus any bonus chips. */
+   *  platinumForRounds), plus any bonus chips and a House Rule's. */
   get platinumPending(): number {
-    return this.runComplete ? platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0) + this.runBonusChips : 0;
+    return this.runComplete ? platinumForRounds(this.runRounds, this.angel.cashOuts ?? 0) + this.runBonusChips + ruleChips(this) : 0;
   }
 
   /** Most tables the floor holds this run: 6, raised by the More Tables talent. */
   get tableCap(): number {
-    return tableCapAt(perkLevel(this.angel.levels, 'more_tables'));
+    return Math.min(ruleTableCap(this), tableCapAt(perkLevel(this.angel.levels, 'more_tables')));
   }
   /** Platinum, cashing out and the Talent Ledger: from the first time every
    *  hand is found, for good. */
@@ -594,7 +601,7 @@ export class GameState {
    */
   get maxLines(): number {
     const tier = this.achievementTiers['shuffle_master'] ?? 0;
-    return ECONOMY.initialMaxLines + tier * 5;
+    return Math.min(ruleDeckCap(this) - 1, ECONOMY.initialMaxLines + tier * 5);
   }
 
   /** `stats.totalShuffles` (all-time) when this run began. */
@@ -755,13 +762,16 @@ export class GameState {
   resetRun(): void {
     const lv = (id: string): number => perkLevel(this.angel.levels, id);
     const moving = movingTable(this);
+    // The run's House Rule is beaten, and the one picked for this run begins.
+    turnRules(this);
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
-    this.tables = Array.from({ length: 1 + Math.min(4, lv('table_deeds')) }, (_, i) => makeTable(i + 1, i));
+    this.tables = Array.from({ length: Math.min(this.tableCap, 1 + Math.min(4, lv('table_deeds'))) }, (_, i) => makeTable(i + 1, i));
+    for (const t of this.tables) t.multiHand = startMultiHand(this);
     // Moving Day: one table comes along and opens the run as Table 1.
     if (moving) this.tables[0] = moveTable(this, moving);
     this.keepTableId = null;
-    for (const t of this.tables) this.fillStartingDecks(t);
+    for (const t of this.tables) { fitTable(this, t); this.fillStartingDecks(t); }
     this.staff = { floor: false, pit: false, casino: false };
     // Every run fills its own book: finding them all is what ends a run.
     this.handsBanked += collectionTotals(this.handCollection).discovered;
@@ -844,6 +854,7 @@ export class GameState {
     return 1 + t.multiHand + this.lineCollectorBonusHands();
   }
   lineCollectorBonusHands(): number {
+    if (ruleBlocksMultiHand(this)) return 0;
     return Math.max(0, Math.min(3, (this.achievementTiers['line_collector'] ?? 0) - 1));
   }
 
@@ -895,6 +906,7 @@ export class GameState {
       offers: this.offers,
       trials: this.trials,
       bounties: this.bounties,
+      house: this.house,
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
@@ -995,6 +1007,7 @@ export class GameState {
     this.rush = loadRush(snap.rush);
     this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
+    this.house = loadHouse(snap.house);
     this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };

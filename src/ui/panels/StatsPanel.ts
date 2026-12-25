@@ -9,6 +9,7 @@ import { handIndex } from '../../game/handCollection';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { TWO_ROUND_CASH_OUTS } from '../../game/angelPrestige';
 import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
@@ -445,6 +446,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             state.markChanged();
           },
         }, 'FINISH THIS ROUND (EVERY HAND)'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            state.angel.cashOuts = Math.max(TWO_ROUND_CASH_OUTS, state.angel.cashOuts ?? 0);
+            state.runStartedAt = Date.now();
+            state.events.emit('toast', { message: 'TEST · House Rules open, and this run counts as just begun', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'OPEN HOUSE RULES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); },
