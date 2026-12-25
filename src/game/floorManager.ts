@@ -34,8 +34,8 @@ export const TIPS = {
   minRate: 0.1,
   /** An average table fills its jar in this long, plus some per table (more
    *  jars to walk round). */
-  fillMs: 5 * 60_000,
-  fillMsPerTable: 30_000,
+  fillMs: 10 * 60_000,
+  fillMsPerTable: 60_000,
   /** Smallest cap, so a new table's jar still means something. */
   minCap: 50,
 };

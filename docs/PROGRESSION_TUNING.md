@@ -688,7 +688,7 @@ Everything below is sized in minutes of the casino's own play instead.
 | Daily missions | fixed goals | about 10 / 20 / 30 min of dealing, all three at once; pay 3 / 5 / 8 min of income |
 | Weekly missions | fixed goals | about 90 / 150 / 240 min; pay 12 / 20 / 35 min |
 | Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) |
-| Full tip jar | 5 best shuffles | fills in 5 min + 30 s a table: 1.5 min of income at 2 tables, about 0.2 at 12 |
+| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 |
 | Jackpot | 1% (3% Jackpot Baron, $1B) | 5% (10% Jackpot Baron, $5B) |
 | WANTED board | none | last 52 hands of a book pay 15 s of income each, the last one 3 min |
 
