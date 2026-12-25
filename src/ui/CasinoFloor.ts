@@ -43,8 +43,7 @@ import { h } from '../utils/dom';
 //   portrait (phones): 288 wide or a little more, scoreboards 2x2 round the sign, the red
 //   aisle down the middle and 6 tables down each side of it.
 // The values below are swapped by applyLayout().
-let TW = 88, TH = 44;
-const FH = 8;
+let TW = 88, TH = 44, FH = 8;
 /** The cards on a table. Phones have bigger tables, so bigger cards too. */
 let CARD_W = 9, CARD_H = 12;
 let W = 640, H = 416;
@@ -67,7 +66,7 @@ const SLIM_H = 18;
  *  out) as it takes for two tables to fit their box without scrolling. Very
  *  short screens go wider still, but only while there are just two. */
 const PORTRAIT_W = 288, PORTRAIT_W_MAX = 420, PORTRAIT_W_MAX_TWO = 560;
-const portraitH = (rows: number, slim: boolean): number => 82 + 39 + (rows - 1) * 92 + 66 + (slim ? SLIM_H - 2 : 0) + 12;
+const portraitH = (rows: number, slim: boolean): number => 82 + 39 + (rows - 1) * 94 + 66 + (slim ? SLIM_H - 2 : 0) + 12;
 /** Where the phone floor was scrolled to (kept while you switch tabs). Null:
  *  not yet, so the first row of tables is brought fully into view. */
 let floorScroll: number | null = null;
@@ -76,7 +75,7 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   PORTRAIT = portrait;
   SLIM_SPOT = portrait && slim;
   if (!portrait) {
-    TW = 88; TH = 44; CARD_W = 9; CARD_H = 12;
+    TW = 88; TH = 44; FH = 8; CARD_W = 9; CARD_H = 12;
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
     const COLS = [40, 160, 392, 512];
     const ROWS = [84, 182, 280];
@@ -90,18 +89,19 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   } else {
     W = width; FLOOR_Y = 82; AISLE_X = W / 2;
     // (A little narrower where the room is, on tall phones.)
-    TW = W < 330 ? 96 : 104; TH = 50; CARD_W = 11; CARD_H = 16;
+    TW = W < 330 ? 96 : 104; TH = 50; FH = 10; CARD_W = 11; CARD_H = 16;
     // Centred between the side wall and the aisle.
     const inset = Math.round((12 + AISLE_X - 21 - TW) / 2);
     const COLS = [inset, W - inset - TW];
     // (A little more headroom than landscape: the managers stand above
     // the first row, just under the popularity meter.)
-    const top = FLOOR_Y + 39, step = 92;
+    const top = FLOOR_Y + 39, step = 94;
     /** Spots fill from the back wall down, left then right of the aisle. */
     SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
     PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
     H = Math.max(minH, portraitH(PORTRAIT_ROWS, slim));
-    const L = 18, R = W - 18 - BOARD_W;
+    // The four signs hang over the middle of each side, clear of the marquee.
+    const L = Math.min(inset + (TW - BOARD_W) / 2, signBox().sx0 - 6 - BOARD_W), R = W - L - BOARD_W;
     BOARD_POS = { lifetime: { x: L, y: 13 }, unique: { x: R, y: 13 }, spare: { x: L, y: 43 }, best: { x: R, y: 43 } };
     SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
   }
@@ -146,6 +146,17 @@ const FONT: Record<string, number[]> = {
   ',': [0, 0, 0, 2, 4], "'": [2, 2, 0, 0, 0], '"': [5, 5, 0, 0, 0], '?': [6, 1, 2, 0, 2],
   '(': [1, 2, 2, 2, 1], ')': [4, 2, 2, 2, 4], '*': [0, 5, 2, 5, 0], '&': [2, 5, 2, 5, 3],
 };
+
+/** A bigger 4x7 font (bit 8 = left column), with just what a table's name
+ *  needs. Phones only: their floor is small enough that 3x5 is hard to read. */
+const NAME_FONT: Record<string, number[]> = {
+  T: [15, 6, 6, 6, 6, 6, 6], A: [6, 9, 9, 15, 9, 9, 9], B: [14, 9, 9, 14, 9, 9, 14], L: [8, 8, 8, 8, 8, 8, 15],
+  E: [15, 8, 8, 14, 8, 8, 15], V: [9, 9, 9, 9, 9, 6, 6], '/': [1, 1, 2, 2, 4, 4, 8],
+  '0': [6, 9, 9, 9, 9, 9, 6], '1': [2, 6, 2, 2, 2, 2, 7], '2': [6, 9, 1, 2, 4, 8, 15], '3': [14, 1, 1, 6, 1, 1, 14],
+  '4': [9, 9, 9, 15, 1, 1, 1], '5': [15, 8, 14, 1, 1, 9, 6], '6': [6, 8, 8, 14, 9, 9, 6], '7': [15, 1, 1, 2, 2, 4, 4],
+  '8': [6, 9, 9, 6, 9, 9, 6], '9': [6, 9, 9, 7, 1, 1, 6],
+};
+const nameW = (s: string): number => s.length * 5 - 1;
 
 /** Paint 3x5 text into any 2D context (used for the pre-rendered ticker). */
 function paintText(g: CanvasRenderingContext2D, s: string, x: number, y: number, col: string): void {
@@ -749,7 +760,7 @@ export class CasinoFloor {
   }
   /** Top of the slim FOR SALE sign: just under the last row of tables. */
   private slimY(): number {
-    return SLOTS[(PORTRAIT_ROWS - 1) * 2]!.y + TH + FH + 5;
+    return SLOTS[(PORTRAIT_ROWS - 1) * 2]!.y + TH + FH + 4;
   }
 
   // ---------- Input ----------
@@ -911,6 +922,17 @@ export class CasinoFloor {
         }
       }
       cx += 4 * sc;
+    }
+  }
+  /** A table's name in the bigger font. */
+  private nameTxt(s: string, x: number, y: number, col: string): void {
+    const g = this.g;
+    g.fillStyle = col;
+    for (const ch of s) {
+      NAME_FONT[ch]?.forEach((bits, r) => {
+        for (let b = 0; b < 4; b++) if ((bits >> (3 - b)) & 1) g.fillRect(x + b, y + r, 1, 1);
+      });
+      x += 5;
     }
   }
   private txtOut(s: string, x: number, y: number, col: string, out: string, sc = 1): void {
@@ -1258,8 +1280,16 @@ export class CasinoFloor {
     // Brass plate
     const left = 'TABLE ' + t.id + (lv ? ' LV' + (lv + 1) : '');
     const right = t.lines.length + '/52';
-    this.txt(left, x + 5, y + TH + 1, lv ? rim[0] : '#e8c4a0');
-    this.txt(right, x + TW - 5 - txtW(right), y + TH + 1, '#e8c4a0');
+    const leftCol = lv ? rim[0] : '#e8c4a0';
+    if (PORTRAIT) {
+      this.nameTxt(left, x + 4, y + TH + 1, leftCol);
+      // (A long name, like TABLE 12 LV10, leaves room for the small count only.)
+      if (nameW(left) + nameW(right) + 12 <= TW) this.nameTxt(right, x + TW - 4 - nameW(right), y + TH + 1, '#e8c4a0');
+      else this.txt(right, x + TW - 4 - txtW(right), y + TH + 2, '#e8c4a0');
+    } else {
+      this.txt(left, x + 5, y + TH + 1, leftCol);
+      this.txt(right, x + TW - 5 - txtW(right), y + TH + 1, '#e8c4a0');
+    }
 
     // Two small LED plates above the table: all it has earned on the left,
     // its last shuffle on the right in the colour of the hand type that
