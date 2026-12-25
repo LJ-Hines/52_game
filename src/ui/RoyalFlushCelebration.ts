@@ -21,6 +21,7 @@ import { payTablesUnlocked } from '../game/payTables';
 import { cueNow } from '../game/gameAudio';
 import type { CueId } from '../game/cues';
 import { h } from '../utils/dom';
+import { helpFirst, helpOpen } from './helpFirst';
 
 /** Dispatch on `document` to preview the celebration (dev button). */
 export const ROYAL_CELEBRATE_EVENT = '52:royal-celebrate';
@@ -32,7 +33,9 @@ const BOUNTY = 1_000_000;
 const AUTO_CLOSE_MS = 10_000;
 
 let open = false;
-const queue: Array<() => void> = [];
+/** Parties waiting for another one, or for help, to finish. */
+const queue: CelebrationOpts[] = [];
+let queueTimer = 0;
 
 export function attachRoyalFlushCelebration(state: GameState): void {
   let lastSuit: Suit = 'Spades';
@@ -109,6 +112,7 @@ export function showCollectionCelebration(state: GameState, onGone?: () => void)
       ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Cashing out is unlocked.`
       : `Round ${state.runRounds} complete! ${state.runComplete ? 'You can cash out this run, and you' : 'You'} have a hand to master.`,
     onGone,
+    prompt: true,
     redConfetti: true,
     sound: 'royal',
   });
@@ -125,6 +129,7 @@ export function showJackpotCelebration(amount: number): void {
     counterLabel: 'PAID OUT', counterTo: amount, counterPrefix: '+$',
     footnote: '1 reward box in 10 holds the jackpot.',
     ariaLabel: `Jackpot! Plus ${Math.floor(amount).toLocaleString('en-US')} dollars.`,
+    prompt: true,
     redConfetti: false,
     sound: 'jackpot',
   });
@@ -150,12 +155,28 @@ interface CelebrationOpts {
   ariaLabel: string;
   redConfetti: boolean;
   sound: CueId;
+  /** Follows from what the player just did, or leads into a walkthrough itself:
+   *  only waits for help that's already open. */
+  prompt?: boolean;
   /** Runs once the party has cleared. */
   onGone?: () => void;
 }
 
+const mayStart = (o: CelebrationOpts): boolean => !open && !(o.prompt ? helpOpen() : helpFirst());
+
+function wait(o: CelebrationOpts): void {
+  // Once-only parties are never dropped, and go ahead of jackpots.
+  if (o.sound === 'royal') queue.unshift(o);
+  else if (queue.length < 2) queue.push(o);
+  queueTimer ||= window.setInterval(() => {
+    const at = queue.findIndex(mayStart);
+    if (at >= 0) showCelebration(queue.splice(at, 1)[0]!);
+    if (!queue.length) { window.clearInterval(queueTimer); queueTimer = 0; }
+  }, 200);
+}
+
 function showCelebration(o: CelebrationOpts): void {
-  if (open) { if (queue.length < 2) queue.push(() => showCelebration(o)); return; }
+  if (!mayStart(o)) { wait(o); return; }
   open = true;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -220,9 +241,6 @@ function showCelebration(o: CelebrationOpts): void {
       root.remove();
       open = false;
       o.onGone?.();
-      // A celebration that was waiting its turn plays next.
-      const next = queue.shift();
-      if (next) window.setTimeout(next, 400);
     }, 450);
   };
   const onKey = (e: KeyboardEvent): void => {

@@ -7,7 +7,7 @@ import { Card } from '../core/Card';
 import { matchWords, type ShuffleMatch } from '../game/shuffleMatch';
 import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
-import { autoClose } from './autoClose';
+import { autoCloseOrWait } from './autoClose';
 import { playingCard } from './playingCard';
 import { tagBox } from './tagBox';
 
@@ -38,5 +38,5 @@ export function showShuffleMatch(match: ShuffleMatch): void {
   );
   document.body.appendChild(root);
   cueNow('party');
-  const close = autoClose(root, SHOW_MS);
+  const close = autoCloseOrWait(root, SHOW_MS, () => showShuffleMatch(match));
 }

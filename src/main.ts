@@ -42,6 +42,7 @@ import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
+import { whenHelpCloses } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
@@ -148,7 +149,8 @@ function startApp(): void {
   // First-play onboarding: only show the tour when there's no existing save
   // AND the player hasn't already completed/skipped it. The reset path below
   // clears the "seen" flag so the tour re-runs after a wipe.
-  if (!hadSave && !Tutorial.hasSeen()) {
+  // It starts over if the game was closed half way through it.
+  if ((!hadSave && !Tutorial.hasSeen()) || Tutorial.cutShort()) {
     const tutorial = new Tutorial(TUTORIAL_STEPS);
     // One frame delay so the App's DOM is fully laid out before we measure
     // target bounding rects for the spotlight.
@@ -247,7 +249,8 @@ document.addEventListener('visibilitychange', () => {
   }
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
-    document.body.appendChild(WelcomeBackModal({ state, summary: result }));
+    const summary = result;
+    whenHelpCloses(() => document.body.appendChild(WelcomeBackModal({ state, summary })));
   }
   saveNow();
 });

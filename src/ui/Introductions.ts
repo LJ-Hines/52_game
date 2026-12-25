@@ -6,7 +6,8 @@
  * They wait for a good moment: on the Game tab, with nothing else open, no
  * challenge or bonus on the clock and no shuffle chain running. One at a time,
  * with a quiet spell in between, so a save with a lot to hear about isn't
- * buried. Any of them can be replayed from the ? button (HelpModal).
+ * buried. They don't wait for news bubbles and milestone parties: those step
+ * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
 import { COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
@@ -28,14 +29,15 @@ import type { GameState } from '../game/state';
 import { WANTED } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
 import { formatMoney } from '../utils/format';
-import { BUSY } from './CollectionFinish';
+import { BUSY, tourDue } from './CollectionFinish';
+import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
 import { FMLessonModal } from './HireModal';
 import { startPayTableTour } from './PayTableTour';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
 import {
-  CASH_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY, TOUR_EVENT, TUTORIAL_STEPS, Tutorial,
+  TOUR_EVENT, TUTORIAL_STEPS, Tutorial,
   type TourEventDetail, type TutorialStep,
 } from './Tutorial';
 
@@ -284,14 +286,14 @@ function play(state: GameState, id: IntroId): void {
   }).start();
 }
 
-/** Would a pop-up get in the way right now? `waited`: how long it's been due. */
+/** Is something else open, or the player typing? */
+const covered = (): boolean => document.hidden || document.querySelector(`${BUSY}, .fx-tabs.is-open`) !== null
+  || document.activeElement?.matches('input, select, textarea') === true;
+
+/** Is the player in the middle of something? `waited`: how long it's been due. */
 function busy(state: GameState, waited: number): boolean {
-  if (document.hidden || document.querySelector(`${BUSY}, .fx-tabs.is-open`)) return true;
-  if (document.activeElement?.matches('input, select, textarea')) return true;
   // The end-of-run party, its walkthrough and the Floor Manager's lessons go first.
-  if (state.collectionPartyDue || pendingLesson(state)) return true;
-  if (state.platinumUnlocked && !Tutorial.hasSeenKey(CASH_TOUR_FLAG_KEY)) return true;
-  if (payTablesUnlocked(state) && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) return true;
+  if (state.collectionPartyDue || pendingLesson(state) || tourDue(state)) return true;
   const now = Date.now();
   // Anything on a clock.
   if (activeTrial(state) || state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
@@ -312,14 +314,21 @@ export function attachIntroductions(state: GameState): void {
   document.addEventListener(TOUR_EVENT, (e) => {
     if ((e as CustomEvent<TourEventDetail>).detail?.end) lastTour = performance.now();
   });
-  window.setInterval(() => {
+  /** The one to show now, if nothing else is open. */
+  const nextUp = (): IntroId | null => {
     const now = performance.now();
     const due = introsDue(state);
     for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
     for (const id of due) if (!dueAt.has(id)) dueAt.set(id, now);
     const next = due.find((id) => (INTROS[id].prompt || now - lastTour >= GAP_MS)
       && (state.currentView === 'game' || (INTROS[id].office && state.currentView === 'manage')));
-    if (next && !busy(state, now - dueAt.get(next)!)) play(state, next);
+    return next && !busy(state, now - dueAt.get(next)!) ? next : null;
+  };
+  addHelpDue(() => nextUp() !== null || (state.currentView === 'game' && pendingLesson(state) !== null));
+  window.setInterval(() => {
+    if (covered()) return;
+    const next = nextUp();
+    if (next) play(state, next);
   }, CHECK_MS);
 }
 

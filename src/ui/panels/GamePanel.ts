@@ -46,6 +46,8 @@ import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
+import { tourDue } from '../CollectionFinish';
+import { whenHelpCloses } from '../helpFirst';
 import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
@@ -1143,7 +1145,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (!root.isConnected) return;
     const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase() ?? '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    if (document.querySelector('.modal-backdrop, .fx-modal')) return;
+    if (document.querySelector('.modal-backdrop, .fx-modal, .tut-overlay')) return;
     if (e.code === 'Space' && tag !== 'button') {
       e.preventDefault();
       // One press, one shuffle: a key held down keeps sending presses.
@@ -1202,7 +1204,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let lessonOpen = false;
   function checkLesson(): void {
     if (lessonOpen || gambleOpen || pickerOpen || !root.isConnected) return;
-    if (document.querySelector('.fx-modal, .tut-overlay')) return;
+    if (document.querySelector('.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel') || tourDue(state)) return;
     const lesson = pendingLesson(state);
     if (!lesson) return;
     lessonOpen = true;
@@ -1212,12 +1214,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // A won challenge pops its reward box straight open (unless a popup is up).
   offs.push(state.events.on('challenge', (ev) => {
     if (ev.phase !== 'complete') return;
-    window.setTimeout(() => {
+    window.setTimeout(() => whenHelpCloses(() => {
       if (!root.isConnected || document.querySelector('.fx-modal, .modal-backdrop')) return;
       // Pit Boss Runs (platinum) opens boxes by itself.
       if (autoOn(state, 'pit')) return;
       openBoxes();
-    }, 900);
+    }), 900);
   }));
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
