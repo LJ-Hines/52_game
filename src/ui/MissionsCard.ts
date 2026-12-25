@@ -47,8 +47,7 @@ export function MissionsCard({ state, onCount }: MissionsDeps): HTMLElement {
   const setOf = (k: Kind): DailyProgress => (k === 'daily' ? state.daily : state.weekly);
 
   function value(obj: DailyObjective, set: DailyProgress): { cur: number; target: number } {
-    const cur = obj.metric.kind === 'two_pairs' ? (set.progress[obj.id] ?? 0) : currentValue(obj.metric, state, set);
-    return { cur: Math.max(0, cur), target: targetValue(obj.metric) };
+    return { cur: Math.max(0, currentValue(obj.metric, state, set)), target: targetValue(obj.metric) };
   }
 
   function section(k: Kind): HTMLElement {

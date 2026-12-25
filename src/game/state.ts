@@ -29,7 +29,8 @@ import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trial
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
-import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions } from './dailyHands';
+import { type WantedHand, loadWanted, openWanted } from './wanted';
+import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
   type HandCollection,
@@ -360,6 +361,10 @@ export interface StateSnapshot {
   daily?: DailyProgress;
   /** This week's missions (same shape, keyed by week). */
   weekly?: DailyProgress;
+  /** How fast this casino deals lately (sizes the missions). */
+  dealPace?: number;
+  /** The posters on the WANTED board. */
+  wanted?: WantedHand[] | null;
   /** Counts of each moment ever triggered (lifetime). */
   momentCounts?: Record<string, number>;
   /** Player profile for leaderboard attribution + portability. */
@@ -418,6 +423,8 @@ export type GameEvents = {
   moment: { id: string; lineId: number };
   /** Daily objective completed. */
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
+  /** The WANTED board went up, or a hand on it was found. */
+  wanted: { phase: 'open'; left: number } | { phase: 'found'; type: HandType; index: number; reward: number; left: number };
   tipsCollected: { tableId: number; amount: number };
   /** Rush Hour started or ended, or its popularity meter passed a warm-up mark. */
   rushHour: { phase: 'start' | 'end' | 'warm' };
@@ -682,6 +689,10 @@ export class GameState {
   daily: DailyProgress = emptyDaily();
   /** This week's missions. */
   weekly: DailyProgress = freshMissions('weekly', null);
+  /** Decks a minute this casino has been dealing over the last hours of play. */
+  dealPace = 0;
+  /** The last hands of the book, once it's nearly full (wanted.ts). */
+  wanted: WantedHand[] | null = null;
   /** Per-moment lifetime trigger counts. */
   momentCounts: Record<string, number> = {};
 
@@ -776,6 +787,7 @@ export class GameState {
     // Every run fills its own book: finding them all is what ends a run.
     this.handsBanked += collectionTotals(this.handCollection).discovered;
     this.handCollection = emptyCollection();
+    this.wanted = null;
     this.runRounds = 0;
     this.runBonusChips = 0;
     // Lucky Charms are kept, but come off the tables that are gone.
@@ -929,6 +941,8 @@ export class GameState {
       combo: { bestChain: this.combo.bestChain },
       daily: this.daily,
       weekly: this.weekly,
+      dealPace: this.dealPace,
+      wanted: this.wanted,
       momentCounts: this.momentCounts,
       profile: this.profile,
       runStartedAt: this.runStartedAt,
@@ -1109,6 +1123,7 @@ export class GameState {
     }
     if (!this.weekly.live) this.weekly = freshMissions('weekly', this);
     // Roll over to today's / this week's set if needed.
+    this.dealPace = Math.max(0, Number(snap.dealPace) || 0);
     this.ensureDailyFresh();
 
     const toLines = (arr: DeckSnapshot[]): LineState[] => {
@@ -1182,6 +1197,15 @@ export class GameState {
     // kept now (Dec 2026), so the talent is gone and its 2 chips come back.
     if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
     delete this.angel.levels['pay_keep'];
+
+    // Missions grew with the casino from Dec 2026: deal an older save new ones.
+    if (typeof snap.dealPace !== 'number') {
+      this.dealPace = guessPace(this);
+      this.daily = freshMissions('daily', this);
+      this.weekly = freshMissions('weekly', this);
+    }
+    this.wanted = loadWanted(snap.wanted);
+    openWanted(this);
 
     this.lastSaveAt = snap.lastSaveAt;
   }

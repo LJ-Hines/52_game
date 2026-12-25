@@ -6,6 +6,7 @@ import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
+import { WANTED, leaveWanted } from '../../game/wanted';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
@@ -505,6 +506,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             if (mission) state.events.emit('dailyComplete', { id: mission.id, reward: 5000 });
           },
         }, 'PREVIEW NEWS BUBBLES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            leaveWanted(state);
+            state.events.emit('toast', { message: `TEST · ${WANTED.hands} hands left to find`, variant: 'info' });
+            saveSystem.save();
+          },
+        }, `LEAVE ${WANTED.hands} HANDS TO FIND`),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

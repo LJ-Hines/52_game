@@ -26,7 +26,7 @@ export const INTRO_IDS = [
   // Answers to something the player just did come first.
   'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'hand_upgrades', 'multi_hand', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table',
+  'hand_upgrades', 'multi_hand', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'wanted',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -81,6 +81,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') > 0,
     met: () => false,
   },
+  wanted: { name: 'The WANTED board', prompt: true, due: (s) => s.wanted !== null, met: () => false },
   two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
   house_rules: {
     name: 'House Rules',

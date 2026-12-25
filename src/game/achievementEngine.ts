@@ -146,7 +146,7 @@ export class AchievementEngine {
         this._toast(`CHALLENGE CHAMPION TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
         break;
       case 'jackpot_baron':
-        this._toast('JACKPOT BARON — tables now put 3% of every shuffle into the jackpot');
+        this._toast('JACKPOT BARON — tables now put 10% of every shuffle into the jackpot');
         break;
       case 'tip_collector':
         this._toast(`TIP COLLECTOR TIER ${tier} — tip jars hold +${25 * tier}%`);

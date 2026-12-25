@@ -676,3 +676,28 @@ Multi-Hand. Razor Edge I and Royalty are still a first lucky hit at any time.
 In `sim-economy` (eager, 3 runs each) table 2 and table 6 come no later than
 before; Multi-Hand comes about 1.5 minutes later. Tiers already earned are kept
 (`claimedTiers`), and the card then shows the next tier's new goal.
+
+## v17: missions, tip jars, jackpot and the WANTED board (Dec 2026)
+
+A review found missions finishing in under a second from about 6 tables, a full
+tip jar worth about 1 second of income, and an average jackpot worth 1 minute.
+Everything below is sized in minutes of the casino's own play instead.
+
+| What | Before | Now |
+|---|---|---|
+| Daily missions | fixed goals | about 10 / 20 / 30 min of dealing, all three at once; pay 3 / 5 / 8 min of income |
+| Weekly missions | fixed goals | about 90 / 150 / 240 min; pay 12 / 20 / 35 min |
+| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) |
+| Full tip jar | 5 best shuffles | fills in 5 min + 30 s a table: 1.5 min of income at 2 tables, about 0.2 at 12 |
+| Jackpot | 1% (3% Jackpot Baron, $1B) | 5% (10% Jackpot Baron, $5B) |
+| WANTED board | none | last 52 hands of a book pay 15 s of income each, the last one 3 min |
+
+- Goals follow `state.dealPace`, decks a minute averaged over about 90 minutes of
+  play, and are fixed when a set is dealt. Pairs, two pairs and threes aren't
+  asked for: they count when they score, which a cut pay table or a House Rule stops.
+- `sim-campaign.ts` (PATTERN=1,1,3,3,4), runs 1 to 7: 3.8 / 2.9 / 4.9 / 4.0 / 4.5 /
+  4.0 / 3.9 h, against 3.9 / 3.2 / 5.4 / 4.5 / 4.7 / 4.2 / 3.8 h before.
+- In that run a daily set took 18 to 24 minutes in most checks from hour 6 to 31,
+  up to about an hour and a half when a cash-out fell in the middle. The jackpot
+  meter stood at 2 to 8 minutes of income once it had built up.
+- A held SPACE or Enter now shuffles once.

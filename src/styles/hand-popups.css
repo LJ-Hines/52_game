@@ -176,6 +176,17 @@
 .fx-browse__arrow:active { transform: translateY(2px); }
 .fx-browse__arrow:disabled { cursor: not-allowed; color: #7a6a5c; background: var(--fx-disabled); box-shadow: inset 0 -4px 0 #2a2420; }
 
+/* ── WANTED board: the last hands of the book (Hands tab) ── */
+.fx-wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.fx-wanted__poster { position: relative; background: #120c0a; border: 3px solid var(--acc); }
+.fx-wanted__poster > small { display: block; padding: 5px 4px 4px; text-align: center; font-family: var(--font-title); font-size: 9px; color: #160c08; background: var(--acc); }
+.fx-wanted__stamp {
+  position: absolute; left: 50%; top: 62%; padding: 5px 8px 4px; font-family: var(--font-title); font-size: 13px;
+  color: #ffd23a; background: #120c0a; border: 3px solid currentColor; transform: translate(-50%, -50%) rotate(-8deg);
+}
+.fx-wanted__poster:not(.is-found) .fx-wanted__stamp { display: none; }
+.fx-wanted__poster.is-found .fx-browse__hand { opacity: .45; }
+
 @media (max-width: 960px) {
   .fx-browse__top { grid-template-columns: minmax(0, 1fr) auto; }
   .fx-browse__top .fx-prod__window { display: none; }
@@ -194,6 +205,7 @@
   .fx-browse__pick { min-width: 0; padding-inline: 4px; }
   .fx-browse__picks > .fx-browse__pick { flex: 1 1 0; }
   .fx-browse__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 16px 6px 6px; }
+  .fx-wanted { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .fx-browse__hand { gap: 2px; padding: 4px 3px; }
   .fx-browse__card { height: 44px; border-width: 1px; }
   .fx-browse__card b { font-size: 21px; }

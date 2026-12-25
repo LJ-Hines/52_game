@@ -19,12 +19,15 @@ const isRed = (s: Suit): boolean => s === 'Hearts' || s === 'Diamonds';
 /** Ace high. */
 const rankValue = (r: string): number => (r === 'A' ? 99 : (RANKS as readonly string[]).indexOf(r));
 
-function handEl(idx: number): HTMLElement {
+/** A hand's cards as you'd read them: what makes the hand comes first (the
+ *  pair, the trips), then high to low. */
+export function handCards(idx: number): ReturnType<typeof decodeHand> {
   const cards = decodeHand(idx);
   const count = (r: string): number => cards.filter((c) => c.rank === r).length;
-  // What makes the hand comes first (the pair, the trips), then high to low.
-  const shown = [...cards].sort((a, b) => count(b.rank) - count(a.rank) || rankValue(b.rank) - rankValue(a.rank));
-  return h('div', { class: 'fx-browse__hand' }, ...shown.map((c) =>
+  return cards.sort((a, b) => count(b.rank) - count(a.rank) || rankValue(b.rank) - rankValue(a.rank));
+}
+export function handEl(idx: number): HTMLElement {
+  return h('div', { class: 'fx-browse__hand' }, ...handCards(idx).map((c) =>
     h('span', { class: `fx-browse__card${isRed(c.suit) ? ' is-red' : ''}` }, h('b', {}, c.rank), h('i', {}, SUIT_SYMBOL[c.suit]))));
 }
 

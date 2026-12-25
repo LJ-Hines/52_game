@@ -149,6 +149,7 @@ export function startRuleNow(s: GameState, id: RuleId, now = Date.now()): boolea
   s.trials.active = null;
   s.handsBanked += collectionTotals(s.handCollection).discovered;
   s.handCollection = emptyCollection();
+  s.wanted = null;
   s.events.emit('houseRule', { phase: 'start', id });
   s.markChanged();
   return true;

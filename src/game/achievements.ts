@@ -194,9 +194,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'staff',
     accent: '#ffd23a',
     metric: 'Biggest jackpot meter',
-    tiers: [1_000_000_000],
-    describe: (t) => t >= 1 ? 'Mastered — a billion-dollar pot.' : 'Let the jackpot build past $1B',
-    rewardHint: () => 'Tables put 3% of every shuffle into the jackpot (was 1%)',
+    tiers: [5_000_000_000],
+    describe: (t) => t >= 1 ? 'Mastered — a five-billion-dollar pot.' : 'Let the jackpot build past $5B',
+    rewardHint: () => 'Tables put 10% of every shuffle into the jackpot (was 5%)',
   },
   tip_collector: {
     id: 'tip_collector',

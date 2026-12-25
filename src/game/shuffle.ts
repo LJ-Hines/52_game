@@ -8,7 +8,7 @@ import { computeAngelEffects } from './angelPrestige';
 import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { addShuffles, hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
-import { addTips, tipCap, tableBoost, trackHotSpree } from './floorManager';
+import { addTips, fillJar, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
@@ -24,7 +24,8 @@ import { payMults } from './payTables';
 import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
-import { activeFortune, boostMult, noteShufflePay } from './offers';
+import { handsLeft, openWanted, wantedPay } from './wanted';
+import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
 import { ruleHandMods, ruleTableMult } from './houseRules';
 import { boostShare } from './boosts';
@@ -129,8 +130,8 @@ export class ShuffleEngine {
 
   constructor(private readonly state: GameState) {}
 
-  /** Daily-objective cash paid so far (lets estimates leave it out). */
-  private dailyPaid = 0;
+  /** Mission and WANTED cash paid so far (lets estimates leave it out). */
+  private bonusPaid = 0;
   /** Open hand-upgrade hit tallies (innermost last) for scaled estimates. */
   private hitTallies: Record<string, number>[] = [];
   /** Fractional remainders of scaled integer counters. */
@@ -226,9 +227,9 @@ export class ShuffleEngine {
     const { state } = this;
     const st = state.stats;
     const out: CounterSnap = {
-      '$cash': state.cash - this.dailyPaid,
-      '$run': st.runMoney - this.dailyPaid,
-      '$life': st.lifetimeMoney - this.dailyPaid,
+      '$cash': state.cash - this.bonusPaid,
+      '$run': st.runMoney - this.bonusPaid,
+      '$life': st.lifetimeMoney - this.bonusPaid,
       totalShuffles: st.totalShuffles,
       totalPairs: st.totalPairs,
       threeOfAKindsFound: st.threeOfAKindsFound,
@@ -269,7 +270,7 @@ export class ShuffleEngine {
     state.pit.jackpot += money('$jp');
     for (const t of state.tables) {
       t.earned += money('$t' + t.id);
-      t.tips = Math.min(tipCap(t, state), t.tips + money('$tip' + t.id));
+      fillJar(t, money('$tip' + t.id), state);
     }
     for (const [key, a] of Object.entries(after)) {
       if (key.startsWith('$')) continue;
@@ -444,7 +445,7 @@ export class ShuffleEngine {
     this._detectBatchMoments(batchOutcomes);
 
     // Daily Hands progress + completion — does payouts.
-    this._tickDaily(totalGained);
+    this._tickDaily();
 
     // Update local leaderboards.
     this._updateLeaderboards();
@@ -471,7 +472,7 @@ export class ShuffleEngine {
     this.state.stats.runMoney += line.lastScore;
     this.state.stats.lifetimeMoney += line.lastScore;
     this.state.stats.totalShuffles += 1;
-    this._tickDaily(line.lastScore);
+    this._tickDaily();
     this._updateLeaderboards();
     this.state.events.emit('shuffleBatch', {
       totalGained: line.lastScore,
@@ -675,34 +676,6 @@ export class ShuffleEngine {
       }
     }
 
-    // Mission counters that aren't in the persistent stats.
-    {
-      // Track suits flushed today (for "Rainbow" daily)
-      for (const suit of ['Spades', 'Hearts', 'Diamonds', 'Clubs'] as Suit[]) {
-        if (outcome.detected.flushesBySuit[suit].length > 0 &&
-            !state.daily.suitsFlushedToday.includes(suit)) {
-          state.daily.suitsFlushedToday.push(suit);
-        }
-      }
-
-      // Two-pair scored hands aren't tracked in persistent stats, so we
-      // increment the daily counter directly here. (Counting *scored*
-      // 5-card Two Pair hands so partial detection windows don't double-bump.)
-      let twoPairsScored = 0;
-      for (const sh of outcome.hands) {
-        if (sh.type === 'Two Pair' && sh.cardCount === 5) twoPairsScored++;
-      }
-      if (twoPairsScored > 0) {
-        for (const set of [state.daily, state.weekly]) {
-          for (const obj of set.objectives) {
-            if (obj.metric.kind === 'two_pairs') {
-              set.progress[obj.id] = (set.progress[obj.id] ?? 0) + twoPairsScored;
-            }
-          }
-        }
-      }
-    }
-
     // History record — pick the highest hand found for this line
     const best = pickBestHighlight(outcome.highlighted);
     if (best) {
@@ -745,6 +718,16 @@ export class ShuffleEngine {
     if (ingest.newKeys.length > 0) {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
+      }
+      if (state.wanted) {
+        let left = handsLeft(state) + ingest.newKeys.length;
+        for (const nk of ingest.newKeys) {
+          const reward = wantedPay(state, --left);
+          this._payBonus(reward);
+          state.events.emit('wanted', { phase: 'found', ...nk, reward, left });
+        }
+      } else if (openWanted(state)) {
+        state.events.emit('wanted', { phase: 'open', left: handsLeft(state) });
       }
       // That was the last one: on to the next lap. The party and the rewards
       // follow (ui/CollectionFinish.ts).
@@ -861,31 +844,33 @@ export class ShuffleEngine {
     }
   }
 
+  /** Pay cash that isn't part of a shuffle, so estimates don't scale it up. */
+  private _payBonus(amount: number): void {
+    const { state } = this;
+    state.cash += amount;
+    this.bonusPaid += amount;
+    state.stats.runMoney += amount;
+    state.stats.lifetimeMoney += amount;
+  }
+
   /** Update Daily Hands and Weekly Missions progress and pay out
    *  completions. Runs from the start of the game. */
-  private _tickDaily(payout: number): void {
+  private _tickDaily(): void {
     const { state } = this;
     state.ensureDailyFresh();
     // Missions open with the first Floor Manager.
     if (!state.missionsUnlocked) return;
     for (const [kind, set] of [['daily', state.daily], ['weekly', state.weekly]] as const) {
-      if (payout > set.bestPayoutToday) set.bestPayoutToday = payout;
       for (const obj of set.objectives) {
         if (set.completed[obj.id]) continue;
-        // Two-pair is counted incrementally in _shuffleLine; the rest are
-        // the stats' change since the set began.
-        const cur = obj.metric.kind === 'two_pairs'
-          ? (set.progress[obj.id] ?? 0)
-          : currentValue(obj.metric, state, set);
+        // The stats' change since the set began.
+        const cur = currentValue(obj.metric, state, set);
         set.progress[obj.id] = cur;
         if (cur < targetValue(obj.metric)) continue;
         set.completed[obj.id] = true;
-        const reward = rewardFor(obj, this.recentMedianLineScore());
+        const reward = rewardFor(obj, payPerMinute(state));
         set.awarded[obj.id] = reward;
-        state.cash += reward;
-        this.dailyPaid += reward;
-        state.stats.runMoney += reward;
-        state.stats.lifetimeMoney += reward;
+        this._payBonus(reward);
         state.events.emit('toast', {
           message: `${kind === 'daily' ? 'DAILY' : 'WEEKLY'} ✓  ${obj.label}  +$${reward.toLocaleString()}`,
           variant: 'success',

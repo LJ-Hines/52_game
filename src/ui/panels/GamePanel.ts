@@ -53,7 +53,7 @@ import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
 import { PinnedTracker } from '../PinnedTracker';
-import { collectTips, tipCap, tipsFull, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
+import { collectTips, tipCap, tipsFull, tipPercent, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
@@ -561,6 +561,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     class: 'fx-shuffle', type: 'button',
     onClick: () => doShuffle(),
   }, 'SHUFFLE');
+  // Enter held on a focused button clicks it over and over.
+  shuffleBtn.addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); });
 
   function doShuffle(): void {
     shuffleBtn.classList.add('is-press');
@@ -719,7 +721,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const jarFull = tipsFull(t, state);
     setBtn(tipBtn, jarFull ? 'TIP JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
       tips > 0 ? `Collect ${formatMoney(tips)} in tips (the jar holds up to ${formatMoney(tipCap(t, state))})`
-        : `${Math.round(TIPS.rate * 100)}% of every shuffle's value drops into the jar`,
+        : `${tipPercent(state)} of every shuffle's value drops into the jar`,
       jarIcon(tips / Math.max(1, tipCap(t, state)), jarFull));
     tipBtn.classList.toggle('is-full', jarFull);
     // Hot bonus
@@ -1144,7 +1146,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (document.querySelector('.modal-backdrop, .fx-modal')) return;
     if (e.code === 'Space' && tag !== 'button') {
       e.preventDefault();
-      doShuffle();
+      // One press, one shuffle: a key held down keeps sending presses.
+      if (!e.repeat) doShuffle();
     } else if (e.key === 'Escape' && state.floorMode && state.floorOpenTableId !== null) {
       purchases.openTable(null);
     } else if ((e.key === '[' || e.key === ']') && state.floorOpenTableId !== null) {

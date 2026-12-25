@@ -54,6 +54,7 @@ import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
 import { tickBounties } from './game/bounties';
+import { notePace } from './game/dailyHands';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -291,6 +292,8 @@ setInterval(() => {
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
   tickBounties(state);
+  // Missions are sized for how fast the casino deals.
+  if (!document.hidden) notePace(state, 1000);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   // While hidden it waits: catchUpOffline does the buying that works then.
   if (document.hidden) return;

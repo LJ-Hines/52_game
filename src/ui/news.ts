@@ -12,6 +12,7 @@
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { cue, hushed } from '../game/gameAudio';
+import { introSeen } from '../game/intros';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
@@ -29,6 +30,7 @@ import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
 import { formatMoney } from '../utils/format';
 import { NewsBubble, type Destination, type News } from './NewsBubble';
+import { handCards } from './HandBrowser';
 import { cashShelves } from './shopItems';
 
 const card = (id: string): string => `.fx-prod[data-id="${id}"]`;
@@ -75,6 +77,28 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     });
   }));
 
+  offs.push(events.on('wanted', (ev) => {
+    // The last one has the end-of-book party.
+    if (ev.left === 0) return;
+    if (ev.phase === 'open') {
+      // The first time, a walkthrough shows it (Introductions.ts).
+      if (introSeen(state, 'wanted')) {
+        say({
+          tag: 'WANTED', tone: 'gold', icon: '!', rank: 3, go: 'HANDS',
+          text: `Only ${ev.left} hands left to find`, sub: 'Each one pays a bonus',
+          to: { view: 'hands', find: '.fx-shelf--album-wanted' },
+        });
+      }
+      return;
+    }
+    say({
+      tag: 'WANTED HAND FOUND', tone: 'gold', icon: '!', rank: 3, go: 'HANDS',
+      text: handCards(ev.index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
+      sub: `${ev.type} · +${formatMoney(ev.reward)} · ${ev.left} left`,
+      to: { view: 'hands', find: '.fx-shelf--album-wanted' },
+    });
+  }));
+
   let handUpAt = -Infinity;
   offs.push(events.on('handUpgradeTier', ({ rowId, newTier, newValueMult }) => {
     const def = getRowDef(rowId);
@@ -91,7 +115,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   // The very first Royal Flush throws a party too; this waits until it's closed.
   offs.push(events.on('handDiscovered', ({ type, index }) => {
     const royal = type === 'Royal Flush';
-    if (!royal && type !== 'Straight Flush') return;
+    if ((!royal && type !== 'Straight Flush') || state.wanted) return;
     const cards = decodeHand(index);
     if (royal) cards.push(cards.shift()!); // the ace counts low; here it goes on top
     say({
