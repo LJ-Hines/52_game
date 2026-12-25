@@ -43,7 +43,10 @@ import { h } from '../utils/dom';
 //   portrait (phones): 288 wide or a little more, scoreboards 2x2 round the sign, the red
 //   aisle down the middle and 6 tables down each side of it.
 // The values below are swapped by applyLayout().
-const TW = 88, TH = 44, FH = 8;
+let TW = 88, TH = 44;
+const FH = 8;
+/** The cards on a table. Phones have bigger tables, so bigger cards too. */
+let CARD_W = 9, CARD_H = 12;
 let W = 640, H = 416;
 /** Top of the carpet (bottom of the back wall). */
 let FLOOR_Y = 52;
@@ -64,7 +67,7 @@ const SLIM_H = 18;
  *  out) as it takes for two tables to fit their box without scrolling. Very
  *  short screens go wider still, but only while there are just two. */
 const PORTRAIT_W = 288, PORTRAIT_W_MAX = 420, PORTRAIT_W_MAX_TWO = 560;
-const portraitH = (rows: number, slim: boolean): number => 82 + 40 + (rows - 1) * 86 + 60 + (slim ? SLIM_H + 3 : 0) + 12;
+const portraitH = (rows: number, slim: boolean): number => 82 + 39 + (rows - 1) * 92 + 66 + (slim ? SLIM_H - 2 : 0) + 12;
 /** Where the phone floor was scrolled to (kept while you switch tabs). Null:
  *  not yet, so the first row of tables is brought fully into view. */
 let floorScroll: number | null = null;
@@ -73,6 +76,7 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   PORTRAIT = portrait;
   SLIM_SPOT = portrait && slim;
   if (!portrait) {
+    TW = 88; TH = 44; CARD_W = 9; CARD_H = 12;
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
     const COLS = [40, 160, 392, 512];
     const ROWS = [84, 182, 280];
@@ -85,10 +89,14 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
     SCONCES = [64, 176, 464, 576].map((x) => ({ x, y: 13 }));
   } else {
     W = width; FLOOR_Y = 82; AISLE_X = W / 2;
-    const COLS = [24, W - 24 - TW];
+    // (A little narrower where the room is, on tall phones.)
+    TW = W < 330 ? 96 : 104; TH = 50; CARD_W = 11; CARD_H = 16;
+    // Centred between the side wall and the aisle.
+    const inset = Math.round((12 + AISLE_X - 21 - TW) / 2);
+    const COLS = [inset, W - inset - TW];
     // (A little more headroom than landscape: the managers stand above
     // the first row, just under the popularity meter.)
-    const top = FLOOR_Y + 40, step = 86;
+    const top = FLOOR_Y + 39, step = 92;
     /** Spots fill from the back wall down, left then right of the aisle. */
     SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
     PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
@@ -99,8 +107,9 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   }
   TICKER_X1 = W - 14;
   // Portrait: just above the first row's money plates, so they stay readable.
+  const left = SLOTS[0]!.x, right = SLOTS[1]!.x;
   STAFF_POST = PORTRAIT
-    ? { floor: { x: 52, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 25 }, casino: { x: W - 70, y: FLOOR_Y + 25 } }
+    ? { floor: { x: left + 28, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 25 }, casino: { x: right + TW - 46, y: FLOOR_Y + 25 } }
     : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: W - 26, y: 78 } };
   VISITOR_X = AISLE_X;
   VISITOR_START_Y = H - 4;
@@ -255,10 +264,13 @@ const CROWD_OUTFITS: Outfit[] = [
   { suit: '#a8452a', suitDk: '#72301c', arm: '#923c24', shirt: '#f4ead8', tie: '#f4ead8', tieStyle: 'bow', hair: '#2a1a10' },
 ];
 /** Feet positions round a table (relative to its top-left corner). */
-const CROWD_SEATS: { dx: number; dy: number }[] = [
-  { dx: 14, dy: 74 }, { dx: TW - 14, dy: 74 }, { dx: -9, dy: 40 }, { dx: TW + 9, dy: 40 },
-  { dx: 34, dy: 74 }, { dx: TW - 34, dy: 74 }, { dx: -9, dy: 22 }, { dx: TW + 9, dy: 22 },
-];
+const crowdSeats = (): { dx: number; dy: number }[] => {
+  const front = TH + FH + 22;
+  return [
+    { dx: 14, dy: front }, { dx: TW - 14, dy: front }, { dx: -9, dy: 40 }, { dx: TW + 9, dy: 40 },
+    { dx: 34, dy: front }, { dx: TW - 34, dy: front }, { dx: -9, dy: 22 }, { dx: TW + 9, dy: 22 },
+  ];
+};
 const CROWD_MAX = 24;
 const CROWD_WALK = 150;
 const CROWD_STAGGER_MS = 140;
@@ -737,7 +749,7 @@ export class CasinoFloor {
   }
   /** Top of the slim FOR SALE sign: just under the last row of tables. */
   private slimY(): number {
-    return SLOTS[(PORTRAIT_ROWS - 1) * 2]!.y + TH + FH + 9;
+    return SLOTS[(PORTRAIT_ROWS - 1) * 2]!.y + TH + FH + 5;
   }
 
   // ---------- Input ----------
@@ -1120,28 +1132,30 @@ export class CasinoFloor {
   private drawCard(x: number, y: number, card: Card | undefined, p: number): void {
     const g = this.g;
     const wf = Math.abs(Math.cos(p * Math.PI));
-    const w = Math.max(1, Math.round(9 * wf));
-    const dx = x + ((9 - w) >> 1);
-    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(dx + 1, y + 1, w, 12);
-    g.fillStyle = '#0c0a09'; g.fillRect(dx, y, w, 12);
+    const w = Math.max(1, Math.round(CARD_W * wf));
+    const dx = x + ((CARD_W - w) >> 1);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(dx + 1, y + 1, w, CARD_H);
+    g.fillStyle = '#0c0a09'; g.fillRect(dx, y, w, CARD_H);
     if (w <= 2) return;
     if (p < 0.5 || !card) {
-      g.fillStyle = '#2a3d52'; g.fillRect(dx + 1, y + 1, w - 2, 10);
+      g.fillStyle = '#2a3d52'; g.fillRect(dx + 1, y + 1, w - 2, CARD_H - 2);
       g.fillStyle = '#3b5673';
-      for (let yy = 2; yy < 11; yy += 2) {
+      for (let yy = 2; yy < CARD_H - 1; yy += 2) {
         for (let xx = 1 + (yy % 4 ? 1 : 0); xx < w - 1; xx += 2) g.fillRect(dx + xx, y + yy, 1, 1);
       }
       return;
     }
-    g.fillStyle = '#fbf7ef'; g.fillRect(dx + 1, y + 1, w - 2, 10);
-    if (w < 7) return;
+    g.fillStyle = '#fbf7ef'; g.fillRect(dx + 1, y + 1, w - 2, CARD_H - 2);
+    if (w < CARD_W - 2) return;
+    // (Bigger cards: the same art, with a little more room round it.)
+    const pad = (CARD_W - 9) >> 1;
     const red = card.suit === 'Hearts' || card.suit === 'Diamonds';
     const col = red ? '#b8243a' : '#161210';
-    this.txt(card.rank === '10' ? 'T' : card.rank, dx + 3, y + 1, col);
+    this.txt(card.rank === '10' ? 'T' : card.rank, dx + 3 + pad, y + 1 + pad, col);
     g.fillStyle = col;
     const bmp = SUIT_BMP[card.suit];
     for (let yy = 0; yy < 5; yy++) {
-      for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(dx + 2 + xx, y + 6 + yy, 1, 1);
+      for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(dx + 2 + pad + xx, y + CARD_H - 6 - pad + yy, 1, 1);
     }
   }
 
@@ -1189,10 +1203,10 @@ export class CasinoFloor {
     const p = dealt && t.lastShuffleAt && !this.reduced
       ? Math.max(0, Math.min(1, (now - t.lastShuffleAt) / 280))
       : (dealt ? 1 : 0);
-    for (let i = 0; i < 5; i++) this.drawCard(x + 18 + i * 11, y + 9, t.lastBestCards[i], p);
+    for (let i = 0; i < 5; i++) this.drawCard(x + TW / 2 - Math.floor((CARD_W * 5 + 8) / 2) + i * (CARD_W + 2), y + 9, t.lastBestCards[i], p);
     const hand = t.lastBestHand;
     const label = hand ? hand.toUpperCase() : 'SHUFFLE TO DEAL';
-    this.txt(label, x + TW / 2 - txtW(label) / 2, y + 25, (hand && HAND_COLOR[hand]) || '#8fbc9d');
+    this.txt(label, x + TW / 2 - txtW(label) / 2, y + TH - 19 - (TH > 44 ? 2 : 0), (hand && HAND_COLOR[hand]) || '#8fbc9d');
 
     // Its type's emblem, printed in both bottom corners of the felt
     if (lastType) {
@@ -1200,19 +1214,19 @@ export class CasinoFloor {
       g.fillStyle = tableTypeColor(lastType);
       for (const ex of [x + 7, x + TW - 12]) {
         for (let yy = 0; yy < 5; yy++) {
-          for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(ex + xx, y + 30 + yy, 1, 1);
+          for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(ex + xx, y + TH - 14 + yy, 1, 1);
         }
       }
     }
 
     // 52-deck meter
-    g.fillStyle = '#081812'; g.fillRect(x + 17, y + 33, 54, 4);
+    g.fillStyle = '#081812'; g.fillRect(x + TW / 2 - 27, y + TH - 11, 54, 4);
     g.fillStyle = t.lines.length >= TABLE_DECK_COUNT ? '#f0c674' : '#c9a14a';
-    g.fillRect(x + 18, y + 34, Math.min(52, t.lines.length), 2);
+    g.fillRect(x + TW / 2 - 26, y + TH - 10, Math.min(52, t.lines.length), 2);
 
     // One square per upgrade, in its type's colour
     for (let i = 0; i < Math.min(lv, 8); i++) {
-      const px = x + 75 + (i % 2) * 4, py = y + 9 + Math.floor(i / 2) * 4;
+      const px = x + TW - 13 + (i % 2) * 4, py = y + 9 + Math.floor(i / 2) * 4;
       g.fillStyle = '#000'; g.fillRect(px - 1, py - 1, 5, 5);
       g.fillStyle = tableTypeColor(t.charms[i]!); g.fillRect(px, py, 3, 3);
     }
@@ -1699,15 +1713,16 @@ export class CasinoFloor {
     if (leaving > CROWD_LEAVE_MS || wall < r.startedAt) return;
     const tables = st.tables.slice().sort((a, b) => a.id - b.id);
     const n = Math.min(CROWD_MAX, Math.max(8, tables.length * 3));
+    const seats = crowdSeats();
     const people: { x: number; y: number; walking: boolean; o: Outfit; i: number }[] = [];
     for (let i = 0; i < n; i++) {
       const t = tables[i % tables.length]!;
       const pos = SLOTS[t.slot];
       if (!pos) continue;
-      const seat = CROWD_SEATS[Math.floor(i / tables.length) % CROWD_SEATS.length]!;
+      const seat = seats[Math.floor(i / tables.length) % seats.length]!;
       const tx = pos.x + seat.dx, ty = pos.y + seat.dy;
       // Path: up the aisle to the lane under the table's row, across, then up to the seat.
-      const lane = pos.y + 74;
+      const lane = pos.y + TH + FH + 22;
       const ax = VISITOR_X - 6 + (i % 4) * 4;
       const legs: [number, number][] = [[ax, VISITOR_START_Y], [ax, lane], [tx, lane], [tx, ty]];
       let total = 0;
