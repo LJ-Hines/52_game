@@ -134,6 +134,9 @@ const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
   cashout: ['CASH OUT ›', 'the cash-out desk'],
 };
 
+/** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
+const STRIP_FLOOR_W = 1060;
+
 export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, onGoTo }: Deps): HTMLElement {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -658,12 +661,21 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let floorWas: boolean | null = null;
   let lastOpen: number | null = null;
 
+  /** The goals and SHUFFLE get a strip of their own under the decks, and on
+   *  a narrow stage under the floor as well (table-strip.css). */
+  function syncStrip(): void {
+    stage.classList.toggle('has-strip', !floorShowing() || (stage.clientWidth > 0 && stage.clientWidth <= STRIP_FLOOR_W));
+  }
+  const stageSize = new ResizeObserver(syncStrip);
+  stageSize.observe(stage);
+
   function syncView(): void {
     const showFloor = floorShowing();
     floor.el.hidden = !state.floorMode;
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
+    syncStrip();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
       if (showFloor) {
@@ -1227,6 +1239,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     phoneMq.removeEventListener('change', place);
     fiveMq.removeEventListener('change', onFive);
     deckSize.disconnect();
+    stageSize.disconnect();
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

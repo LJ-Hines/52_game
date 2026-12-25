@@ -586,8 +586,9 @@ export class CasinoFloor {
     const z = Math.round(Math.min(this.cssW / W, this.cssH / H) * 1.15);
     // Keep the pixel text readable on desktop even when the floor box is
     // short; the player scrolls to see the rest of the room.
-    // (700, not 900: the Quick Shop column narrows the stage on laptops.)
-    const min = this.cssW >= 700 ? 2 : 1;
+    // (The Quick Shop column narrows the stage on laptops; the middle two
+    // tables of a row need 640.)
+    const min = this.cssW >= 645 ? 2 : 1;
     return Math.max(min, Math.min(5, z));
   }
   /** First time the floor has a size: fit zoom + home view (top of the
@@ -606,10 +607,12 @@ export class CasinoFloor {
 
   /** Camera centre for the home view at zoom `z`: centred left-right,
    *  with the top of the room (the news ticker) at the top of the view.
-   *  If the whole room fits, it's simply centred. */
+   *  On a short screen it sits just low enough to show all of the first
+   *  row of tables. If the whole room fits, it's simply centred. */
   private homeCentre(z: number): { x: number; y: number } {
     const hh = this.cssH ? this.cssH / (2 * z) : H / 2;
-    return { x: W / 2, y: hh * 2 >= H ? H / 2 : hh };
+    const row = SLOTS[0]!.y + TH + FH + PLATE_H + 8;
+    return { x: W / 2, y: hh * 2 >= H ? H / 2 : Math.max(hh, row - hh) };
   }
   private fit(): void {
     this.cam.tz = this.fitZoom();
@@ -674,9 +677,18 @@ export class CasinoFloor {
     // Phones: the canvas is the whole room, taller than the box it scrolls in.
     const r = (this.locked() ? this.canvas : this.el).getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
+    const old = this.homeCentre(this.savedZoom || 1);
+    const atHome = !this.locked() && !!this.savedZoom && !this.entering && this.cam.tz === this.savedZoom
+      && Math.abs(this.cam.tx - old.x) < 1 && Math.abs(this.cam.ty - old.y) < 1;
+    const resized = this.cssW !== r.width || this.cssH !== r.height;
     this.cssW = r.width; this.cssH = r.height;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
     this.sizeCanvas(false);
+    // Computers: a home view stays one.
+    if (atHome && resized) {
+      this.fit();
+      this.cam.x = this.cam.tx; this.cam.y = this.cam.ty; this.cam.z = this.cam.tz;
+    }
     // Phones: keep the whole room in view as the box resizes.
     if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 4) {
       this.savedZoom = this.cam.tz = this.fitZoom();
