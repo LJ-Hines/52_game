@@ -135,7 +135,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'The Scoreboards',
     body:
       'The boards on the back wall track your LIFETIME EARNINGS, every ' +
-      'UNIQUE SHUFFLE you have ever made and your HIGHEST SCORING HAND. A deck ' +
+      'UNIQUE SHUFFLE you have ever made and your BEST SCORING SHUFFLE. A deck ' +
       'can be ordered about 8×10^67 ways, so nearly every shuffle is one nobody ' +
       'has ever seen. Click a board to open its tab.',
   },
