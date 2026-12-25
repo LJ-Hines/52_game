@@ -8,6 +8,10 @@
  *   │       ││          [ SHUFFLE ]          ││        │
  *   └───────┘└───────────────────────────────┘└────────┘
  *
+ * Phones fit it all on one screen: the stage, a dock with tabs under it
+ * (goals | Quick Shop | missions, PhoneDock.ts), then the SHUFFLE bar. Only
+ * the casino floor scrolls, inside its own box; decks come a page at a time.
+ *
  * The stage is the casino floor from the start. Clicking a table zooms
  * in and opens its card view; ◀ FLOOR (or Esc) goes back.
  *
@@ -32,6 +36,7 @@ import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
 import { QuickShop } from '../QuickShop';
+import { PhoneDock } from '../PhoneDock';
 import { buyAllTitle } from '../BuyAllButton';
 import { planBuyAll } from '../../game/buyAll';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
@@ -205,6 +210,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const v = state.visitor;
     const show = !!v && visitorAvailable(state);
     visitorChip.hidden = !show;
+    dock.el.classList.toggle('has-visitor', show);
     if (!show || !v) return;
     const secs = Math.max(0, Math.ceil((v.leaveAt - Date.now()) / 1000));
     const text = `${VISITOR_NAMES[v.kind].toUpperCase()} IS HERE` + (v.phase === 'waiting' && !visitorStays(state, v.kind) ? ` · ${secs}S` : '');
@@ -297,6 +303,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     menuOpen = true;
     paintMenu();
     tvMenu.hidden = false;
+    stage.classList.add('has-menu');
     tvTitle.setAttribute('aria-expanded', 'true');
     tvTitle.classList.add('is-open');
     document.addEventListener('pointerdown', onMenuOutside, true);
@@ -307,6 +314,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (!menuOpen) return;
     menuOpen = false;
     tvMenu.hidden = true;
+    stage.classList.remove('has-menu');
     tvTitle.setAttribute('aria-expanded', 'false');
     tvTitle.classList.remove('is-open');
     document.removeEventListener('pointerdown', onMenuOutside, true);
@@ -332,6 +340,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     }
   }
   const tvSub = h('div', { class: 'fx-tv__sub' }, '');
+  // Phones: decks come a page at a time, turned with these or a sideways swipe.
+  const pageBtn = (dir: -1 | 1): HTMLButtonElement => h('button', {
+    class: 'fx-tv__page', type: 'button', aria: { label: dir < 0 ? 'Previous decks' : 'More decks' },
+    onClick: () => turnDecks(dir),
+  }, dir < 0 ? '◀' : '▶') as HTMLButtonElement;
+  const pgPrev = pageBtn(-1), pgNext = pageBtn(1);
   // Pay table (unlocked by the Casino Manager): this table's tuning.
   function openPayTable(tableId: number): void {
     if (document.querySelector('.fx-paytable')) return;
@@ -358,8 +372,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
   // Table actions: buy a deck for this table / upgrade it once it's full.
+  // (Phones hide the buying ones: the Quick Shop right below has them.)
   const deckBtn = h('button', {
-    class: 'fx-tv__act', type: 'button',
+    class: 'fx-tv__act fx-tv__act--deck', type: 'button',
     onClick: () => { purchases.buyLine(); },
   }) as HTMLButtonElement;
   const upBtn = h('button', {
@@ -422,17 +437,15 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let gainShownAt = 0;
   const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
-  const tableview = h('div', { class: 'fx-tableview' },
-    h('div', { class: 'fx-tv__head' },
+  const tvHead = h('div', { class: 'fx-tv__head' },
       h('div', { class: 'fx-tv__left' },
         backBtn,
-        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvSub, h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
+        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
       ),
       tvMid,
       tvActs,
-    ),
-    linesEl,
-  );
+    );
+  const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl);
 
 
   // ── The felt under the card view: padded rail, weave and a printed
@@ -526,6 +539,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const n = g ? g.n : Infinity;
     if (lastStepN !== undefined && n > lastStepN) {
       replayClass(goal, 'is-done');
+      dock.nudge('goals');
       goalStar.textContent = '✓';
       window.clearTimeout(starTimer);
       starTimer = window.setTimeout(() => { goalStar.textContent = '★'; goal.classList.remove('is-done'); }, 1600);
@@ -591,39 +605,49 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
     floor.el, felt, tableview, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
-  const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  const quickShop = QuickShop({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
-  // Phones: AUTO + SHUFFLE + chain live in a bar pinned to the bottom of
-  // the screen (floor-theme.css), so SHUFFLE is always in reach.
+  // Phones: goals, Quick Shop and missions share one box under the stage.
+  const dock = PhoneDock();
+  const rail = GameRail({
+    state, purchases, onOpenShop: onOpenShop ?? (() => {}),
+    onMissions: (n) => {
+      dock.setAvailable('missions', n !== null);
+      if (n) dock.badge('missions', `${n.done}/${n.total}`, n.done === n.total);
+    },
+  });
+  const quickShop = QuickShop({
+    state, purchases, onOpenShop: onOpenShop ?? (() => {}),
+    onReady: (n, auto) => {
+      dock.badge('shop', n ? String(n) : '', n > 0);
+      dock.el.classList.toggle('has-auto', auto);
+    },
+  });
+  // Phones: AUTO + SHUFFLE + chain live in a bar at the bottom of the screen.
   const shufBar = h('div', { class: 'fx-shufbar' });
-  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, shufBar);
-  const barMq = window.matchMedia('(max-width: 600px)');
-  const placeShuffle = (): void => {
-    (barMq.matches ? shufBar : offers.el).append(offers.timed);
-    if (barMq.matches) { if (shuffleBtn.parentElement !== shufBar) shufBar.append(autoBtn, shuffleBtn, combo.el); }
-    else if (shuffleBtn.parentElement !== stage) { stage.insertBefore(shuffleBtn, visitorChip); stage.insertBefore(autoBtn, visitorChip); stage.insertBefore(combo.el, visitorChip); }
-  };
-  placeShuffle();
-  barMq.addEventListener('change', placeShuffle);
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail.el, dock.el, shufBar);
 
-  // Narrow screens: the pinned achievement + next goal cards leave the floor
-  // so they don't cover the tables. Phones on the floor view: under SHUFFLE
-  // (the stage turns into a column there, see floor-theme.css). Otherwise
-  // (tablets): above the stage, below the menu. Phone at a table: below it.
+  // Where things sit at this width. Phones: in the dock and the bottom bar.
+  // Tablets: the goal cards go above the stage so they don't cover the tables.
+  const phoneMq = window.matchMedia('(max-width: 600px)');
   const goalsAboveMq = window.matchMedia('(max-width: 860px)');
-  const goalsUnderMq = window.matchMedia('(max-width: 600px)');
-  const placeGoals = (): void => {
-    const phone = goalsUnderMq.matches;
-    const under = phone && stage.classList.contains('is-floor');
-    if (under) { if (goalStack.parentElement !== stage || goalStack.previousSibling !== floor.el) floor.el.after(goalStack); }
-    // Phone at a table: below the table, so SHUFFLE and the top decks lead.
-    else if (phone) { if (goalStack.parentElement !== root || goalStack.previousSibling !== stage) stage.after(goalStack); }
-    else if (goalsAboveMq.matches) { if (goalStack.parentElement !== root) root.insertBefore(goalStack, stage); }
-    else if (goalStack.parentElement !== stage || goalStack.nextSibling !== controls) stage.insertBefore(goalStack, controls);
+  const place = (): void => {
+    if (phoneMq.matches) {
+      dock.slots.goals.append(goalStack);
+      dock.slots.shop.append(quickShop);
+      dock.slots.missions.append(rail.missions);
+      dock.el.append(offers.timed);
+      shufBar.append(autoBtn, shuffleBtn, combo.el);
+      return;
+    }
+    root.prepend(quickShop);
+    rail.el.prepend(rail.missions);
+    offers.el.append(offers.timed);
+    for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
+    if (goalsAboveMq.matches) root.insertBefore(goalStack, stage);
+    else stage.insertBefore(goalStack, controls);
   };
-  placeGoals();
-  goalsAboveMq.addEventListener('change', placeGoals);
-  goalsUnderMq.addEventListener('change', placeGoals);
+  place();
+  phoneMq.addEventListener('change', place);
+  goalsAboveMq.addEventListener('change', place);
 
   // ── View switching ──────────────────────────────────────────────────
   const floorShowing = (): boolean => state.floorMode && state.floorOpenTableId === null;
@@ -636,7 +660,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
-    placeGoals();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
       if (showFloor) {
@@ -645,12 +668,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       } else {
         floor.hide();
         paintedAt.clear();
-        // Phones: bring the SHUFFLE row up under the pinned header.
-        if (floorWas === true && goalsUnderMq.matches) requestAnimationFrame(() => {
-          const top = document.querySelector<HTMLElement>('.fx-top');
-          const y = stage.getBoundingClientRect().top + window.scrollY - (top?.offsetHeight ?? 0) - 6;
-          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-        });
       }
       floorWas = showFloor;
     }
@@ -661,20 +678,26 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   function syncHead(): void {
     const t = state.activeTable;
     const hpl = state.handsPerLineLimit();
-    const tt = `TABLE ${t.id} · LEVEL ${t.charms.length + 1}`;
+    const tt = `TABLE ${t.id} · ${phoneMq.matches ? 'LV' : 'LEVEL '}${t.charms.length + 1}`;
     if (tvTitleText.textContent !== tt) tvTitleText.textContent = tt;
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
     if (menuOpen && performance.now() - menuPaintAt > 500) paintMenu();
-    const sub = `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hpl} hand${hpl === 1 ? '' : 's'}/deck` +
-      (t.charms.length ? ` · ${charmSummary(t.charms)}` : '');
+    const hands = `${hpl} hand${hpl === 1 ? '' : 's'}/deck`;
+    const pg = deckPage();
+    pgPrev.disabled = pg.at === 0;
+    pgNext.disabled = pg.at >= pg.pages - 1;
+    const sub = phoneMq.matches
+      ? (pg.pages > 1 ? `Decks ${pg.from + 1}-${pg.to}/${t.lines.length}` : `${t.lines.length} deck${t.lines.length === 1 ? '' : 's'} · ${hands}`)
+      : `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hands}` + (t.charms.length ? ` · ${charmSummary(t.charms)}` : '');
     if (tvSub.textContent !== sub) tvSub.textContent = sub;
     {
       const on = payTablesUnlocked(state);
       payBtn.hidden = !on;
+
       if (on) {
         const p = payPoints(state, t.id);
-        const txt = '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '') + (p.free > 0 ? ` · ${p.free} FREE` : '');
+        const txt = (phoneMq.matches ? '☰ PAY' : '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '')) + (p.free > 0 ? ` · ${p.free} FREE` : '');
         if (payBtn.textContent !== txt) payBtn.textContent = txt;
         payBtn.classList.toggle('has-free', p.free > 0);
       }
@@ -754,6 +777,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         }
       }
     }
+    // Phones: the timers get a line of their own while they run.
+    tvHead.classList.toggle('has-timer', !hotBadge.hidden || !chBadge.hidden);
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;
@@ -854,11 +879,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       }
     }
   };
-  /** On phones the whole page scrolls, not the table, so "on screen" is
-   *  measured against the window there. (Against the table every row counts
-   *  as on screen, and all of them were repainted on every shuffle.) */
+  /** On phones the table doesn't scroll (decks come in pages), so "on
+   *  screen" is measured against the window there. */
   const watchRows = (): IntersectionObserver =>
-    new IntersectionObserver(onSight, { root: goalsUnderMq.matches ? null : tableview, rootMargin: '120px 0px' });
+    new IntersectionObserver(onSight, { root: phoneMq.matches ? null : tableview, rootMargin: '120px 0px' });
   let observer = watchRows();
 
   function headHtml(line: LineState, idx: number): string {
@@ -866,9 +890,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const only = fiveMq.matches ? line.highlighted[bestStart(line)] : undefined;
     for (const hc of Object.values(line.highlighted)) {
       if (!hc.isFirst || (only && hc !== only)) continue;
-      tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${hc.handType.toUpperCase()} +${formatMoney(hc.score)}</span>`);
+      // (Phones: the deck's total is right beside it, so the hand's name will do.)
+      tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${hc.handType.toUpperCase()}${only ? '' : ` +${formatMoney(hc.score)}`}</span>`);
     }
-    return `<span class="fx-ln__name">${idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1)}</span>` +
+    const name = fiveMq.matches ? String(idx + 1) : idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1);
+    return `<span class="fx-ln__name">${name}</span>` +
       `<span class="fx-ln__tags">${tags.join('')}</span>` +
       `<span class="fx-ln__score">${line.lastScore > 0 ? '+' + formatMoney(line.lastScore) : '—'}</span>`;
   }
@@ -885,7 +911,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const spinEnd = new WeakSet<HTMLElement>();
 
   /** Phones show 5 cards per deck: the best hand's window (or the top 5). */
-  const fiveMq = goalsUnderMq;
+  const fiveMq = phoneMq;
   const HAND_RANK: Record<string, number> = {
     'Royal Flush': 10, 'Straight Flush': 9, 'Four of a Kind': 8, 'Full House': 7, 'Flush': 6,
     'Straight': 5, 'Three of a Kind': 4, 'Two Pair': 3, 'One Pair': 2, 'High Card': 1,
@@ -971,6 +997,60 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     }
   }
 
+  // Phones: as many decks as fit, a page at a time. One column while the whole
+  // table fits in it, else two.
+  const DECK_H = 43, DECK_GAP = 5;
+  let deckRows = 2;
+  let deckAt = 0;
+  let deckTable = -1;
+  function deckPage(): { at: number; pages: number; from: number; to: number; cols: number } {
+    const t = state.activeTable;
+    const n = t.lines.length;
+    if (t.id !== deckTable) { deckTable = t.id; deckAt = 0; }
+    if (!phoneMq.matches) return { at: 0, pages: 1, from: 0, to: n, cols: 1 };
+    const cols = n <= deckRows ? 1 : 2;
+    const per = deckRows * cols;
+    const pages = Math.max(1, Math.ceil(n / per));
+    deckAt = Math.min(deckAt, pages - 1);
+    return { at: deckAt, pages, from: deckAt * per, to: Math.min(n, (deckAt + 1) * per), cols };
+  }
+  function turnDecks(dir: -1 | 1): void {
+    const { at, pages } = deckPage();
+    const to = Math.max(0, Math.min(pages - 1, at + dir));
+    if (to === at) return;
+    deckAt = to;
+    syncHead();
+    renderRows(false);
+  }
+  /** Recount how many rows fit whenever the space for them changes. */
+  const deckSize = new ResizeObserver(() => {
+    const room = linesEl.clientHeight;
+    if (!phoneMq.matches || !room) return;
+    const fit = Math.max(1, Math.floor((room + DECK_GAP) / (DECK_H + DECK_GAP)));
+    linesEl.style.setProperty('--deck-rows', String(fit));
+    if (fit === deckRows) return;
+    // Stay on the page holding the deck that was first.
+    const { from } = deckPage();
+    deckRows = fit;
+    deckAt = Math.floor(from / (fit * (state.activeTable.lines.length <= fit ? 1 : 2)));
+    if (floorShowing()) return;
+    syncHead();
+    renderRows(false);
+  });
+  deckSize.observe(linesEl);
+  let swipe: { x: number; y: number } | null = null;
+  tableview.addEventListener('touchstart', (e) => {
+    const f = e.touches[0]!;
+    swipe = e.touches.length === 1 && phoneMq.matches && !menuOpen ? { x: f.clientX, y: f.clientY } : null;
+  }, { passive: true });
+  tableview.addEventListener('touchend', (e) => {
+    if (!swipe) return;
+    const f = e.changedTouches[0]!;
+    const dx = f.clientX - swipe.x, dy = f.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 2) turnDecks(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
   const headCache = new WeakMap<HTMLElement, string>();
   /** Card faces repaint at most every CARD_PAINT_MS: spam-shuffling 15×/s
    *  only shows the latest deal (a trailing repaint catches up). */
@@ -987,7 +1067,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const t = state.activeTable;
     const wanted = new Set<string>();
     const order: HTMLElement[] = [];
-    t.lines.forEach((line, idx) => {
+    const pg = deckPage();
+    linesEl.classList.toggle('is-two', pg.cols === 2);
+    t.lines.slice(pg.from, pg.to).forEach((line, i) => {
+      const idx = pg.from + i;
       const key = `t${t.id}:${line.id}`;
       wanted.add(key);
       lineByKey.set(key, line);
@@ -1135,10 +1218,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   }));
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
-    goalsAboveMq.removeEventListener('change', placeGoals);
-    goalsUnderMq.removeEventListener('change', placeGoals);
+    goalsAboveMq.removeEventListener('change', place);
+    phoneMq.removeEventListener('change', place);
     fiveMq.removeEventListener('change', onFive);
-    barMq.removeEventListener('change', placeShuffle);
+    deckSize.disconnect();
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

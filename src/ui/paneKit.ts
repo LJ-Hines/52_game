@@ -136,6 +136,16 @@ export function mysteryCard(id: string, hint: string): HTMLElement {
   );
 }
 
+/** The picture at the top of an opened Hands or Upgrades pop-up. */
+export function popWindow(art: HTMLElement, o: { kind: string; badge?: string; note?: string; stamp?: string }): HTMLElement {
+  const label = (cls: string, text?: string): HTMLElement | null => text ? h('span', { class: cls }, text) : null;
+  return h('div', { class: 'fx-prod__window' }, art,
+    label('fx-popwin__kind', o.kind),
+    label('fx-prod__badge', o.badge),
+    label('fx-popwin__note', o.note),
+    label('fx-prod__stamp', o.stamp));
+}
+
 /** Toggle-button group. Returns the group and a sync(active) to restyle. */
 export function segmented<T extends string>(
   label: string,
@@ -243,7 +253,11 @@ export const COMPACT_CARDS_MQ = '(max-width: 600px)';
 export function compactCards(
   root: HTMLElement,
   /** Card selector and the dataset key that names each card. */
-  opts: { card?: string; key?: string } = {},
+  opts: {
+    card?: string; key?: string;
+    /** Builds the picture for cards that only have one while open. */
+    window?: (card: HTMLElement) => HTMLElement;
+  } = {},
 ): () => void {
   const sel = opts.card ?? '.fx-prod';
   const key = opts.key ?? 'id';
@@ -257,11 +271,13 @@ export function compactCards(
     return null;
   };
 
-  /** The details box takes the shared heading-tag look only while open. */
+  /** Detail boxes take the shared heading-tag look only while open. */
   const boxInfo = (card: HTMLElement, on: boolean): void => {
-    const info = card.querySelector(':scope > .fx-prod__info');
-    info?.classList.toggle('fx-tagbox', on);
-    info?.querySelector(':scope > .fx-prod__title')?.classList.toggle('fx-tagbox__tag', on);
+    card.querySelectorAll('.fx-prod__info, .fx-popbox').forEach((el) => el.classList.toggle('fx-tagbox', on));
+    card.querySelectorAll('.fx-prod__info > .fx-prod__title, .fx-poptag').forEach((el) => el.classList.toggle('fx-tagbox__tag', on));
+    if (!opts.window) return;
+    if (on) card.prepend(opts.window(card));
+    else card.querySelector(':scope > .fx-prod__window')?.remove();
   };
 
   function apply(): void {

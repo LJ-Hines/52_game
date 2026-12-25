@@ -1,0 +1,221 @@
+/* =====================================================================
+   Phones: the Game tab on one screen (GamePanel.ts, PhoneDock.ts).
+
+     header + menu   pinned, the same on every tab
+     stage           casino floor or a table; takes whatever is left
+     dock            GOALS | QUICK SHOP | MISSIONS, always the same height
+     bar             AUTO | SHUFFLE | shuffle chain
+
+   Nothing scrolls except the casino floor, inside its own box. Wider
+   screens show none of this.
+   ===================================================================== */
+.fx-dock, .fx-shufbar { display: none; }
+/* Desktop: the strip's page buttons don't exist, so its text sits as before. */
+.fx-tv__strip { display: contents; }
+.fx-tv__page { display: none; }
+
+@media (max-width: 600px) {
+  .fx-app.app-game { height: calc(100dvh / var(--ui-zoom, 1)); gap: 6px; padding-bottom: 0; }
+  .fx-app.app-game > .fx-foot { display: none; }
+  .fx-app.app-game > .fx-main { flex: 1 1 auto; display: flex; min-height: 0; margin-inline: -8px; }
+  body.fx-body .fx-app.app-game > .fx-main > .fx-game {
+    flex: 1 1 auto; display: flex !important; flex-direction: column; gap: 6px;
+    min-width: 0; min-height: 0; height: auto; padding: 0;
+  }
+  .fx-game > .fx-rail { display: none; }
+
+  /* ---------- Stage ---------- */
+  /* (On a tiny screen it stops shrinking here and the page scrolls a little.) */
+  .fx-game > .fx-stage { flex: 1 1 0; min-height: 134px; height: auto; padding: 5px; box-shadow: var(--fx-frame-sm); }
+  .fx-stage > .casino-floor { inset: 5px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .fx-stage > .casino-floor::-webkit-scrollbar { display: none; }
+  .fx-stage .casino-floor__canvas { position: relative; height: auto; aspect-ratio: var(--floor-ar, 288 / 218); touch-action: pan-y; cursor: pointer; }
+  .fx-stage .casino-floor__zoom { display: none; }
+  /* The table switcher's list may hang out over the dock. */
+  .fx-stage:not(.is-floor) { overflow: visible; }
+  .fx-game > .fx-stage.has-menu { z-index: 2; }
+  .fx-stage:not(.is-floor) > .casino-floor { visibility: hidden; }
+  /* More floor below: its bottom edge fades out under a small arrow. */
+  .fx-stage.is-floor::after {
+    content: '▼'; position: absolute; left: 5px; right: 5px; bottom: 5px; z-index: 2; height: 30px;
+    display: grid; place-items: end center; padding-bottom: 2px; pointer-events: none;
+    font-size: 13px; line-height: 1; color: var(--fx-brass-hi); text-shadow: 0 0 4px #000, 1px 1px 0 #000;
+    background: linear-gradient(180deg, transparent, rgba(7, 6, 10, .85));
+    opacity: 0; transition: opacity .2s;
+  }
+  .fx-stage.is-floor.has-more-floor::after { opacity: 1; }
+  .fx-stage > .fx-visitor { bottom: 9px; padding: 3px 10px 3px 4px; font-size: 16px; white-space: nowrap; }
+  .fx-visitor .fx-visitor__icon { width: 22px; height: 22px; }
+  .fx-stage > .fx-offers { bottom: 9px; }
+  .fx-stage > .fx-visitor:not([hidden]) ~ .fx-offers { bottom: 56px; }
+  .fx-offer.fx-tagbox { min-width: 170px; padding: 10px 9px 5px; gap: 2px 8px; }
+  .fx-offer__main { font-size: 19px; }
+
+  /* ---------- A table: [◀ FLOOR | ◀ TABLE ▶ | value], [◀ decks ▶ | PAY |
+     TIP JAR], then as many decks as fit (their best 5 cards) */
+  .fx-stage > .fx-felt { inset: 5px; box-shadow: inset 0 0 0 3px var(--fx-wood-edge), inset 0 0 0 5px #c9a14a, inset 0 0 0 9px #3a1410, inset 0 0 40px 10px rgba(0, 0, 0, .4); }
+  .fx-felt::before { display: none; }
+  .fx-stage > .fx-tableview { inset: 5px; padding: 13px 13px 12px; gap: 5px; display: flex; flex-direction: column; overflow: visible; }
+  .fx-tableview .fx-tv__head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
+  /* Ends the first line. */
+  .fx-tableview .fx-tv__head::before { content: ''; order: 2; flex: 0 0 100%; height: 0; }
+  .fx-tableview :is(.fx-tv__left, .fx-tv__titles) { display: contents; }
+  .fx-tableview .fx-tv__left .fx-back { order: 1; padding: 8px 7px 7px; font-size: 8px; letter-spacing: 0; }
+  .fx-tableview .fx-tv__titlerow { order: 1; flex: 1 1 0; min-width: 0; }
+  .fx-tableview .fx-tv__titlerow .fx-tv__title { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 3px 2px; font-family: var(--font-body); font-size: 18px; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+  .fx-tableview .fx-tv__caret { display: none; }
+  .fx-tableview .fx-tv__nav { width: 28px; border-width: 2px; }
+  .fx-tableview .fx-tv__menu { top: 34px; right: 0; width: auto; max-height: calc(46vh / var(--ui-zoom, 1)); }
+  .fx-tableview .fx-tv__mid { order: 1; flex-wrap: nowrap; gap: 6px; }
+  .fx-tableview .has-timer .fx-tv__mid { order: 3; flex: 0 0 100%; justify-content: center; padding-top: 5px; }
+  .fx-tableview .fx-tv__value { min-width: 86px; padding: 11px 8px 1px; }
+  .fx-tableview .fx-tv__gain { font-size: 20px; line-height: 1; }
+  .fx-tableview .fx-tv__value > .fx-tagbox__tag { top: -5px; left: 3px; transform: none; max-width: none; padding: 1px 3px 0; font-family: var(--font-body); font-size: 12px; line-height: 12px; letter-spacing: 0; border-width: 1px; white-space: nowrap; }
+  .fx-tableview :is(.fx-tv__hot, .fx-tv__ch) { padding: 11px 8px 4px; }
+  .fx-tableview .fx-tv__hot > .fx-tagbox__tag { left: 4px; transform: none; max-width: none; padding: 1px 4px 0; font-family: var(--font-body); font-size: 13px; line-height: 13px; letter-spacing: 0; white-space: nowrap; }
+  .fx-tableview .fx-tv__ch-icon { display: none; }
+  .fx-tableview .fx-tv__ch-txt b { font-size: 16px; }
+  .fx-tableview .fx-tv__strip { order: 4; flex: 1 1 130px; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: stretch; gap: 5px; }
+  .fx-tableview .fx-tv__sub { align-self: center; margin: 0; text-align: center; font-size: 16px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-tableview .fx-tv__page {
+    display: block; position: relative; min-height: 26px; padding: 0; font-size: 12px; line-height: 1; cursor: pointer; touch-action: manipulation;
+    color: var(--fx-bar-text); background: var(--fx-bar); border: 2px solid var(--fx-wood-edge);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+  }
+  .fx-tableview .fx-tv__page::after { content: ''; position: absolute; inset: -5px -4px; }
+  .fx-tableview .fx-tv__page:disabled { visibility: hidden; }
+  .fx-tableview .fx-tv__tools { order: 4; margin: 0; }
+  /* The dock's Quick Shop has this switch too. */
+  .fx-tableview .fx-tv__auto { display: none; }
+  .fx-tableview .fx-tv__pay { min-height: 26px; margin: 0; padding: 3px 6px 2px; font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: 1; white-space: nowrap; }
+  .fx-tableview :is(.fx-tv__hotcall, .fx-tv__chcall) { order: 5; margin: 0 auto; padding-block: 3px 2px; }
+  /* Buying is the Quick Shop's job here (it always lists decks, Multi-Hand and
+     UPGRADE TABLE); the tip jar stays, as a one-line button. */
+  .fx-tableview .fx-tv__acts { order: 4; flex: 0 0 auto; width: auto; display: flex; flex-wrap: nowrap; gap: 5px; }
+  .fx-tableview :is(.fx-tv__act--multi, .fx-tv__act--deck, .fx-tv__act--up, .fx-tv__act--all) { display: none; }
+  .fx-tableview .fx-tv__act:not([hidden], .fx-tv__act--multi, .fx-tv__act--deck, .fx-tv__act--up, .fx-tv__act--all) { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 26px; padding: 2px 6px 3px; border-width: 2px; }
+  .fx-tableview .fx-tv__act b { font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: 1; white-space: nowrap; }
+  .fx-tableview .fx-tv__act span { font-size: 16px; line-height: 1; white-space: nowrap; }
+
+  .fx-tableview .fx-lines { flex: 1 1 0; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(var(--deck-rows, 2), minmax(0, 76px)); align-content: start; gap: 5px 6px; }
+  .fx-tableview .fx-lines.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fx-tableview .fx-ln { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 2px; padding: 2px 3px 3px; border-width: 1px; }
+  .fx-tableview .fx-ln__head { flex: none; flex-wrap: nowrap; gap: 4px; min-height: 16px; }
+  .fx-tableview .fx-ln__name { padding: 0 4px; font-size: 8px; line-height: 13px; letter-spacing: 0; }
+  .fx-tableview .fx-ln__tags { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+  .fx-tableview .fx-tag { padding: 0 3px; font-size: 14px; line-height: 14px; border-width: 1px; white-space: nowrap; }
+  .fx-tableview .fx-ln__score { flex: none; font-size: 16px; line-height: 1; }
+  .fx-tableview .fx-cards { flex: 1 1 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 4px; min-height: 0; }
+  .fx-tableview .fx-c { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 2px; width: auto; height: auto; min-height: 0; padding: 0; }
+  .fx-tableview .fx-c b { font-size: 20px; line-height: 1; }
+  .fx-tableview .fx-c i { font-size: 16px; line-height: 1; }
+
+  /* ---------- Dock ---------- */
+  .fx-dock { --dock-h: 137px; flex: none; position: relative; display: block; }
+  /* The AUTO-BUY switches, once learned, need a line of their own. */
+  .fx-dock.has-auto { --dock-h: 167px; }
+  .fx-dock > .fx-offers__timed { position: absolute; left: 50%; bottom: calc(100% + 14px); z-index: 6; width: max-content; max-width: calc(100% - 16px); transform: translateX(-50%); pointer-events: none; }
+  .fx-dock.has-visitor > .fx-offers__timed { bottom: calc(100% + 56px); }
+  .fx-dock__bar { display: flex; align-items: flex-end; gap: 5px; padding-inline: 4px; }
+  .fx-dock__tabs { flex: 1 1 auto; display: flex; gap: 4px; min-width: 0; }
+  .fx-dock__tab {
+    flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px;
+    min-width: 0; min-height: 30px; padding: 3px 4px 2px; cursor: pointer; touch-action: manipulation;
+    font-family: var(--font-title) !important; font-size: 8px !important; line-height: 1; white-space: nowrap;
+    color: #d8c4a8; background: #3a2216; border: 2px solid var(--fx-wood-edge); border-bottom: 0;
+  }
+  .fx-dock__tab[hidden] { display: none; }
+  .fx-dock__tab[aria-selected='true'] { color: var(--fx-bar-text); background: var(--fx-bar); box-shadow: inset 0 2px 0 var(--fx-bar-hi); }
+  .fx-dock__badge { padding: 2px 4px 1px; font-family: var(--font-body); font-size: 15px; line-height: 13px; color: #d8c4a8; background: #1a0f0a; border: 1px solid #000; }
+  .fx-dock__badge:empty { display: none; }
+  .fx-dock__tab.is-ready .fx-dock__badge { color: #08301c; background: #5cf09a; }
+  .fx-dock__tab.is-nudge { animation: fx-dock-nudge .4s steps(2, end) 4; }
+  @keyframes fx-dock-nudge { 50% { color: var(--fx-ink); background: var(--fx-mint); } }
+  .fx-dock__help { flex: none; display: flex; }
+  .fx-dock__help:empty { display: none; }
+  .fx-dock__help > .fx-hud__help { width: 32px; height: 28px; margin: 0 0 2px; padding: 0; border-width: 2px; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  .fx-dock__body { height: var(--dock-h); padding: 6px; background: var(--fx-glass); border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px var(--fx-wood), inset 0 0 0 2px var(--fx-wood-dk); }
+  .fx-dock__slot { height: 100%; }
+  .fx-dock__slot[hidden] { display: none; }
+
+  /* Goals: the two cards side by side, filling the box */
+  .fx-dock .fx-goalstack { position: static; display: flex; flex-direction: row; gap: 7px; width: auto; max-width: none; height: 100%; margin: 0; padding-top: 11px; }
+  .fx-dock .fx-goalstack > * { flex: 1 1 0; }
+  .fx-dock .fx-goalstack .fx-goal { display: grid; }
+
+  /* Quick Shop: [table picker | BUY ALL], this table's four, everyone's four */
+  .fx-dock .fx-qs { height: 100%; max-height: none; overflow: hidden; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  .fx-dock .fx-qs > .fx-win__bar, .fx-dock .fx-qs__more { display: none; }
+  .fx-dock .fx-qs > .fx-win__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 5px; padding: 0; }
+  .fx-dock .fx-qs > .fx-win__body > :is(.fx-qs__list, .fx-autobuy) { grid-column: 1 / -1; }
+  .fx-dock .fx-tpick:not(.is-solo) { grid-template-columns: 32px minmax(0, 1fr) 32px; }
+  .fx-dock .fx-tpick__nav { width: auto; }
+  .fx-dock .fx-tpick__label { gap: 1px; padding: 3px 2px 2px; }
+  .fx-dock .fx-tpick__name { font-size: 8px; letter-spacing: 0; }
+  .fx-dock .fx-tpick__sub { font-size: 13px; }
+  .fx-dock .fx-buyall { gap: 0 4px; height: 32px; padding: 2px 6px 4px; }
+  .fx-dock .fx-buyall b { font-size: 8px; letter-spacing: 0; }
+  .fx-dock .fx-buyall__price { min-height: 13px; font-size: 16px; line-height: 13px; }
+  .fx-dock .fx-buyall__what { font-size: 13px; line-height: 11px; }
+  .fx-dock .fx-autobuy > :is(b, small) { display: none; }
+  .fx-dock .fx-autobuy__btn { min-height: 26px; }
+  .fx-dock .fx-autobuy__btn > span::before { content: 'AUTO: '; }
+  .fx-dock .fx-qs__list { gap: 3px; }
+  .fx-dock .fx-qs__rows { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .fx-dock .fx-qs__sect { margin: 0; height: 8px; }
+  .fx-dock .fx-qs__sect span { line-height: 8px; }
+  .fx-dock .fx-qs__item { grid-template-columns: 14px minmax(0, 1fr); align-content: center; gap: 2px 2px; height: 35px; min-height: 0; padding: 2px 3px 3px 6px; }
+  .fx-dock .fx-qs__icon { width: 14px; height: 14px; font-size: 10px; border: 0; }
+  .fx-dock .fx-qs__price { padding: 0 3px; font-size: 14px; line-height: 14px; }
+  .fx-dock .fx-qs__name { font-size: 14px; line-height: 13px; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; }
+  .fx-dock .fx-qs__item.is-locked .fx-qs__eff { font-size: 12px; line-height: 12px; white-space: nowrap; overflow: hidden; }
+  .fx-dock .fx-qs__empty { display: grid; align-content: center; height: 35px; font-size: 15px; }
+
+  /* Missions: daily and weekly side by side, a line and a bar each */
+  .fx-dock .fx-rail__daily, .fx-dock .fx-msn { height: 100%; }
+  .fx-dock .fx-msn { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  .fx-dock .fx-msn > .fx-win__bar { display: none; }
+  .fx-dock .fx-msn > .fx-msn__body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; height: 100%; padding: 8px 0 0; }
+  .fx-dock .fx-msn__set.fx-tagbox { align-content: space-evenly; gap: 2px; min-width: 0; padding: 8px 4px 2px; border-width: 2px; box-shadow: none; }
+  .fx-dock .fx-msn__set > .fx-tagbox__tag { top: -8px; left: 3px; padding: 0 4px; font-family: var(--font-body); font-size: 13px; line-height: 13px; letter-spacing: 0; border-width: 1px; }
+  .fx-dock .fx-msn__left { top: -7px; right: 3px; padding: 0 3px; font-size: 13px; line-height: 12px; background: #140d0a; }
+  .fx-dock .fx-msn__row { gap: 1px 5px; padding: 1px 4px 2px 6px; min-width: 0; }
+  .fx-dock .fx-msn__label { font-size: 14px; line-height: 13px; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-dock .fx-msn__bar { height: 6px; border-width: 1px; }
+  .fx-dock .fx-msn__meta { font-size: 13px; line-height: 11px; }
+
+  /* ---------- Bottom bar ---------- */
+  .fx-shufbar {
+    flex: none; position: relative; z-index: 40;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px;
+    margin-inline: -8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #1a0f0a, #0d0705);
+    border-top: 3px solid var(--fx-wood-edge);
+    box-shadow: inset 0 3px 0 #c9a14a55, 0 -6px 14px rgba(0, 0, 0, .55);
+  }
+  .fx-shufbar > .fx-combo.fx-tagbox { position: relative; inset: auto; transform: none; justify-self: end; max-width: 100%; padding: 15px 9px 7px; }
+  .fx-shufbar > .fx-combo > .fx-tagbox__tag { top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal; }
+  .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
+  .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
+  .fx-shufbar > .fx-shuffle:active,
+  .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
+  .fx-shufbar > .fx-auto { position: relative; inset: auto; justify-self: start; margin-bottom: 4px; }
+}
+/* Short screens: the padding goes before the decks do. */
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-stage > .fx-tableview { padding: 11px 11px 8px; gap: 3px; }
+  .fx-tableview .fx-tv__head { row-gap: 2px; }
+  .fx-shufbar { padding-top: 5px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 380px) {
+  .fx-tableview .fx-tv__titlerow .fx-tv__title { font-size: 16px; }
+  .fx-tableview .fx-tv__titlerow { gap: 2px; }
+  .fx-tableview .fx-tv__nav { width: 24px; }
+  .fx-tableview .fx-tv__strip { grid-template-columns: 26px minmax(0, 1fr) 26px; gap: 3px; }
+  .fx-tableview .fx-tv__left .fx-back { padding-inline: 4px; }
+  .fx-dock__tab { gap: 3px; padding-inline: 2px; letter-spacing: -.5px; }
+  .fx-dock .fx-qs__name { letter-spacing: -.5px; }
+  .fx-shufbar > .fx-auto span { white-space: nowrap; font-size: 14px; }
+  .fx-shufbar > .fx-auto { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge { animation: none; } }
