@@ -27,7 +27,7 @@ export interface LeaderboardEntry {
 
 export type LeaderboardStore = Record<LeaderboardKind, LeaderboardEntry[]>;
 
-const STORAGE_KEY = '52game:leaderboard:v1';
+const STORAGE_KEY = '52game:leaderboard:v2';
 const MAX_PER_BOARD = 100;
 
 const LOWER_IS_BETTER: ReadonlySet<LeaderboardKind> = new Set(['speed_to_million']);

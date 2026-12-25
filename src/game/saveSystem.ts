@@ -1,12 +1,14 @@
 import { GameState, SAVE_VERSION, StateSnapshot } from './state';
 import { slimArchive } from './uniqueShuffle';
 
-const STORAGE_KEY = '52game:save:v3';
-const BACKUP_KEY = '52game:save:v3.backup';
-/** Legacy keys cleaned up on first run of v3. */
+const STORAGE_KEY = '52game:save:v4';
+const BACKUP_KEY = '52game:save:v4.backup';
+/** Saves from before a clean slate (cleanSlate.ts), cleared on every load: a
+ *  tab left open on an old version can still write one. */
 const LEGACY_KEYS = [
   '52game:save:v1', '52game:save:v1.backup',
   '52game:save:v2', '52game:save:v2.backup',
+  '52game:save:v3', '52game:save:v3.backup',
 ] as const;
 
 /** Browsers allow roughly 5M characters of localStorage per site. Keep a
@@ -134,7 +136,6 @@ export class SaveSystem {
   }
 
   load(): boolean {
-    // One-time cleanup of pre-v2 keys; safe to keep around forever.
     for (const k of LEGACY_KEYS) {
       try { localStorage.removeItem(k); } catch { /* ignore */ }
     }

@@ -453,7 +453,7 @@ export type GameEvents = {
 
 /** Save format version. v3 adds: shuffle archive, combo, daily, moments,
  *  profile, runStartedAt for the unique-shuffle pillar + leaderboard. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export class GameState {
   readonly events = new EventBus<GameEvents>();

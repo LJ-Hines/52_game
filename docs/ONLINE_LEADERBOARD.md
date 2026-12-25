@@ -25,7 +25,7 @@ a board, because they come out almost the same as unique shuffles.
 - `npm run dev` only reads the board, it never posts, so dev cheats stay off it.
 - Players are keyed by a hash of their private `clientId`; the board only shows
   that hash, so nobody can post as someone else by reading the board.
-- Values can only go up. Netlify deploy previews share the same board (weekly scores excepted).
+- Values can only go up. Netlify deploy previews have a board of their own.
 
 ## Milestones
 
@@ -50,7 +50,7 @@ It also names the three players with the most unique shuffles.
 - Scores count in the week they reach the server, so shuffles made offline or while away
   land in the week the player comes back.
 - Stored as one blob per player per week (`w/<Monday>/<id>`), which stops changing once the
-  week is over. Deploy previews write to `wp/` instead, so testing stays out of the real recap.
+  week is over.
 - Each player sees the recap once per week (`52game:weekly-seen`), whenever they next play,
   once they have 1,000 unique shuffles. It is skipped if nobody scored. The Hall of Fame
   button opens it any time, and shows the week in progress until a first week has finished.
@@ -63,7 +63,7 @@ Now and then a pop-up says that you and another player both dealt a shuffle star
 the same six cards. The matches are real (`src/game/shuffleMatch.ts`):
 
 - Every half hour the game sends up to 1,000 of the six-card starts it dealt. The function
-  keeps each player's newest 5,000 (`s/<id>`, or `sp/<id>` on deploy previews).
+  keeps each player's newest 5,000 (`s/<id>`).
 - `/api/leaderboard/starts` returns up to 20,000 of them, shared evenly between the players
   seen most recently. The game reads it once an hour and looks up every deck it deals.
 - There are 14,658,134,400 possible starts, so against 20,000 of them a casino dealing a
@@ -103,3 +103,12 @@ Invoke-RestMethod -Method Post -Uri https://52factorial.netlify.app/api/leaderbo
 ```
 
 `action` can be `hide` (stays hidden even if they keep playing), `show`, or `delete`.
+
+## Clearing the board
+
+Raise `SEASON` in `netlify/functions/leaderboard.mts` and in
+`src/game/onlineLeaderboard.ts` together. The board, the shared pool, the weekly
+scores and the six-card starts move to an empty Blobs store
+(`leaderboard-<season>`), and posts from games still open on an older version are
+ignored. The old store is left alone; delete it in Netlify when nobody needs it.
+Season 2 began with the clean slate in PR #76 (see `src/cleanSlate.ts`).
