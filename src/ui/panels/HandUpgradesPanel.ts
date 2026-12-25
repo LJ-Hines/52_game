@@ -153,7 +153,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const front = PaneFront({
     theme: 'workshop',
     title: 'THE WORKSHOP',
-    sub: !known() ? 'Nothing to see here yet.' : 'Every hand you land counts toward its upgrade. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
+    sub: !known() ? 'Nothing to see here yet.' : 'Every hand found in a shuffle counts toward its upgrade, whether or not it scored. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
       // Cashing out is a secret until every hand has been found once.
       + (state.platinumUnlocked ? ' Cashing out takes most of the tiers, and the rest wait for the next Pit Boss; the Card Memory talent keeps more.' : ''),
     purses: [
@@ -335,7 +335,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     };
     set('.fx-uprog__tiers', fmtInt(tiers));
     set('.fx-uprog__close', close ? `${close.def.emblem} ${close.def.label.toUpperCase()} → TIER ${close.tier + 1}` : 'SHUFFLE TO START');
-    set('.fx-uprog__togo', close ? `${fmtInt(close.progress)} / ${fmtInt(close.target)} hits · ${fmtInt(close.target - close.progress)} to go` : 'Every hand you land counts.');
+    set('.fx-uprog__togo', close ? `${fmtInt(close.progress)} / ${fmtInt(close.target)} hits · ${fmtInt(close.target - close.progress)} to go` : 'Every hand found counts.');
     set('.fx-uprog__bestv', `${best.def.label} · ${best.pays} per hit`);
     const fill = b.querySelector<HTMLElement>('.fx-uprog__fill');
     if (fill) {
@@ -406,7 +406,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       const rows = model();
       const out: HTMLElement[] = [shelf({
         slug: 'ws-progress', title: 'Workshop Progress',
-        blurb: 'Every hand you land fills its upgrade bar. Tier up to make that hand pay more.',
+        blurb: 'Every hand found fills its upgrade bar. Tier up to make that hand pay more.',
         body: [restingBox(), board()].filter((el) => el !== null), layout: 'free',
       })];
       for (const grp of HAND_UPGRADE_GROUPS) {

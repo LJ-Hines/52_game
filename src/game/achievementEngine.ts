@@ -86,7 +86,7 @@ export class AchievementEngine {
           : `LINE COLLECTOR TIER ${tier} — +1 bonus hand per deck`);
         break;
       case 'pair_master':
-        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per pair`);
+        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per scored pair`);
         break;
       case 'flush_master_spades':
         s.flushMaster.Spades.completed = true;

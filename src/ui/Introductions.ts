@@ -71,7 +71,7 @@ const WORDS: Record<IntroId, Intro> = {
       }, {
         target: `.fx-urow[data-row-id="${row}"]`, view: 'upgrades', settleMs: 200, padding: 4,
         title: 'Every Hand Levels Up',
-        body: 'Each hand you land fills its own bar. A full bar is a new tier and a bigger payout. There is nothing to buy: just keep shuffling, and look in on the UPGRADES tab to see how they are doing.',
+        body: 'Every hand found in a shuffle fills its own bar, whether or not it scored. A full bar is a new tier and a bigger payout. There is nothing to buy: just keep shuffling, and look in on the UPGRADES tab to see how they are doing.',
       }];
     },
   },
@@ -323,6 +323,21 @@ export function attachIntroductions(state: GameState): void {
   }, CHECK_MS);
 }
 
+/** Why "scored" and "found" are different numbers (only from the ? button). */
+function startCountingHelp(): void {
+  new Tutorial([{
+    id: 'count-scored', target: '.fx-ln', placement: 'bottom', scene: 'table', view: 'game', padding: 6,
+    title: 'Scored Hands',
+    body: 'The outlined cards scored. Only the best hands in each deck score and pay: one a deck to start with, more as you upgrade. Pair Master counts these, so its number climbs slowly.',
+  }, {
+    id: 'count-found', target: '.fx-cprog__count', view: 'hands', settleMs: 200, padding: 6,
+    title: 'Found Hands',
+    body: 'Any five cards in a row that make a hand are found, whether or not they scored. One shuffle of a deck holds around 20 pair hands, so this number is much bigger. This book adds each different hand once.',
+  }], null, () => {
+    document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
+  }).start();
+}
+
 interface Help { name: string; replay: () => void }
 
 /** Every walkthrough for what the player has unlocked, roughly in the order it
@@ -333,6 +348,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
   const all: [open: boolean, name: string, replay: () => void][] = [
     [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
+    [true, 'Scored and found hands', startCountingHelp],
     intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
     // Managers leave at a cash-out; their tours point at what they run.
     [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],

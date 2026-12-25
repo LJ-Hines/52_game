@@ -269,7 +269,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     emblem: 'P',
     group: 'hand',
     accent: 'var(--hand-two-pair)',
-    metric: 'pairs',
+    metric: 'scored pairs',
     // Every scored hand on every deck adds its pairs: about 1 a shuffle on
     // one deck, 80 on a dozen decks with Multi-Hand, thousands on a full
     // floor. So the tiers climb about ×10 (docs v19, as do the ones below).
@@ -277,9 +277,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     describe: (t) => {
       const tiers = ACHIEVEMENTS.pair_master.tiers;
       if (t >= tiers.length) return 'Mastered — pair sensei.';
-      return `Find ${fmtGoal(tiers[t]!)} pairs`;
+      return `Score ${fmtGoal(tiers[t]!)} pairs. Only hands that pay out count, not every pair found.`;
     },
-    rewardHint: (t) => `+$${pairMasterDollars(t)} per pair` + (FEATURES.chips ? ' · unlocks Pair/2P/3K chip boosters' : ''),
+    rewardHint: (t) => `+$${pairMasterDollars(t)} per scored pair` + (FEATURES.chips ? ' · unlocks Pair/2P/3K chip boosters' : ''),
   },
   straight_shooter: {
     id: 'straight_shooter',
