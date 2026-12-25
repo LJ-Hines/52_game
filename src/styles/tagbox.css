@@ -150,18 +150,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 @media (max-width: 600px) {
   .fx-tagbox { padding: 14px 10px 8px; }
 
-  /* Bars and heads with no room for a long tag: it breaks onto two lines,
-     like the goal cards. */
-  .fx-shufbar > .fx-combo.fx-tagbox { position: relative; padding: 15px 9px 7px; }
-  .fx-shufbar > .fx-combo > .fx-tagbox__tag, .fx-tableview .fx-tv__value > .fx-tagbox__tag {
-    top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal;
-  }
-  .fx-tableview .fx-tv__value { padding: 15px 10px 3px; }
-  .fx-tableview .fx-tv__hot, .fx-tableview .fx-tv__ch { padding-top: 13px; }
-  /* A running challenge sits beside the value without covering ◀ FLOOR. */
-  .fx-tableview .fx-tv__ch { padding-inline: 8px; }
-  .fx-tableview .fx-tv__ch-icon { display: none; }
-  .fx-tableview .fx-tv__ch-txt b { font-size: 17px; }
   .fx-hud__cash > .fx-tagbox__tag { padding: 2px 4px 1px; }
 
   /* Plaques: three across, so a slim frame and the readable face. */

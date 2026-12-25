@@ -30,6 +30,7 @@ import './styles/phone-pager.css';
 import './styles/tagbox.css';
 import './styles/card-art.css';
 import './styles/news.css';
+import './styles/phone-game.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';

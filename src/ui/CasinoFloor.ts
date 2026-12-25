@@ -40,7 +40,7 @@ import { h } from '../utils/dom';
 // ---------- World layout ----------
 // Two rooms share all the drawing code:
 //   landscape (desktop/tablet): 640x416, 3 rows x 4 tables, 4 boards in a row.
-//   portrait (phones): 288 wide, scoreboards 2x2 round the sign, the red
+//   portrait (phones): 288 wide or a little more, scoreboards 2x2 round the sign, the red
 //   aisle down the middle and 6 tables down each side of it.
 // The values below are swapped by applyLayout().
 const TW = 88, TH = 44, FH = 8;
@@ -56,7 +56,15 @@ let PORTRAIT = false;
 /** Portrait only: table rows shown (the room grows as rows open up). */
 let PORTRAIT_ROWS = Math.ceil(TABLE_SLOT_COUNT / 2);
 
-function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2)): void {
+/** Portrait only: the usual room width, and the most it may grow to so that
+ *  one row of tables fits its box without scrolling. */
+const PORTRAIT_W = 288, PORTRAIT_W_MAX = 364;
+const portraitH = (rows: number): number => 82 + 40 + (rows - 1) * 86 + 60 + 12;
+/** Where the phone floor was scrolled to (kept while you switch tabs). Null:
+ *  not yet, so the first row of tables is brought fully into view. */
+let floorScroll: number | null = null;
+
+function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), width = PORTRAIT_W): void {
   PORTRAIT = portrait;
   if (!portrait) {
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
@@ -70,15 +78,15 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2)):
     BOARD_POS = { spare: { x: 79, y: 13 }, lifetime: { x: 186, y: 13 }, unique: { x: 372, y: 13 }, best: { x: 479, y: 13 } };
     SCONCES = [64, 176, 464, 576].map((x) => ({ x, y: 13 }));
   } else {
-    W = 288; FLOOR_Y = 82; AISLE_X = W / 2;
+    W = width; FLOOR_Y = 82; AISLE_X = W / 2;
     const COLS = [24, W - 24 - TW];
     // (A little more headroom than landscape: the managers stand above
     // the first row, just under the popularity meter.)
-    const top = FLOOR_Y + 40, step = 98;
+    const top = FLOOR_Y + 40, step = 86;
     /** Spots fill from the back wall down, left then right of the aisle. */
     SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
     PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
-    H = top + (PORTRAIT_ROWS - 1) * step + 74 + 10 + 12;
+    H = portraitH(PORTRAIT_ROWS);
     const L = 18, R = W - 18 - BOARD_W;
     BOARD_POS = { lifetime: { x: L, y: 13 }, unique: { x: R, y: 13 }, spare: { x: L, y: 43 }, best: { x: R, y: 43 } };
     SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
@@ -297,8 +305,8 @@ export class CasinoFloor {
   private cssH = 0;
   private dpr = 1;
   private savedZoom = 0;
-  /** Phones: the camera is locked to the whole room (no pan or zoom), so
-   *  swipes on the floor scroll the page instead. */
+  /** Phones: the camera is locked to the whole room (no pan or zoom). The
+   *  floor's box scrolls instead, and is the only thing on the tab that does. */
   private readonly lockMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)') : null;
   private readonly onLockChange = (): void => { this.useLayout(); this.resize(); this.fit(); };
   /** Phones get the tall portrait room; everything else the wide one. */
@@ -310,8 +318,15 @@ export class CasinoFloor {
     if (next !== null) maxSlot = Math.max(maxSlot, next);
     return Math.floor(maxSlot / 2) + 1;
   }
+  /** Phones: with one row of tables the room widens a touch, if that lets all of it fit. */
+  private roomWidth(): number {
+    const { clientWidth: w, clientHeight: hh } = this.el ?? { clientWidth: 0, clientHeight: 0 };
+    if (!w || !hh) return PORTRAIT ? W : PORTRAIT_W;
+    const need = Math.ceil((w * portraitH(this.rowsInUse())) / hh / 2) * 2;
+    return need > PORTRAIT_W && need <= PORTRAIT_W_MAX ? need : PORTRAIT_W;
+  }
   private useLayout(): void {
-    applyLayout(this.locked(), this.rowsInUse());
+    applyLayout(this.locked(), this.rowsInUse(), this.roomWidth());
     if (this.world) { this.world.width = W; this.world.height = H; }
     this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
     this.el?.classList.toggle('is-portrait', PORTRAIT);
@@ -375,6 +390,8 @@ export class CasinoFloor {
     // table's full height (a canvas thousands of pixels tall). show() resizes.
     this.ro = new ResizeObserver(() => { if (this.raf !== null) this.resize(); });
     this.ro.observe(this.el);
+    this.ro.observe(this.canvas);
+    this.el.addEventListener('scroll', () => { if (this.raf !== null) { floorScroll = this.el.scrollTop; this.syncMore(); } }, { passive: true });
     this.lockMq?.addEventListener('change', this.onLockChange);
     this.bindPointer();
 
@@ -405,6 +422,8 @@ export class CasinoFloor {
         const t = state.activeTable;
         this.pops.push({ tableId: t.id, text: 'NEW TABLE!', t0: now, col: '#f0c674', sc: 2 });
         if (!this.locked()) { this.focus(t, 4); this.clamp(); }
+        // (Two frames: the room may be about to grow a row.)
+        else requestAnimationFrame(() => requestAnimationFrame(() => this.scrollToTable(t, true)));
       } else if (p.kind.startsWith('staff_')) {
         this.staffArrive[p.kind.slice(6) as StaffRole] = now;
       } else if (p.kind.startsWith('table_upgrade_')) {
@@ -458,7 +477,8 @@ export class CasinoFloor {
   returnFrom(tableId: number): void {
     const t = this.deps.state.tableById(tableId);
     if (!t) return;
-    const c = center(t);
+    this.scrollToTable(t, false);
+    const c = this.aim(t, 8);
     this.cam.x = this.cam.tx = c.x;
     this.cam.y = this.cam.ty = c.y;
     this.cam.z = 8;
@@ -475,6 +495,7 @@ export class CasinoFloor {
 
   /** Point the camera at the back-wall scoreboards (tour). */
   focusWall(): void {
+    if (this.locked()) { this.el.scrollTo({ top: 0, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
     this.cam.tx = W / 2; this.cam.ty = 40; this.cam.tz = Math.max(3, this.fitZoom() + 1);
     this.cam.rate = this.reduced ? 40 : 4;
     this.clamp();
@@ -482,6 +503,7 @@ export class CasinoFloor {
 
   /** Back to the whole-floor view (tour). */
   fitView(): void {
+    if (this.locked()) this.el.scrollTo({ top: this.homeScroll(), behavior: this.reduced ? 'auto' : 'smooth' });
     this.fit();
   }
 
@@ -511,6 +533,9 @@ export class CasinoFloor {
    *  room, i.e. the ticker, at the top). Waits until it's laid out. */
   private initHome(): void {
     if (this.savedZoom || !this.cssW || !this.cssH) return;
+    if (this.locked()) {
+      this.el.scrollTop = floorScroll ?? this.homeScroll();
+    }
     this.savedZoom = this.fitZoom();
     this.cam.z = this.cam.tz = this.savedZoom;
     const home = this.homeCentre(this.savedZoom);
@@ -537,8 +562,35 @@ export class CasinoFloor {
     this.savedZoom = this.cam.tz;
     this.clamp();
   }
-  private focus(t: TableState, rate: number): void {
+  /** Phones: as near the top as still shows all of the first row of tables. */
+  private homeScroll(): number {
+    const p = SLOTS[0]!;
+    return Math.max(0, (p.y + TH + FH + 8) * (this.cssW / W) - this.el.clientHeight);
+  }
+  /** Phones: bring a table into the floor's box. */
+  private scrollToTable(t: TableState, smooth: boolean): void {
+    if (!this.locked() || !this.cssW) return;
+    const z = this.cssW / W;
+    const top = (center(t).y - 44) * z, bottom = (center(t).y + 40) * z;
+    const { scrollTop, clientHeight } = this.el;
+    if (top >= scrollTop && bottom <= scrollTop + clientHeight) return;
+    // Just far enough, so the wall stays in view if it can.
+    const to = Math.max(0, top < scrollTop || bottom - top > clientHeight ? top : bottom - clientHeight);
+    this.el.scrollTo({ top: to, behavior: smooth && !this.reduced ? 'smooth' : 'auto' });
+  }
+  /** Phones: is there more floor below the box? (CSS shades its bottom edge.) */
+  private syncMore(): void {
+    this.el.parentElement?.classList.toggle('has-more-floor', this.locked() && this.el.scrollTop + this.el.clientHeight < this.cssH - 8);
+  }
+  /** Camera centre that puts a table mid-view at zoom `z`. On phones the view
+   *  is the part of the canvas that's scrolled into the box. */
+  private aim(t: TableState, z: number): { x: number; y: number } {
     const c = center(t);
+    if (!this.locked()) return c;
+    return { x: c.x, y: c.y + (this.cssH / 2 - this.el.scrollTop - this.el.clientHeight / 2) / z };
+  }
+  private focus(t: TableState, rate: number, z = 1): void {
+    const c = this.aim(t, z);
     this.cam.tx = c.x; this.cam.ty = c.y; this.cam.rate = rate;
   }
   /** Keep the camera over the room: no scrolling off into the void past
@@ -555,7 +607,9 @@ export class CasinoFloor {
     this.cam.ty = fitAxis(this.cam.ty, hh, H);
   }
   private resize(): void {
-    const r = this.el.getBoundingClientRect();
+    if (this.locked() && this.roomWidth() !== W) this.useLayout();
+    // Phones: the canvas is the whole room, taller than the box it scrolls in.
+    const r = (this.locked() ? this.canvas : this.el).getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
     this.cssW = r.width; this.cssH = r.height;
     this.dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -565,6 +619,7 @@ export class CasinoFloor {
       this.savedZoom = this.cam.tz = this.fitZoom();
       this.clamp();
     }
+    this.syncMore();
   }
   /** Phones, whole room in view: the canvas is one pixel per art pixel and
    *  the browser scales it up (image-rendering: pixelated), which is about a
@@ -732,7 +787,7 @@ export class CasinoFloor {
         this.cam.tx = w.x; this.cam.ty = w.y; this.cam.rate = 5; this.clamp();
       }
     });
-    // Phones: the browser takes over a swipe to scroll the page.
+    // Phones: the browser takes over a swipe to scroll the floor.
     c.addEventListener('pointercancel', () => { this.drag = null; c.classList.remove('is-dragging'); });
     c.addEventListener('pointerleave', () => {
       if (!this.drag) { this.hover = null; this.hoverSpot = false; this.hoverVisitor = false; this.hoverBoard = null; this.hoverTag = null; this.hoverStaff = null; c.classList.remove('is-hover'); }
@@ -757,7 +812,7 @@ export class CasinoFloor {
     this.entering = true;
     this.hover = null;
     this.savedZoom = this.cam.tz;
-    this.focus(t, this.reduced ? 40 : 7);
+    this.focus(t, this.reduced ? 40 : 7, 8);
     this.cam.tz = 8;
     window.setTimeout(() => {
       this.entering = false;

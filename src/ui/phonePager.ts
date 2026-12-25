@@ -32,9 +32,10 @@ const remembered = new Map<string, { shelf: string; part: number }>();
 const turners = new WeakMap<Element, (el: Element) => void>();
 /** Turn a tab to the page holding `el` (does nothing on a tab without pages). */
 export function turnToPageWith(el: Element): void {
-  const root = el.closest('.fx-paged');
-  if (root) turners.get(root)?.(el);
+  for (let root: Element | null = el; root; root = root.parentElement) turners.get(root)?.(el);
 }
+/** Anything else with pages of its own (the Game tab's dock) can join in. */
+export function onTurnTo(root: Element, turn: (el: Element) => void): void { turners.set(root, turn); }
 
 export interface PhonePager {
   /** Back to the first part of the shelf (after a filter change). */

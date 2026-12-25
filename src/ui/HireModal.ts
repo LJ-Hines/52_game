@@ -46,7 +46,7 @@ const PITCH: Record<StaffRole, string> = {
 function duties(role: StaffRole): [string, string][] {
   if (role === 'floor') {
     return [
-      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show on the right. Finish one for a cash bonus.'],
+      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show next to the floor. Finish one for a cash bonus.'],
       ['TIP JARS', `Every table gets a tip jar. ${Math.round(TIPS.rate * 100)}% of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
       ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three new Shop upgrades make it even better.`],
       ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
