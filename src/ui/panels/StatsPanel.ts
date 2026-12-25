@@ -86,7 +86,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   ];
   const cells: { line: Line; el: HTMLElement }[] = [];
   const books = h('div', { class: 'fx-ledger' },
-    ...groups.map((g) => h('div', { class: 'fx-ledger__page' },
+    ...groups.map((g) => h('div', { class: 'fx-ledger__page fx-tagbox' },
       boxTag(g.title, 'h4'),
       ...g.lines.map((line) => {
         const el = h('b', {}, '');

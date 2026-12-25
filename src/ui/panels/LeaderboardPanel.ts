@@ -152,7 +152,7 @@ function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): H
   const body: Node[] = [];
   if (status === 'ok' && snap) {
     const goal = poolMilestones(total);
-    body.push(h('div', { class: 'fx-pool' },
+    body.push(h('div', { class: 'fx-board fx-pool' },
       h('b', { class: 'fx-pool__value' }, total.toLocaleString()),
       h('span', { class: 'fx-pool__label' },
         `unique shuffles from ${snap.totals.players} player${snap.totals.players === 1 ? '' : 's'}`),
@@ -162,7 +162,7 @@ function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): H
       h('span', { class: 'fx-pool__odds' }, `You've found ${mine.toLocaleString('en-US')} of them.`),
     ));
   } else {
-    body.push(h('div', { class: 'fx-pool' },
+    body.push(h('div', { class: 'fx-board fx-pool' },
       h('span', { class: 'fx-pool__label' }, status === 'loading' ? 'Counting the pool…' : '—')));
   }
   return shelf({
@@ -196,11 +196,12 @@ function boardShelf(active: OnlineBoard, snap: OnlineSnapshot | null, status: St
   } else {
     const ranked = (p: OnlinePlayer): Ranked =>
       ({ name: p.name, value: formatValue(active, p[active]), me: !!myId && p.id === myId });
-    body.push(podium(list.slice(0, 3).map(ranked)));
     const rows = list.slice(3, 50).map((p, i) => rankRow(ranked(p), i + 4));
     const myIdx = myId ? list.findIndex((p) => p.id === myId) : -1;
     if (myIdx >= 50) rows.push(rankRow(ranked(list[myIdx]!), myIdx + 1));
-    if (rows.length) body.push(h('ol', { class: 'fx-ranks', start: 4 }, ...rows));
+    body.push(h('div', { class: 'fx-board' },
+      podium(list.slice(0, 3).map(ranked)),
+      rows.length ? h('ol', { class: 'fx-ranks', start: 4 }, ...rows) : null));
   }
   return shelf({ slug: 'fame', page: 'board', title: BOARD_LABEL[active], blurb: BOARD_DESC[active], body, layout: 'free' });
 }
