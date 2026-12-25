@@ -55,17 +55,23 @@ let SCONCES: { x: number; y: number }[] = [];
 let PORTRAIT = false;
 /** Portrait only: table rows shown (the room grows as rows open up). */
 let PORTRAIT_ROWS = Math.ceil(TABLE_SLOT_COUNT / 2);
+/** Portrait only: the spot for sale would start a new row, so it's a slim
+ *  sign under the last one instead (the row opens once it's bought). */
+let SLIM_SPOT = false;
+const SLIM_H = 18;
 
-/** Portrait only: the usual room width, and the most it may grow to so that
- *  one row of tables fits its box without scrolling. */
-const PORTRAIT_W = 288, PORTRAIT_W_MAX = 364;
-const portraitH = (rows: number): number => 82 + 40 + (rows - 1) * 86 + 60 + 12;
+/** Portrait only: the room's narrowest and widest. It is as wide (so as zoomed
+ *  out) as it takes for two tables to fit their box without scrolling. Very
+ *  short screens go wider still, but only while there are just two. */
+const PORTRAIT_W = 288, PORTRAIT_W_MAX = 420, PORTRAIT_W_MAX_TWO = 560;
+const portraitH = (rows: number, slim: boolean): number => 82 + 40 + (rows - 1) * 86 + 60 + (slim ? SLIM_H + 3 : 0) + 12;
 /** Where the phone floor was scrolled to (kept while you switch tabs). Null:
  *  not yet, so the first row of tables is brought fully into view. */
 let floorScroll: number | null = null;
 
-function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), width = PORTRAIT_W): void {
+function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), width = PORTRAIT_W, slim = false, minH = 0): void {
   PORTRAIT = portrait;
+  SLIM_SPOT = portrait && slim;
   if (!portrait) {
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
     const COLS = [40, 160, 392, 512];
@@ -86,7 +92,7 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
     /** Spots fill from the back wall down, left then right of the aisle. */
     SLOTS = Array.from({ length: TABLE_SLOT_COUNT }, (_, i) => ({ x: COLS[i % 2]!, y: top + Math.floor(i / 2) * step }));
     PORTRAIT_ROWS = Math.max(1, Math.min(Math.ceil(TABLE_SLOT_COUNT / 2), rows));
-    H = portraitH(PORTRAIT_ROWS);
+    H = Math.max(minH, portraitH(PORTRAIT_ROWS, slim));
     const L = 18, R = W - 18 - BOARD_W;
     BOARD_POS = { lifetime: { x: L, y: 13 }, unique: { x: R, y: 13 }, spare: { x: L, y: 43 }, best: { x: R, y: 43 } };
     SCONCES = [{ x: AISLE_X - 18, y: 43 }, { x: AISLE_X + 18, y: 43 }];
@@ -310,23 +316,28 @@ export class CasinoFloor {
   private readonly lockMq = typeof matchMedia === 'function' ? matchMedia('(max-width: 600px)') : null;
   private readonly onLockChange = (): void => { this.useLayout(); this.resize(); this.fit(); };
   /** Phones get the tall portrait room; everything else the wide one. */
-  /** Portrait rows in use: every owned table plus the next spot for sale. */
+  /** Portrait rows with a table in them. */
   private rowsInUse(): number {
-    const st = this.deps.state;
-    let maxSlot = st.tables.reduce((m, t) => Math.max(m, t.slot), 0);
-    const next = this.nextSpot();
-    if (next !== null) maxSlot = Math.max(maxSlot, next);
-    return Math.floor(maxSlot / 2) + 1;
+    return Math.floor(this.deps.state.tables.reduce((m, t) => Math.max(m, t.slot), 0) / 2) + 1;
   }
-  /** Phones: with one row of tables the room widens a touch, if that lets all of it fit. */
+  /** Portrait: is the next spot for sale below the last row in use? */
+  private slimSpot(): boolean {
+    return (this.nextSpot() ?? 0) >= this.rowsInUse() * 2;
+  }
+  /** Phones: wide enough that two tables and the next spot's sign all fit. The
+   *  same at any number of tables, so buying one doesn't change the zoom
+   *  (except on very short screens). */
   private roomWidth(): number {
     const { clientWidth: w, clientHeight: hh } = this.el ?? { clientWidth: 0, clientHeight: 0 };
     if (!w || !hh) return PORTRAIT ? W : PORTRAIT_W;
-    const need = Math.ceil((w * portraitH(this.rowsInUse())) / hh / 2) * 2;
-    return need > PORTRAIT_W && need <= PORTRAIT_W_MAX ? need : PORTRAIT_W;
+    const need = Math.ceil((w * portraitH(1, true)) / hh / 2) * 2;
+    return Math.max(PORTRAIT_W, Math.min(this.rowsInUse() > 1 ? PORTRAIT_W_MAX : PORTRAIT_W_MAX_TWO, need));
   }
   private useLayout(): void {
-    applyLayout(this.locked(), this.rowsInUse(), this.roomWidth());
+    const width = this.roomWidth();
+    const { clientWidth: w, clientHeight: hh } = this.el ?? { clientWidth: 0, clientHeight: 0 };
+    // (At least as tall as its box, so there's never a gap under the room.)
+    applyLayout(this.locked(), this.rowsInUse(), width, this.slimSpot(), w ? Math.floor((width * hh) / w) : 0);
     if (this.world) { this.world.width = W; this.world.height = H; }
     this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
     this.el?.classList.toggle('is-portrait', PORTRAIT);
@@ -606,8 +617,10 @@ export class CasinoFloor {
     this.cam.tx = fitAxis(this.cam.tx, hw, W);
     this.cam.ty = fitAxis(this.cam.ty, hh, H);
   }
+  /** Phones: the box height the room was last laid out for. */
+  private boxH = 0;
   private resize(): void {
-    if (this.locked() && this.roomWidth() !== W) this.useLayout();
+    if (this.locked() && (this.roomWidth() !== W || this.boxH !== this.el.clientHeight)) { this.boxH = this.el.clientHeight; this.useLayout(); }
     // Phones: the canvas is the whole room, taller than the box it scrolls in.
     const r = (this.locked() ? this.canvas : this.el).getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
@@ -718,7 +731,13 @@ export class CasinoFloor {
     const slot = this.nextSpot();
     if (slot === null) return false;
     const p = SLOTS[slot]!;
+    // (The slim sign gets a little extra round it, for fingers.)
+    if (SLIM_SPOT) { const y = this.slimY(); return wx >= p.x - 6 && wx <= p.x + TW + 6 && wy >= y - 5 && wy <= y + SLIM_H + 8; }
     return wx >= p.x && wx <= p.x + TW && wy >= p.y && wy <= p.y + TH + FH;
+  }
+  /** Top of the slim FOR SALE sign: just under the last row of tables. */
+  private slimY(): number {
+    return SLOTS[(PORTRAIT_ROWS - 1) * 2]!.y + TH + FH + 9;
   }
 
   // ---------- Input ----------
@@ -896,7 +915,7 @@ export class CasinoFloor {
 
   private drawWorld(now: number): void {
     // Phones: the room grows a row once a table opens the next one up.
-    if (PORTRAIT && this.rowsInUse() !== PORTRAIT_ROWS) this.useLayout();
+    if (PORTRAIT && (this.rowsInUse() !== PORTRAIT_ROWS || this.slimSpot() !== SLIM_SPOT)) this.useLayout();
     const g = this.g;
     const st = this.deps.state;
     g.clearRect(0, 0, W, H);
@@ -1337,10 +1356,15 @@ export class CasinoFloor {
 
   private drawSpot(slot: number, next: boolean): void {
     const g = this.g;
-    const { x, y } = SLOTS[slot]!;
+    const slim = SLIM_SPOT && next;
+    // Rows not open yet are below the room.
+    if (PORTRAIT && !slim && slot >= PORTRAIT_ROWS * 2) return;
+    const { x } = SLOTS[slot]!;
+    const y = slim ? this.slimY() : SLOTS[slot]!.y;
+    const hgt = slim ? SLIM_H : TH + FH;
     g.fillStyle = next ? 'rgba(240,198,116,0.55)' : 'rgba(255,255,255,0.10)';
-    for (let i = 0; i < TW; i += 4) { g.fillRect(x + i, y, 2, 1); g.fillRect(x + i, y + TH + FH - 1, 2, 1); }
-    for (let i = 0; i < TH + FH; i += 4) { g.fillRect(x, y + i, 1, 2); g.fillRect(x + TW - 1, y + i, 1, 2); }
+    for (let i = 0; i < TW; i += 4) { g.fillRect(x + i, y, 2, 1); g.fillRect(x + i, y + hgt - 1, 2, 1); }
+    for (let i = 0; i < hgt; i += 4) { g.fillRect(x, y + i, 1, 2); g.fillRect(x + TW - 1, y + i, 1, 2); }
     if (!next) return;
     const check = this.deps.purchases.canBuyTable();
     const can = check.ok;
@@ -1352,9 +1376,9 @@ export class CasinoFloor {
     const named = this.deps.state.platinumUnlocked;
     const price = secret ? 'NEEDS AUTO-SHUFFLE' : capped ? (named ? 'NEEDS A TALENT' : 'FIND EVERY HAND') : '$' + formatShort(check.cost);
     const label = secret || (capped && !named) ? MYSTERY_NAME : capped ? 'MORE TABLES' : 'TABLE FOR SALE';
-    this.txt(label, x + TW / 2 - txtW(label) / 2, y + 16, can ? '#f0c674' : 'rgba(240,198,116,0.7)');
-    this.txt(price, x + TW / 2 - txtW(price) / 2, y + 25, can ? '#fff1c4' : 'rgba(232,196,160,0.6)');
-    if (this.hoverSpot && !secret && !capped) {
+    this.txt(label, x + TW / 2 - txtW(label) / 2, y + (slim ? 3 : 16), can ? '#f0c674' : 'rgba(240,198,116,0.7)');
+    this.txt(price, x + TW / 2 - txtW(price) / 2, y + (slim ? 10 : 25), can ? '#fff1c4' : 'rgba(232,196,160,0.6)');
+    if (this.hoverSpot && !slim && !secret && !capped) {
       g.fillStyle = '#f0c674';
       g.fillRect(x - 2, y - 2, TW + 4, 1); g.fillRect(x - 2, y + TH + FH + 1, TW + 4, 1);
       g.fillRect(x - 2, y - 2, 1, TH + FH + 4); g.fillRect(x + TW + 1, y - 2, 1, TH + FH + 4);
