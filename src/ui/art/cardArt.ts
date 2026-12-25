@@ -629,6 +629,62 @@ const SCENES: Record<string, Scene> = {
   only_full_houses: oneTable(FULL_HOUSE, 'full_house'),
   only_quads: oneTable([['Q', S], ['Q', H], ['Q', K], ['Q', D]], 'four_kind'),
   only_straight_flushes: oneTable(suited(S, '6', '7', '8', '9', '10'), 'straight_flush'),
+  // House Rules (ids from game/houseRules.ts, with rule_ in front)
+  rule_spades_only: (p) => {
+    p.rays('#2b3a52', '#34465f');
+    p.suit(S, 26, 14, '#0f1622', 3); p.suit(S, 143, 14, '#0f1622', 3);
+    p.rail();
+    p.hand(suited(S, '3', '7', 'J', 'A'), 72, 14, { step: 10 });
+    twinkles(p, [66, 12], [136, 10]);
+  },
+  rule_no_pairs: (p) => {
+    p.rays('#6a2338', '#7d2c44');
+    p.rail();
+    p.card(77, 13, '8', S); p.card(98, 13, '8', H);
+    p.sprite((q) => { // NO sign over the pair
+      q.arc(100, 31, 25, 0, 1, '#f0484f', 5);
+      q.line(82, 14, 116, 47, '#f0484f', 5);
+    });
+  },
+  rule_one_hand: (p) => {
+    p.rays('#1f5b38', '#286b44');
+    p.rail();
+    for (const x of [30, 52, 122, 144]) p.back(x, 20);
+    p.sprite((q) => { q.disc(100, 34, 30, '#3f8f5c', 22); });
+    p.card(76, 14, 'K', S); p.card(98, 14, 'K', D);
+    p.burst(133, 14, 12, '1');
+  },
+  rule_short_stack: (p) => {
+    p.rays('#5a3a1c', '#6b4724');
+    p.rail();
+    p.deck(38, 12, 10); p.deck(136, 26, 2);
+    p.sprite((q) => { // snipped down to size
+      q.line(84, 14, 116, 42, C.steel, 3); q.line(116, 14, 84, 42, C.steel, 3);
+      q.arc(81, 47, 5, 0, 1, C.red, 3); q.arc(120, 47, 5, 0, 1, C.red, 3);
+    });
+    p.text('13', 143, 13, C.goldHi);
+  },
+  rule_no_staff: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#17132b');
+    p.rect(0, 42, ART_W, 22, '#2a1730');
+    table(p, 100, 46, 56, 12, '#1f7a4c', '#2f9a62', C.gold);
+    p.sprite((q) => { // the manager's hat, left on its stand
+      q.rect(38, 22, 3, 34, C.woodDk); q.rect(30, 55, 19, 3, C.woodDk);
+      q.rect(29, 10, 21, 10, C.black); q.rect(29, 17, 21, 3, C.red); q.rect(24, 20, 31, 3, C.black);
+    });
+    p.sprite((q) => { // the bell nobody answers
+      q.disc(100, 36, 15, C.gold, 11); q.rect(80, 36, 41, 12, '#2f9a62'); q.rect(83, 36, 35, 4, C.goldDk); q.rect(98, 21, 5, 4, C.goldHi);
+    });
+    p.text('?', 160, 22, C.steelDk, 2);
+  },
+  rule_one_table: (p) => {
+    p.rect(0, 0, ART_W, ART_H, '#17132b');
+    p.rect(0, 38, ART_W, 26, '#2a1730');
+    p.poly([[86, 0], [115, 0], [160, 64], [41, 64]], '#5a4f7a');
+    table(p, 100, 42, 52, 14, '#8a2c40', '#a83a50', C.gold);
+    p.card(76, 12, 'A', S); p.card(98, 12, 'A', H);
+    twinkles(p, [66, 16], [134, 18]);
+  },
   skeleton_crew: (p) => {
     p.rect(0, 0, ART_W, ART_H, '#17132b');
     p.rect(0, 40, ART_W, 24, '#2a1730');
@@ -705,4 +761,58 @@ export function windowArt(id: string, icon: string): (HTMLElement | null)[] {
 /** The same for a saved shuffle: the cards that made its best hand. */
 export function vaultArt(hash: string, type: HandType, cards: readonly Card[], icon: string): (HTMLElement | null)[] {
   return [cards.length ? picture(`vault:${hash}`, vaultScene(type, cards)) : null, symbol(icon)];
+}
+
+// ---------- One per hand type, for the Hands and Upgrades pop-ups ----------
+
+const SUIT_SCENE: Record<Suit, string> = {
+  Spades: 'flush_master_spades', Hearts: 'flush_master_hearts', Diamonds: 'flush_master_diamonds', Clubs: 'flush_master_clubs',
+};
+
+/** The hand laid on the rail, in its own colours, with something behind it. */
+const laid = (type: HandType, behind: (p: Pen) => void, ...groups: Hand[]): Scene => (p) => {
+  p.rays(...VAULT_RAYS[type]!);
+  behind(p);
+  p.rail();
+  const step = 17, gap = 9;
+  const widths = groups.map((g) => 26 + (g.length - 1) * step);
+  let x = Math.round(100 - (widths.reduce((a, b) => a + b, 0) + gap * (groups.length - 1)) / 2);
+  groups.forEach((g, i) => { p.hand(g, x, 15, { step, bow: 0 }); x += widths[i]! + gap; });
+};
+
+const HAND_SCENES: Partial<Record<HandType, Scene>> = {
+  'One Pair': laid('One Pair', (p) => { p.back(47, 19); p.back(127, 19); twinkles(p, [84, 9], [116, 8]); }, [['A', S], ['A', H]]),
+  'Two Pair': laid('Two Pair', (p) => twinkles(p, [44, 24], [156, 20], [100, 8]), [['J', S], ['J', H]], [['8', K], ['8', D]]),
+  'Three of a Kind': laid('Three of a Kind', (p) => {
+    p.suit(S, 38, 20, '#35805a', 2); p.suit(K, 141, 20, '#35805a', 2);
+    p.star(80, 9, 5); p.star(100, 7, 6); p.star(120, 9, 5);
+  }, [['9', S], ['9', H], ['9', K]]),
+  'Straight': (p) => { // climbing the stairs
+    p.rays(...VAULT_RAYS['Straight']!);
+    p.rail();
+    p.sprite((q) => STRAIGHT.forEach((_, i) => { q.rect(38 + i * 19, 55 - i * 3, 21, 2 + i * 3, C.woodDk); q.rect(38 + i * 19, 55 - i * 3, 21, 2, C.woodHi); }));
+    STRAIGHT.forEach(([r, s], i) => p.card(36 + i * 19, 20 - i * 3, r, s));
+  },
+  'Flush': (p) => {
+    p.rays(...VAULT_RAYS['Flush']!);
+    p.suit(H, 26, 6, '#33808a', 2); p.suit(D, 152, 6, '#33808a', 2);
+    p.suit(K, 34, 33, '#33808a'); p.suit(H, 157, 33, '#33808a');
+    p.rail();
+    p.hand(suited(S, '2', '6', '9', 'J', 'K'), 57, 14);
+  },
+  'Full House': SCENES.full_house_hunter,
+  'Four of a Kind': laid('Four of a Kind', (p) => twinkles(p, [48, 22], [153, 30], [146, 11]), [['Q', S], ['Q', H], ['Q', K], ['Q', D]]),
+  'Straight Flush': (p) => {
+    p.rays(...VAULT_RAYS['Straight Flush']!);
+    p.fire(100, 55, 112, 48);
+    p.rail();
+    p.hand(suited(S, '5', '6', '7', '8', '9'), 57, 16, { bow: 0 });
+  },
+  'Royal Flush': SCENES.royal_flush,
+};
+
+/** The picture for a hand type; a flush of one suit has its own. */
+export function handArt(type: HandType, suit?: Suit): HTMLElement {
+  if (suit) return picture(SUIT_SCENE[suit], SCENES[SUIT_SCENE[suit]]!);
+  return picture(`hand:${type}`, HAND_SCENES[type] ?? ((p) => p.rays(...VAULT_RAYS['High Card']!)));
 }

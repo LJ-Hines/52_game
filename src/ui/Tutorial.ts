@@ -58,6 +58,8 @@ export interface TutorialStep {
   tryIt?: () => boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
+  /** Phones: what's different about this step there. */
+  phone?: Partial<Pick<TutorialStep, 'target' | 'title' | 'body' | 'placement'>>;
 }
 
 /** Event the tour uses to drive the Game tab (see GamePanel / App). */
@@ -75,6 +77,8 @@ export const TOUR_EVENT = 'fx:tour';
 const PRESS_GUARD_MS = 600;
 /** At this width and under, panels stack below the stage. */
 const PHONE_W = 860;
+/** At this width and under, the Game tab is the one-screen phone layout. */
+const DOCK_MQ = '(max-width: 600px)';
 function tourEvent(detail: TourEventDetail): void {
   document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail }));
 }
@@ -112,6 +116,13 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       'shuffle and the cash it just paid. Drag or click the floor to look ' +
       'around, scroll to zoom, click a table to sit at it. You start with ' +
       'Table 1; the dashed spots are where new tables go.',
+    phone: {
+      body:
+        'Every table you own lives here, showing its best hand from the last ' +
+        'shuffle and the cash it just paid. Tap a table to sit at it. You start ' +
+        'with Table 1; the dashed spots are where new tables go, and with more ' +
+        'of them you swipe up and down the floor.',
+    },
   },
   {
     id: 'scoreboards',
@@ -175,6 +186,15 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
       'Your latest rare hands (Four of a Kind and up) show here. Hire a Floor ' +
       'Manager later on and something new appears here too. Decks are bought ' +
       'at each table.',
+    phone: {
+      target: '.fx-dock',
+      placement: 'top',
+      title: 'Goals and Quick Shop',
+      body:
+        'These tabs switch what this box shows: your goals, or the Quick Shop ' +
+        'with the next upgrades to buy. The number on QUICK SHOP is how many ' +
+        'you can afford right now.',
+    },
   },
   {
     id: 'tabs',
@@ -251,6 +271,12 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'The title shows the table and its level. BUY DECK adds decks here. ' +
       'A table holds up to 52 of them. ◀ FLOOR takes you back to the casino floor.',
+    phone: {
+      body:
+        'The title shows the table and its level. Buy decks for it from QUICK ' +
+        'SHOP below; a table holds up to 52, and ▶ flicks through them. ' +
+        '◀ FLOOR takes you back to the casino floor.',
+    },
   },
   {
     id: 'done',
@@ -292,7 +318,7 @@ export class Tutorial {
    *  opening tour by default; mini-tours such as the Floor Manager's pass
    *  their own). */
   constructor(
-    private readonly steps: TutorialStep[],
+    private steps: TutorialStep[],
     /** Null: whoever starts it keeps track (Introductions.ts). */
     private readonly flagKey: string | null = TUTORIAL_FLAG_KEY,
     /** After the last step, or Skip. */
@@ -339,6 +365,7 @@ export class Tutorial {
     if (this.active) return;
     if (this.seen()) return;
     if (this.steps.length === 0) return;
+    if (window.matchMedia(DOCK_MQ).matches) this.steps = this.steps.map((s) => ({ ...s, ...s.phone }));
     this.idx = 0;
     const { view } = this.steps[0]!;
     tourEvent({ start: true, ...(view ? { view } : {}) });
@@ -501,7 +528,7 @@ export class Tutorial {
    *  Quick Shop sits below the stage). */
   private reveal(step: TutorialStep): void {
     // Phones: turn the tab to the page it's on first.
-    if (step.view && step.target && !visible(step.target)) {
+    if (step.target && !visible(step.target)) {
       const hidden = document.querySelector(step.target);
       if (hidden) turnToPageWith(hidden);
     }
@@ -570,8 +597,12 @@ export class Tutorial {
     const margin = 16;
 
     let placement = step.placement ?? 'auto';
-    // No room beside a panel on a phone: the popup goes to the bottom.
-    if ((placement === 'left' || placement === 'right') && viewportW <= PHONE_W) placement = 'bottom';
+    // No room beside a panel on a phone: the popup goes to the bottom, or
+    // over a panel that's low on the screen (the Game tab's dock).
+    if ((placement === 'left' || placement === 'right') && viewportW <= PHONE_W) {
+      const need = pRect.height + margin * 2;
+      placement = viewportH - sTop - sHeight < need && sTop >= need ? 'top' : 'bottom';
+    }
     if (placement === 'auto') {
       const spaceBelow = viewportH - (sTop + sHeight);
       const spaceAbove = sTop;

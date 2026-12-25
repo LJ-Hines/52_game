@@ -11,6 +11,7 @@
  */
 import type { HandType } from '../core/types';
 import { ECONOMY } from './economy';
+import { ruleBlocksMultiHand } from './houseRules';
 import type { GameState } from './state';
 
 export const SET_IDS = {
@@ -57,6 +58,7 @@ export function setHandMults(state: GameState): Partial<Record<HandType, number>
 
 /** Highest Multi-Hand tier the shop sells (Statistician lifts the cap). */
 export function maxMultiHandTier(state: GameState): number {
+  if (ruleBlocksMultiHand(state)) return 0;
   return ECONOMY.handsPerLineUpgradeMaxTier
     + (hasSet(state, SET_IDS.statistician) ? SET_TUNING.statisticianMultiHandTiers : 0);
 }

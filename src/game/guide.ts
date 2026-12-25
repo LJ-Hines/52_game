@@ -24,7 +24,8 @@ import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
-import { STAFF_ROLES, staffTablesNeeded } from './visitors';
+import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
+import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
@@ -92,6 +93,17 @@ function firstUpgrade(s: GameState): StepDef[] {
       };
     } },
   ];
+}
+
+/** Steps this run's House Rule leaves no way to finish. */
+function ruledOut(s: GameState, id: string): boolean {
+  if (!s.house.active) return false;
+  if (id === 'floor_mgr') return staffRuledOut(s, 'floor');
+  if (['pit_boss', 'doubler', 'pit_win'].includes(id)) return staffRuledOut(s, 'pit');
+  if (id === 'casino_mgr') return staffRuledOut(s, 'casino');
+  if (id.startsWith('mh_')) return ruleBlocksMultiHand(s);
+  if (id.startsWith('table_') && id !== 'table_talent') return Number(id.slice('table_'.length)) > s.tableCap;
+  return ruleOn(s, 'short_stack') && ['fill_52', 'upgrade_1'].includes(id);
 }
 
 function steps(s: GameState): StepDef[] {
@@ -245,7 +257,7 @@ function steps(s: GameState): StepDef[] {
     return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
   } });
   for (let n = 4; n <= pitAt; n++) {
-    openTable(n, n === pitAt
+    openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
       ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : 'Give each new table Multi-Hand too: it pays for itself fast.');
     if (n === 5) {
@@ -278,7 +290,7 @@ function steps(s: GameState): StepDef[] {
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
   for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
     if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
-    openTable(n, n === casinoAt
+    openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
   }
@@ -292,9 +304,16 @@ function steps(s: GameState): StepDef[] {
   out.push({ id: 'find_hands', done: (st) => st.runComplete, view: (st) => {
     const { discovered, total } = collectionTotals(st.handCollection);
     const pct = discovered / total;
+    // The last 1% is most of the work, so count the hands from there.
+    const left = total - discovered;
+    const progress = pct < 0.99 ? `${(Math.floor(pct * 1000) / 10).toFixed(1)}%` : `${left.toLocaleString('en-US')} left`;
     return {
-      text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${(Math.floor(pct * 1000) / 10).toFixed(1)}%)`,
-      hint: st.platinumUnlocked
+      text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
+      hint: st.wanted
+        ? 'The last ones are on the WANTED board. Each one you find pays a bonus.'
+        : st.house.active
+        ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
+        : st.platinumUnlocked
         ? st.roundsNeeded > 1
           ? `Find them all ${st.roundsNeeded} times and you can cash out. Each time pays 1 platinum.`
           : 'Every shuffle finds new ones. Find them all and you can cash out this run.'
@@ -307,7 +326,9 @@ function steps(s: GameState): StepDef[] {
     const more = st.nextRoundChips;
     return {
       text: `Cash out for ${chips} platinum chip${chips === 1 ? '' : 's'} when you're ready`,
-      hint: more
+      hint: st.house.active
+        ? `That beats ${RULES[st.house.active].name}: ${RULE_CHIPS} extra platinum and its reward for good.`
+        : more
         ? `Or find every hand again in this run for ${more} more.`
         : 'Your first run pays 1 chip. Every run after it pays 1 each time you find them all.',
       pct: 1, link: 'cashout',
@@ -318,7 +339,7 @@ function steps(s: GameState): StepDef[] {
 
 /** The step to show now, or null when the guided path is finished. */
 export function currentGuideStep(s: GameState, p: Purchases): GuideView | null {
-  const list = steps(s);
+  const list = steps(s).filter((d) => !ruledOut(s, d.id));
   const i = list.findIndex((d) => !d.done(s, p));
   if (i < 0) return null;
   const d = list[i]!;

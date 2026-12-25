@@ -140,7 +140,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 
 /* ---------- The Ledger: paper pages and settings ---------- */
 .fx-ledger { gap: 20px 12px; padding-top: 6px; }
-.fx-ledger__page { position: relative; --tag: #9db38c; padding-top: 16px; }
+.fx-ledger__page.fx-tagbox { --tag: #9db38c; padding: 20px 14px 12px; }
 .fx-shelf__free:has(> .fx-paper) { padding-top: 8px; row-gap: 20px; }
 .fx-paper.fx-tagbox { --tag: var(--acc, var(--fx-brass)); display: grid; gap: 10px; padding: 20px 14px 14px; }
 
@@ -150,18 +150,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 @media (max-width: 600px) {
   .fx-tagbox { padding: 14px 10px 8px; }
 
-  /* Bars and heads with no room for a long tag: it breaks onto two lines,
-     like the goal cards. */
-  .fx-shufbar > .fx-combo.fx-tagbox { position: relative; padding: 15px 9px 7px; }
-  .fx-shufbar > .fx-combo > .fx-tagbox__tag, .fx-tableview .fx-tv__value > .fx-tagbox__tag {
-    top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal;
-  }
-  .fx-tableview .fx-tv__value { padding: 15px 10px 3px; }
-  .fx-tableview .fx-tv__hot, .fx-tableview .fx-tv__ch { padding-top: 13px; }
-  /* A running challenge sits beside the value without covering ◀ FLOOR. */
-  .fx-tableview .fx-tv__ch { padding-inline: 8px; }
-  .fx-tableview .fx-tv__ch-icon { display: none; }
-  .fx-tableview .fx-tv__ch-txt b { font-size: 17px; }
   .fx-hud__cash > .fx-tagbox__tag { padding: 2px 4px 1px; }
 
   /* Plaques: three across, so a slim frame and the readable face. */
@@ -188,6 +176,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-pay__points .fx-tagbox__tag { left: 3px; max-width: calc(100% - 4px); padding-inline: 4px; }
 
   /* Tabs */
+  .fx-paged .fx-ledger__page.fx-tagbox { padding: 15px 10px 8px; }
   .fx-paged .fx-desk__lists { gap: 6px; padding-top: 8px; }
   .fx-paged .fx-desk__lists > .fx-tagbox { padding: 12px 9px 7px; }
   .fx-paged .fx-desk__count.fx-tagbox { padding: 11px 9px 7px; }
@@ -214,8 +203,9 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 
 /* ---------- Hands and Upgrades: sets, upgrades and progress boards ----------
    The same frame as .fx-tagbox, drawn in each hand's own colour: flat black
-   inside, a solid line round it, no glow. --line is the frame's colour. */
-:is(.fx-hrow, .fx-urow, .fx-cprog, .fx-uprog) {
+   inside, a solid line round it, no glow. --line is the frame's colour.
+   Cards, the cash-out desk and the Hall of Fame boards use it too. */
+:is(.fx-hrow, .fx-urow, .fx-cprog, .fx-uprog, .fx-prod, .fx-desk, .fx-board) {
   --line: var(--acc);
   --frame:
     inset 0 0 0 2px var(--line),
@@ -224,6 +214,13 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   background: #1a1411;
   box-shadow: var(--frame);
 }
+.fx-prod { --line: #8a5a2c; }
+.fx-prod.is-buy { --line: var(--acc); }
+.fx-prod.is-buy:hover, .fx-prod.is-pinned { --line: var(--fx-brass); }
+.fx-trial.is-running { --line: #ff8a6a; }
+.fx-desk { --line: #c8d0d8; }
+.fx-board { display: grid; gap: 14px; padding: 18px 14px; border: 3px solid var(--fx-wood-edge); }
+.fx-board.fx-pool { gap: 6px; max-width: none; }
 .fx-cprog { --line: #6fc394; }
 .fx-uprog { --line: #7eb8e6; }
 :is(.fx-hrow, .fx-urow).is-empty { --line: #5a4632; background: #140d09; }
@@ -266,7 +263,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 @media (max-width: 600px) {
   /* Small tiles: one solid line, so it stays clear of the text. */
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { padding-inline: 7px; }
-  :is(.fx-hrow, .fx-urow):not(.fx-pop) { --frame: inset 0 0 0 2px var(--line), 2px 2px 0 rgba(0, 0, 0, .45); border-width: 1px; }
+  :is(.fx-hrow, .fx-urow, .fx-prod):not(.fx-pop) { --frame: inset 0 0 0 2px var(--line), 2px 2px 0 rgba(0, 0, 0, .45); border-width: 1px; }
 }
 @media (max-width: 400px) {
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 4px; }

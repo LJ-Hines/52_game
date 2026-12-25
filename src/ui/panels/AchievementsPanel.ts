@@ -70,6 +70,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       casinosOwned: state.totalCharms(),
       ...staffInputs(state),
       ...setInputs(state),
+      claimedTiers: state.achievementTiers,
     };
   }
 

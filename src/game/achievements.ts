@@ -141,7 +141,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'general',
     accent: 'var(--accent-teal)',
     metric: 'unique shuffles',
-    tiers: [100, 1_000, 10_000, 100_000],
+    tiers: [250, 2_500, 25_000, 250_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.unique_finder.tiers;
       if (t >= tiers.length) return 'Mastered — every shuffle a first.';
@@ -194,9 +194,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'staff',
     accent: '#ffd23a',
     metric: 'Biggest jackpot meter',
-    tiers: [1_000_000_000],
-    describe: (t) => t >= 1 ? 'Mastered — a billion-dollar pot.' : 'Let the jackpot build past $1B',
-    rewardHint: () => 'Tables put 3% of every shuffle into the jackpot (was 1%)',
+    tiers: [5_000_000_000],
+    describe: (t) => t >= 1 ? 'Mastered — a five-billion-dollar pot.' : 'Let the jackpot build past $5B',
+    rewardHint: () => 'Tables put 10% of every shuffle into the jackpot (was 5%)',
   },
   tip_collector: {
     id: 'tip_collector',
@@ -272,7 +272,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-two-pair)',
     metric: 'pairs',
-    tiers: [8, 50, 150, 320, 650],
+    // Every scored hand on every deck adds its pairs: about 1 a shuffle on
+    // one deck, 25 by 9 decks and Multi-Hand 3. So the tiers climb steeply.
+    tiers: [75, 500, 2_500, 15_000, 100_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.pair_master.tiers;
       if (t >= tiers.length) return 'Mastered — pair sensei.';
@@ -287,7 +289,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-straight)',
     metric: 'straights',
-    tiers: [50, 200, 750],
+    tiers: [75, 600, 5_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.straight_shooter.tiers;
       if (t >= tiers.length) return 'Mastered — every line a straight shot.';
@@ -302,7 +304,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-full-house)',
     metric: 'Full Houses',
-    tiers: [10, 50, 200, 800],
+    tiers: [25, 200, 1_500, 10_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.full_house_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — every room booked.';
@@ -317,7 +319,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-four)',
     metric: 'Four of a Kinds',
-    tiers: [3, 15, 75, 300],
+    tiers: [5, 40, 250, 2_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.four_kind_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — quads aplenty.';
@@ -332,7 +334,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-straight-flush)',
     metric: 'Straight Flushes',
-    tiers: [1, 8, 40],
+    tiers: [1, 10, 75],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.straight_flush_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — sharp like a blade.';
@@ -554,6 +556,9 @@ export interface ProgressInputs {
   /** Set-bonus inputs (see setInputs). */
   royalRowTier?: number;
   chipsLifetime?: number;
+  /** Tiers already claimed (state.achievementTiers). A tier once earned stays
+   *  earned, even when a later update raises what it asks for. */
+  claimedTiers?: Record<string, number>;
 }
 
 /** The floor-staff counters every ProgressInputs builder adds. */
@@ -625,6 +630,8 @@ export function progressFor(
     if (current >= def.tiers[i]!) tier = i + 1;
     else break;
   }
+  // Casino Owner's card counts this run only, so it may drop back.
+  if (def.id !== 'casino_owner') tier = Math.max(tier, Math.min(total, inputs.claimedTiers?.[def.id] ?? 0));
   const target = tier >= total ? def.tiers[total - 1]! : def.tiers[tier]!;
   return { current, target, tier, totalTiers: total, complete: tier >= total };
 }

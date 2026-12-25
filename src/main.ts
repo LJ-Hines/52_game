@@ -29,7 +29,9 @@ import './styles/talents.css';
 import './styles/phone-pager.css';
 import './styles/tagbox.css';
 import './styles/card-art.css';
+import './styles/hand-popups.css';
 import './styles/news.css';
+import './styles/phone-game.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';
@@ -52,6 +54,7 @@ import { tickOffers } from './game/offers';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
 import { tickBounties } from './game/bounties';
+import { notePace } from './game/dailyHands';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -212,6 +215,7 @@ state.events.on('handUpgradeTier', saveSoon);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
 state.events.on('bounty',          saveNow);
+state.events.on('houseRule',       saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
@@ -288,6 +292,8 @@ setInterval(() => {
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
   tickBounties(state);
+  // Missions are sized for how fast the casino deals.
+  if (!document.hidden) notePace(state, 1000);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   // While hidden it waits: catchUpOffline does the buying that works then.
   if (document.hidden) return;

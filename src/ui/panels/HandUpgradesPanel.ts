@@ -27,8 +27,9 @@ import { charmMult } from '../../game/tables';
 import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '../../game/achievementBonuses';
 import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
-import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
 import { phonePager } from '../phonePager';
+import { handArt } from '../art/cardArt';
 import { formatMoney, formatShort } from '../../utils/format';
 
 /**
@@ -229,8 +230,8 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   /** When each row last tiered up (a rebuild keeps its TIER UP! flash). */
   const tierUpAt = new Map<string, number>();
   function urow(r: Row): HTMLElement {
-    const bonusBox = h('div', { class: 'fx-urow__bonus' },
-      h('small', {}, 'BONUSES'),
+    const bonusBox = h('div', { class: 'fx-urow__bonus fx-popbox' },
+      h('small', { class: 'fx-poptag' }, 'BONUSES'),
       r.bonuses.length
         ? h('div', { class: 'fx-urow__chips' }, ...r.bonuses.map((b) =>
           h('span', { class: `fx-urow__chip is-${b.tone}`, title: b.tip }, h('i', {}, b.label), h('b', {}, b.value))))
@@ -242,32 +243,34 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       dataset: { rowId: r.def.id },
       style: { '--acc': `var(${r.def.colorVar})` },
     },
-      h('div', { class: 'fx-urow__id' },
-        h('span', { class: 'fx-urow__emblem', aria: { hidden: 'true' } }, r.def.emblem),
-        h('div', {},
-          h('small', {}, GROUP_LABEL[r.def.group] ?? ''),
-          h('h3', {}, r.def.label.toUpperCase()),
-          h('span', { class: 'fx-urow__found' }, ''),
+      h('div', { class: 'fx-urow__info fx-popbox' },
+        h('div', { class: 'fx-urow__id' },
+          h('span', { class: 'fx-urow__emblem', aria: { hidden: 'true' } }, r.def.emblem),
+          h('div', {},
+            h('small', {}, GROUP_LABEL[r.def.group] ?? ''),
+            h('h3', { class: 'fx-poptag' }, r.def.label.toUpperCase()),
+            h('span', { class: 'fx-urow__found' }, ''),
+          ),
+        ),
+        h('div', { class: 'fx-urow__tier' },
+          h('small', {}, 'TIER'),
+          h('b', {}, String(r.tier)),
+          h('span', {}, `${multText(r.mult)} pay`),
+          r.rebirths ? h('em', { title: `Reborn ${r.rebirths}×` }, `↻${r.rebirths}`) : null,
+        ),
+        h('div', { class: 'fx-urow__prog' },
+          h('div', { class: 'fx-urow__nums' },
+            h('b', { class: 'fx-urow__have' }, fmtInt(r.progress)),
+            h('span', { class: 'fx-urow__need' }, ` / ${fmtInt(r.target)} hits`),
+          ),
+          h('span', { class: 'fx-urow__bar' }, h('span', { class: 'fx-urow__fill' })),
+          h('span', { class: 'fx-urow__sub' },
+            h('em', { class: 'fx-urow__pct' }, ''),
+            h('span', { class: 'fx-urow__togo' }, '')),
         ),
       ),
-      h('div', { class: 'fx-urow__tier' },
-        h('small', {}, 'TIER'),
-        h('b', {}, String(r.tier)),
-        h('span', {}, `${multText(r.mult)} pay`),
-        r.rebirths ? h('em', { title: `Reborn ${r.rebirths}×` }, `↻${r.rebirths}`) : null,
-      ),
-      h('div', { class: 'fx-urow__prog' },
-        h('div', { class: 'fx-urow__nums' },
-          h('b', { class: 'fx-urow__have' }, fmtInt(r.progress)),
-          h('span', { class: 'fx-urow__need' }, ` / ${fmtInt(r.target)} hits`),
-        ),
-        h('span', { class: 'fx-urow__bar' }, h('span', { class: 'fx-urow__fill' })),
-        h('span', { class: 'fx-urow__sub' },
-          h('em', { class: 'fx-urow__pct' }, ''),
-          h('span', { class: 'fx-urow__togo' }, '')),
-      ),
-      h('div', { class: 'fx-urow__pays' },
-        h('small', {}, 'PAYS PER HIT'),
+      h('div', { class: 'fx-urow__pays fx-popbox' },
+        h('small', { class: 'fx-poptag' }, 'PAYS PER HIT'),
         h('b', {}, r.pays),
         h('span', {}, `Tier ${r.tier + 1}: `, h('em', {}, r.next), ` (×${r.def.valueGrowth.toFixed(2)})`),
       ),
@@ -416,7 +419,18 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       el.classList.add('is-tierup');
     });
   });
-  const offCompact = compactCards(root, { card: '.fx-urow', key: 'rowId' });
+  const offCompact = compactCards(root, {
+    card: '.fx-urow', key: 'rowId',
+    window: (card) => {
+      const hand = handTypeForRow(card.dataset.rowId!)!;
+      const text = (sel: string): string => card.querySelector(sel)?.textContent ?? '';
+      return popWindow(handArt(hand.type, hand.suit), {
+        kind: text('.fx-urow__id small'),
+        badge: `TIER ${text('.fx-urow__tier b')}${text('.fx-urow__tier em')}`,
+        note: text('.fx-urow__tier span'),
+      });
+    },
+  });
   const pager = phonePager(root, {
     id: 'upgrades',
     shelves: {

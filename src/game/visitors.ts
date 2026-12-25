@@ -27,6 +27,7 @@
  */
 import type { GameState } from './state';
 import { freshMissions } from './dailyHands';
+import { ruleOn } from './houseRules';
 import { HOUSE, investmentBack, payPerMinute } from './offers';
 import { Deck } from '../core/Deck';
 import type { Card } from '../core/Card';
@@ -129,10 +130,20 @@ export function staffTablesNeeded(state: GameState, role: StaffRole): number {
   return base;
 }
 
+/** Is a role out of reach for the whole run, under its House Rule? */
+export function staffRuledOut(state: GameState, role: StaffRole): boolean {
+  return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
+}
+
+/** Is a role unfilled, allowed, and the floor big enough for it? */
+function canHire(state: GameState, role: StaffRole): boolean {
+  return !state.staff[role] && !staffRuledOut(state, role) && state.tables.length >= staffTablesNeeded(state, role);
+}
+
 /** The first role the player qualifies for but hasn't hired yet. */
 export function openRole(state: GameState): StaffRole | null {
   for (const r of STAFF_ORDER) {
-    if (!state.staff[r] && state.tables.length >= staffTablesNeeded(state, r)) return r;
+    if (canHire(state, r)) return r;
   }
   return null;
 }
@@ -262,6 +273,9 @@ export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpaw
   }
   const v = state.visitor;
   if (v) {
+    // The run ended, or a House Rule began, while they waited: the job is gone.
+    const job = applicantRole(v.kind);
+    if (job && visitorAvailable(state) && !canHire(state, job)) { dismissVisitor(state); return; }
     if (v.phase === 'arriving' && now - v.phaseAt >= VISITOR_TUNING.walkMs) setPhase(state, 'waiting', now);
     else if (v.phase === 'waiting' && now >= v.leaveAt && !visitorStays(state, v.kind)) setPhase(state, 'leaving', now);
     else if (v.phase === 'leaving' && now - v.phaseAt >= VISITOR_TUNING.walkMs) {

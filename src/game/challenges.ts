@@ -9,7 +9,7 @@
  *   put on (luckyCharms.ts); LUCKY_SLOTS per table, in the Manage tab.
  *
  *   The jackpot builds once the Pit Boss is hired: every table adds
- *   JACKPOT_RATE (1%) of each shuffle's value on top of the payout. It is
+ *   JACKPOT_RATE (5%) of each shuffle's value on top of the payout. It is
  *   shown on the floor's top-left board; winning it pays it all out and
  *   resets it to zero. It is run money, so a cash-out resets it too.
  *
@@ -53,9 +53,9 @@ export const BOX = {
   weights: { common: 30, uncommon: 35, rare: 22, epic: 10, legendary: 3 } as Record<Rarity, number>,
 };
 /** Share of every table's shuffle value that goes into the jackpot. */
-export const JACKPOT_RATE = 0.01;
-/** …3% once the Jackpot Baron achievement is earned. */
-export const JACKPOT_RATE_BARON = 0.03;
+export const JACKPOT_RATE = 0.05;
+/** …10% once the Jackpot Baron achievement is earned. */
+export const JACKPOT_RATE_BARON = 0.10;
 export function jackpotRate(s: GameState): number {
   return (s.achievementTiers['jackpot_baron'] ?? 0) >= 1 ? JACKPOT_RATE_BARON : JACKPOT_RATE;
 }
@@ -283,7 +283,7 @@ export function challengeAfter(s: GameState, tableId: number, before: ChallengeS
 }
 
 // ── Boxes + charms + jackpot ─────────────────────────────────────────
-/** A table's shuffle paid `gain`: 1% of it goes into the jackpot. */
+/** A table's shuffle paid `gain`: a share of it goes into the jackpot. */
 export function feedJackpot(s: GameState, gain: number): void {
   if (s.staff.pit && gain > 0) {
     s.pit.jackpot += gain * jackpotRate(s);

@@ -13,6 +13,7 @@
 import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
 import { LESSONS, type Lesson } from './floorManager';
+import { ruleOn, ruleReason } from './houseRules';
 import { rushUnlocked } from './rushHour';
 import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
@@ -20,7 +21,7 @@ import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
-import { STAFF_ROLES, staffTablesNeeded, type StaffRole } from './visitors';
+import { STAFF_ROLES, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
 /** What a secret is called until it's unlocked. */
 export const MYSTERY_NAME = '???';
@@ -58,6 +59,8 @@ export function rushKnown(s: GameState): boolean {
 /** What the popularity meter reads until the Floor Manager unlocks it.
  *  `short` fits the tag in a phone's top bar. */
 export function popularityLock(s: GameState, short = false): string {
+  // (Nobody to unlock it this run. Still a "???" to someone who hasn't seen it.)
+  if (staffRuledOut(s, 'floor')) return `${rushKnown(s) ? 'POPULARITY' : MYSTERY_NAME} ${short ? 'OFF' : 'OFF THIS RUN'}`;
   if (short && rushKnown(s)) return 'POPULARITY LOCKED';
   const need = staffTablesNeeded(s, 'floor');
   const when = s.tables.length < need ? `AT ${need} TABLES` : short ? 'HIRE MANAGER' : 'HIRE FLOOR MANAGER';
@@ -71,6 +74,7 @@ export function multiHandProgress(s: GameState): [number, number] {
 }
 
 export function staffHint(s: GameState, role: StaffRole): string {
+  if (staffRuledOut(s, role)) return `${ruleReason(s)}.`;
   const need = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, role));
   const more = s.tables.length < need ? ` They apply at ${need} tables.` : '';
   return `Hire the ${STAFF_ROLES[role].title} ${FIND_OUT}.${more}`;
@@ -81,6 +85,7 @@ export function cashOutHint(): string {
 }
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {
+  if (ruleOn(s, 'one_table')) return ruleReason(s);
   return s.platinumUnlocked
     ? `Learn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`
     : `The floor holds ${s.tableCap} tables for now. Find every poker hand to learn how to open more`;
@@ -89,7 +94,7 @@ export function tableCapHint(s: GameState): string {
  *  not what it is. Null once they know. */
 export function tenTablesHint(s: GameState): string | null {
   const need = STAFF_ROLES.casino.tablesNeeded;
-  if (s.staffMet.casino || !s.platinumUnlocked) return null;
+  if (s.staffMet.casino || !s.platinumUnlocked || staffRuledOut(s, 'casino')) return null;
   if (s.tables.length >= need) return `You have ${need} tables. Hire the job applicant before you cash out: it brings something new on every table, yours for good.`;
   const have = `${s.tables.length} of ${need} tables open. `;
   return s.tableCap < need
@@ -104,6 +109,7 @@ export function tableUpgradeHint(s: GameState): string {
 }
 /** Something the Floor Manager explains once you have enough tables. */
 function lessonHint(s: GameState, lesson: Lesson): string {
+  if (staffRuledOut(s, 'floor')) return `${ruleReason(s)}.`;
   return staffKnown(s, 'floor')
     ? `Open ${LESSONS[lesson]} tables and talk to the Floor Manager ${FIND_OUT}.`
     : staffHint(s, 'floor');

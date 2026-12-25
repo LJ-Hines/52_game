@@ -1,0 +1,213 @@
+/* =====================================================================
+   Hands and Upgrades pop-ups
+   ---------------------------------------------------------------------
+   1. A tile opened on a phone: wooden frame, the hand's picture, and each
+      bit of detail in its own heading-tag box (paneKit.compactCards).
+   2. The BROWSE window, on every screen (ui/HandBrowser.ts).
+   Tags take the hand's own colour (--acc).
+   ===================================================================== */
+
+/* The hand's name and progress: laid out as if unwrapped until it opens. */
+.fx-hrow__info, .fx-urow__info { display: contents; }
+.fx-hrow__browse span { display: none; }
+
+.fx-popwin__kind, .fx-popwin__note {
+  position: absolute;
+  padding: 5px 7px 4px;
+  font-family: var(--font-title);
+  font-size: 8px;
+  line-height: 1;
+  color: var(--fx-ink);
+  background: var(--fx-mint);
+  border: 2px solid #000;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, .6);
+}
+.fx-popwin__kind { top: 8px; left: 8px; }
+.fx-popwin__note { left: 8px; bottom: 8px; padding: 3px 7px 2px; font-family: var(--font-body); font-size: 17px; color: #c8f5d0; background: #0f3a24; }
+
+@media (max-width: 600px) {
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    padding: 16px 16px 18px;
+    background: #1a1411;
+    /* The last shadow dims the whole screen behind the pop-up. */
+    box-shadow: var(--fx-frame), 0 0 0 200vmax rgba(7, 5, 4, .72);
+  }
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop .fx-prod__close { top: 8px; right: 8px; }
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop .fx-prod__window {
+    flex: none;
+    height: 134px;
+    margin: 34px 0 2px;
+  }
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop .fx-prod__badge { top: 8px; right: 8px; padding: 6px 8px 5px; font-size: 10px; line-height: 1; letter-spacing: 0; }
+  .fx-compact .fx-hrow.fx-pop .fx-prod__stamp {
+    right: 9px; bottom: 9px; padding: 5px 7px 4px; font-size: 11px; letter-spacing: 1px;
+    transform: rotate(-5deg); background: #0f3a24; box-shadow: 2px 2px 0 rgba(0, 0, 0, .6);
+  }
+  /* Never dealt: dim, but still in colour, like a locked shop card. */
+  .fx-compact :is(.fx-hrow, .fx-urow).is-empty.fx-pop .fx-prod__art { filter: saturate(.6) brightness(.6); }
+  /* The picture says these now. */
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop :is(.fx-hrow__emblem, .fx-urow__emblem, .fx-hrow__id small, .fx-urow__id small, .fx-hrow__stamp, .fx-urow__tier) { display: none; }
+
+  /* ---------- The boxes ---------- */
+  .fx-pop .fx-popbox.fx-tagbox { --tag: var(--fx-brass); padding: 19px 13px 12px; background: #120c0a; }
+  .fx-pop .fx-popbox > .fx-tagbox__tag { font-size: 8px; letter-spacing: 0; color: var(--fx-ink); }
+  .fx-pop.fx-hrow .fx-hrow__id h3.fx-tagbox__tag, .fx-pop.fx-urow .fx-urow__id h3.fx-tagbox__tag {
+    margin: 0; padding: 6px 8px 5px; font-size: 10px; line-height: 1; letter-spacing: 0; color: var(--fx-ink); background: var(--acc);
+  }
+  .fx-pop :is(.fx-hrow__info, .fx-urow__info) { display: grid; gap: 8px; }
+  .fx-pop :is(.fx-hrow__odds, .fx-urow__found, .fx-hrow__togo, .fx-urow__togo) { font-size: 18px; color: var(--text-muted); }
+  .fx-pop :is(.fx-hrow__nums, .fx-urow__nums) b { color: var(--fx-brass-hi); }
+  .fx-pop :is(.fx-hrow__bar, .fx-urow__bar) { height: 16px; background: #000; box-shadow: 0 0 0 1px var(--fx-wood-dk); }
+  .fx-pop :is(.fx-hrow__sub, .fx-urow__sub) { justify-content: space-between; }
+
+  .fx-pop .fx-slots { gap: 4px; }
+  .fx-pop .fx-slots:not(.fx-slots--grid) .fx-slot { height: 34px; }
+  .fx-pop.fx-hrow:is([data-hand='Royal Flush'], [data-hand='Flush']) .fx-slot b { font-size: 24px; line-height: 1; }
+  .fx-pop .fx-slots--grid { gap: 2px; }
+
+  .fx-pop.fx-hrow .fx-hrow__browse {
+    font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: -4px; padding: 11px 13px 10px;
+    color: #4a2a06; background: var(--fx-brass);
+    box-shadow: inset 0 3px 0 var(--fx-brass-hi), inset 0 -4px 0 var(--fx-brass-dk), 2px 2px 0 rgba(0, 0, 0, .5);
+  }
+  .fx-pop.fx-hrow .fx-hrow__browse span { display: block; font-family: var(--font-body); font-size: 25px; line-height: 1; letter-spacing: 0; }
+  .fx-pop.fx-hrow .fx-hrow__browse:active { transform: translateY(2px); }
+
+  /* ---------- Upgrades: what it pays now, and after the next tier ---------- */
+  .fx-pop .fx-urow__pays { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  /* A tag placed in a grid column would hang from that column, not the box. */
+  .fx-pop .fx-popbox > .fx-tagbox__tag { grid-column: auto; }
+  .fx-pop .fx-urow__pays > :is(b, span) { display: flex; align-items: center; gap: 6px; font-size: 20px; line-height: 1; color: var(--text-muted); }
+  .fx-pop .fx-urow__pays > b { font-size: 28px; color: #8fff9c; }
+  .fx-pop .fx-urow__pays > span em { font-size: 22px; color: var(--fx-brass-hi); }
+  .fx-pop .fx-urow__pays > :is(b, span)::before {
+    content: 'NOW'; flex: none; width: 46px; padding: 4px 0 3px; margin-right: 4px;
+    font-family: var(--font-title); font-size: 8px; line-height: 1; text-align: center; text-shadow: none;
+    color: var(--fx-ink); background: #8fd16a;
+  }
+  .fx-pop .fx-urow__pays > span::before { content: 'NEXT'; background: var(--fx-brass); }
+  .fx-pop.fx-urow .fx-urow__bonus { display: block; }
+  .fx-pop .fx-urow__chips { gap: 6px; }
+}
+
+/* ---------- BROWSE: every hand of one type ---------- */
+.fx-browse > .fx-modal__card {
+  --felt: color-mix(in srgb, var(--acc) 30%, #10241c);
+  max-width: 1060px;
+  /* Only the list of hands gives way: it scrolls, the rest stays put. */
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 16px;
+  overflow: hidden;
+  outline: none;
+}
+.fx-browse.is-long > .fx-modal__card { height: calc(100dvh / var(--ui-zoom, 1) - 32px); max-height: 860px; }
+.fx-browse > .fx-modal__card > :not(.fx-modal__bar) { flex: none; margin-inline: 12px; }
+.fx-browse .fx-modal__icon { font-size: 15px; }
+.fx-browse__close {
+  width: 32px; height: 32px; margin: -3px -7px -3px auto; cursor: pointer;
+  font-family: var(--font-title); font-size: 11px; line-height: 1; color: #f3dcc0;
+  background: var(--fx-wood); border: 3px solid var(--fx-wood-edge);
+  box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk);
+}
+.fx-browse :is(.fx-browse__close, .fx-browse__pick, .fx-browse__arrow):focus-visible { outline: 3px solid var(--fx-brass-hi); outline-offset: 1px; }
+
+.fx-browse__top { display: grid; grid-template-columns: 300px minmax(0, 1fr) auto; gap: 12px; }
+.fx-browse__top .fx-prod__window { height: 134px; box-shadow: none; }
+.fx-browse__top .fx-prod__window::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--fx-wood-hi), inset 0 0 0 3px var(--fx-wood-dk); }
+.fx-browse__top > .fx-tagbox { align-content: center; gap: 10px; background: #120c0a; }
+.fx-browse__count { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.fx-browse__count b { font-size: 34px; font-weight: normal; line-height: 1; color: var(--fx-brass-hi); }
+.fx-browse__count span { font-size: 19px; color: var(--text-muted); }
+.fx-browse__bar { display: block; height: 16px; background: #000; border: 2px solid var(--fx-wood-edge); box-shadow: 0 0 0 1px var(--fx-wood-dk); }
+.fx-browse__bar span { display: block; height: 100%; background: var(--acc); }
+.fx-browse__picks { display: flex; gap: 6px; }
+.fx-browse__pick {
+  flex: 1 1 auto; min-width: 46px; height: 38px; padding: 2px 11px 0; cursor: pointer;
+  font-family: var(--font-title); font-size: 9px; line-height: 1; white-space: nowrap;
+  color: #f3dcc0; background: #3a2216;
+  border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 2px var(--fx-wood-dk);
+}
+.fx-browse__pick:hover { box-shadow: inset 0 0 0 2px var(--fx-wood-hi); }
+.fx-browse__pick[aria-pressed='true'] { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+/* Suits are little cards. */
+.fx-browse__suit:not([data-suit='all']) { padding: 0; font-family: var(--font-body); font-size: 26px; color: #1b1512; background: #b5a88f; box-shadow: inset 0 -3px 0 #8c8069; }
+.fx-browse__suit.is-red.is-red { color: #b01f36; }
+.fx-browse__suit[aria-pressed='true']:not([data-suit='all']) { background: #fbf3e2; box-shadow: inset 0 -3px 0 #d8c8ad; outline: 3px solid var(--fx-brass); }
+
+.fx-browse > .fx-modal__card > .fx-browse__box { flex: 0 1 auto; display: flex; min-height: 0; padding: 5px; }
+.fx-browse.is-long > .fx-modal__card > .fx-browse__box { flex: 1 1 0; }
+.fx-browse__box > .fx-tagbox__tag { --tag: var(--acc); }
+.fx-browse__list {
+  flex: 1 1 auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 9px; align-content: start;
+  padding: 19px 10px 10px; background: var(--felt);
+  scrollbar-color: var(--fx-wood) #120c0a;
+}
+.fx-browse__list.is-missing { background: #120c0a; }
+.fx-browse__hand { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 6px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .25); }
+.fx-browse__card {
+  display: grid; align-content: center; justify-items: center; gap: 1px; height: 54px;
+  color: #1b1512; background: #fbf3e2; border: 2px solid #160c08; box-shadow: inset 0 -3px 0 #d8c8ad;
+}
+.fx-browse__card.is-red { color: #c22a40; }
+.fx-browse__card b { font-size: 23px; font-weight: normal; line-height: .85; }
+.fx-browse__card i { font-size: 21px; font-style: normal; line-height: .9; }
+/* Still to find: an empty slot with the card pencilled in. */
+.is-missing .fx-browse__hand { background: #1f1611; box-shadow: inset 0 0 0 2px #33241a; }
+.is-missing .fx-browse__card { color: #cbbda6; background: #0c0705; border: 2px dashed #5a4632; box-shadow: none; }
+.is-missing .fx-browse__card.is-red { color: #ef7d8c; }
+.fx-browse__none { grid-column: 1 / -1; margin: 0; padding: 26px 10px; text-align: center; font-size: 22px; }
+
+.fx-browse__pager { display: grid; grid-template-columns: 74px minmax(0, 220px) 74px; justify-content: center; gap: 6px; }
+.fx-browse__pager[hidden] { display: none; }
+.fx-browse__pager > * { height: 42px; border: 3px solid var(--fx-wood-edge); }
+.fx-browse__pager > span { display: flex; align-items: center; justify-content: center; gap: 10px; background: #120c0a; box-shadow: inset 0 0 0 2px var(--fx-wood-dk); }
+.fx-browse__pager small { font-family: var(--font-title); font-size: 8px; color: var(--fx-brass); }
+.fx-browse__pager b { font-size: 22px; font-weight: normal; }
+.fx-browse__arrow { cursor: pointer; font-size: 16px; color: var(--fx-bar-text); background: var(--fx-bar); box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk); }
+.fx-browse__arrow:active { transform: translateY(2px); }
+.fx-browse__arrow:disabled { cursor: not-allowed; color: #7a6a5c; background: var(--fx-disabled); box-shadow: inset 0 -4px 0 #2a2420; }
+
+/* ── WANTED board: the last hands of the book (Hands tab) ── */
+.fx-wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.fx-wanted__poster { position: relative; background: #120c0a; border: 3px solid var(--acc); }
+.fx-wanted__poster > small { display: block; padding: 5px 4px 4px; text-align: center; font-family: var(--font-title); font-size: 9px; color: #160c08; background: var(--acc); }
+.fx-wanted__stamp {
+  position: absolute; left: 50%; top: 62%; padding: 5px 8px 4px; font-family: var(--font-title); font-size: 13px;
+  color: #ffd23a; background: #120c0a; border: 3px solid currentColor; transform: translate(-50%, -50%) rotate(-8deg);
+}
+.fx-wanted__poster:not(.is-found) .fx-wanted__stamp { display: none; }
+.fx-wanted__poster.is-found .fx-browse__hand { opacity: .45; }
+
+@media (max-width: 960px) {
+  .fx-browse__top { grid-template-columns: minmax(0, 1fr) auto; }
+  .fx-browse__top .fx-prod__window { display: none; }
+}
+@media (max-width: 600px) {
+  .fx-browse { padding: 10px; }
+  .fx-browse > .fx-modal__card { gap: 16px; padding-bottom: 12px; }
+  .fx-browse.is-long > .fx-modal__card { height: calc(100dvh - 20px); max-height: none; }
+  .fx-browse > .fx-modal__card > :not(.fx-modal__bar) { margin-inline: 5px; }
+  .fx-browse__close { width: 36px; height: 36px; }
+  .fx-browse__top { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .fx-browse__top > .fx-tagbox { gap: 6px; padding: 14px 10px 10px; }
+  .fx-browse__count b { font-size: 26px; }
+  .fx-browse__count span { font-size: 18px; }
+  .fx-browse__bar { height: 12px; }
+  .fx-browse__pick { min-width: 0; padding-inline: 4px; }
+  .fx-browse__picks > .fx-browse__pick { flex: 1 1 0; }
+  .fx-browse__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 16px 6px 6px; }
+  .fx-wanted { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fx-browse__hand { gap: 2px; padding: 4px 3px; }
+  .fx-browse__card { height: 44px; border-width: 1px; }
+  .fx-browse__card b { font-size: 21px; }
+  .fx-browse__card i { font-size: 18px; }
+}

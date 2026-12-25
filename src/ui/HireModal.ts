@@ -20,7 +20,7 @@ import type { GameState } from '../game/state';
 import {
   STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
 } from '../game/visitors';
-import { TIPS, HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
+import { HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
@@ -46,8 +46,8 @@ const PITCH: Record<StaffRole, string> = {
 function duties(role: StaffRole): [string, string][] {
   if (role === 'floor') {
     return [
-      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show on the right. Finish one for a cash bonus.'],
-      ['TIP JARS', `Every table gets a tip jar. ${Math.round(TIPS.rate * 100)}% of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
+      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show next to the floor. Finish one for a cash bonus.'],
+      ['TIP JARS', `Every table gets a tip jar. A share of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
       ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three new Shop upgrades make it even better.`],
       ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
     ];
@@ -55,7 +55,7 @@ function duties(role: StaffRole): [string, string][] {
   if (role === 'pit') {
     return [
       ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
-      ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 1% of every shuffle and shows on the top-left board.'],
+      ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 5% of every shuffle and shows on the top-left board.'],
       ['×2 PAYOUTS', 'Hiring me unlocks the table ×2 upgrades: Flush, Straight or Full House ×2, one per table, all the same price. Pick the hand that table scores most.'],
       ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with a table's ×2, so a Flush ×2 table loves Flush charms.`],
     ];

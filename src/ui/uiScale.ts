@@ -33,7 +33,7 @@ const MIN_LAYOUT_H = 720;
 export type UiScalePref = 'auto' | number;
 
 export const UI_SCALE_OPTIONS: { value: UiScalePref; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
+  { value: 'auto', label: 'AUTO' },
   { value: 1, label: '100%' },
   { value: 1.25, label: '125%' },
   { value: 1.5, label: '150%' },

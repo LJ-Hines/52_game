@@ -11,6 +11,7 @@
  * the first Casino Manager is hired); CM_AT=n hires him at n tables.
  * VISITORS=1 takes every deal the casino's visitors offer (VALET=n: that many Valet
  * Parking levels) and reports what each was worth, in minutes of the casino's pay.
+ * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -39,6 +40,7 @@ import {
 import { tickBounties } from '../src/game/bounties';
 import { collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
+import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
 import { computeAngelEffects } from '../src/game/angelPrestige';
 
 const CHIPS_TARGET = Number(process.argv[2] ?? 2) || 2;
@@ -304,6 +306,7 @@ for (const kv of process.argv.slice(2).filter((a) => a.includes('='))) {
 }
 if (process.env.CM_AT) STAFF_ROLES.casino.tablesNeeded = Number(process.env.CM_AT);
 let firstRun = 1;
+const RULE_RUN = Number(process.env.RULE_RUN ?? 4);
 if (process.env.LOAD) {
   const { snap, at, bank } = JSON.parse(readFileSync(process.env.LOAD, 'utf8'));
   t = at; firstRun = 2;
@@ -332,6 +335,8 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     step(Math.min(maxStep, Math.max(1, Number.isFinite(need) ? need / rate : maxStep)));
     if (t - runStart > 72 * 3600) { console.log('run stalled'); process.exit(1); }
   }
+  if (process.env.RULE && run === RULE_RUN) console.log(`under ${RULES[st.house.active!].name}: ${fmtT(t - runStart)}, ${st.tables.length} tables, ${st.totalLines()} decks, earned ${fmt(st.stats.runMoney)}, pays ${st.platinumPending}`);
+  if (process.env.RULE && run === RULE_RUN - 1) st.house.next = RULE_IDS.find((id) => id === process.env.RULE) as RuleId;
   const plat = st.platinumPending;
   const len = t - runStart;
   pur.cashOut();

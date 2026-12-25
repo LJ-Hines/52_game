@@ -22,6 +22,10 @@
 import { forgetStarts, setOtherStarts, unsentStarts, type PlayerStarts } from './shuffleMatch';
 import type { GameState } from './state';
 
+/** Goes with every post: the server ignores games from before the board was
+ *  last cleared. Same number as SEASON in netlify/functions/leaderboard.mts. */
+const SEASON = 2;
+
 export const LIVE_SITE = 'https://52factorial.netlify.app';
 
 /** Lifetime shuffles are still posted and stored, but have no board: they
@@ -125,6 +129,7 @@ let startsSentAt = Date.now() - STARTS_EVERY_MS + 2 * 60_000;
 
 function payload(state: GameState) {
   return {
+    season: SEASON,
     clientId: state.profile.clientId,
     name: state.profile.displayName,
     lifetime: Math.floor(state.stats.lifetimeMoney),

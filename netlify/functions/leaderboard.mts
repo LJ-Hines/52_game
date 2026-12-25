@@ -4,7 +4,7 @@
  *   GET  /api/leaderboard          → every visible player + shared totals
  *   GET  /api/leaderboard/weekly   → last week's and this week's scores
  *   GET  /api/leaderboard/starts   → a sample of the six-card starts players dealt
- *   POST /api/leaderboard          → submit { clientId, name, lifetime, shuffles, unique, run, runStart, starts }
+ *   POST /api/leaderboard          → submit { season, clientId, name, lifetime, shuffles, unique, run, runStart, starts }
  *   POST /api/leaderboard/admin    → { id, action: 'hide' | 'show' | 'delete' }
  *                                     with header  x-admin-key: <LEADERBOARD_ADMIN_KEY>
  *
@@ -12,8 +12,12 @@
  * id (a SHA-256 of the player's private clientId). The clientId never leaves
  * the server, so nobody can read another player's id off the board and post
  * as them. Weekly scores (lib/weekly.mts) are one more blob per player per
- * week. Deploy previews keep theirs apart, so testing stays out of the recap.
- * Six-card starts (lib/starts.mts) are one blob per player, kept apart too.
+ * week, and six-card starts (lib/starts.mts) one per player. Deploy previews
+ * have a store of their own, so testing stays off the board.
+ *
+ * To clear everything, raise SEASON here and in src/game/onlineLeaderboard.ts:
+ * the board moves to an empty store, and games still open on the version
+ * before can't send their old scores back. The old store is left as it was.
  *
  * Scores come from the player's browser, so they can be faked. The checks
  * below only stop junk and accidental drops (values can never go down);
@@ -23,7 +27,8 @@ import { getStore } from '@netlify/blobs';
 import { addStarts, shareStarts, type StartsRow } from '../lib/starts.mts';
 import { scoreWeek, weekAt, type Week, type WeekRow } from '../lib/weekly.mts';
 
-const STORE = 'leaderboard';
+const SEASON = 2;
+const STORE = `leaderboard-${SEASON}`;
 const MAX_BODY = 8_000;
 const MAX_VALUE = 1e300;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,15 +87,15 @@ async function readRows<T>(store: ReturnType<typeof getStore>, prefix: string): 
 }
 
 /** Where a week's blobs live. */
-const weekPrefix = (week: Week, preview: boolean): string => `${preview ? 'wp' : 'w'}/${week.key}/`;
+const weekPrefix = (week: Week): string => `w/${week.key}/`;
 
-async function handleWeekly(store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
+async function handleWeekly(store: ReturnType<typeof getStore>): Promise<Response> {
   const now = Date.now();
   const current = weekAt(now);
   const last = weekAt(current.start - 1);
   const [players, ...weeks] = await Promise.all([
     readRows<PlayerRow>(store, 'p/'),
-    ...[current, last].map((w) => readRows<WeekRow>(store, weekPrefix(w, preview))),
+    ...[current, last].map((w) => readRows<WeekRow>(store, weekPrefix(w))),
   ]);
   // Names (and who is hidden) come from the main board, so a rename or a
   // hide applies to past weeks too.
@@ -105,12 +110,12 @@ async function handleWeekly(store: ReturnType<typeof getStore>, preview: boolean
 }
 
 /** Where the six-card starts live. */
-const startsPrefix = (preview: boolean): string => (preview ? 'sp/' : 's/');
+const STARTS_PREFIX = 's/';
 
-async function handleStarts(store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
+async function handleStarts(store: ReturnType<typeof getStore>): Promise<Response> {
   const [players, rows] = await Promise.all([
     readRows<PlayerRow>(store, 'p/'),
-    readRows<StartsRow>(store, startsPrefix(preview)),
+    readRows<StartsRow>(store, STARTS_PREFIX),
   ]);
   const shown = new Map(players.filter((p) => !p.hidden).map((p) => [p.id, p.name]));
   return json({ players: shareStarts(rows, shown) }, 200, {
@@ -139,7 +144,7 @@ async function handleGet(store: ReturnType<typeof getStore>): Promise<Response> 
   return json({ players, totals, at: Date.now() }, 200, CDN_CACHE);
 }
 
-async function handlePost(req: Request, store: ReturnType<typeof getStore>, preview: boolean): Promise<Response> {
+async function handlePost(req: Request, store: ReturnType<typeof getStore>): Promise<Response> {
   const text = await req.text();
   if (text.length > MAX_BODY) return json({ error: 'too large' }, 413);
   let body: Record<string, unknown>;
@@ -148,6 +153,9 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>, prev
   } catch {
     return json({ error: 'bad json' }, 400);
   }
+  // A game from before the board was cleared. Answered as if it had worked, or
+  // it would try again every minute.
+  if (body.season !== SEASON) return json({ ok: true });
   const clientId = typeof body.clientId === 'string' ? body.clientId : '';
   if (!UUID_RE.test(clientId)) return json({ error: 'bad clientId' }, 400);
   const lifetime = num(body.lifetime);
@@ -162,7 +170,7 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>, prev
   const key = `p/${id}`;
   const now = Date.now();
   const week = weekAt(now);
-  const weekKey = weekPrefix(week, preview) + id;
+  const weekKey = weekPrefix(week) + id;
   const [prev, prevWeek] = await Promise.all([
     store.get(key, { type: 'json' }) as Promise<PlayerRow | null>,
     store.get(weekKey, { type: 'json' }) as Promise<WeekRow | null>,
@@ -186,7 +194,7 @@ async function handlePost(req: Request, store: ReturnType<typeof getStore>, prev
   const weekRow = scoreWeek(id, week, prevWeek, prev, { unique: row.unique, run, runStart }, now);
   await Promise.all([store.setJSON(key, row), store.setJSON(weekKey, weekRow)]);
   if (body.starts !== undefined) {
-    const startsKey = startsPrefix(preview) + id;
+    const startsKey = STARTS_PREFIX + id;
     const added = addStarts(id, (await store.get(startsKey, { type: 'json' })) as StartsRow | null, body.starts, now);
     if (added) await store.setJSON(startsKey, added);
   }
@@ -223,23 +231,23 @@ interface FnContext { deploy?: { context?: string } }
 
 export default async (req: Request, context?: FnContext): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  const store = getStore(STORE);
   const url = new URL(req.url);
   const path = url.pathname.replace(/\/+$/, '');
   // Preview addresses look like deploy-preview-12--52factorial.netlify.app.
   const preview = (context?.deploy?.context ?? 'production') !== 'production' || url.hostname.includes('--');
+  const store = getStore(preview ? `${STORE}-preview` : STORE);
   try {
     if (path.endsWith('/admin')) {
       return req.method === 'POST' ? await handleAdmin(req, store) : json({ error: 'method' }, 405);
     }
     if (path.endsWith('/weekly')) {
-      return req.method === 'GET' ? await handleWeekly(store, preview) : json({ error: 'method' }, 405);
+      return req.method === 'GET' ? await handleWeekly(store) : json({ error: 'method' }, 405);
     }
     if (path.endsWith('/starts')) {
-      return req.method === 'GET' ? await handleStarts(store, preview) : json({ error: 'method' }, 405);
+      return req.method === 'GET' ? await handleStarts(store) : json({ error: 'method' }, 405);
     }
     if (req.method === 'GET') return await handleGet(store);
-    if (req.method === 'POST') return await handlePost(req, store, preview);
+    if (req.method === 'POST') return await handlePost(req, store);
     return json({ error: 'method' }, 405);
   } catch (err) {
     console.error('[leaderboard]', err);

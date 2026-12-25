@@ -6,9 +6,11 @@ import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
+import { WANTED, leaveWanted } from '../../game/wanted';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
+import { TWO_ROUND_CASH_OUTS } from '../../game/angelPrestige';
 import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
@@ -86,7 +88,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   ];
   const cells: { line: Line; el: HTMLElement }[] = [];
   const books = h('div', { class: 'fx-ledger' },
-    ...groups.map((g) => h('div', { class: 'fx-ledger__page' },
+    ...groups.map((g) => h('div', { class: 'fx-ledger__page fx-tagbox' },
       boxTag(g.title, 'h4'),
       ...g.lines.map((line) => {
         const el = h('b', {}, '');
@@ -447,6 +449,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'FINISH THIS ROUND (EVERY HAND)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            state.angel.cashOuts = Math.max(TWO_ROUND_CASH_OUTS, state.angel.cashOuts ?? 0);
+            state.runStartedAt = Date.now();
+            state.events.emit('toast', { message: 'TEST · House Rules open, and this run counts as just begun', variant: 'info' });
+            state.markChanged();
+          },
+        }, 'OPEN HOUSE RULES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); },
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
@@ -495,6 +506,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             if (mission) state.events.emit('dailyComplete', { id: mission.id, reward: 5000 });
           },
         }, 'PREVIEW NEWS BUBBLES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            leaveWanted(state);
+            state.events.emit('toast', { message: `TEST · ${WANTED.hands} hands left to find`, variant: 'info' });
+            saveSystem.save();
+          },
+        }, `LEAVE ${WANTED.hands} HANDS TO FIND`),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

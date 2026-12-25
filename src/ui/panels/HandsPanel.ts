@@ -18,19 +18,17 @@ import {
   TRACKED_HANDS,
   HAND_TOTALS,
   collectionTotals,
-  decodeHand,
-  handsOfType,
-  allHandSuitMasks,
 } from '../../game/handCollection';
-import { SUITS } from '../../core/types';
-import type { HandType, Suit } from '../../core/types';
-import { SUIT_SYMBOL } from '../../core/types';
-import { h, replaceChildren } from '../../utils/dom';
-import { PaneFront, shelf, liveRender, compactCards } from '../paneKit';
+import type { HandType } from '../../core/types';
+import { h } from '../../utils/dom';
+import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
 import { payTablesUnlocked } from '../../game/payTables';
+import { handArt } from '../art/cardArt';
+import { HandBrowser, handEl } from '../HandBrowser';
+import { wantedFound } from '../../game/wanted';
 import { MasteryModal } from '../MasteryModal';
 import { tagBox } from '../tagBox';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
@@ -88,6 +86,8 @@ const fmtK = (n: number): string => n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 
 function fmtPct(pct: number): string {
   if (pct === 0) return '0%';
   if (pct >= 100) return '100%';
+  // Never "100.0%" with some still to find.
+  if (pct > 99.9) return '99.9%';
   if (pct < 0.001) return `${pct.toFixed(4)}%`;
   return `${pct.toFixed(pct < 1 ? 3 : pct < 10 ? 2 : 1)}%`;
 }
@@ -152,6 +152,24 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     );
   }
 
+  // ── WANTED board (the last hands of the book) ───────────────────────
+  function wantedShelf(): HTMLElement {
+    return shelf({
+      slug: 'album-wanted', title: 'Wanted',
+      blurb: 'The last hands in the book. Each one you find pays a bonus, and the very last pays the most.',
+      body: h('div', { class: 'fx-wanted' }, ...state.wanted!.map((w, i) =>
+        h('div', { class: 'fx-wanted__poster', dataset: { i: String(i) }, style: { '--acc': handColor(w.type) } },
+          h('small', {}, w.type.toUpperCase()), handEl(w.index), h('span', { class: 'fx-wanted__stamp' }, 'FOUND')))),
+      layout: 'free',
+    });
+  }
+  function paintWanted(): void {
+    host.querySelectorAll<HTMLElement>('.fx-wanted__poster').forEach((el) => {
+      const w = state.wanted?.[Number(el.dataset.i)];
+      if (w) el.classList.toggle('is-found', wantedFound(state, w));
+    });
+  }
+
   // ── Lap rewards (from Lap 2 on) ─────────────────────────────────────
   function lapShelf(): HTMLElement {
     const laps = state.collectionLaps;
@@ -212,30 +230,32 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       dataset: { hand: type },
       style: { '--acc': handColor(type) },
     },
-      h('div', { class: 'fx-hrow__id' },
-        h('span', { class: 'fx-hrow__emblem', aria: { hidden: 'true' } }, HAND_EMBLEM[type] ?? '·'),
-        h('div', {},
-          h('small', {}, rank <= 4 ? 'PREMIUM' : rank <= 6 ? 'MID' : 'COMMON'),
-          h('h3', {}, type.toUpperCase()),
-          h('span', { class: 'fx-hrow__odds' }, odds === undefined ? '' : fmtOdds(odds)),
+      h('div', { class: 'fx-hrow__info fx-popbox' },
+        h('div', { class: 'fx-hrow__id' },
+          h('span', { class: 'fx-hrow__emblem', aria: { hidden: 'true' } }, HAND_EMBLEM[type] ?? '·'),
+          h('div', {},
+            h('small', {}, rank <= 4 ? 'PREMIUM' : rank <= 6 ? 'MID' : 'COMMON'),
+            h('h3', { class: 'fx-poptag' }, type.toUpperCase()),
+            h('span', { class: 'fx-hrow__odds' }, odds === undefined ? '' : fmtOdds(odds)),
+          ),
+        ),
+        h('div', { class: 'fx-hrow__prog' },
+          h('div', { class: 'fx-hrow__nums' },
+            h('b', { class: 'fx-hrow__found' }, fmtInt(f)),
+            h('span', {}, `\u00a0/\u00a0${fmtInt(total)}`),
+          ),
+          h('span', { class: 'fx-hrow__bar' }, h('span', { class: 'fx-hrow__fill', style: { width: `${barPct(f, total)}%` } })),
+          h('span', { class: 'fx-hrow__sub' },
+            h('em', { class: 'fx-hrow__pct' }, fmtPct((f / total) * 100)),
+            h('span', { class: 'fx-hrow__togo' }, '')),
         ),
       ),
-      h('div', { class: 'fx-hrow__prog' },
-        h('div', { class: 'fx-hrow__nums' },
-          h('b', { class: 'fx-hrow__found' }, fmtInt(f)),
-          h('span', {}, `\u00a0/\u00a0${fmtInt(total)}`),
-        ),
-        h('span', { class: 'fx-hrow__bar' }, h('span', { class: 'fx-hrow__fill', style: { width: `${barPct(f, total)}%` } })),
-        h('span', { class: 'fx-hrow__sub' },
-          h('em', { class: 'fx-hrow__pct' }, fmtPct((f / total) * 100)),
-          h('span', { class: 'fx-hrow__togo' }, '')),
-      ),
-      h('div', { class: 'fx-hrow__set' },
-        h('small', { class: 'fx-hrow__cap' }, SET_CAPTION[type] ?? ''),
+      h('div', { class: 'fx-hrow__set fx-popbox' },
+        h('small', { class: 'fx-hrow__cap fx-poptag' }, SET_CAPTION[type] ?? ''),
         slots(type),
       ),
       h('button', { class: 'fx-hrow__browse', type: 'button', dataset: { browse: type } },
-        'BROWSE'),
+        'BROWSE', h('span', {}, `${fmtInt(total)} hands`)),
       complete ? h('span', { class: 'fx-hrow__stamp' }, 'COMPLETE') : null,
     );
   }
@@ -273,6 +293,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   }
 
   function paintBoard(): void {
+    paintWanted();
     const totals = collectionTotals(state.handCollection);
     const d = totals.discovered;
     const share = totals.total ? d / totals.total : 0;
@@ -340,13 +361,14 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     // Rebuild only when a type is first found or completed, or a lap ends.
-    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
+    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, state.wanted?.length ?? 0, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
     render: () => {
       // Rarest first: sort by total ascending.
       const order = [...TRACKED_HANDS].sort((a, b) => HAND_TOTALS[a] - HAND_TOTALS[b]);
       const complete = TRACKED_HANDS.filter(done).length;
       const started = TRACKED_HANDS.filter((t) => found(t) > 0).length;
       return [
+        ...(state.wanted ? [wantedShelf()] : []),
         shelf({
           slug: 'album-progress', title: state.collectionLaps ? `Round ${state.runRounds + 1} Progress` : 'Collection Progress',
           blurb: state.runComplete
@@ -405,14 +427,23 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       return;
     }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-browse]');
-    if (b && !b.disabled) openBrowseModal(b.dataset.browse as HandType);
+    if (b && !b.disabled) {
+      const type = b.dataset.browse as HandType;
+      document.body.appendChild(HandBrowser({ state, type, emblem: HAND_EMBLEM[type] }));
+    }
   });
 
-  const offCompact = compactCards(root, { card: '.fx-hrow', key: 'hand' });
+  const offCompact = compactCards(root, {
+    card: '.fx-hrow', key: 'hand',
+    window: (card) => popWindow(handArt(card.dataset.hand as HandType), {
+      kind: card.querySelector('.fx-hrow__id small')?.textContent ?? '',
+      stamp: card.classList.contains('is-complete') ? 'COMPLETE' : '',
+    }),
+  });
   const pager = phonePager(root, {
     id: 'hands',
-    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
-    first: 'album-ladder',
+    shelves: { 'album-wanted': ['!', 'WANTED'], 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
+    first: state.wanted ? 'album-wanted' : 'album-ladder',
   });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off();
@@ -424,158 +455,4 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     if (paintTimer !== null) window.clearTimeout(paintTimer);
   };
   return root;
-
-  // ─────────────────────────────────────────────────────────
-  // Browse modal
-  // ─────────────────────────────────────────────────────────
-  function openBrowseModal(type: HandType): void {
-    const PAGE_SIZE = 60;
-    const total = HAND_TOTALS[type];
-    const slug = type.toLowerCase().replace(/\s+/g, '-');
-
-    const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--hands' });
-    const modal = h('div', { class: `modal modal--hands modal--hands-${slug}` });
-
-    let page = 0;
-    let suitFilter: Suit | 'all' = 'all';
-    /** Browse the hands still to find (default), or the ones found. */
-    let mode: 'missing' | 'found' = 'missing';
-    // The list only changes with the mode / suit filter, not per page.
-    let cacheKey = '';
-    let cached: ArrayLike<number> = [];
-
-    function getEntries(): ArrayLike<number> {
-      const set = state.handCollection.found[type] ?? new Set<number>();
-      const key = `${mode}|${suitFilter}|${set.size}`;
-      if (key === cacheKey) return cached;
-      cacheKey = key;
-      const masks = allHandSuitMasks();
-      const bit = suitFilter === 'all' ? 0 : 1 << SUITS.indexOf(suitFilter);
-      if (mode === 'found') {
-        // Contains at least one card of the chosen suit.
-        cached = bit ? [...set].filter((idx) => (masks[idx]! & bit) !== 0) : [...set];
-      } else {
-        const all = handsOfType(type);
-        const out = new Int32Array(all.length);
-        let n = 0;
-        for (let i = 0; i < all.length; i++) {
-          const idx = all[i]!;
-          if (bit && !(masks[idx]! & bit)) continue;
-          if (!set.has(idx)) out[n++] = idx;
-        }
-        cached = out.subarray(0, n);
-      }
-      return cached;
-    }
-
-    function renderModal(): void {
-      const entries = getEntries();
-      const found = state.handCollection.found[type]?.size ?? 0;
-      const missing = total - found;
-      const totalPages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-      page = Math.min(page, totalPages - 1);
-      const start = page * PAGE_SIZE;
-      const slice = Array.prototype.slice.call(entries, start, start + PAGE_SIZE) as number[];
-
-      replaceChildren(modal,
-        h('div', { class: 'modal--hands__head' },
-          h('div', { class: `modal--hands__emblem modal--hands__emblem--${slug}` },
-            HAND_EMBLEM[type] ?? '·'),
-          h('div', {},
-            h('h3', { class: 'modal--hands__title' }, type),
-            h('p', { class: 'muted' },
-              `${fmtInt(missing)} still to find  ·  ${fmtInt(found)} / ${fmtInt(total)} found`,
-              suitFilter === 'all' ? '' : `  ·  ${fmtInt(entries.length)} with ${suitFilter}`,
-            ),
-          ),
-          h('button', {
-            class: 'modal--hands__close',
-            title: 'Close',
-            onClick: () => backdrop.remove(),
-          }, '✕'),
-        ),
-
-        // Still to find / found, then suit filter chips
-        h('div', { class: 'modal--hands__filters' },
-          modeChip('missing', `STILL TO FIND (${fmtInt(missing)})`),
-          modeChip('found', `FOUND (${fmtInt(found)})`),
-          h('span', { class: 'modal--hands__sep', aria: { hidden: 'true' } }),
-          filterChip('all', 'All'),
-          filterChip('Spades',   '♠'),
-          filterChip('Hearts',   '♥'),
-          filterChip('Diamonds', '♦'),
-          filterChip('Clubs',    '♣'),
-        ),
-
-        // Hands grid
-        entries.length === 0
-          ? h('div', { class: 'modal--hands__empty' },
-              mode === 'missing'
-                ? (missing === 0 ? `Set complete! You've found every ${type}.` : `You've found every ${type} with ${suitFilter}.`)
-                : `No discovered ${type} hands match this filter yet.`)
-          : h('div', { class: `modal--hands__grid${mode === 'missing' ? ' is-missing' : ''}` },
-              ...slice.map(renderHandRow),
-            ),
-
-        // Pager
-        h('div', { class: 'modal--hands__pager' },
-          h('button', {
-            class: 'pager-btn',
-            disabled: page === 0,
-            onClick: () => { page = Math.max(0, page - 1); renderModal(); },
-          }, '‹ Prev'),
-          h('span', { class: 'pager-info' },
-            `Page ${page + 1} / ${fmtInt(totalPages)}`),
-          h('button', {
-            class: 'pager-btn',
-            disabled: page >= totalPages - 1,
-            onClick: () => { page = Math.min(totalPages - 1, page + 1); renderModal(); },
-          }, 'Next ›'),
-        ),
-      );
-    }
-
-    function modeChip(value: 'missing' | 'found', label: string): HTMLElement {
-      return h('button', {
-        class: 'modal--hands__chip modal--hands__chip--mode' + (mode === value ? ' is-active' : ''),
-        onClick: () => { mode = value; page = 0; renderModal(); },
-      }, label);
-    }
-
-    function filterChip(value: Suit | 'all', label: string): HTMLElement {
-      const isActive = suitFilter === value;
-      const colorClass = (value === 'Hearts' || value === 'Diamonds')
-        ? 'modal--hands__chip--red'
-        : value === 'all' ? '' : 'modal--hands__chip--black';
-      return h('button', {
-        class: `modal--hands__chip ${colorClass}` + (isActive ? ' is-active' : ''),
-        onClick: () => { suitFilter = value; page = 0; renderModal(); },
-      }, label);
-    }
-
-    function renderHandRow(idx: number): HTMLElement {
-      const cards = decodeHand(idx);
-      // Sort cards visually: by rank (with A high) descending for a nice display
-      const RANK_ORDER = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
-      const display = [...cards].sort(
-        (a, b) => RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank),
-      );
-
-      return h('div', { class: 'hand-row', title: `Hand index ${fmtInt(idx)}` },
-        ...display.map((c) => h('div', {
-          class: `hand-card hand-card--${c.suit === 'Hearts' || c.suit === 'Diamonds' ? 'red' : 'black'}`,
-        },
-          h('span', { class: 'hand-card__r' }, c.rank),
-          h('span', { class: 'hand-card__s' }, SUIT_SYMBOL[c.suit]),
-        )),
-      );
-    }
-
-    renderModal();
-    backdrop.appendChild(modal);
-    backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) backdrop.remove();
-    });
-    document.body.appendChild(backdrop);
-  }
 }

@@ -3,33 +3,34 @@
  * midnight) and Weekly Missions (three harder objectives, reset Monday
  * 00:00 local). Both are on from the very start of the game.
  *
- * Goals are deterministically generated from the date / week key so every
- * device shows the same set. A week's progress uses the same shape as a
+ * Which missions come up follows the date / week key, so everyone gets the same
+ * ones. How much they ask for follows how fast the player's casino has been
+ * dealing (MISSION_SIZES), and is fixed when the set begins. A week's progress uses the same shape as a
  * day's (`DailyProgress`, keyed by week), so the same counting code runs both.
  *
- * Reward: cash bonus on completion (proportional to current rolling income).
+ * Reward: a few minutes of the casino's pay, worked out on completion.
  */
 
 import type { GameState } from './state';
-import type { HandType, Suit } from '../core/types';
+import { SUITS, type HandType, type Suit } from '../core/types';
+import { autoIntervalMs } from './trials';
 import { LAP_HANDS } from './laps';
 
 export type DailyMetric =
   | { kind: 'shuffles'; count: number }
   | { kind: 'pairs'; count: number }
-  | { kind: 'two_pairs'; count: number }
   | { kind: 'flush_any_suit'; count: number }
-  | { kind: 'flush_all_suits' } // 1 of each suit
+  /** `count` of each suit (sets from before Dec 2026: 1). */
+  | { kind: 'flush_all_suits'; count?: number }
   | { kind: 'specific_hand'; hand: HandType; count: number }
-  | { kind: 'single_shuffle_payout'; min: number }
   /** New hands added to the Hands collection. */
   | { kind: 'collection_new'; count: number };
 
 export interface DailyObjective {
   id: string;
   metric: DailyMetric;
-  /** Reward = round(rewardMult * rollingHourly + flatBonus). Calculated on
-   *  completion so it scales with the player's progression. */
+  /** Reward: this many minutes of the casino's pay, `flatBonus` at the least.
+   *  Worked out on completion. */
   rewardMult: number;
   flatBonus: number;
   /** Free-text label for UI. */
@@ -50,7 +51,6 @@ export interface DailyProgress {
   baseline: {
     totalShuffles: number;
     totalPairs: number;
-    twoPairsFound: number;
     flushesBySuit: Record<Suit, number>;
     threeOfAKindsFound: number;
     fullHousesFound: number;
@@ -64,10 +64,6 @@ export interface DailyProgress {
   /** Set on sets created with a real stats baseline (saves from before
    *  missions were always-on may hold a zero baseline). */
   live?: boolean;
-  /** Snapshot of best single-shuffle payout today. */
-  bestPayoutToday: number;
-  /** Snapshot of suits that contributed at least one flush today. */
-  suitsFlushedToday: Suit[];
 }
 
 /** Local YYYY-MM-DD. */
@@ -96,170 +92,105 @@ function seededRng(seed: string): () => number {
   };
 }
 
-interface ObjectiveTemplate {
-  id: string;
-  label: (n: number) => string;
-  metric: (n: number) => DailyMetric;
-  pickN: (rng: () => number) => number;
-  rewardMult: number;
-  flatBonus: number;
+/**
+ * How big a mission is, in minutes of dealing at the casino's own recent pace
+ * (`state.dealPace`), so it takes about as long in the first hour as in the
+ * fiftieth. All three count at once, so a set takes as long as its longest.
+ * `pay` is the reward, in minutes of the casino's pay when it's finished.
+ */
+export const MISSION_SIZES = {
+  daily: [{ minutes: 10, pay: 3 }, { minutes: 20, pay: 5 }, { minutes: 30, pay: 8 }],
+  weekly: [{ minutes: 90, pay: 12 }, { minutes: 150, pay: 20 }, { minutes: 240, pay: 35 }],
+} as const;
+/** Decks a minute a set is sized for at the least: a young casino grows a lot
+ *  while its first missions run. */
+const MIN_PACE = { daily: 3_000, weekly: 10_000 } as const;
+
+/** Goals are whole, easy numbers: 1,234 → 1,200. */
+function tidy(n: number): number {
+  const step = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1));
+  return Math.max(1, Math.round(n / step) * step);
 }
 
+interface ObjectiveTemplate {
+  id: string;
+  /** How many turn up per deck dealt (measured with the engine). */
+  perDeck: number;
+  label: (n: string) => string;
+  metric: (n: number) => DailyMetric;
+}
+const DECKS = (n: string): string => `Shuffle ${n} decks`;
+const hand = (id: string, type: HandType, perDeck: number, plural: string): ObjectiveTemplate =>
+  ({ id, perDeck, label: (n) => `Find ${n} ${plural}`, metric: (count) => ({ kind: 'specific_hand', hand: type, count }) });
+
+/** Only hands that count wherever they turn up in a deck. Pairs, two pairs and
+ *  threes count when they score, which a cut pay table or a House Rule can stop. */
 const TEMPLATES: ObjectiveTemplate[] = [
-  {
-    id: 'shuffles',
-    label: (n) => `Manual or auto shuffles: ${n}`,
-    metric: (n) => ({ kind: 'shuffles', count: n }),
-    pickN: (r) => 50 + Math.floor(r() * 200),
-    rewardMult: 0.6,
-    flatBonus: 1000,
-  },
-  {
-    id: 'pairs',
-    label: (n) => `Find ${n} pairs`,
-    metric: (n) => ({ kind: 'pairs', count: n }),
-    pickN: (r) => 50 + Math.floor(r() * 150),
-    rewardMult: 0.4,
-    flatBonus: 1500,
-  },
-  {
-    id: 'two_pairs',
-    label: (n) => `Find ${n} two-pair hands`,
-    metric: (n) => ({ kind: 'two_pairs', count: n }),
-    pickN: (r) => 20 + Math.floor(r() * 60),
-    rewardMult: 0.7,
-    flatBonus: 3000,
-  },
-  {
-    id: 'three_kind',
-    label: (n) => `Find ${n} three-of-a-kinds`,
-    metric: (n) => ({ kind: 'specific_hand', hand: 'Three of a Kind', count: n }),
-    pickN: (r) => 5 + Math.floor(r() * 25),
-    rewardMult: 1.2,
-    flatBonus: 4000,
-  },
-  {
-    id: 'flush_any',
-    label: (n) => `Find ${n} flushes (any suit)`,
-    metric: (n) => ({ kind: 'flush_any_suit', count: n }),
-    pickN: (r) => 5 + Math.floor(r() * 25),
-    rewardMult: 1.4,
-    flatBonus: 5000,
-  },
-  {
-    id: 'flush_rainbow',
-    label: () => `Find a flush of every suit today`,
-    metric: () => ({ kind: 'flush_all_suits' }),
-    pickN: () => 1,
-    rewardMult: 2.5,
-    flatBonus: 15000,
-  },
-  {
-    id: 'big_payout',
-    label: (n) => `Score $${n.toLocaleString()} on a single shuffle`,
-    metric: (n) => ({ kind: 'single_shuffle_payout', min: n }),
-    pickN: (r) => 1000 * Math.pow(2, Math.floor(r() * 6)),
-    rewardMult: 1.6,
-    flatBonus: 6000,
-  },
-  {
-    id: 'full_house',
-    label: (n) => `Land ${n} full houses`,
-    metric: (n) => ({ kind: 'specific_hand', hand: 'Full House', count: n }),
-    pickN: (r) => 3 + Math.floor(r() * 10),
-    rewardMult: 2,
-    flatBonus: 8000,
-  },
+  { id: 'shuffles', perDeck: 1, label: DECKS, metric: (count) => ({ kind: 'shuffles', count }) },
+  hand('straights', 'Straight', 0.188, 'straights'),
+  { id: 'flush_any', perDeck: 0.094, label: (n) => `Find ${n} flushes (any suit)`, metric: (count) => ({ kind: 'flush_any_suit', count }) },
+  { id: 'flush_rainbow', perDeck: 0.023, label: (n) => `Find ${n} flushes in every suit`, metric: (count) => ({ kind: 'flush_all_suits', count }) },
+  hand('full_house', 'Full House', 0.07, 'full houses'),
+  hand('quads', 'Four of a Kind', 0.0117, 'four-of-a-kinds'),
+  hand('straight_flush', 'Straight Flush', 0.00071, 'straight flushes'),
 ];
 
-/** Weekly missions: rarer hands and bigger counts, bigger rewards. */
+/** Weekly missions: rarer hands, and hours of dealing. */
 const WEEKLY_TEMPLATES: ObjectiveTemplate[] = [
-  {
-    id: 'w_royal',
-    label: () => 'Find a Royal Flush',
-    metric: () => ({ kind: 'specific_hand', hand: 'Royal Flush', count: 1 }),
-    pickN: () => 1,
-    rewardMult: 40,
-    flatBonus: 250_000,
-  },
-  {
-    id: 'w_straight_flush',
-    label: (n) => `Land ${n} straight flushes`,
-    metric: (n) => ({ kind: 'specific_hand', hand: 'Straight Flush', count: n }),
-    pickN: (r) => 3 + Math.floor(r() * 4),
-    rewardMult: 25,
-    flatBonus: 120_000,
-  },
-  {
-    id: 'w_quads',
-    label: (n) => `Land ${n} four-of-a-kinds`,
-    metric: (n) => ({ kind: 'specific_hand', hand: 'Four of a Kind', count: n }),
-    pickN: (r) => 40 + 10 * Math.floor(r() * 7),
-    rewardMult: 15,
-    flatBonus: 60_000,
-  },
-  {
-    id: 'w_full_house',
-    label: (n) => `Land ${n} full houses`,
-    metric: (n) => ({ kind: 'specific_hand', hand: 'Full House', count: n }),
-    pickN: (r) => 300 + 50 * Math.floor(r() * 11),
-    rewardMult: 10,
-    flatBonus: 40_000,
-  },
-  {
-    id: 'w_flushes',
-    label: (n) => `Find ${n.toLocaleString()} flushes`,
-    metric: (n) => ({ kind: 'flush_any_suit', count: n }),
-    pickN: (r) => 800 + 100 * Math.floor(r() * 13),
-    rewardMult: 8,
-    flatBonus: 30_000,
-  },
-  {
-    id: 'w_shuffles',
-    label: (n) => `Shuffle ${n.toLocaleString()} decks`,
-    metric: (n) => ({ kind: 'shuffles', count: n }),
-    pickN: (r) => 25_000 + 5_000 * Math.floor(r() * 11),
-    rewardMult: 6,
-    flatBonus: 25_000,
-  },
-  {
-    id: 'w_collection',
-    label: (n) => `Discover ${n.toLocaleString()} new hands for the collection`,
-    metric: (n) => ({ kind: 'collection_new', count: n }),
-    pickN: (r) => 3_000 + 1_000 * Math.floor(r() * 8),
-    rewardMult: 12,
-    flatBonus: 50_000,
-  },
+  hand('w_royal', 'Royal Flush', 0.000074, 'Royal Flushes'),
+  hand('w_straight_flush', 'Straight Flush', 0.00071, 'straight flushes'),
+  hand('w_quads', 'Four of a Kind', 0.0117, 'four-of-a-kinds'),
+  hand('w_full_house', 'Full House', 0.07, 'full houses'),
+  { id: 'w_flushes', perDeck: 0.094, label: (n) => `Find ${n} flushes`, metric: (count) => ({ kind: 'flush_any_suit', count }) },
+  { id: 'w_shuffles', perDeck: 1, label: DECKS, metric: (count) => ({ kind: 'shuffles', count }) },
+  { id: 'w_collection', perDeck: 0, label: (n) => `Discover ${n} new hands for the collection`, metric: (count) => ({ kind: 'collection_new', count }) },
 ];
 
-/** Build today's 3 objectives deterministically from the date key. */
-export function generateObjectives(dateKey: string): DailyObjective[] {
-  return pickObjectives(dateKey, TEMPLATES);
+/** New hands in `minutes`. A full book takes about 800,000 decks looked
+ *  through, and a big floor only looks through some of what it deals. */
+const newHands = (pace: number, minutes: number): number =>
+  (Math.min(pace, 4_000 + pace * 0.27) * minutes * LAP_HANDS) / 800_000;
+
+/** Today's 3 objectives. Which ones come up follows the date, the same for
+ *  everyone; how much each asks for follows `pace`. */
+export function generateObjectives(dateKey: string, pace = 0): DailyObjective[] {
+  return pickObjectives(dateKey, TEMPLATES, 'daily', pace);
 }
 
 /** This week's 3 missions, from the week key. */
-export function generateWeekly(weekKey: string): DailyObjective[] {
-  return pickObjectives(weekKey, WEEKLY_TEMPLATES);
+export function generateWeekly(weekKey: string, pace = 0): DailyObjective[] {
+  return pickObjectives(weekKey, WEEKLY_TEMPLATES, 'weekly', pace);
 }
 
-function pickObjectives(seed: string, templates: ObjectiveTemplate[]): DailyObjective[] {
+function pickObjectives(seed: string, templates: ObjectiveTemplate[], kind: 'daily' | 'weekly', pace: number): DailyObjective[] {
   const rng = seededRng(seed);
   const pool = [...templates];
-  const out: DailyObjective[] = [];
-  for (let i = 0; i < 3; i++) {
-    if (pool.length === 0) break;
-    const idx = Math.floor(rng() * pool.length);
-    const t = pool.splice(idx, 1)[0]!;
-    const n = t.pickN(rng);
-    out.push({
-      id: t.id,
-      metric: t.metric(n),
-      label: t.label(n),
-      rewardMult: t.rewardMult,
-      flatBonus: t.flatBonus,
-    });
-  }
-  return out;
+  const decks = Math.max(MIN_PACE[kind], pace);
+  return MISSION_SIZES[kind].map((size) => {
+    const t = pool.splice(Math.floor(rng() * pool.length), 1)[0]!;
+    const minutes = size.minutes * (0.85 + rng() * 0.3);
+    const n = tidy(t.perDeck ? t.perDeck * decks * minutes : newHands(decks, minutes));
+    return { id: t.id, metric: t.metric(n), label: t.label(n.toLocaleString('en-US')), rewardMult: size.pay, flatBonus: kind === 'daily' ? 1_000 : 25_000 };
+  });
+}
+
+// ── The casino's pace ────────────────────────────────────────────────────
+/** How long the pace looks back, in time spent dealing. */
+const PACE_MS = 90 * 60_000;
+/** Decks a minute the floor deals right now on Auto-Shuffle. */
+const autoPace = (s: GameState): number => (s.shop.autoShuffleUnlocked ? (s.totalLines() * 60_000) / autoIntervalMs(s) : 0);
+
+/** Auto-Shuffle has been dealing for `ms` more. Averaging over the last hours
+ *  of play means a cash-out or a one-table run doesn't leave missions sized
+ *  for a floor the player hasn't got. */
+export function notePace(s: GameState, ms: number): void {
+  if (!s.shop.autoShuffleUnlocked || !s.shop.autoShuffleEnabled) return;
+  s.dealPace += (autoPace(s) - s.dealPace) * (1 - Math.exp(-ms / PACE_MS));
+}
+/** For a save from before the pace was kept: a typical one for its stage. */
+export function guessPace(s: GameState): number {
+  const runs = s.angel.cashOuts ?? 0;
+  return Math.max(autoPace(s) * 0.7, runs ? Math.min(28_000, 8_000 + 4_000 * runs) : 0);
 }
 
 /** Local Monday of this week, as "W-YYYY-MM-DD". */
@@ -279,7 +210,9 @@ export function missionEndsAt(kind: 'daily' | 'weekly', now: Date = new Date()):
 /** A fresh mission set with progress counted from the current stats. */
 export function freshMissions(kind: 'daily' | 'weekly', state: GameState | null): DailyProgress {
   const dateKey = kind === 'daily' ? dateKeyFor() : weekKeyFor();
-  const objectives = kind === 'daily' ? generateObjectives(dateKey) : generateWeekly(dateKey);
+  // A floor that's growing fast is already well ahead of its average.
+  const pace = state ? Math.max(state.dealPace, autoPace(state) * 0.7) : 0;
+  const objectives = kind === 'daily' ? generateObjectives(dateKey, pace) : generateWeekly(dateKey, pace);
   return {
     dateKey,
     objectives,
@@ -288,31 +221,17 @@ export function freshMissions(kind: 'daily' | 'weekly', state: GameState | null)
     completed: Object.fromEntries(objectives.map((o) => [o.id, false])),
     awarded: Object.fromEntries(objectives.map((o) => [o.id, 0])),
     baseline: snapshotBaseline(state),
-    bestPayoutToday: 0,
-    suitsFlushedToday: [],
   };
 }
 
 export function emptyDaily(state: GameState | null = null): DailyProgress {
-  const dateKey = dateKeyFor();
-  const objectives = generateObjectives(dateKey);
-  return {
-    dateKey,
-    objectives,
-    live: true,
-    progress: Object.fromEntries(objectives.map((o) => [o.id, 0])),
-    completed: Object.fromEntries(objectives.map((o) => [o.id, false])),
-    awarded: Object.fromEntries(objectives.map((o) => [o.id, 0])),
-    baseline: snapshotBaseline(state),
-    bestPayoutToday: 0,
-    suitsFlushedToday: [],
-  };
+  return freshMissions('daily', state);
 }
 
 export function snapshotBaseline(state: GameState | null): DailyProgress['baseline'] {
   if (!state) {
     return {
-      totalShuffles: 0, totalPairs: 0, twoPairsFound: 0,
+      totalShuffles: 0, totalPairs: 0,
       flushesBySuit: { Spades: 0, Hearts: 0, Diamonds: 0, Clubs: 0 },
       threeOfAKindsFound: 0, fullHousesFound: 0, fourOfAKindsFound: 0,
       straightFlushesFound: 0, royalFlushesFound: 0, straightsFound: 0, handsFound: 0,
@@ -321,7 +240,6 @@ export function snapshotBaseline(state: GameState | null): DailyProgress['baseli
   return {
     totalShuffles: state.stats.totalShuffles,
     totalPairs: state.stats.totalPairs,
-    twoPairsFound: 0,                     // not tracked persistently — best-effort
     flushesBySuit: {
       Spades: state.stats.flushesBySuit.Spades,
       Hearts: state.stats.flushesBySuit.Hearts,
@@ -354,10 +272,6 @@ export function currentValue(metric: DailyMetric, state: GameState, daily: Daily
       return state.stats.totalShuffles - b.totalShuffles;
     case 'pairs':
       return state.stats.totalPairs - b.totalPairs;
-    case 'two_pairs':
-      // Two-pair count not in persistent stats; we track increments directly
-      // in `daily.progress`. This branch is unused for state→value reads.
-      return daily.progress['two_pairs'] ?? 0;
     case 'specific_hand':
       switch (metric.hand) {
         case 'Three of a Kind':  return state.stats.threeOfAKindsFound - b.threeOfAKindsFound;
@@ -376,9 +290,8 @@ export function currentValue(metric: DailyMetric, state: GameState, daily: Daily
              (f.Clubs - b.flushesBySuit.Clubs);
     }
     case 'flush_all_suits':
-      return daily.suitsFlushedToday.length;
-    case 'single_shuffle_payout':
-      return daily.bestPayoutToday >= metric.min ? 1 : 0;
+      return SUITS.reduce((n, x) =>
+        n + Math.min(metric.count ?? 1, state.stats.flushesBySuit[x] - b.flushesBySuit[x]), 0);
     case 'collection_new':
       return collectionSize(state) - (b.handsFound ?? collectionSize(state));
   }
@@ -388,21 +301,16 @@ export function targetValue(metric: DailyMetric): number {
   switch (metric.kind) {
     case 'shuffles': return metric.count;
     case 'pairs': return metric.count;
-    case 'two_pairs': return metric.count;
     case 'specific_hand': return metric.count;
     case 'flush_any_suit': return metric.count;
-    case 'flush_all_suits': return 4;
-    case 'single_shuffle_payout': return 1;
+    case 'flush_all_suits': return 4 * (metric.count ?? 1);
     case 'collection_new': return metric.count;
   }
 }
 
-/** Compute reward for a completed objective using the player's recent income. */
-export function rewardFor(obj: DailyObjective, recentMedianLineScore: number): number {
-  // recentMedianLineScore is "$/line/shuffle" — a rough hourly proxy.
-  // Reward ≈ rewardMult × 600× medianLineScore + flatBonus, floored.
-  const scaled = obj.rewardMult * 600 * Math.max(1, recentMedianLineScore);
-  return Math.max(obj.flatBonus, Math.round(scaled + obj.flatBonus));
+/** What a finished mission pays: `rewardMult` minutes of the casino's pay. */
+export function rewardFor(obj: DailyObjective, payPerMinute: number): number {
+  return Math.round(Math.max(obj.flatBonus, obj.rewardMult * payPerMinute));
 }
 
 /** True if the dateKey rolled over; caller should reset progress. */

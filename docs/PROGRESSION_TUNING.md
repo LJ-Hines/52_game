@@ -643,3 +643,61 @@ pay on Pairs: a Flush at ×5 then added a quarter, and Twins more than double.
 bot that never misses a visitor but doesn't tap): five runs take 20.5 to 20.7 h
 in all, against 21.2 h with the old visitors. The time to find every hand sets a
 run's length, so extra cash doesn't shorten it much.
+
+## v16 — Slower first trophies (Dec 2026)
+
+Pair Master I came after 6 shuffles and the whole Pair Master ladder after 265,
+because every scored hand on every deck adds its pairs. The hand trophies and
+Unique Finder now ask for more, in steeper steps that follow the growing count:
+
+| Trophy | Before | Now |
+|---|---|---|
+| Pair Master | 8 / 50 / 150 / 320 / 650 | 75 / 500 / 2,500 / 15,000 / 100,000 |
+| Straight Shooter | 50 / 200 / 750 | 75 / 600 / 5,000 |
+| Full House Hunter | 10 / 50 / 200 / 800 | 25 / 200 / 1,500 / 10,000 |
+| Quad Hunter | 3 / 15 / 75 / 300 | 5 / 40 / 250 / 2,000 |
+| Razor Edge | 1 / 8 / 40 | 1 / 10 / 75 |
+| Unique Finder | 100 / 1K / 10K / 100K | 250 / 2,500 / 25K / 250K |
+
+Median shuffles to get there (20 fresh games, every shuffle dealt for real):
+
+| Trophy | Before | Now |
+|---|---:|---:|
+| Pair Master I | 6 | 63 |
+| Pair Master II / III / IV | 44 / 110 / 181 | 214 / 452 / 771 |
+| Shuffle Master I (unchanged) | 93 | 95 |
+| Unique Finder I | 93 | 162 |
+| Full House Hunter I | 111 | 203 |
+| Straight Shooter I | 160 | 203 |
+| Quad Hunter I | 175 | 223 |
+
+Shuffle Master and Line Collector stay as they were: they open the deck cap and
+Multi-Hand. Razor Edge I and Royalty are still a first lucky hit at any time.
+In `sim-economy` (eager, 3 runs each) table 2 and table 6 come no later than
+before; Multi-Hand comes about 1.5 minutes later. Tiers already earned are kept
+(`claimedTiers`), and the card then shows the next tier's new goal.
+
+## v17: missions, tip jars, jackpot and the WANTED board (Dec 2026)
+
+A review found missions finishing in under a second from about 6 tables, a full
+tip jar worth about 1 second of income, and an average jackpot worth 1 minute.
+Everything below is sized in minutes of the casino's own play instead.
+
+| What | Before | Now |
+|---|---|---|
+| Daily missions | fixed goals | about 10 / 20 / 30 min of dealing, all three at once; pay 3 / 5 / 8 min of income |
+| Weekly missions | fixed goals | about 90 / 150 / 240 min; pay 12 / 20 / 35 min |
+| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) |
+| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 |
+| Jackpot | 1% (3% Jackpot Baron, $1B) | 5% (10% Jackpot Baron, $5B) |
+| WANTED board | none | last 52 hands of a book pay 15 s of income each, the last one 3 min |
+
+- Goals follow `state.dealPace`, decks a minute averaged over about 90 minutes of
+  play, and are fixed when a set is dealt. Pairs, two pairs and threes aren't
+  asked for: they count when they score, which a cut pay table or a House Rule stops.
+- `sim-campaign.ts` (PATTERN=1,1,3,3,4), runs 1 to 7: 3.8 / 2.9 / 4.9 / 4.0 / 4.5 /
+  4.0 / 3.9 h, against 3.9 / 3.2 / 5.4 / 4.5 / 4.7 / 4.2 / 3.8 h before.
+- In that run a daily set took 18 to 24 minutes in most checks from hour 6 to 31,
+  up to about an hour and a half when a cash-out fell in the middle. The jackpot
+  meter stood at 2 to 8 minutes of income once it had built up.
+- A held SPACE or Enter now shuffles once.
