@@ -52,9 +52,7 @@ export interface AchievementDef {
 
 /** Small helper: format the target as a goal string per def. */
 function fmtGoal(n: number): string {
-  if (n >= 1_000_000) return n.toLocaleString();
-  if (n >= 10_000)    return n.toLocaleString();
-  return String(n);
+  return n.toLocaleString('en-US');
 }
 function fmtMoneyGoal(n: number): string {
   if (n >= 1_000_000_000) return `$${(n / 1_000_000_000).toFixed(1)}B`;
@@ -141,7 +139,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'general',
     accent: 'var(--accent-teal)',
     metric: 'unique shuffles',
-    tiers: [250, 2_500, 25_000, 250_000],
+    tiers: [2_500, 25_000, 250_000, 2_500_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.unique_finder.tiers;
       if (t >= tiers.length) return 'Mastered — every shuffle a first.';
@@ -273,8 +271,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     accent: 'var(--hand-two-pair)',
     metric: 'pairs',
     // Every scored hand on every deck adds its pairs: about 1 a shuffle on
-    // one deck, 25 by 9 decks and Multi-Hand 3. So the tiers climb steeply.
-    tiers: [75, 500, 2_500, 15_000, 100_000],
+    // one deck, 80 on a dozen decks with Multi-Hand, thousands on a full
+    // floor. So the tiers climb about ×10 (docs v19, as do the ones below).
+    tiers: [1_000, 25_000, 250_000, 2_500_000, 25_000_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.pair_master.tiers;
       if (t >= tiers.length) return 'Mastered — pair sensei.';
@@ -289,7 +288,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-straight)',
     metric: 'straights',
-    tiers: [75, 600, 5_000],
+    tiers: [1_000, 10_000, 100_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.straight_shooter.tiers;
       if (t >= tiers.length) return 'Mastered — every line a straight shot.';
@@ -304,7 +303,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-full-house)',
     metric: 'Full Houses',
-    tiers: [25, 200, 1_500, 10_000],
+    tiers: [200, 2_500, 25_000, 250_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.full_house_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — every room booked.';
@@ -319,7 +318,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-four)',
     metric: 'Four of a Kinds',
-    tiers: [5, 40, 250, 2_000],
+    tiers: [75, 600, 6_000, 60_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.four_kind_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — quads aplenty.';
@@ -334,7 +333,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'hand',
     accent: 'var(--hand-straight-flush)',
     metric: 'Straight Flushes',
-    tiers: [1, 10, 75],
+    tiers: [1, 25, 250],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.straight_flush_hunter.tiers;
       if (t >= tiers.length) return 'Mastered — sharp like a blade.';
@@ -362,8 +361,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-sky)',
     metric: 'Spade flushes',
-    tiers: [100],
-    describe: (t) => t >= 1 ? 'Mastered.' : 'Find 100 Spade flushes',
+    tiers: [SET_TUNING.suitMasterFlushes],
+    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Spade flushes`,
     rewardHint: () => '+$100 per Spade flush',
   },
   flush_master_hearts: {
@@ -373,8 +372,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-crimson)',
     metric: 'Heart flushes',
-    tiers: [100],
-    describe: (t) => t >= 1 ? 'Mastered.' : 'Find 100 Heart flushes',
+    tiers: [SET_TUNING.suitMasterFlushes],
+    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Heart flushes`,
     rewardHint: () => '+$100 per Heart flush',
   },
   flush_master_diamonds: {
@@ -384,8 +383,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-red)',
     metric: 'Diamond flushes',
-    tiers: [100],
-    describe: (t) => t >= 1 ? 'Mastered.' : 'Find 100 Diamond flushes',
+    tiers: [SET_TUNING.suitMasterFlushes],
+    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Diamond flushes`,
     rewardHint: () => '+$100 per Diamond flush',
   },
   flush_master_clubs: {
@@ -395,8 +394,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-sage)',
     metric: 'Club flushes',
-    tiers: [100],
-    describe: (t) => t >= 1 ? 'Mastered.' : 'Find 100 Club flushes',
+    tiers: [SET_TUNING.suitMasterFlushes],
+    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Club flushes`,
     rewardHint: () => '+$100 per Club flush',
   },
 

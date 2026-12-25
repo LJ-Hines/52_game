@@ -54,7 +54,7 @@ export const TABLE_TUNING = {
    *  Upgrades are running by then. The run that has room for 10 tables still
    *  gets there while it finds every hand two or three times
    *  (scripts/sim-campaign.ts). */
-  lateTableGrowth: 3.1,             // was 2. Table 10 costs $1.8B
+  lateTableGrowth: 2.4,             // was 2. Table 10 costs $664M
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,

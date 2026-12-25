@@ -715,8 +715,8 @@ first run.
   the start. A first run already under way when this shipped keeps them until
   its cash-out (`handUpgradesEarly`).
 - **Tables 2 to 6** cost $1.25M growing ×2 (was $2M, ×3.2), so a first run still
-  reaches him. **Tables 7 on** grow ×3.1 (was ×2). Table 6 costs $20M (was
-  $210M), Table 10 $1.8B (was $3.4B).
+  reaches him. **Tables 7 on** grow ×3.1 (was ×2; v19 makes it
+  ×2.4). Table 6 costs $20M (was $210M).
 
 `PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`: taps
 quickly until Auto-Shuffle, then now and then. "Before" is 3 to 5 games, "now" 3:
@@ -739,3 +739,35 @@ comes in the first run.
 
 House Rules in run 4: Self-Service 3.9 h, Table for One 7.7 h (measured without
 taps, one game each, just before the last price change).
+
+## v19: Slower hand trophies and Hand Upgrades (Dec 2026)
+
+v16's trophies still came too fast: most hand trophies were finished within the
+first hour or two. And 69 Hand Upgrade tiers landed in the Pit Boss's first two
+minutes.
+
+| Trophy | Before | Now |
+|---|---|---|
+| Pair Master | 75 / 500 / 2,500 / 15K / 100K | 1,000 / 25K / 250K / 2.5M / 25M |
+| Straight Shooter | 75 / 600 / 5,000 | 1,000 / 10K / 100K |
+| Full House Hunter | 25 / 200 / 1,500 / 10K | 200 / 2,500 / 25K / 250K |
+| Quad Hunter | 5 / 40 / 250 / 2,000 | 75 / 600 / 6,000 / 60K |
+| Razor Edge | 1 / 10 / 75 | 1 / 25 / 250 |
+| Flush Masters (and Suit Master) | 100 | 500 |
+| Unique Finder | 250 / 2,500 / 25K / 250K | 2,500 / 25K / 250K / 2.5M |
+
+When they come in one simulated game (`TAPS=1.5,0.3`): first tiers at 3 to 19
+minutes, second tiers at 11 to 56, third at 44 minutes to 2.7 hours, and the last
+tiers of the longest ladders in runs 3 and 4.
+
+- **Hand Upgrades** need 5 times the hits for every tier (`HAND_CURVE.shuffles`
+  6,000 to 30,000). In the Pit Boss's first minute 7 tiers land instead of about
+  50, 28 after two minutes instead of 69. Saved rows keep their tiers. Royal Court
+  asks for tier 4 of the Royal Flush row (was 5), about 245 royals.
+- **Pair Master** pays $4 / 8 / 10 / 12 / 15 a pair (was $2 / 4 / 6 / 8 / 10). With
+  the bonuses later, a player who never taps reached Table 6 only at 6.1 to 6.6 h;
+  with this it's 5.1 to 5.3 h of a 5.5 to 5.7 h run.
+- **Tables 7 on** grow ×2.4, so Table 10 costs $664M and run 3 still gets there.
+
+Table 6 in runs 1 to 3: 2.3 h, 78 min and 68 min; run lengths 3.0, 2.4 and 3.3 h.
+So the pace of runs stays where v18 put it.
