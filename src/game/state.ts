@@ -409,7 +409,8 @@ export type GameEvents = {
     /** The hand type that paid the most in total, all tables together. */
     topHand: HandType | null;
   };
-  purchase: { kind: string; cost: number };
+  /** `tableId`: the table it was bought for, if it belongs to one. */
+  purchase: { kind: string; cost: number; tableId?: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
   achievement: { id: string; tier: number };
   cashout: { angelsGained: number };
