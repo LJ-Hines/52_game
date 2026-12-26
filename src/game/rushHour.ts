@@ -15,8 +15,8 @@
  *   doesn't fill during a rush. It's kept in the save, so a reload carries
  *   on where it left off.
  *
- *   It all arrives with the Floor Manager (2 tables): until he's hired the
- *   meter is locked and its upgrades can't be bought (see rushUnlocked).
+ *   The Floor Manager opens it at RUSH.tables tables: until then the meter
+ *   is locked and its upgrades can't be bought (see rushUnlocked).
  *
  *   Three Shop upgrades tune it (bought with cash, reset on cash-out like
  *   the rest of the shop): a bigger bonus, a longer rush, and a faster meter.
@@ -27,6 +27,8 @@
 import type { GameState } from './state';
 
 export const RUSH = {
+  /** Tables open before the Floor Manager starts it. */
+  tables: 4,
   /** Open time to fill the popularity meter. */
   buildMs: 5 * 60_000,
   /** How long a rush lasts. */
@@ -119,11 +121,11 @@ export function rushBuildMs(s: GameState): number {
   return RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz;
 }
 
-/** Popularity comes with the Floor Manager, like the tip jars, so a cash-out
- *  locks it until he's hired again. Saves from before that rule that already
- *  paid for an upgrade keep it running. */
+/** Popularity starts once the Floor Manager has taught it, at RUSH.tables
+ *  tables, so a cash-out locks it until the floor is that big again. Saves
+ *  from before that rule that already paid for an upgrade keep it running. */
 export function rushUnlocked(s: GameState): boolean {
-  return s.staff.floor || RUSH_UPGRADE_IDS.some((id) => s.rush.levels[id] > 0);
+  return (s.staff.floor && s.fmLessons.popularity && s.tables.length >= RUSH.tables) || RUSH_UPGRADE_IDS.some((id) => s.rush.levels[id] > 0);
 }
 
 export function rushActive(s: GameState, now = Date.now()): boolean {

@@ -90,8 +90,8 @@ export const HAND_CURVE = Object.freeze({ exponent: 0.75, shuffles: 60_000 });
 const CURVE_VERSION = 4;
 
 /** Every distinct 5-card hand, and the 5-card windows scanned per deck. */
-const ALL_HANDS = 2_598_960;
-const WINDOWS_PER_DECK = 48;
+export const ALL_HANDS = 2_598_960;
+export const WINDOWS_PER_DECK = 48;
 
 /** Build a row: `combos` is how many of the 2,598,960 hands are this one,
  *  `valueGrowth` how much each tier-up multiplies its payout. */
@@ -363,14 +363,12 @@ export function getMultiplier(
 export interface RowValueContext {
   /** Per-row state bag (state.handUpgrades). */
   bag: Record<string, HandUpgradeRowState>;
-  /** Per-suit completed Flush Master flat bonus, e.g. 100 per suit. */
+  /** Dollars each suit's Flush Master adds to a flush. */
   flushBonusBySuit: Partial<Record<Suit, number>>;
   /** True if "Flush Doubler" upgrade is owned. */
   flushDoubler: boolean;
   /** True if "Straight Doubler" upgrade is owned. */
   straightDoubler: boolean;
-  /** Pair Master tier flat $ bonus per pair (state-derived). */
-  pairMasterBonus: number;
   /** Angel income multiplier (Phoenix etc). */
   angelIncomeMult: number;
   /** Multiplier from owned chip-shop hand boosters for this row's
@@ -386,7 +384,7 @@ export interface RowValueContext {
 }
 
 /** Permanent per-hit value — HAND_VALUES × row tier mult × angel only.
- *  Excludes Flush/Straight ×2 cash, Pair/Flush Master flat bonuses,
+ *  Excludes Flush/Straight ×2 cash, Flush Master flat bonuses,
  *  chip boosters, and casino bonuses. Used as the "BASE" display. */
 export function rowBaseValue(rowId: string, ctx: RowValueContext): number {
   const def = ROW_BY_ID[rowId];
@@ -409,10 +407,7 @@ export function rowCurrentValue(rowId: string, ctx: RowValueContext): number {
 
   let v = HAND_VALUES[meta.type] ?? 0;
 
-  if (meta.type === 'One Pair' && ctx.pairMasterBonus > 0) {
-    // Flat dollars: the row's multiplier below doesn't scale them.
-    v += ctx.pairMasterBonus / effectiveRowMult(st);
-  } else if (meta.type === 'Flush') {
+  if (meta.type === 'Flush') {
     const suitBonus = (meta.suit && ctx.flushBonusBySuit[meta.suit]) || 0;
     v = (v + suitBonus) * (ctx.flushDoubler ? 2 : 1);
   } else if (meta.type === 'Straight') {

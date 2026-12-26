@@ -17,7 +17,8 @@ import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
-import { popularityLock } from '../game/mysteries';
+import { popularityLock, rushRuledOut } from '../game/mysteries';
+import { LESSONS } from '../game/floorManager';
 import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
@@ -190,7 +191,7 @@ export class Hud {
     this.rushPill.classList.toggle('is-on', rush);
     this.rushPill.classList.toggle('is-paused', !rush && (locked || !rushGrowing(now)));
     const rushTip = locked && !rush
-      ? 'Hire the Floor Manager to unlock this.'
+      ? rushRuledOut(state) ? 'Not in this run.' : `Open ${LESSONS.popularity} tables and the Floor Manager will unlock this.`
       : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.';
     if (this.rushPill.title !== rushTip) this.rushPill.title = rushTip;
 

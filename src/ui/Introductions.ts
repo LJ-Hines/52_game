@@ -3,10 +3,12 @@
  * up (game/intros.ts says when). Small ones are a single spotlight; bigger
  * ones walk to the right tab and point at the thing itself.
  *
- * They wait for a good moment (all but `atOnce` ones): on the Game tab, with nothing else open, no
- * challenge or bonus on the clock and no shuffle chain running. One at a time,
- * with a quiet spell in between, so a save with a lot to hear about isn't
- * buried. They don't wait for news bubbles and milestone parties: those step
+ * What the player just bought or unlocked (`prompt`) is shown there and then,
+ * on whatever tab they're on, and so are the Floor Manager's lessons. Only a
+ * challenge against the clock or a window that's already open goes first.
+ * The rest wait for a good moment: on the Game tab, with no bonus on the clock
+ * and no shuffle chain running, and with a quiet spell in between, so a save
+ * with a lot to hear about isn't buried. None of them wait for news bubbles and milestone parties: those step
  * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
 import { ACHIEVEMENTS } from '../game/achievements';
@@ -23,19 +25,18 @@ import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
 import { RULE_CHIPS, RULE_IDS, YOUNG_RUN_MS, ruleBeaten } from '../game/houseRules';
-import { rushActive } from '../game/rushHour';
+import { rushActive, rushUnlocked } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { WANTED } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
 import { formatMoney } from '../utils/format';
-import { BUSY, tourDue } from './CollectionFinish';
+import { STOPPED, tourDue } from './CollectionFinish';
 import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
-import { FMLessonModal } from './HireModal';
 import { startPayTableTour } from './PayTableTour';
-import { startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
 import {
   TOUR_EVENT, TUTORIAL_STEPS, Tutorial,
@@ -43,6 +44,8 @@ import {
 } from './Tutorial';
 
 const CHECK_MS = 1_000;
+/** A purchase is looked at sooner: just long enough to see it go through. */
+const BOUGHT_MS = 250;
 /** Quiet spell after any walkthrough before the next one the player didn't ask for. */
 const GAP_MS = 120_000;
 /** A player tapping SHUFFLE is only interrupted in a pause this long… */
@@ -301,20 +304,25 @@ function play(state: GameState, id: IntroId): void {
 }
 
 /** Is something else open, or the player typing? */
-const covered = (): boolean => document.hidden || document.querySelector(`${BUSY}, .fx-tabs.is-open`) !== null
+const covered = (): boolean => document.hidden || document.querySelector(STOPPED) !== null
   || document.activeElement?.matches('input, select, textarea') === true;
 
-/** Is the player in the middle of something? `waited`: how long `id` has been due. */
-function busy(state: GameState, id: IntroId, waited: number): boolean {
-  // The end-of-run party, its walkthrough and the Floor Manager's lessons go first.
-  if (state.collectionPartyDue || pendingLesson(state) || tourDue(state)) return true;
+/** Would stopping for help now cost the player a challenge? Or is the
+ *  end-of-run party or its walkthrough about to start? */
+const held = (state: GameState): boolean => activeTrial(state) !== null
+  // (Pit Boss Runs keeps one going all the time.)
+  || (!!state.pit.active && !autoOn(state, 'pit'))
+  || state.collectionPartyDue || tourDue(state) !== null;
+
+/** Is the player in the middle of something? `waited`: how long it has been due. */
+function busy(state: GameState, waited: number): boolean {
+  // Reading a card or picking a tab.
+  if (document.querySelector('.fx-pop, .fx-tabs.is-open')) return true;
   const now = Date.now();
   // Anything on a clock.
-  if (activeTrial(state) || state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
+  if (state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
   if (state.hotCall || rushActive(state) || state.tables.some((t) => t.boostUntil > now)) return true;
-  // (Pit Boss Runs keeps one going all the time.)
-  if (state.pit.active && !autoOn(state, 'pit')) return true;
-  if (state.combo.count > 0 && !INTROS[id].atOnce) {
+  if (state.combo.count > 0) {
     const mayBreak = !state.shop.comboUnlocked && waited > PATIENCE_MS;
     if (!mayBreak && (state.shop.comboUnlocked || now - state.combo.lastClickAt < PAUSE_MS)) return true;
   }
@@ -329,22 +337,28 @@ export function attachIntroductions(state: GameState): void {
     if ((e as CustomEvent<TourEventDetail>).detail?.end) lastTour = performance.now();
   });
   /** The one to show now, if nothing else is open. */
-  const nextUp = (): IntroId | null => {
+  const nextUp = (): (() => void) | null => {
     const now = performance.now();
     const due = introsDue(state);
     for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
     for (const id of due) if (!dueAt.has(id)) dueAt.set(id, now);
-    const next = due.find((id) => (INTROS[id].prompt || now - lastTour >= GAP_MS)
-      && (state.currentView === 'game' || (INTROS[id].office && state.currentView === 'manage')
-        || (INTROS[id].atOnce && state.currentView === 'shop')));
-    return next && !busy(state, next, now - dueAt.get(next)!) ? next : null;
+    if (held(state)) return null;
+    const justNow = due.find((id) => INTROS[id].prompt);
+    if (justNow) return () => play(state, justNow);
+    const lesson = pendingLesson(state);
+    if (lesson) return () => playLesson(state, lesson);
+    const next = due[0];
+    if (!next || state.currentView !== 'game' || now - lastTour < GAP_MS || busy(state, now - dueAt.get(next)!)) return null;
+    return () => play(state, next);
   };
-  addHelpDue(() => nextUp() !== null || (state.currentView === 'game' && pendingLesson(state) !== null));
-  window.setInterval(() => {
-    if (covered()) return;
-    const next = nextUp();
-    if (next) play(state, next);
-  }, CHECK_MS);
+  addHelpDue(() => nextUp() !== null);
+  const check = (): void => { if (!covered()) nextUp()?.(); };
+  window.setInterval(check, CHECK_MS);
+  let bought = 0;
+  state.events.on('purchase', () => {
+    window.clearTimeout(bought);
+    bought = window.setTimeout(check, BOUGHT_MS);
+  });
 }
 
 /** Why "scored" and "found" are different numbers (only from the ? button). */
@@ -352,11 +366,11 @@ function startCountingHelp(): void {
   new Tutorial([{
     id: 'count-scored', target: '.fx-ln', placement: 'bottom', scene: 'table', view: 'game', padding: 6,
     title: 'Scored Hands',
-    body: 'The outlined cards scored. Only the best hands in each deck score and pay: one a deck to start with, more as you upgrade. Pair Master counts these, so its number climbs slowly.',
+    body: 'The outlined cards scored. Only the best hands in each deck score and pay: one a deck to start with, more as you upgrade.',
   }, {
     id: 'count-found', target: '.fx-cprog__count', view: 'hands', settleMs: 200, padding: 6,
     title: 'Found Hands',
-    body: 'Any five cards in a row that make a hand are found, whether or not they scored. One shuffle of a deck holds around 20 pair hands, so this number is much bigger. This book adds each different hand once.',
+    body: 'Any five cards in a row that make a hand are found, whether or not they scored. One shuffle of a deck holds around 20 pair hands. Achievements, Hand Upgrades and your Stats count every hand found. This book adds each different hand once.',
   }], null, () => {
     document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
   }).start();
@@ -367,7 +381,7 @@ interface Help { name: string; replay: () => void }
 /** Every walkthrough for what the player has unlocked, roughly in the order it
  *  opens up. `more`: there are others they haven't got to yet. */
 export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean } {
-  const lesson = (which: Lesson) => (): void => { document.body.appendChild(FMLessonModal({ state, lesson: which })); };
+  const lesson = (which: Lesson) => (): void => playLesson(state, which);
   const intro = (id: IntroId): [boolean, string, () => void] =>
     [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
   const all: [open: boolean, name: string, replay: () => void][] = [
@@ -377,6 +391,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     // Managers leave at a cash-out; their tours point at what they run.
     [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
+    [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
     intro('challenges'), intro('one_table'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],

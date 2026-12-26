@@ -74,7 +74,8 @@ export interface Visitor {
 
 export const VISITOR_TUNING = {
   /** Random arrivals (RANDOM_VISITORS). They start once
-   *  the Floor Manager teaches them at 4 tables (he walks the first one in). */
+   *  the Floor Manager teaches them at 4 tables, after the first Rush Hour
+   *  (he walks the first one in). */
   randomEnabled: true,
   /** Time between arrivals (the first comes this long after a reload). */
   gapMs: 5 * 60_000,

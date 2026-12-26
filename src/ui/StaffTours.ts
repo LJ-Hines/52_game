@@ -3,20 +3,22 @@
  *
  * Same spotlight tour as the opening one (Tutorial.ts), in the manager's
  * voice, showing what the hire just unlocked:
- *   Floor Manager (2 tables): tip jars, popularity and Rush Hour,
- *     their Shop upgrades, growing every table, missions.
+ *   Floor Manager (2 tables): tip jars, growing every table, missions.
+ *     He teaches the rest later, as more tables open (see playLesson).
  *   Pit Boss (6 tables): the table ×2 payouts,
  *     Lucky Charms in the Manage tab, challenges.
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
-import { LESSONS } from '../game/floorManager';
+import { LESSONS, type Lesson } from '../game/floorManager';
+import type { GameState } from '../game/state';
 import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { TABLE_TUNING } from '../game/tables';
 import { STAFF_ROLES } from '../game/visitors';
 import { formatMoney } from '../utils/format';
-import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
+import { FMLessonModal } from './FMLesson';
+import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, TOUR_EVENT, type TourEventDetail, type TutorialStep } from './Tutorial';
 
 function floorSteps(): TutorialStep[] {
   return [
@@ -47,36 +49,6 @@ function floorSteps(): TutorialStep[] {
         'tables fill theirs faster. Sit at a table and tap TIP JAR to empty it ' +
         'into your cash. When a jar is full it glows, and I\'ll wave at you from ' +
         'the floor.',
-    },
-    {
-      id: 'fm-popularity',
-      target: '.fx-stage',
-      showTop: true,
-      placement: 'bottom',
-      scene: 'floor',
-      action: 'wall',
-      settleMs: 900,
-      padding: 4,
-      title: 'New: Popularity',
-      body:
-        'The bar on the back wall fills while you keep shuffling. When it\'s ' +
-        `full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} ` +
-        `for ${RUSH.durationMs / 1000} seconds.`,
-    },
-    {
-      id: 'fm-crowd',
-      target: '.fx-tab[data-tab="shop"]',
-      placement: 'bottom',
-      scene: 'floor',
-      action: 'fit',
-      settleMs: 700,
-      padding: 4,
-      title: 'New in the Shop',
-      body:
-        `Three upgrades for the crowd are on sale now. ${RUSH_UPGRADES.boost.name} makes Rush ` +
-        `Hour pay more, ${RUSH_UPGRADES.length.name} makes it last longer, and ${RUSH_UPGRADES.buzz.name} ` +
-        'fills the popularity bar faster.',
-      phone: { target: '.fx-tabs__toggle' },
     },
     {
       id: 'fm-grow',
@@ -113,9 +85,9 @@ function floorSteps(): TutorialStep[] {
       scene: 'floor',
       title: 'More Soon',
       body:
-        `"At ${LESSONS.hot} tables I'll start calling hot tables, and at ` +
-        `${LESSONS.visitors} the guests start coming. Click me on the floor any ` +
-        'time for a refresher. Now, back to work!"',
+        `"I'll have something new to show you when you open Table ${LESSONS.hot}, and ` +
+        `again at Table ${LESSONS.popularity}. Click me on the floor any time for a ` +
+        'refresher. Now, back to work!"',
     },
   ];
 }
@@ -179,6 +151,63 @@ function pitSteps(): TutorialStep[] {
         'reward box. Good luck, boss."',
     },
   ];
+}
+
+/** Popularity, taught as Table 4 opens. */
+function popularitySteps(): TutorialStep[] {
+  return [
+    {
+      id: 'pop-hello',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      action: 'fit',
+      settleMs: 600,
+      title: 'New: Popularity',
+      body:
+        `"${LESSONS.popularity} tables, boss! People are starting to talk about this place. ` +
+        'Let me show you what that\'s worth."',
+    },
+    {
+      id: 'pop-meter',
+      target: '.fx-stage',
+      showTop: true,
+      placement: 'bottom',
+      scene: 'floor',
+      action: 'wall',
+      settleMs: 900,
+      padding: 4,
+      title: 'Fill It for a Rush Hour',
+      body:
+        'The bar on the back wall fills while you keep shuffling. When it\'s ' +
+        `full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} ` +
+        `for ${RUSH.durationMs / 1000} seconds.`,
+    },
+    {
+      id: 'pop-shop',
+      target: '.fx-prod[data-id="rush_boost"]',
+      view: 'shop',
+      settleMs: 200,
+      padding: 4,
+      title: 'New in the Shop',
+      body:
+        `Three upgrades for the crowd are on sale now. ${RUSH_UPGRADES.boost.name} makes Rush ` +
+        `Hour pay more, ${RUSH_UPGRADES.length.name} makes it last longer, and ${RUSH_UPGRADES.buzz.name} ` +
+        'fills the popularity bar faster.',
+    },
+  ];
+}
+
+/** The Floor Manager teaches a new duty: a window, or a walkthrough when
+ *  there's something to point at. */
+export function playLesson(state: GameState, lesson: Lesson): void {
+  if (lesson !== 'popularity') { document.body.appendChild(FMLessonModal({ state, lesson })); return; }
+  // Open from the first step, so the bar and the Shop show it unlocked.
+  state.fmLessons.popularity = true;
+  state.markChanged();
+  new Tutorial(popularitySteps(), null, () => {
+    document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
+  }).start();
 }
 
 /** Start the Floor Manager's walkthrough (no-op if this browser saw it, unless `replay`). */

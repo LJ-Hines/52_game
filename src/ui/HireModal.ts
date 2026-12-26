@@ -7,8 +7,8 @@
  *   no NOT NOW, and Esc / backdrop don't close the pitch. Applicants also
  *   wait on the floor until they're hired (visitors.ts).
  *
- *   Floor Manager (2 tables): missions, tip jars, popularity and Rush Hour. Later he teaches hot
- *     tables (3 tables) and visitors (4 tables) — FMLessonModal below.
+ *   Floor Manager (2 tables): missions and tip jars. Later he teaches hot
+ *     tables (3 tables), popularity (4), and visitors (FMLesson.ts).
  *   Pit Boss (6 tables): challenges, Lucky Charms, the table ×2 payouts.
  *   Casino Manager (10 tables): opens pay tables for good, and walks you
  *     through one (PayTableTour).
@@ -18,14 +18,14 @@
  */
 import type { GameState } from '../game/state';
 import {
-  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
+  STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, type StaffRole,
 } from '../game/visitors';
-import { HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
+import { HOT, LESSONS, LESSON_IDS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
 import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
 import { stepAside } from './helpFirst';
-import { tagBox } from './tagBox';
+import { dutyBoxes } from './FMLesson';
 import { PAY_STEP } from '../game/payTables';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
@@ -49,8 +49,7 @@ function duties(role: StaffRole): [string, string][] {
     return [
       ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show next to the floor. Finish one for a cash bonus.'],
       ['TIP JARS', `Every table gets a tip jar. A share of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
-      ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three new Shop upgrades make it even better.`],
-      ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
+      ['MORE SOON', `I'll have something new to show you when you open Table ${LESSONS.hot}, and again at Table ${LESSONS.popularity}.`],
     ];
   }
   if (role === 'pit') {
@@ -66,13 +65,6 @@ function duties(role: StaffRole): [string, string][] {
     ['CUTS AND POINTS', `Cut a hand and it pays ${PAY_STEP * 100}% less at that table, which gives you a point. Each point adds ${PAY_STEP * 100}% to another hand there, and points stack.`],
     ['YOURS FOR GOOD', 'Change your prices any time. They stay when you cash out: buy a table again and it opens with the same ones.'],
   ];
-}
-
-/** One tagged box per duty, with an optional RIGHT NOW box first. */
-function dutyBoxes(rows: [string, string][], now: HTMLElement[] = []): HTMLElement {
-  const nowBox = now.length ? tagBox('RIGHT NOW', 'green', h('ul', {}, ...now)) : null;
-  nowBox?.classList.add('is-wide');
-  return h('div', { class: 'fx-duties' }, nowBox, ...rows.map(([k, v]) => tagBox(k, 'brass', h('p', {}, v))));
 }
 
 export function HireModal({ state, role, onClose }: Deps): HTMLElement {
@@ -166,69 +158,10 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   return backdrop;
 }
 
-/**
- * FMLessonModal — the Floor Manager teaches a new duty as the floor grows:
- *   hot     (3 tables)  "TABLE N IS HOT!" calls start
- *   visitors (4 tables) random guests start; GOT IT walks the first one in
- * GOT IT (or Esc) marks the lesson heard, which switches the feature on.
- */
-export function FMLessonModal({ state, lesson, onClose }: { state: GameState; lesson: Lesson; onClose?: () => void }): HTMLElement {
-  const previousFocus = document.activeElement as HTMLElement | null;
-  const copy: Record<Lesson, { quote: string; head: string; text: string }> = {
-    hot: {
-      quote: `"${LESSONS.hot} tables now, boss! Busy enough that some tables run hot. I'll call them out for you."`,
-      head: 'HOT TABLES',
-      text: `Every few minutes I'll shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`,
-    },
-    visitors: {
-      quote: `"${LESSONS.visitors} tables. Word's getting around town, so we'll start getting guests. In fact, here comes the first one now."`,
-      head: 'VISITORS',
-      text: 'Every few minutes a guest walks in: a High Roller, the Cash Prize host and others. Click them (or the "IS HERE" sign) to hear their offer. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.',
-    },
-  };
-  const c = copy[lesson];
-  stepAside();
-  const backdrop = h('div', { class: 'fx-modal fx-hire fx-lesson' });
-  let closed = false;
-  function close(): void {
-    if (closed) return;
-    closed = true;
-    window.removeEventListener('keydown', onKey);
-    backdrop.remove();
-    state.fmLessons[lesson] = true;
-    state.markChanged();
-    if (lesson === 'visitors' && introVisitor(state)) {
-      state.events.emit('toast', { message: '🎩 A GUEST HAS ARRIVED · click them on the floor to hear their offer', variant: 'info' });
-    }
-    previousFocus?.focus?.();
-    onClose?.();
-  }
-  const ok = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'GOT IT') as HTMLButtonElement;
-  const titleId = `fx-lesson-${lesson}`;
-  backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: titleId } },
-    h('div', { class: 'fx-modal__bar' },
-      h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, lesson === 'hot' ? '🔥' : '🎩'),
-      h('h2', { id: titleId }, `FLOOR MANAGER · NEW: ${c.head}`),
-    ),
-    h('div', { class: 'fx-hire__body' },
-      h('div', { class: 'fx-hire__badge fx-hire__badge--floor', aria: { hidden: 'true' } }, h('b', {}, 'FM'), h('span', {}, 'NEW DUTY')),
-      h('div', { class: 'fx-hire__copy' },
-        h('p', {}, c.quote),
-      ),
-    ),
-    dutyBoxes([[c.head, c.text]]),
-    h('div', { class: 'fx-hire__foot' }, ok),
-  ));
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
-  const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
-  window.addEventListener('keydown', onKey);
-  requestAnimationFrame(() => ok.focus());
-  return backdrop;
-}
-
 /** Duties the Floor Manager teaches in a lesson, reused by the briefing. */
 const LESSON_DUTY: Record<Lesson, [string, string]> = {
   hot: ['HOT TABLES', `Every few minutes I shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
+  popularity: ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three Shop upgrades make it even better.`],
   visitors: ['VISITORS', 'Every few minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others, each with their own offer. Click them (or the "IS HERE" sign) to hear them out. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.'],
 };
 
@@ -265,12 +198,13 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
     quote = '"Need a refresher, boss? Here\'s everything I look after."';
     const base = duties('floor').filter(([k]) => k !== 'MORE SOON');
     rows = [...base];
-    const later: string[] = [];
-    for (const l of ['hot', 'visitors'] as Lesson[]) {
-      if (state.fmLessons[l]) rows.push(LESSON_DUTY[l]);
-      else later.push(l === 'hot' ? `hot tables at ${LESSONS.hot} tables` : `visitors at ${LESSONS.visitors} tables`);
+    for (const l of LESSON_IDS) if (state.fmLessons[l]) rows.push(LESSON_DUTY[l]);
+    const next = LESSON_IDS.find((l) => !state.fmLessons[l]);
+    if (next) {
+      rows.push(['COMING UP', state.tables.length < LESSONS[next]
+        ? `I'll have something new to show you when you open Table ${LESSONS[next]}.`
+        : 'I\'ll have something new to show you soon. Keep shuffling.']);
     }
-    if (later.length) rows.push(['COMING UP', `I'll teach you ${later.join(', then ')}.`]);
 
     // Right now: full jars, fullest jar, hot call.
     const full = state.tables.filter((t) => tipsFull(t, state));

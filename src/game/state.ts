@@ -12,7 +12,7 @@ import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types'
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
 import { loadIntrosSeen, type IntroId } from './intros';
-import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
+import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
@@ -40,6 +40,7 @@ import {
   loadCollection,
   collectionComplete,
   collectionTotals,
+  HAND_TOTALS,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -109,9 +110,11 @@ export interface TableState {
 /** Hands a table's ×2 payout upgrade can double (one per table). */
 export const TABLE_DOUBLERS = ['Flush', 'Straight', 'Full House'] as const;
 export type TableDoubler = typeof TABLE_DOUBLERS[number];
-/** Best-paying first (Full House is most of a table's income mid-game):
- *  the order the Automation Desk and the sims pick a ×2 in. */
-export const DOUBLER_PREFERENCE: readonly TableDoubler[] = ['Full House', 'Flush', 'Straight'];
+/** The ×2 the Automation Desk and the sims buy for a table. The three are worth
+ *  about the same, so tables take turns and the floor keeps a mix of hands. */
+export function autoDoubler(tableId: number): TableDoubler {
+  return (['Full House', 'Flush', 'Straight'] as const)[(tableId - 1) % 3]!;
+}
 export function isTableDoubler(v: unknown): v is TableDoubler {
   return typeof v === 'string' && (TABLE_DOUBLERS as readonly string[]).includes(v);
 }
@@ -226,7 +229,9 @@ export interface Stats {
   totalLinesBought: number;
   lifetimeMoney: number;
   runMoney: number;
+  /** One Pair hands found (all of them, not only the ones that scored). */
   totalPairs: number;
+  twoPairsFound: number;
   straightsFound: number;
   flushesBySuit: Record<Suit, number>;
   royalFlushesFound: number;
@@ -334,7 +339,7 @@ export interface StateSnapshot {
   collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
-  fmLessons?: { hot?: boolean; visitors?: boolean };
+  fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
@@ -528,7 +533,7 @@ export class GameState {
   visitorIntroDone = false;
   /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
    *  visitors at 4. Each feature runs once its lesson is heard. */
-  fmLessons = { hot: false, visitors: false };
+  fmLessons = { hot: false, popularity: false, visitors: false };
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
@@ -625,6 +630,7 @@ export class GameState {
     lifetimeMoney: 0,
     runMoney: 0,
     totalPairs: 0,
+    twoPairsFound: 0,
     straightsFound: 0,
     flushesBySuit: { Spades: 0, Hearts: 0, Diamonds: 0, Clubs: 0 },
     royalFlushesFound: 0,
@@ -998,6 +1004,15 @@ export class GameState {
     }
     this.cash = snap.cash;
     this.stats = snap.stats;
+    if (typeof this.stats.twoPairsFound !== 'number') {
+      // Pairs and threes used to count only when they scored, and two pairs
+      // not at all. Work out what that many decks hold on average.
+      const found = (type: HandType): number =>
+        Math.round((this.stats.totalShuffles * WINDOWS_PER_DECK * HAND_TOTALS[type]) / ALL_HANDS);
+      this.stats.totalPairs = found('One Pair');
+      this.stats.twoPairsFound = found('Two Pair');
+      this.stats.threeOfAKindsFound = found('Three of a Kind');
+    }
     this.shop = {
       ...snap.shop,
       comboUnlocked: snap.shop.comboUnlocked === true,
@@ -1034,7 +1049,12 @@ export class GameState {
     this.payTables = loadPayTables(snap.payTables);
     this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
     this.visitorIntroDone = snap.visitorIntroDone === true;
-    this.fmLessons = { hot: snap.fmLessons?.hot === true, visitors: snap.fmLessons?.visitors === true };
+    this.fmLessons = {
+      hot: snap.fmLessons?.hot === true,
+      // Until Dec 2026 popularity came with the Floor Manager, before the visitors.
+      popularity: snap.fmLessons?.popularity ?? snap.fmLessons?.visitors === true,
+      visitors: snap.fmLessons?.visitors === true,
+    };
     this.introsSeen = loadIntrosSeen(snap.introsSeen);
     this.shopSubTab = snap.shopSubTab ?? 'cash';
 

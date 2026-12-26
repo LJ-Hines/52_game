@@ -12,15 +12,8 @@
  * (Coins used to fly in from the table. They were taken out because they made
  * phones stutter.)
  *
- * Good and big are measured against recent shuffles, so they grow with the
- * player, and against how much payouts usually vary. With many tables the ups
- * and downs even out and nothing ever pays 3x the average, so a plain "times
- * the average" rule would never see a big win again. As tuned, about 1
- * shuffle in 100 is big (1 in 30 with only a few decks).
- *
- * Every win nudges the average up, so the same payout again could just miss.
- * To keep it fair, a payout that matches a big win from the last MATCH_MS is
- * big too, as long as it still beats the average.
+ * What counts as good or big is worked out in winMeter.ts. About 1 shuffle in
+ * 100 is big (1 in 30 with only a few decks).
  *
  * LAST SHUFFLE flashes in the colour of the hand type that earned the most
  * in that shuffle, and keeps the colour until the next one.
@@ -34,30 +27,15 @@ import { h } from '../utils/dom';
 import { formatFull, formatMoney, formatShort } from '../utils/format';
 import { handColor } from './handColors';
 import { replayClass } from './replayClass';
-
-/** 1 everyday · 2 good · 3 big. */
-export type WinSize = 1 | 2 | 3;
+import { WinMeter, type WinSize } from './winMeter';
 
 /** Back Room: pay out a win of a chosen size (detail: CashDemo). */
 export const CASH_DEMO_EVENT = 'fx:cash-demo';
 export interface CashDemo { amount: number; size: WinSize }
 
-/** How many times the usual swing above average, and at least this × average. */
-const GOOD = { swings: 2, times: 1.1 };
-const BIG = { swings: 4, times: 1.25 };
-/** This many times the average is big whatever the swing. */
-const ALWAYS_BIG = 3.5;
-/** For this long, a payout matching a big win counts as one as well... */
-const MATCH_MS = 20_000;
-/** ...give or take rounding ($1.23M is $1.23M), and while it still pays at
- *  least this many times the average (income may have jumped since). */
-const MATCH_SHARE = 0.99;
-const MATCH_TIMES = GOOD.times;
 /** Rewards that aren't shuffles, in average shuffles. */
 const REWARD_GOOD = 3;
 const REWARD_BIG = 25;
-/** How fast the average and the swing follow new payouts. */
-const LEARN = 0.05;
 /** At most one gold window, and one hop, this often. The gold one lasts 1.8 s
  *  (cash-box.css), so the next can follow as soon as it has closed. */
 const BIG_GAP_MS = 2000;
@@ -140,17 +118,12 @@ export class CashBox {
   private seen: number;
   /** The best win since the last look. */
   private size: WinSize = 1;
-  /** Running average shuffle payout, and how far payouts usually sit from it. */
-  private avg = 0;
-  private swing = 0;
+  /** What shuffles usually pay. */
+  private readonly meter = new WinMeter();
   /** Of the gain about to be noticed, the part shuffles paid. */
   private fromShuffles = 0;
   /** ... and the part that's a bet paying back less than it cost: no party. */
   private fromLosses = 0;
-
-  /** Payouts that beat the bar themselves, and until when they set a match.
-   *  Matches aren't added, so a run of them can't hold the bar down for good. */
-  private recentBig: { amount: number; until: number }[] = [];
 
   private lastBig = -Infinity;
   private lastHop = -Infinity;
@@ -179,8 +152,7 @@ export class CashBox {
     this.offs.push(state.events.on('shuffleBatch', (b) => {
       if (b.totalGained > 0 || b.lineCount > 0) this.showLast(b.totalGained, b.topHand);
       if (!(b.totalGained > 0)) return;
-      this.measure(b.totalGained);
-      this.learn(b.totalGained);
+      this.grow(this.meter.add(b.totalGained));
       this.fromShuffles += b.totalGained;
     }));
     this.offs.push(state.events.on('wagerPaid', (w) => {
@@ -214,8 +186,9 @@ export class CashBox {
     // Money that isn't from a shuffle (a jackpot, a mission, a tip jar) has
     // to be worth a good few shuffles to count as more than small change.
     const other = gain - this.fromShuffles - this.fromLosses;
-    if (up && this.avg > 0 && other > gain * 0.01) {
-      this.grow(other >= this.avg * REWARD_BIG ? 3 : other >= this.avg * REWARD_GOOD ? 2 : 1);
+    const avg = this.meter.avg;
+    if (up && avg > 0 && other > gain * 0.01) {
+      this.grow(other >= avg * REWARD_BIG ? 3 : other >= avg * REWARD_GOOD ? 2 : 1);
     }
     const size = this.size;
     this.size = 1;
@@ -226,31 +199,8 @@ export class CashBox {
     if (show && size > 1) this.celebrate(gain, size);
   }
 
-  private measure(amount: number): void {
-    if (!(this.avg > 0)) return;
-    const times = amount / this.avg;
-    const swings = (amount - this.avg) / (this.swing || this.avg);
-    const over = (t: { swings: number; times: number }): boolean => swings >= t.swings && times >= t.times;
-    const now = performance.now();
-    this.recentBig = this.recentBig.filter((w) => w.until > now);
-    if (times >= ALWAYS_BIG || over(BIG)) {
-      this.recentBig.push({ amount, until: now + MATCH_MS });
-      this.grow(3);
-    } else if (times >= MATCH_TIMES && this.recentBig.some((w) => amount >= w.amount * MATCH_SHARE)) {
-      this.grow(3);
-    } else if (over(GOOD)) this.grow(2);
-  }
-
   private grow(size: WinSize): void {
     if (size > this.size) this.size = size;
-  }
-
-  private learn(amount: number): void {
-    if (!(this.avg > 0)) { this.avg = amount; this.swing = amount / 2; return; }
-    // One freak payout mustn't make the next hundred look small.
-    const off = Math.min(Math.abs(amount - this.avg), this.avg * 3);
-    this.swing += (off - this.swing) * LEARN;
-    this.avg += (amount - this.avg) * LEARN;
   }
 
   private showLast(amount: number, topHand: HandType | null): void {

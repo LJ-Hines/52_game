@@ -4,7 +4,7 @@
  * open Achievements; pin a different one with ☆ on any achievement card.
  */
 import type { GameState } from '../game/state';
-import { ACHIEVEMENTS, progressFor, staffInputs, setInputs } from '../game/achievements';
+import { ACHIEVEMENTS, progressFor, handInputs, staffInputs, setInputs } from '../game/achievements';
 import { MYSTERY_NAME, achievementMystery } from '../game/mysteries';
 import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
@@ -47,13 +47,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     const prog = progressFor(def, {
       totalShuffles: state.stats.totalShuffles,
       totalLinesBought: state.stats.totalLinesBought,
-      totalPairs: state.stats.totalPairs,
-      flushesBySuit: state.stats.flushesBySuit,
-      royalFlushesFound: state.stats.royalFlushesFound,
-      straightFlushesFound: state.stats.straightFlushesFound,
-      fourOfAKindsFound: state.stats.fourOfAKindsFound,
-      fullHousesFound: state.stats.fullHousesFound,
-      straightsFound: state.stats.straightsFound,
+      ...handInputs(state),
       lifetimeMoney: state.stats.lifetimeMoney,
       uniqueShuffles: state.shuffleArchive.uniqueCount,
       bestCombo: state.combo.bestChain,

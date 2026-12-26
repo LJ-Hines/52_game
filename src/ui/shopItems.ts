@@ -23,10 +23,11 @@ import {
   type ConsumableId,
 } from '../game/consumables';
 import { FEATURES } from '../game/features';
+import { LESSONS } from '../game/floorManager';
 import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
-import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, shopMystery } from '../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, rushRuledOut, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -289,7 +290,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       effect, desc: def.desc,
       price: c.cost, currency: 'cash',
       state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
-      lockReason: staffRuledOut(state, 'floor') ? ruleReason(state) : 'Hire the Floor Manager',
+      lockReason: rushRuledOut(state) ? ruleReason(state) : state.tables.length < LESSONS.popularity ? `Opens at ${LESSONS.popularity} tables` : 'Hire the Floor Manager',
       pips: { current: lvl, max: def.max },
     });
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });

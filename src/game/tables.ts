@@ -22,6 +22,7 @@
 import type { HandType, Suit } from '../core/types';
 import { boostShare, isSuitTarget } from './boosts';
 import { TABLE_CAP_BASE } from './angelPrestige';
+import { ECONOMY, lineCost } from './economy';
 import { CASINO_BONUSES, timesText, type CasinoBonusType } from './casinos';
 
 /** Decks a table must hold before it can be upgraded. */
@@ -41,20 +42,30 @@ export const TABLE_TUNING = {
    *  brings a run of decks that are cheap compared with topping up the
    *  old ones, without handing out the very first prices again. */
   deckPriceStep: 2.5,               // was 6 (Oct 2026 retune: 12 tables ≈ 7h)
+  /** Decks are sold in rounds of five. The first two rounds (decks 2 to 11) are
+   *  cheap, so a new table fills up straight away. From the third round on,
+   *  a round belongs to a newer table: Table 1's third round (decks 12 to 16)
+   *  to Table 2, its fourth to Table 3, Table 2's third to Table 3 and so on.
+   *  Each of its decks costs a little more than that table did, so the buying
+   *  goes table, its decks, its Multi-Hand, then more decks for the older
+   *  tables. `roundMarkup` is the round's first deck in prices of that table,
+   *  `roundStep` the rise from one deck to the next. */
+  roundMarkup: 1.05,
+  roundStep: 1.05,
   /** Each charm a table holds multiplies its deck prices by this, so a
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
   deckPricePerCharm: 4,
   /** Table 2's price; each further table up to the 6th costs ×newTableGrowth.
-   *  Tuned for a first run without Hand Upgrades (docs v18, v20): it earns
+   *  Tuned for a first run without Hand Upgrades (docs v18, v20, v22): it earns
    *  far less, and must still reach the Pit Boss at table 6. */
   newTableBase: 1_250_000,          // was $2M. Still more than Auto-Shuffle ($1M), so it's the next big buy after it
-  newTableGrowth: 2,                // was 3.2. Table 6 costs $20M
+  newTableGrowth: 1.9,              // was 2.15: the older tables' rounds of decks now fill the gaps (docs v22). Table 6 costs $16M
   /** Growth after table 6, the last one a first run can open. Steeper: Hand
    *  Upgrades have come by then. The run that has room for 10 tables still
    *  gets there while it finds every hand two or three times
    *  (scripts/sim-campaign.ts). */
-  lateTableGrowth: 2.1,             // was 2. Table 10 costs $389M
+  lateTableGrowth: 2.4,             // was 2.1, to keep table 10 near its old price ($540M)
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,
@@ -76,6 +87,23 @@ export const TABLE_TUNING = {
 export function tableDeckPriceMult(ordinal: number, charms: number): number {
   return Math.pow(TABLE_TUNING.deckPriceStep, Math.max(0, ordinal))
     * Math.pow(TABLE_TUNING.deckPricePerCharm, Math.max(0, charms));
+}
+
+/** Decks sold per round, and the first round that belongs to a newer table. */
+export const DECKS_PER_ROUND = ECONOMY.lineMilestoneInterval;
+export const ROTATION_ROUND = 2;
+
+/** Price of the next deck on a table that holds `decks` decks, before charms and
+ *  discounts. Tables 5 and up all start their third round at table 6's price, the
+ *  last one a first run can open; further on the plain ladder catches up. */
+export function tableDeckPrice(ordinal: number, decks: number): number {
+  const index = Math.max(0, decks - 1);
+  const ladder = lineCost(index) * tableDeckPriceMult(ordinal, 0);
+  const round = Math.floor(index / DECKS_PER_ROUND);
+  if (round < ROTATION_ROUND) return ladder;
+  const table = Math.min(TABLE_CAP_BASE, Math.max(0, ordinal) + ROTATION_ROUND);
+  const first = newTableCost(table - 1) * Math.pow(TABLE_TUNING.newTableGrowth, round - ROTATION_ROUND) * TABLE_TUNING.roundMarkup;
+  return Math.max(ladder, first * Math.pow(TABLE_TUNING.roundStep, index % DECKS_PER_ROUND));
 }
 
 /** Table-wide income multiplier from its level (one level per charm). */
