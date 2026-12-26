@@ -3,12 +3,13 @@
  * up (game/intros.ts says when). Small ones are a single spotlight; bigger
  * ones walk to the right tab and point at the thing itself.
  *
- * They wait for a good moment: on the Game tab, with nothing else open, no
+ * They wait for a good moment (all but `atOnce` ones): on the Game tab, with nothing else open, no
  * challenge or bonus on the clock and no shuffle chain running. One at a time,
  * with a quiet spell in between, so a save with a lot to hear about isn't
  * buried. They don't wait for news bubbles and milestone parties: those step
  * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
+import { ACHIEVEMENTS } from '../game/achievements';
 import { COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
@@ -19,12 +20,13 @@ import {
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
 import { FORGE_COST, autoOn } from '../game/prestigePerks';
 import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
-import { awayCashCap } from '../game/economy';
+import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
 import { RULE_CHIPS, RULE_IDS, YOUNG_RUN_MS, ruleBeaten } from '../game/houseRules';
 import { rushActive } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
+import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { WANTED } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
@@ -78,15 +80,33 @@ const WORDS: Record<IntroId, Intro> = {
     },
   },
   multi_hand: {
-    steps: () => [{
-      target: '.fx-qs__item[data-buy="multi"]', placement: 'right', view: 'game', padding: 4,
-      title: 'New: Multi-Hand',
-      body: 'Until now each deck scored one hand a shuffle. Every Multi-Hand level adds one more to every deck on the table. It\'s here in the Quick Shop, and in the SHOP tab.',
-    }, {
-      target: '.fx-buyall', placement: 'right', view: 'game', padding: 4,
-      title: 'Buy in One Press',
-      body: 'BUY ALL spends your cash on this table: as many decks as you can afford, then Multi-Hand. Leave it alone when you\'re saving up for something.',
-    }],
+    steps: (s) => {
+      // (It opens Table 1, so that's the table it talks about.)
+      const t = s.tables[0]!;
+      const hands = s.handsPerLineLimit(t.id);
+      const decks = t.lines.length;
+      const best = hands === 1 ? 'only the best one pays' : `only the best ${hands} pay`;
+      const price = t.multiHand < maxMultiHandTier(s)
+        ? ` The next level costs ${formatMoney(multiHandCost(t.multiHand)).replace(/\.0+(?=\D|$)/, '')}.` : '';
+      return [{
+        target: null, placement: 'center', view: 'game',
+        title: 'New: Multi-Hand',
+        body: `You've bought ${ACHIEVEMENTS.line_collector!.tiers[0]} decks, which completes Line Collector tier 1. Your reward is a new upgrade called Multi-Hand. Here's what it does.`,
+      }, {
+        target: '.fx-ln', placement: 'bottom', view: 'game', scene: 'table', settleMs: 900, padding: 6,
+        title: hands === 1 ? 'One Deck, One Hand' : `One Deck, ${hands} Hands`,
+        body: `This is one deck. There are lots of poker hands in its 52 cards, but ${best} when you shuffle: the outlined cards. The rest earn you nothing.`,
+        phone: { body: `This is one deck. There are lots of poker hands in its 52 cards, but ${best} when you shuffle. The cards you see here are its best hand.` },
+      }, {
+        target: '.fx-qs__item[data-buy="multi"]', placement: 'right', view: 'game', padding: 4,
+        title: 'Multi-Hand Adds One',
+        body: `Each level lets every deck on the table score 1 more hand. You have ${decks} decks here, so that's ${decks} more hands paid on every shuffle.${price} Each table buys its own.`,
+      }, {
+        target: '.fx-buyall', placement: 'right', view: 'game', padding: 4,
+        title: 'Buy in One Press',
+        body: 'BUY ALL spends your cash on this table: as many decks as you can afford, then Multi-Hand. Leave it alone when you\'re saving up for something.',
+      }];
+    },
   },
   chain: {
     steps: () => [{
@@ -290,8 +310,8 @@ function play(state: GameState, id: IntroId): void {
 const covered = (): boolean => document.hidden || document.querySelector(`${BUSY}, .fx-tabs.is-open`) !== null
   || document.activeElement?.matches('input, select, textarea') === true;
 
-/** Is the player in the middle of something? `waited`: how long it's been due. */
-function busy(state: GameState, waited: number): boolean {
+/** Is the player in the middle of something? `waited`: how long `id` has been due. */
+function busy(state: GameState, id: IntroId, waited: number): boolean {
   // The end-of-run party, its walkthrough and the Floor Manager's lessons go first.
   if (state.collectionPartyDue || pendingLesson(state) || tourDue(state)) return true;
   const now = Date.now();
@@ -300,7 +320,7 @@ function busy(state: GameState, waited: number): boolean {
   if (state.hotCall || rushActive(state) || state.tables.some((t) => t.boostUntil > now)) return true;
   // (Pit Boss Runs keeps one going all the time.)
   if (state.pit.active && !autoOn(state, 'pit')) return true;
-  if (state.combo.count > 0) {
+  if (state.combo.count > 0 && !INTROS[id].atOnce) {
     const mayBreak = !state.shop.comboUnlocked && waited > PATIENCE_MS;
     if (!mayBreak && (state.shop.comboUnlocked || now - state.combo.lastClickAt < PAUSE_MS)) return true;
   }
@@ -321,8 +341,9 @@ export function attachIntroductions(state: GameState): void {
     for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
     for (const id of due) if (!dueAt.has(id)) dueAt.set(id, now);
     const next = due.find((id) => (INTROS[id].prompt || now - lastTour >= GAP_MS)
-      && (state.currentView === 'game' || (INTROS[id].office && state.currentView === 'manage')));
-    return next && !busy(state, now - dueAt.get(next)!) ? next : null;
+      && (state.currentView === 'game' || (INTROS[id].office && state.currentView === 'manage')
+        || (INTROS[id].atOnce && state.currentView === 'shop')));
+    return next && !busy(state, next, now - dueAt.get(next)!) ? next : null;
   };
   addHelpDue(() => nextUp() !== null || (state.currentView === 'game' && pendingLesson(state) !== null));
   window.setInterval(() => {
