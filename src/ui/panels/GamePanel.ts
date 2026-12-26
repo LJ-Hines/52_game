@@ -747,7 +747,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const jarFull = tipsFull(t);
     setBtn(tipBtn, jarFull ? 'TIP JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
       jarFull ? `Collect ${formatMoney(tips)} in tips`
-        : `${tipPercent(state)} of what the casino makes drops in until the jar is full (${TIPS.fillMs / 60_000} minutes of dealing)`,
+        : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
       jarIcon(tipFill(t), jarFull));
     tipBtn.classList.toggle('is-full', jarFull);
     // Hot bonus
