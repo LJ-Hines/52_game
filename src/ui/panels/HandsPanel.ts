@@ -106,7 +106,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const front = PaneFront({
     theme: 'album',
     title: 'THE COLLECTION',
-    sub: 'Every distinct 5-card poker hand you can be dealt. Shuffle to find new ones; each set lights up slot by slot as you collect it.',
+    sub: 'Every distinct 5-card poker hand you can be dealt. Shuffle to find new ones; each set lights up slot by slot as you collect it. Any five cards in a row that make a hand count as found, whether or not they scored.',
     purses: [
       { label: 'HANDS FOUND', icon: '♣', tone: 'mint' },
       { label: 'COLLECTED', icon: '%', tone: 'gold' },

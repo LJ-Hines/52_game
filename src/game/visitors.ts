@@ -135,6 +135,14 @@ export function staffRuledOut(state: GameState, role: StaffRole): boolean {
   return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
 }
 
+/** Do Hand Upgrades count hits and pay right now? The Pit Boss runs them, so
+ *  each run they start when he's hired; tiers kept from the last run rest
+ *  until then. Before that they made pay ×16 by the sixth table. A run whose
+ *  House Rule keeps him out has them from the start, or it would never get them. */
+export function handUpgradesOn(state: GameState): boolean {
+  return state.staff.pit || state.handUpgradesEarly || staffRuledOut(state, 'pit');
+}
+
 /** Is a role unfilled, allowed, and the floor big enough for it? */
 function canHire(state: GameState, role: StaffRole): boolean {
   return !state.staff[role] && !staffRuledOut(state, role) && state.tables.length >= staffTablesNeeded(state, role);

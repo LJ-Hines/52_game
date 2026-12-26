@@ -205,7 +205,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'The Tabs',
     body:
       'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
-      'ACHIEVEMENTS unlock shop items and more decks. CHALLENGES can wait: we\'ll tell you when you\'re ready. HANDS is your collection, UPGRADES boosts each hand type. ' +
+      'ACHIEVEMENTS unlock shop items and more decks. CHALLENGES can wait: we\'ll tell you when you\'re ready. HANDS is your collection, and UPGRADES opens later. ' +
       'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
       'Hire staff as the casino grows and more opens up.',
   },

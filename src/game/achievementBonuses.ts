@@ -28,7 +28,7 @@ const HAND_OF: ReadonlyArray<[BonusId, HandType]> = [
 ];
 
 /** Pair Master: flat dollars per pair at each tier (index = tier held). */
-const PAIR_MASTER_DOLLARS = [0, 2, 4, 6, 8, 10];
+const PAIR_MASTER_DOLLARS = [0, 4, 8, 10, 12, 15];
 export function pairMasterDollars(tier: number): number {
   return PAIR_MASTER_DOLLARS[Math.max(0, Math.min(tier, PAIR_MASTER_DOLLARS.length - 1))]!;
 }

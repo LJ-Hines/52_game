@@ -305,6 +305,7 @@ export interface StateSnapshot {
   flushMaster: FlushMasterState;
   /** Hand Upgrade rows. Optional in older saves; backfilled on load. */
   handUpgrades?: Record<string, HandUpgradeRowState>;
+  handUpgradesEarly?: boolean;
   /** Pinned achievement key (HUD card). Optional in older saves. */
   pinnedAchievementId?: string | null;
   /** Game-tab rail sub-tab persisted across sessions. Optional. */
@@ -663,6 +664,9 @@ export class GameState {
 
   /** Hand Upgrades — per-row { progress, target, valueMult, tier }. */
   handUpgrades: Record<string, HandUpgradeRowState> = {};
+  /** This run began before the Pit Boss ran Hand Upgrades (Dec 2026), so it
+   *  keeps them without him until its cash-out. */
+  handUpgradesEarly = false;
 
   /** Currently pinned achievement id (HUD card), or null. */
   pinnedAchievementId: string | null = 'shuffle_master';
@@ -839,6 +843,7 @@ export class GameState {
 
     // Hand Upgrades lose most of their tiers (Card Memory keeps more).
     fadeRows(this.handUpgrades, handKeep(this.angel.levels));
+    this.handUpgradesEarly = false;
     // pinnedAchievementId persists.
     // Shuffle archive persists — it's a meta record of all play.
     // Profile persists.
@@ -907,6 +912,7 @@ export class GameState {
       ),
       flushMaster: this.flushMaster,
       handUpgrades: this.handUpgrades,
+      handUpgradesEarly: this.handUpgradesEarly,
       pinnedAchievementId: this.pinnedAchievementId,
       staff: { ...this.staff },
       manageSeen: this.manageSeen,
@@ -1009,6 +1015,7 @@ export class GameState {
     );
     this.handUpgrades = snap.handUpgrades ?? {};
     repairRows(this.handUpgrades);
+    this.handUpgradesEarly = snap.handUpgradesEarly ?? Object.values(this.handUpgrades).some((r) => r.tier > 0);
     this.pinnedAchievementId = snap.pinnedAchievementId ?? null;
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };

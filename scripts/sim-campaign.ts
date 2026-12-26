@@ -12,6 +12,8 @@
  * VISITORS=1 takes every deal the casino's visitors offer (VALET=n: that many Valet
  * Parking levels) and reports what each was worth, in minutes of the casino's pay.
  * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
+ * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
+ * with the Shuffle Chain at its ×2 cap; without it the bot stops tapping at Auto-Shuffle.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -49,6 +51,7 @@ const MAX_RUNS = Number(process.argv[3] ?? 80) || 80;
 const MAX_WAIT_S = 0;
 const CLICKS_PER_SEC = 0.7;
 const REAL_TICKS = 4;
+const TAPS = process.env.TAPS?.split(',').map(Number);
 
 // PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
 const PRIORITY = [
@@ -101,7 +104,9 @@ function tunePayTables(): void {
 }
 
 const sps = (): number => st.shop.autoShuffleUnlocked && st.shop.autoShuffleEnabled
-  ? 1000 / computeAutoInterval(st.shop.autoShuffleSpeedTier, st.angel.levels['velocity'] ?? 0) : CLICKS_PER_SEC;
+  ? 1000 / computeAutoInterval(st.shop.autoShuffleSpeedTier, st.angel.levels['velocity'] ?? 0) : 0;
+/** The player's own shuffles a second, on top of Auto-Shuffle. */
+const taps = (): number => sps() ? TAPS?.[1] ?? TAPS?.[0] ?? 0 : TAPS?.[0] || CLICKS_PER_SEC;
 /** Decks whose hands reach the collection each tick (rest are sampled). */
 function ingestedDecks(): number {
   const total = st.totalLines();
@@ -110,7 +115,7 @@ function ingestedDecks(): number {
 }
 
 function step(dt: number): void {
-  const want = dt * sps() + carry;
+  const want = dt * (sps() + taps()) + carry;
   const ticks = Math.floor(want);
   carry = want - ticks;
   t += dt;
@@ -124,7 +129,12 @@ function step(dt: number): void {
   const tally = {};
   eng.hitTallies.push(tally);
   const extra0 = st.offers.fortune?.extra ?? 0;
-  for (let i = 0; i < real; i++) eng.shuffleAll({ silent: true, manual: false });
+  const byHand = TAPS ? taps() / (taps() + sps()) : 0;
+  for (let i = 0; i < real; i++) {
+    const manual = Math.random() < byHand;
+    if (manual) st.combo.lastClickAt = Date.now(); // the bot never lets the chain lapse
+    eng.shuffleAll({ silent: true, manual });
+  }
   eng.hitTallies.pop();
   if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
@@ -215,7 +225,7 @@ function chooseDeckTable(): void {
 /** NOUP=1 plays without upgrading tables, to compare. */
 const canUpgrade = (): boolean => tableUpgradesOpen(st.angel.levels) && !process.env.NOUP;
 /** When this run found every hand and how many tables it had then, its first full table, first upgrade (sim time) and upgrade count. */
-let runLog: { hands?: number; tables?: number; full?: number; up?: number; upgrades: number } = { upgrades: 0 };
+let runLog: { hands?: number; tables?: number; opened: Record<number, number>; full?: number; up?: number; upgrades: number } = { opened: {}, upgrades: 0 };
 
 /** The table type worth the most on a table, from what its hands pay now. */
 function bestType(idx: number): CasinoBonusType {
@@ -240,6 +250,7 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   add(pur.canBuyLine(), 'deck', () => pur.buyLine());
   for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), 'mh', () => pur.buyMultiHand(tb.id));
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
+  if (TAPS) add(pur.canBuyCombo(), 'chain', () => pur.buyCombo());
   add(pur.canBuySpeed(), 'speed', () => pur.buySpeed());
   for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
   add(pur.canBuyTable(), 'NEW TABLE', () => { const ok = pur.buyTable(); tunePayTables(); return ok; });
@@ -324,6 +335,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   const minTables = process.env.UNTIL_CM && st.staffMet.casino ? 0 : Number(process.env.TABLES ?? 0);
   for (;;) {
     buyAll();
+    for (let n = 2; n <= st.tables.length; n++) runLog.opened[n] ??= t;
     if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
     if (runLog.hands !== undefined) runLog.tables ??= st.tables.length;
@@ -345,9 +357,10 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   const bought = spendPlatinum();
   const since = (x?: number): string => x === undefined ? '-' : fmtT(x - runStart);
   console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${`${since(runLog.hands)} (${runLog.tables})`.padStart(18)}  ${since(hiredAt ?? undefined).padStart(10)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
+  console.log(`     tables opened: ${Object.entries(runLog.opened).map(([n, at]) => `${n} at ${fmtT(at - runStart)}`).join(' · ')}`);
   runStart = t;
   royalsFrom = st.stats.royalFlushesFound;
-  runLog = { upgrades: 0 };
+  runLog = { opened: {}, upgrades: 0 };
   eng.shuffleAll({ silent: true, manual: false });
   if (allMaxed()) { console.log(`\nEVERYTHING BOUGHT after ${run} runs · ${fmtT(t)} of play · income mult ×${computeAngelEffects(st.angel.levels, st.angel.angelsLifetime).incomeMult.toFixed(2)}`); break; }
 }
