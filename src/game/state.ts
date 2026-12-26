@@ -339,7 +339,7 @@ export interface StateSnapshot {
   collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
-  fmLessons?: { hot?: boolean; visitors?: boolean };
+  fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
@@ -533,7 +533,7 @@ export class GameState {
   visitorIntroDone = false;
   /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
    *  visitors at 4. Each feature runs once its lesson is heard. */
-  fmLessons = { hot: false, visitors: false };
+  fmLessons = { hot: false, popularity: false, visitors: false };
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
@@ -1049,7 +1049,12 @@ export class GameState {
     this.payTables = loadPayTables(snap.payTables);
     this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
     this.visitorIntroDone = snap.visitorIntroDone === true;
-    this.fmLessons = { hot: snap.fmLessons?.hot === true, visitors: snap.fmLessons?.visitors === true };
+    this.fmLessons = {
+      hot: snap.fmLessons?.hot === true,
+      // Until Dec 2026 popularity came with the Floor Manager, before the visitors.
+      popularity: snap.fmLessons?.popularity ?? snap.fmLessons?.visitors === true,
+      visitors: snap.fmLessons?.visitors === true,
+    };
     this.introsSeen = loadIntrosSeen(snap.introsSeen);
     this.shopSubTab = snap.shopSubTab ?? 'cash';
 

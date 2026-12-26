@@ -32,11 +32,11 @@ export function onStepAside(fn: () => void): () => void {
   return () => document.removeEventListener(STEP_ASIDE, fn);
 }
 
-/** Run `fn` now, or as soon as the help that's open has closed. */
-export function whenHelpCloses(fn: () => void): void {
-  if (!helpOpen()) { fn(); return; }
+/** Run `fn` now, or as soon as no help is open or next in line. */
+export function whenHelpDone(fn: () => void): void {
+  if (!helpFirst()) { fn(); return; }
   const timer = window.setInterval(() => {
-    if (helpOpen()) return;
+    if (helpFirst()) return;
     window.clearInterval(timer);
     fn();
   }, CHECK_MS);

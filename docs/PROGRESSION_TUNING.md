@@ -911,3 +911,21 @@ then Multi-Hand, then the dear rounds.
 | Run length | 2.9 to 3.0 h | 2.6 to 2.8 h | 2.6 to 2.7 h |
 
 Runs 2 to 4 are about as long as before (2.0, 2.7 and 2.6 h).
+
+## v23: The Floor Manager's unlocks are spaced out (Dec 2026)
+
+| Tables | New | How it's taught |
+|---:|---|---|
+| 2 | Missions, tip jars | his walkthrough on hiring |
+| 3 | Hot tables (as before) | his window, as the table is bought |
+| 4 | Popularity, Rush Hour and its three Shop upgrades (was 2) | a walkthrough, as the table is bought |
+| 4, after the first Rush Hour | Visitors, Valet Parking (was right at 4) | his window |
+| 5 | nothing | |
+| 6 | Pit Boss (as before) | his walkthrough |
+
+After a cash-out each opens again at the same table count, without the lesson.
+
+**Tips go first.** Help for something the player just bought or unlocked, and these
+lessons, now play at once on any tab. Before, most waited for the Game tab, for a
+shuffle chain to end, or for an open card to be closed. Only a running challenge or a
+window that's already open holds them back.

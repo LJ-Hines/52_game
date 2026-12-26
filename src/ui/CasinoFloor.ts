@@ -1753,7 +1753,7 @@ export class CasinoFloor {
     const st = this.deps.state;
     const wall = Date.now();
     const on = rushActive(st, wall);
-    // Locked until the Floor Manager is hired: an empty bar that says how.
+    // Locked until the Floor Manager opens it: an empty bar that says how.
     const locked = !on && !rushUnlocked(st);
     const frac = locked ? 0 : rushMeter(st, wall);
     // No shuffle for a while: the bar goes grey and asks for one.

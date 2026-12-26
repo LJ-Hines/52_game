@@ -21,6 +21,7 @@
  */
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
+import { LESSONS, LESSON_IDS } from './floorManager';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
@@ -249,6 +250,9 @@ function steps(s: GameState): StepDef[] {
   };
   const pitAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'pit'));
   const floorAt = Math.max(2, staffTablesNeeded(s, 'floor'));
+  /** The Floor Manager opens something at table `n`. */
+  const news = (n: number): string => s.staff.floor && LESSON_IDS.some((l) => LESSONS[l] === n && !s.fmLessons[l])
+    ? ' The Floor Manager has something new to show you there.' : '';
 
   out.push({ id: 'speed_1', done: (st) => st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
     const cost = p.canBuySpeed().cost;
@@ -293,7 +297,7 @@ function steps(s: GameState): StepDef[] {
     return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
   } });
   growOldTable(2);
-  openTable(3, 'Each new table costs more, but its decks start cheap again.');
+  openTable(3, `Each new table costs more, but its decks start cheap again.${news(3)}`);
   for (let n = 4; n <= pitAt; n++) {
     growTable(n - 1);
     if (n === 4) {
@@ -306,7 +310,7 @@ function steps(s: GameState): StepDef[] {
     growOldTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
       ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
-      : 'Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.');
+      : `Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.${news(n)}`);
   }
   out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
     text: 'Hire the Pit Boss: click the job applicant',

@@ -106,7 +106,7 @@ export class Purchases {
   }
 
   /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth).
-   *  Locked until the Floor Manager is hired. */
+   *  Locked until the Floor Manager opens popularity. */
   canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
     const st = this.state;
     const lvl = st.rush.levels[id];

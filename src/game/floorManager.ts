@@ -3,7 +3,8 @@
  *
  * The Floor Manager (hired at 2 tables) brings tip jars straight away and
  * teaches the rest as the floor grows (see LESSONS / pendingLesson):
- *   3 tables → hot tables     4 tables → random visitors
+ *   3 tables → hot tables     4 tables → popularity and Rush Hour,
+ *   then random visitors once the first Rush Hour is over
  *
  * Tip jars: every table puts a share of each shuffle's value (tipRate: 50% at
  * 2 tables, down to 10% from 10) into its jar, on top of the payout. A small
@@ -25,6 +26,7 @@
 import { HOT_STREAK_PER_LEVEL } from './angelPrestige';
 import { recentPay } from './offers';
 import type { GameState, TableState } from './state';
+import { RUSH, rushActive } from './rushHour';
 import { autoIntervalMs } from './trials';
 
 export const TIPS = {
@@ -142,15 +144,19 @@ export function tableBoost(t: TableState, now = Date.now()): number {
 }
 
 /** Floor Manager lessons: the table count that triggers each one. */
-export const LESSONS = { hot: 3, visitors: 4 } as const;
+export const LESSONS = { hot: 3, popularity: RUSH.tables, visitors: 4 } as const;
 export type Lesson = keyof typeof LESSONS;
+export const LESSON_IDS: Lesson[] = ['hot', 'popularity', 'visitors'];
 
 /** The next lesson the Floor Manager should give right now, if any. */
 export function pendingLesson(state: GameState): Lesson | null {
   if (!state.staff.floor) return null;
-  if (!state.fmLessons.hot && state.tables.length >= LESSONS.hot) return 'hot';
-  if (!state.fmLessons.visitors && state.tables.length >= LESSONS.visitors) return 'visitors';
-  return null;
+  const next = LESSON_IDS.find((l) => !state.fmLessons[l]);
+  if (!next || state.tables.length < LESSONS[next]) return null;
+  // One new thing at a time: guests come after the first Rush Hour, so they
+  // don't land on top of the popularity lesson.
+  if (next === 'visitors' && (state.rush.count === 0 || rushActive(state))) return null;
+  return next;
 }
 
 /** Hot-table calls run once that lesson is heard and you have 3+ tables. */

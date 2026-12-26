@@ -47,16 +47,15 @@ import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
-import { tourDue } from '../CollectionFinish';
-import { whenHelpCloses } from '../helpFirst';
-import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
+import { whenHelpDone } from '../helpFirst';
+import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
 import { PinnedTracker } from '../PinnedTracker';
-import { collectTips, tipCap, tipsFull, tipPercent, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
+import { collectTips, tipCap, tipsFull, tipPercent, HOT, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
@@ -1225,22 +1224,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   syncAuto();
   renderRows(false);
   if (!floorShowing()) syncGlow();
-  // Floor Manager lessons (hot tables at 3 tables, visitors at 4) pop up on
-  // the Game tab when nothing else is open.
-  let lessonOpen = false;
-  function checkLesson(): void {
-    if (lessonOpen || gambleOpen || pickerOpen || !root.isConnected) return;
-    if (document.querySelector('.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel') || tourDue(state)) return;
-    const lesson = pendingLesson(state);
-    if (!lesson) return;
-    lessonOpen = true;
-    document.body.appendChild(FMLessonModal({ state, lesson, onClose: () => { lessonOpen = false; } }));
-  }
-  const visitorTimer = window.setInterval(() => { tickChallenges(state); syncVisitor(); checkLesson(); if (!floorShowing()) syncHead(); }, 1000);
+  const visitorTimer = window.setInterval(() => { tickChallenges(state); syncVisitor(); if (!floorShowing()) syncHead(); }, 1000);
   // A won challenge pops its reward box straight open (unless a popup is up).
   offs.push(state.events.on('challenge', (ev) => {
     if (ev.phase !== 'complete') return;
-    window.setTimeout(() => whenHelpCloses(() => {
+    window.setTimeout(() => whenHelpDone(() => {
       if (!root.isConnected || document.querySelector('.fx-modal, .modal-backdrop')) return;
       // Pit Boss Runs (platinum) opens boxes by itself.
       if (autoOn(state, 'pit')) return;

@@ -464,7 +464,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { state.introsSeen = []; state.markChanged(); },
+          onClick: () => {
+            state.introsSeen = [];
+            state.fmLessons = { hot: false, popularity: false, visitors: false };
+            state.markChanged();
+          },
         }, 'SHOW INTRODUCTIONS AGAIN'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
