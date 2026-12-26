@@ -43,7 +43,7 @@ import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
-import { whenHelpCloses } from './ui/helpFirst';
+import { whenHelpDone } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
@@ -253,7 +253,7 @@ document.addEventListener('visibilitychange', () => {
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     const summary = result;
-    whenHelpCloses(() => document.body.appendChild(WelcomeBackModal({ state, summary })));
+    whenHelpDone(() => document.body.appendChild(WelcomeBackModal({ state, summary })));
   }
   saveNow();
 });

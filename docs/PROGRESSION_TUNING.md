@@ -972,3 +972,21 @@ Night Safe 1 / 2 / 3, Valet Parking 0 to 1 / 2 / 2 to 3.
 Checked together with the new tip jars (PR #84), every jar emptied at once or half as often:
 run 1 is 2.9 to 3.2 h with table 6 at 1.9 to 2.6 h, runs 2 to 4 are 2.0 to 2.3, 2.6 to 2.8
 and 2.3 to 2.6 h.
+
+## v25: The Floor Manager's unlocks are spaced out (Dec 2026)
+
+| Tables | New | How it's taught |
+|---:|---|---|
+| 2 | Missions, tip jars | his walkthrough on hiring |
+| 3 | Hot tables (as before) | his window, as the table is bought |
+| 4 | Popularity, Rush Hour and its three Shop upgrades (was 2) | a walkthrough, as the table is bought |
+| 4, after the first Rush Hour | Visitors, Valet Parking (was right at 4) | his window |
+| 5 | nothing | |
+| 6 | Pit Boss (as before) | his walkthrough |
+
+After a cash-out each opens again at the same table count, without the lesson.
+
+**Tips go first.** Help for something the player just bought or unlocked, and these
+lessons, now play at once on any tab. Before, most waited for the Game tab, for a
+shuffle chain to end, or for an open card to be closed. Only a running challenge or a
+window that's already open holds them back.

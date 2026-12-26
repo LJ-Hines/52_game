@@ -5,6 +5,7 @@ import { SaveSystem } from '../game/saveSystem';
 import { h, clearNode, replaceChildren, teardownTree } from '../utils/dom';
 import { Hud } from './Hud';
 import { TABS } from './Tabs';
+import { onStepAside } from './helpFirst';
 import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
 import { CASH_DEMO_EVENT } from './CashBox';
@@ -86,6 +87,7 @@ export class App {
         this.setView(d.view);
       } else if (d.start || d.scene) this.setView('game');
     });
+    onStepAside(() => this._setMenuOpen(false));
     // A visitor walking in from the dev button: show the Game tab.
     document.addEventListener(VISITOR_SHOW_EVENT, () => this.setView('game'));
     // Same for a test win.

@@ -54,20 +54,24 @@ export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
 }
 
-/** Popularity and Rush Hour: also known to anyone who had one before they
- *  moved to the Floor Manager. */
+/** Popularity and Rush Hour. */
 export function rushKnown(s: GameState): boolean {
-  return staffKnown(s, 'floor') || s.rush.count > 0 || rushUnlocked(s);
+  return veteran(s) || s.fmLessons.popularity || s.rush.count > 0 || rushUnlocked(s);
+}
+
+/** Can popularity not open at all this run, under its House Rule? */
+export function rushRuledOut(s: GameState): boolean {
+  return staffRuledOut(s, 'floor') || ruleOn(s, 'one_table');
 }
 
 /** What the popularity meter reads until the Floor Manager unlocks it.
  *  `short` fits the tag in a phone's top bar. */
 export function popularityLock(s: GameState, short = false): string {
   // (Nobody to unlock it this run. Still a "???" to someone who hasn't seen it.)
-  if (staffRuledOut(s, 'floor')) return `${rushKnown(s) ? 'POPULARITY' : MYSTERY_NAME} ${short ? 'OFF' : 'OFF THIS RUN'}`;
+  if (rushRuledOut(s)) return `${rushKnown(s) ? 'POPULARITY' : MYSTERY_NAME} ${short ? 'OFF' : 'OFF THIS RUN'}`;
   if (short && rushKnown(s)) return 'POPULARITY LOCKED';
-  const need = staffTablesNeeded(s, 'floor');
-  const when = s.tables.length < need ? `AT ${need} TABLES` : short ? 'HIRE MANAGER' : 'HIRE FLOOR MANAGER';
+  const need = LESSONS.popularity;
+  const when = s.staff.floor || s.tables.length < need ? `AT ${need} TABLES` : short ? 'HIRE MANAGER' : 'HIRE FLOOR MANAGER';
   return `${rushKnown(s) ? 'POPULARITY' : MYSTERY_NAME} ${when}`;
 }
 
@@ -117,10 +121,11 @@ export function tableUpgradeHint(s: GameState): string {
 }
 /** Something the Floor Manager explains once you have enough tables. */
 function lessonHint(s: GameState, lesson: Lesson): string {
-  if (staffRuledOut(s, 'floor')) return `${ruleReason(s)}.`;
-  return staffKnown(s, 'floor')
-    ? `Open ${LESSONS[lesson]} tables and talk to the Floor Manager ${FIND_OUT}.`
-    : staffHint(s, 'floor');
+  if (staffRuledOut(s, 'floor') || ruleOn(s, 'one_table')) return `${ruleReason(s)}.`;
+  if (!staffKnown(s, 'floor')) return staffHint(s, 'floor');
+  return s.staff.floor && s.tables.length >= LESSONS[lesson]
+    ? `Keep shuffling ${FIND_OUT}. The Floor Manager will tell you.`
+    : `Open ${LESSONS[lesson]} tables and the Floor Manager will show you what this is.`;
 }
 export function multiHandHint(s: GameState): string {
   const [have, need] = multiHandProgress(s);
@@ -145,7 +150,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'lucky_slot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'rush_boost':
     case 'rush_length':
-    case 'rush_buzz': return rushKnown(s) ? null : staffHint(s, 'floor');
+    case 'rush_buzz': return rushKnown(s) ? null : lessonHint(s, 'popularity');
     case 'valet': return s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
   }
   if (veteran(s)) return null;
@@ -175,7 +180,7 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'tips': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
     case 'warm':
     case 'rushStart':
-    case 'rushEnd': return rushKnown(s) ? null : staffHint(s, 'floor');
+    case 'rushEnd': return rushKnown(s) ? null : lessonHint(s, 'popularity');
     case 'hotCall':
     case 'hotClaim': return hotTablesKnown(s) ? null : lessonHint(s, 'hot');
     case 'betSpin':
@@ -195,7 +200,7 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
 
 /** A Back Room challenge's reward, without naming anything still secret. */
 export function trialReward(s: GameState, id: TrialId, tiers: number): string {
-  if (id === 'skeleton_crew' && !rushKnown(s)) return 'A mystery bonus. Hire the Floor Manager to see it';
+  if (id === 'skeleton_crew' && !rushKnown(s)) return `A mystery bonus. Open ${LESSONS.popularity} tables to see it`;
   return TRIALS[id].reward(tiers);
 }
 

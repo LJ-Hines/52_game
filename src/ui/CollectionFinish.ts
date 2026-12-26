@@ -17,11 +17,13 @@ import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { Tutorial, CASH_TOUR_FLAG_KEY, FM_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY } from './Tutorial';
-import { addHelpDue } from './helpFirst';
+import { addHelpDue, helpFirst } from './helpFirst';
 
 const CHECK_MS = 1_000;
-/** Anything that already has the player's attention. */
-export const BUSY = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen, .fx-pop';
+/** Windows and parties that stop play. */
+export const STOPPED = '.fx-modal, .modal-backdrop, .rf-cel, .tut-overlay, .title-screen';
+/** Anything that already has the player's attention: those, or a card opened on a phone. */
+const BUSY = `${STOPPED}, .fx-pop`;
 /** Milestones don't stop play, so they step aside for a walkthrough. */
 const PARTY = '.ms-party, .ms-pool';
 
@@ -48,7 +50,7 @@ export function attachCollectionFinish(state: GameState): void {
       showCollectionCelebration(state, check);
     } else if (tour) {
       tour();
-    } else if (!party && masteryPicks(state) > 0 && offered !== state.collectionLaps) {
+    } else if (!party && !helpFirst() && masteryPicks(state) > 0 && offered !== state.collectionLaps) {
       // Once a lap (and once after loading); the Hands page has it after that.
       offered = state.collectionLaps;
       document.body.appendChild(MasteryModal({ state }));

@@ -16,6 +16,7 @@
 import type { GameState } from '../game/state';
 import { MYSTERY_ICON, MYSTERY_NAME } from '../game/mysteries';
 import { h } from '../utils/dom';
+import { onStepAside } from './helpFirst';
 import { boxTag } from './tagBox';
 
 export interface PurseSpec {
@@ -336,7 +337,10 @@ export function compactCards(
   document.addEventListener('keydown', onKey);
   document.addEventListener('pointerdown', onDocDown, true);
   mq.addEventListener('change', onMq);
+  // Help for something just bought from an open card goes first.
+  const offAside = onStepAside(() => { if (openId) close(); });
   return () => {
+    offAside();
     document.removeEventListener('pointerdown', onDocDown, true);
     mo.disconnect();
     root.removeEventListener('click', onClick, true);
