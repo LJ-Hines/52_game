@@ -46,6 +46,8 @@ import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
+import { tourDue } from '../CollectionFinish';
+import { whenHelpCloses } from '../helpFirst';
 import { HireModal, FMLessonModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
@@ -131,6 +133,9 @@ const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
   hands: ['HANDS ›', 'the Collection'],
   cashout: ['CASH OUT ›', 'the cash-out desk'],
 };
+
+/** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
+const STRIP_FLOOR_W = 1060;
 
 export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, onGoTo }: Deps): HTMLElement {
   const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -656,12 +661,21 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let floorWas: boolean | null = null;
   let lastOpen: number | null = null;
 
+  /** The goals and SHUFFLE get a strip of their own under the decks, and on
+   *  a narrow stage under the floor as well (table-strip.css). */
+  function syncStrip(): void {
+    stage.classList.toggle('has-strip', !floorShowing() || (stage.clientWidth > 0 && stage.clientWidth <= STRIP_FLOOR_W));
+  }
+  const stageSize = new ResizeObserver(syncStrip);
+  stageSize.observe(stage);
+
   function syncView(): void {
     const showFloor = floorShowing();
     floor.el.hidden = !state.floorMode;
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
+    syncStrip();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
       if (showFloor) {
@@ -1143,7 +1157,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (!root.isConnected) return;
     const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase() ?? '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    if (document.querySelector('.modal-backdrop, .fx-modal')) return;
+    if (document.querySelector('.modal-backdrop, .fx-modal, .tut-overlay')) return;
     if (e.code === 'Space' && tag !== 'button') {
       e.preventDefault();
       // One press, one shuffle: a key held down keeps sending presses.
@@ -1202,7 +1216,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let lessonOpen = false;
   function checkLesson(): void {
     if (lessonOpen || gambleOpen || pickerOpen || !root.isConnected) return;
-    if (document.querySelector('.fx-modal, .tut-overlay')) return;
+    if (document.querySelector('.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel') || tourDue(state)) return;
     const lesson = pendingLesson(state);
     if (!lesson) return;
     lessonOpen = true;
@@ -1212,12 +1226,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // A won challenge pops its reward box straight open (unless a popup is up).
   offs.push(state.events.on('challenge', (ev) => {
     if (ev.phase !== 'complete') return;
-    window.setTimeout(() => {
+    window.setTimeout(() => whenHelpCloses(() => {
       if (!root.isConnected || document.querySelector('.fx-modal, .modal-backdrop')) return;
       // Pit Boss Runs (platinum) opens boxes by itself.
       if (autoOn(state, 'pit')) return;
       openBoxes();
-    }, 900);
+    }), 900);
   }));
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
@@ -1225,6 +1239,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     phoneMq.removeEventListener('change', place);
     fiveMq.removeEventListener('change', onFive);
     deckSize.disconnect();
+    stageSize.disconnect();
     window.clearTimeout(cardsTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);

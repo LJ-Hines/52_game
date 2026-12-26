@@ -25,9 +25,9 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'hand_upgrades', 'multi_hand', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'wanted',
+  'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'wanted',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -39,6 +39,9 @@ export interface IntroDef {
   prompt?: boolean;
   /** Can also start in the Back Office, where it was just unlocked. */
   office?: boolean;
+  /** Plays the moment it's due: can also start in the Shop, where it was just
+   *  unlocked, and doesn't wait for a shuffle chain to end. */
+  atOnce?: boolean;
   /** For a save from before introductions existed: has the player met this
    *  already? Default: yes if it's due. */
   met?: (s: GameState) => boolean;
@@ -70,7 +73,8 @@ export const INTROS: Record<IntroId, IntroDef> = {
   charm_forge: { name: 'Charm Forge', prompt: true, office: true, due: forgeOwned },
 
   hand_upgrades: { name: 'Hand Upgrades', due: (s) => handUpgradesOn(s) && Object.values(s.handUpgrades).some((r) => r.tier > 0) },
-  multi_hand: { name: 'Multi-Hand and Buy All', due: (s) => shopUnlockState(s, 'multi_hand').ok },
+  // Line Collector's first tier: it plays as that achievement is completed.
+  multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, atOnce: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {
     name: 'Table upgrades and types',
     due: (s) => tableUpgradesOpen(s.angel.levels) && (s.achievementTiers['casino_owner'] ?? 0) === 0 && fullTable(s) !== null,

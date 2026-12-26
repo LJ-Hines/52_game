@@ -8,7 +8,7 @@
  *
  * The weekly recap (ui/WeeklyRecap.ts) and matched shuffles
  * (ui/ShuffleMatch.ts) take their turn here too. All of them wait while the
- * tab is hidden or another pop-up is open. If several milestones were passed
+ * tab is hidden, another pop-up is open or a walkthrough is due (helpFirst.ts). If several milestones were passed
  * at once (time away), only the highest is shown.
  */
 import type { GameState } from '../game/state';
@@ -22,7 +22,8 @@ import { matchLastAt, popupOn, setMatchLastAt, weeklySeen } from '../game/popups
 import { matchMayShow, takeMatch } from '../game/shuffleMatch';
 import { h } from '../utils/dom';
 import { cueNow } from '../game/gameAudio';
-import { autoClose } from './autoClose';
+import { autoCloseOrWait, showPutBack } from './autoClose';
+import { helpFirst } from './helpFirst';
 import { startConfetti } from './RoyalFlushCelebration';
 import { tagBox } from './tagBox';
 import { rankRow } from './podium';
@@ -63,7 +64,9 @@ export function attachMilestones(state: GameState): void {
       askedStartsAt = now;
       fetchStarts(state).catch(() => { /* offline: ask again later */ });
     }
-    if (document.querySelector(BUSY)) return;
+    if (document.querySelector(BUSY) || helpFirst()) return;
+
+    if (showPutBack()) return;
 
     const seen = state.milestonesSeen;
     const own = ownMilestones(state.shuffleArchive.uniqueCount).last;
@@ -134,7 +137,7 @@ export function showOwnMilestone(n: number): void {
     const tick = (now: number): void => { confetti.step(now); raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick);
   }
-  const close = autoClose(root, OWN_SHOW_MS, () => cancelAnimationFrame(raf));
+  const close = autoCloseOrWait(root, OWN_SHOW_MS, () => showOwnMilestone(n), () => cancelAnimationFrame(raf));
 }
 
 export function showPoolMilestone(n: number, total: number, mine: number, players: OnlinePlayer[], myId: string | null): void {
@@ -164,5 +167,5 @@ export function showPoolMilestone(n: number, total: number, mine: number, player
   );
   document.body.appendChild(root);
   cueNow('party');
-  const close = autoClose(root, POOL_SHOW_MS);
+  const close = autoCloseOrWait(root, POOL_SHOW_MS, () => showPoolMilestone(n, total, mine, players, myId));
 }

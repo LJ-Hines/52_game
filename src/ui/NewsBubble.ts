@@ -13,6 +13,7 @@
  */
 import type { ViewId } from '../game/state';
 import { h } from '../utils/dom';
+import { helpFirst, onStepAside } from './helpFirst';
 import { boxTag, tagBoxClass, type TagTone } from './tagBox';
 import type { OfficePage } from './Tutorial';
 import { uiZoom } from './uiScale';
@@ -53,6 +54,8 @@ const MAX_WAITING = 4;
 const GATHER_MS = 300;
 /** Pop-ups, tours and parties: news waits until they're closed. */
 const COVERED = '.fx-modal, .modal-backdrop, .tut-overlay, .rf-cel, .ms-party, .ms-pool, .fx-pop';
+/** One that help pushed off the screen comes back if it was up for less than this. */
+const READ_MS = 2500;
 
 const sameThing = (a: News, b: News): boolean => JSON.stringify(a.to) === JSON.stringify(b.to);
 
@@ -64,7 +67,15 @@ export class NewsBubble {
   private hovered = false;
   private timer: number | null = null;
 
+  private readonly offAside: () => void;
+
   constructor(private readonly onGo: (to: Destination) => void) {
+    this.offAside = onStepAside(() => {
+      const n = this.showing;
+      if (!n) return;
+      if (performance.now() - this.shownAt < READ_MS) this.waiting.unshift(n);
+      this.leave();
+    });
     document.body.appendChild(this.layer);
     window.addEventListener('resize', this.place);
     window.addEventListener('scroll', this.place, { passive: true });
@@ -94,6 +105,7 @@ export class NewsBubble {
 
   destroy(): void {
     if (this.timer !== null) window.clearTimeout(this.timer);
+    this.offAside();
     window.removeEventListener('resize', this.place);
     window.removeEventListener('scroll', this.place);
     this.layer.remove();
@@ -114,7 +126,7 @@ export class NewsBubble {
     }
     this.waiting = this.waiting.filter((n) => n.fresh?.() !== false);
     if (!this.waiting.length) return;
-    if (document.hidden || document.querySelector(COVERED)) { this.wake(400); return; }
+    if (document.hidden || document.querySelector(COVERED) || helpFirst()) { this.wake(400); return; }
     this.show(this.waiting.shift()!);
   }
 

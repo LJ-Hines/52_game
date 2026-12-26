@@ -12,6 +12,7 @@
  */
 
 import type { ViewId } from '../game/state';
+import { stepAside } from './helpFirst';
 import { turnToPageWith } from './phonePager';
 import { uiZoom } from './uiScale';
 
@@ -329,9 +330,10 @@ export class Tutorial {
     if (!this.flagKey) return false;
     try { return localStorage.getItem(this.flagKey) === '1'; } catch { return false; }
   }
-  private markMine(): void {
+  /** '0' once started, '1' once finished or skipped. */
+  private mark(flag: '0' | '1'): void {
     if (!this.flagKey) return;
-    try { localStorage.setItem(this.flagKey, '1'); } catch { /* ignore */ }
+    try { localStorage.setItem(this.flagKey, flag); } catch { /* ignore */ }
   }
 
   static hasSeen(): boolean {
@@ -340,6 +342,11 @@ export class Tutorial {
   }
   static hasSeenKey(key: string): boolean {
     try { return localStorage.getItem(key) === '1'; }
+    catch { return false; }
+  }
+  /** Started but never finished or skipped: the game was closed half way. */
+  static cutShort(key: string = TUTORIAL_FLAG_KEY): boolean {
+    try { return localStorage.getItem(key) === '0'; }
     catch { return false; }
   }
   static markSeen(): void {
@@ -367,6 +374,8 @@ export class Tutorial {
     if (this.steps.length === 0) return;
     if (window.matchMedia(DOCK_MQ).matches) this.steps = this.steps.map((s) => ({ ...s, ...s.phone }));
     this.idx = 0;
+    this.mark('0');
+    stepAside();
     const { view } = this.steps[0]!;
     tourEvent({ start: true, ...(view ? { view } : {}) });
     this.startedAt = performance.now();
@@ -393,7 +402,7 @@ export class Tutorial {
 
   finish(): void {
     if (!this.active) return;
-    this.markMine();
+    this.mark('1');
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
     this.unmount();
@@ -537,7 +546,15 @@ export class Tutorial {
     const r = tgt.getBoundingClientRect();
     // Manage scrolls inside its own frame (and under the phone header), so
     // being on screen isn't enough there: always line the target up.
-    if (step.view && step.view !== 'game') { tgt.scrollIntoView({ block: r.height > window.innerHeight * 0.6 ? 'start' : 'center' }); return; }
+    if (step.view && step.view !== 'game') {
+      const tall = r.height > window.innerHeight * 0.6;
+      tgt.scrollIntoView({ block: tall ? 'start' : 'center' });
+      // Phones: not behind the pinned header.
+      const under = tall && window.innerWidth <= PHONE_W
+        ? (document.querySelector('.fx-top')?.getBoundingClientRect().bottom ?? 0) + (step.padding ?? 8) + 4 - tgt.getBoundingClientRect().top : 0;
+      if (under > 0) window.scrollBy(0, -under);
+      return;
+    }
     // Phones: a panel goes right under the pinned header, so its top stays
     // readable above the popup.
     const besideOnly = step.placement === 'left' || step.placement === 'right' || step.showTop;
@@ -612,7 +629,7 @@ export class Tutorial {
       if (sHeight > viewportH * 0.5) {
         if (spaceLeft >= pRect.width + margin) placement = 'left';
         else if (spaceRight >= pRect.width + margin) placement = 'right';
-        else placement = spaceBelow >= spaceAbove ? 'bottom' : 'top';
+        else placement = 'bottom'; // over its lower end: the top says what it is
       } else {
         placement =
           spaceBelow >= pRect.height + margin ? 'bottom' :
@@ -623,27 +640,27 @@ export class Tutorial {
       }
     }
 
-    let popupLeft: number;
-    let popupTop: number;
-    if (placement === 'left') {
-      popupLeft = sLeft - pRect.width - margin;
-      popupTop  = sTop + sHeight / 2 - pRect.height / 2;
-    } else if (placement === 'right') {
-      popupLeft = sLeft + sWidth + margin;
-      popupTop  = sTop + sHeight / 2 - pRect.height / 2;
-    } else if (placement === 'top') {
-      popupLeft = sLeft + sWidth / 2 - pRect.width / 2;
-      popupTop  = sTop - pRect.height - margin;
-    } else { // 'bottom'
-      popupLeft = sLeft + sWidth / 2 - pRect.width / 2;
-      popupTop  = sTop + sHeight + margin;
+    // Where it lands on each side, kept inside the window, and how much of
+    // the target it would hide there.
+    const spot = (side: typeof placement): { left: number; top: number; hides: number } => {
+      const beside = side === 'left' || side === 'right';
+      let left = beside ? (side === 'left' ? sLeft - pRect.width - margin : sLeft + sWidth + margin) : sLeft + sWidth / 2 - pRect.width / 2;
+      let top = beside ? sTop + sHeight / 2 - pRect.height / 2 : side === 'top' ? sTop - pRect.height - margin : sTop + sHeight + margin;
+      left = Math.max(margin, Math.min(viewportW - pRect.width - margin, left));
+      top = Math.max(margin, Math.min(viewportH - pRect.height - margin, top));
+      const w = Math.min(left + pRect.width, rect.right) - Math.max(left, rect.left);
+      const t = Math.min(top + pRect.height, rect.bottom) - Math.max(top, rect.top);
+      return { left, top, hides: w > 0 && t > 0 ? w * t : 0 };
+    };
+    // The side asked for, unless there's no room and another one hides less.
+    let at = spot(placement);
+    if (at.hides > 0 && sHeight <= viewportH * 0.5) {
+      for (const side of ['top', 'right', 'left', 'bottom'] as const) {
+        const other = spot(side);
+        if (other.hides < at.hides) at = other;
+      }
     }
-
-    // Clamp into viewport
-    popupLeft = Math.max(margin, Math.min(viewportW - pRect.width  - margin, popupLeft));
-    popupTop  = Math.max(margin, Math.min(viewportH - pRect.height - margin, popupTop));
-
-    this.popup.style.left = `${popupLeft / z}px`;
-    this.popup.style.top  = `${popupTop / z}px`;
+    this.popup.style.left = `${at.left / z}px`;
+    this.popup.style.top  = `${at.top / z}px`;
   }
 }
