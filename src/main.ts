@@ -46,6 +46,7 @@ import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
 import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
+import { watchTableGlow } from './ui/tableGlow';
 import { startMusic } from './game/music';
 import { tickVisitors } from './game/visitors';
 import { awayBuyer, tickAutomation } from './game/prestigePerks';
@@ -133,6 +134,7 @@ if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
 function startApp(): void {
   new App({ state, engine, purchases, saveSystem }, mount!);
   attachGameAudio(state);
+  watchTableGlow(state);
   startMusic();
   // Present the Welcome Back modal once the App is rendered. We only show
   // it after the user clicked PLAY so they aren't bombarded on the title.

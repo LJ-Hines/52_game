@@ -17,6 +17,7 @@
  * No DOM work per frame except one drawImage; the RAF loop only runs
  * while the floor is visible.
  */
+import { GLOW_MS, takeTableGlow } from './tableGlow';
 import { MYSTERY_NAME, newTablesKnown, popularityLock, staffKnown } from '../game/mysteries';
 import { tipCap, tipsFull, HOT } from '../game/floorManager';
 import type { GameState, TableState } from '../game/state';
@@ -398,6 +399,8 @@ export class CasinoFloor {
   private pops: Pop[] = [];
   /** Running average of per-table payouts, for sizing the cash pops. */
   private popAvg = 0;
+  /** Tables glowing because something was just bought for them. */
+  private readonly glows = new Map<number, { col: string; t0: number }>();
   private hover: number | null = null;
   private hoverSpot = false;
   private hoverVisitor = false;
@@ -1258,6 +1261,7 @@ export class CasinoFloor {
 
     g.fillStyle = 'rgba(0,0,0,0.35)';
     g.fillRect(x + 4, y + 6, TW, TH + FH - 2);
+    this.drawGlow(t.id, x, y, now);
     this.cut(x, y + TH - 4, TW, FH + 4, '#2c1810');
     g.fillStyle = '#140b07'; g.fillRect(x + 2, y + TH + FH - 1, TW - 4, 1);
     this.cut(x, y, TW, TH, rim[1]);
@@ -1891,6 +1895,44 @@ export class CasinoFloor {
       g.fillStyle = ph < 0.5 ? '#ffd23a' : ph < 0.8 ? '#ff7a1e' : '#8a2a10';
       g.fillRect(ex, ey, 1, 1);
     }
+  }
+
+  /** Bought something for this table: rings of light around it that fade out,
+   *  with a few sparks. Buying again keeps it bright instead of flickering. */
+  private drawGlow(id: number, x: number, y: number, now: number): void {
+    const RISE = 90, HOLD = 380;
+    const fresh = takeTableGlow(id);
+    if (fresh) this.glows.set(id, { col: fresh, t0: this.glows.has(id) ? now - RISE : now });
+    const glow = this.glows.get(id);
+    if (!glow) return;
+    const age = now - glow.t0;
+    if (age >= GLOW_MS) { this.glows.delete(id); return; }
+    const k = age < RISE ? age / RISE : age < HOLD ? 1 : 1 - (age - HOLD) / (GLOW_MS - HOLD);
+    const g = this.g;
+    const h = TH + FH;
+    g.fillStyle = glow.col;
+    const RINGS = 8;
+    for (let r = 1; r <= RINGS; r++) {
+      g.globalAlpha = k * (r <= 2 ? 1 : 0.7 * (1 - (r - 2) / (RINGS - 1)));
+      const cut = r > RINGS - 2 ? 2 : 0; // round off the outer corners
+      g.fillRect(x - r + cut, y - r, TW + (r - cut) * 2, 1);
+      g.fillRect(x - r + cut, y + h + r - 1, TW + (r - cut) * 2, 1);
+      g.fillRect(x - r, y - r + 1 + cut, 1, h + (r - 1 - cut) * 2);
+      g.fillRect(x + TW + r - 1, y - r + 1 + cut, 1, h + (r - 1 - cut) * 2);
+    }
+    if (!this.reduced) {
+      const p = age / GLOW_MS;
+      g.globalAlpha = 1 - p;
+      g.fillStyle = '#fff6d8';
+      for (let i = 0; i < 12; i++) {
+        const left = i % 2 === 0;
+        const out = 4 + ((i * 5) % 7) + Math.round(p * 5);
+        const sy = y + h - ((i * 37) % h) - Math.round(p * (14 + (i % 4) * 5));
+        const s = i % 3 === 0 ? 2 : 1;
+        g.fillRect(left ? x - out : x + TW + out - 1, sy, s, s);
+      }
+    }
+    g.globalAlpha = 1;
   }
 
   /** Speech bubble over a person: pixel text, a tail pointing down at (x, y). */

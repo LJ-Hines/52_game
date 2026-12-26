@@ -38,6 +38,7 @@ import { GameRail } from '../GameRail';
 import { QuickShop } from '../QuickShop';
 import { PhoneDock } from '../PhoneDock';
 import { buyAllTitle } from '../BuyAllButton';
+import { GLOW_MS, takeTableGlow } from '../tableGlow';
 import { planBuyAll } from '../../game/buyAll';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
@@ -446,6 +447,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       tvActs,
     );
   const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl);
+  // Bought something for the table you're at: its edge lights up and fades.
+  const tvGlow = h('div', { class: 'fx-tvglow', aria: { hidden: 'true' } });
+  let glowAnim: Animation | null = null;
+  function syncGlow(): void {
+    const col = takeTableGlow(state.activeTableId);
+    if (!col) return;
+    tvGlow.style.setProperty('--glow', col);
+    glowAnim?.cancel();
+    glowAnim = tvGlow.animate([{ opacity: 1 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: GLOW_MS });
+  }
 
 
   // ── The felt under the card view: padded rail, weave and a printed
@@ -605,7 +616,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   }
 
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
-    floor.el, felt, tableview, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
+    floor.el, felt, tableview, tvGlow, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
   // Phones: goals, Quick Shop and missions share one box under the stage.
   const dock = PhoneDock();
@@ -667,6 +678,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (showFloor) {
         if (floorWas === false && lastOpen !== null) floor.returnFrom(lastOpen);
         floor.show();
+        glowAnim?.cancel();
       } else {
         floor.hide();
         paintedAt.clear();
@@ -1135,6 +1147,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (!floorShowing()) {
       syncHead();
       renderRows(dealNext);
+      syncGlow();
     }
     dealNext = false;
   }));
@@ -1197,6 +1210,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   syncVisitor();
   syncAuto();
   renderRows(false);
+  if (!floorShowing()) syncGlow();
   // Floor Manager lessons (hot tables at 3 tables, visitors at 4) pop up on
   // the Game tab when nothing else is open.
   let lessonOpen = false;

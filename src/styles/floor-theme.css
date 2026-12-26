@@ -486,6 +486,11 @@ body.fx-body .fx-main > .fx-game {
   z-index: 1;
 }
 .fx-tableview.is-hidden { opacity: 0; pointer-events: none; }
+/* Something was just bought for this table (GamePanel fades it) */
+.fx-tvglow {
+  position: absolute; inset: 7px; z-index: 2; opacity: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 4px var(--glow), inset 0 0 0 8px color-mix(in srgb, var(--glow) 45%, transparent), inset 0 0 56px color-mix(in srgb, var(--glow) 60%, transparent);
+}
 .fx-tv__head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fx-tv__titles { min-width: 0; }
 .fx-tv__title {

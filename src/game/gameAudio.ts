@@ -94,6 +94,7 @@ export function setCatchingUp(on: boolean): void {
 /** Buys made by the Automation Desk don't get the big sounds. */
 let automating = false;
 export function setAutomating(on: boolean): void { automating = on; }
+export function isAutomating(): boolean { return automating; }
 
 // ── Cues ─────────────────────────────────────────────────────────────
 interface PlayingCue { rank: number; until: number; gain: GainNode }
