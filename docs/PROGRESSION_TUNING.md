@@ -687,8 +687,8 @@ Everything below is sized in minutes of the casino's own play instead.
 |---|---|---|
 | Daily missions | fixed goals | about 10 / 20 / 30 min of dealing, all three at once; pay 3 / 5 / 8 min of income |
 | Weekly missions | fixed goals | about 90 / 150 / 240 min; pay 12 / 20 / 35 min |
-| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) |
-| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 |
+| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) (v23 changes it) |
+| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 (v23 changes it) |
 | Jackpot | 1% (3% Jackpot Baron, $1B) | 5% (10% Jackpot Baron, $5B) |
 | WANTED board | none | last 52 hands of a book pay 15 s of income each, the last one 3 min |
 
@@ -911,3 +911,34 @@ then Multi-Hand, then the dear rounds.
 | Run length | 2.9 to 3.0 h | 2.6 to 2.8 h | 2.6 to 2.7 h |
 
 Runs 2 to 4 are about as long as before (2.0, 2.7 and 2.6 h).
+
+## v23: tip jars fill in two minutes and pay 20% (Dec 2026)
+
+A jar used to be full after a set number of shuffles' worth of tips (144 plain ones at two
+tables before any Auto Speed), so tapping four times a second with a full ×2 chain filled
+every jar in about 18 seconds, each worth a few seconds of that tapping.
+
+- **Time:** a jar fills in 2 minutes of dealing, at any speed (`TIPS.fillMs`). Pauses
+  count for up to 10 seconds, so jars wait when nothing is dealt.
+- **Worth:** while it fills it takes 20% of what the whole casino makes, chain and bonuses
+  included. A full jar is 20% of what you earned in those two minutes: about 24 seconds
+  of pay. Shuffling harder makes it bigger, not quicker.
+- **Big floors:** all jars together take at most 80% (`TIPS.floorShare`), so each gets 20%
+  up to 4 tables, 13% at 6, 8% at 10. Without this the Automation Desk's Tip
+  Runs would triple a 10-table casino's income.
+- **Tip Collector:** +10% a tier (was +25%), as the jars are far bigger. Its goals are
+  100 / 300 / 750 / 1,500 / 3,000 jars (were 50 / 150 / 300 / 600 / 1,000), because
+  two-minute jars are emptied more often. Tiers already earned stay.
+- **Old saves:** a jar with something in it loads as full.
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`. The bot
+empties every jar as soon as it's full, so these are the most tips can do:
+
+| Run | Tips' share of money before | Now | Table 6 before | Now | Run length before | Now |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 10% | 36 to 37% | 1.7 h | 80 to 83 min | 2.7 h | 2.6 to 2.7 h |
+| 2 | 7% | 38 to 41% | 42 to 46 min | 40 to 41 min | 2.0 h | 1.9 h |
+| 3 | 6% | 43% | 29 to 30 min | 26 to 27 min | 2.6 to 2.7 h | 2.5 h |
+| 4 | 6% | 42 to 46% | 23 to 24 min | 17 to 18 min | 2.5 to 2.6 h | 2.3 h |
+
+`TIPS=2,0.2,0.8` tries other values (minutes, share, share for all jars together).

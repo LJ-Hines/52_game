@@ -11,6 +11,7 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
+import { TIPS } from './floorManager';
 import { loadIntrosSeen, type IntroId } from './intros';
 import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
@@ -93,6 +94,8 @@ export interface TableState {
   lastShuffleAt: number;
   /** Tip jar: extra cash waiting to be collected at the table (persisted). */
   tips: number;
+  /** Dealing time the jar has been filling for (persisted). */
+  tipMs: number;
   /** Date.now() until which a claimed hot-table bonus is active (transient). */
   boostUntil: number;
   /** Multi-Hand tiers bought for this table (each = +1 hand per deck). */
@@ -135,6 +138,7 @@ export interface TableSnapshot {
   bestShuffleGain?: number;
   earned?: number;
   tips?: number;
+  tipMs?: number;
   /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
   multiHand?: number;
   doubler?: TableDoubler | null;
@@ -177,6 +181,7 @@ export function makeTable(id: number, slot: number): TableState {
     lastBestCards: [],
     lastShuffleAt: 0,
     tips: 0,
+    tipMs: 0,
     boostUntil: 0,
     multiHand: 0,
     doubler: null,
@@ -985,6 +990,7 @@ export class GameState {
         bestShuffleGain: t.bestShuffleGain,
         earned: t.earned,
         tips: Math.floor(t.tips),
+        tipMs: Math.floor(t.tipMs),
         multiHand: t.multiHand,
         doubler: t.doubler,
         luckySlots: t.luckySlots,
@@ -1176,6 +1182,8 @@ export class GameState {
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
+        // Saves from before jars filled by time: what's in one is ready to collect.
+        tipMs: typeof t.tipMs === 'number' && t.tipMs >= 0 ? t.tipMs : (t.tips ?? 0) > 0 ? TIPS.fillMs : 0,
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,

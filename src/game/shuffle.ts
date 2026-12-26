@@ -8,7 +8,7 @@ import { computeAngelEffects } from './angelPrestige';
 import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { addShuffles, hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
-import { addTips, fillJar, tableBoost, trackHotSpree } from './floorManager';
+import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
@@ -245,8 +245,8 @@ export class ShuffleEngine {
       chipsLifetime: state.chipShop.chipsLifetime,
     };
     for (const suit of SUITS) out['flush_' + suit] = st.flushesBySuit[suit];
-    // Per-table earnings and tips, so estimated offline time credits each table too.
-    for (const t of state.tables) { out['$t' + t.id] = t.earned; out['$tip' + t.id] = t.tips; }
+    // Per-table earnings, so estimated offline time credits each table too.
+    for (const t of state.tables) out['$t' + t.id] = t.earned;
     out['$jp'] = state.pit.jackpot;
     for (const [id, n] of Object.entries(state.momentCounts)) out['moment_' + id] = n ?? 0;
     return out;
@@ -270,10 +270,7 @@ export class ShuffleEngine {
     st.runMoney += money('$run');
     st.lifetimeMoney += money('$life');
     state.pit.jackpot += money('$jp');
-    for (const t of state.tables) {
-      t.earned += money('$t' + t.id);
-      fillJar(t, money('$tip' + t.id), state);
-    }
+    for (const t of state.tables) t.earned += money('$t' + t.id);
     for (const [key, a] of Object.entries(after)) {
       if (key.startsWith('$')) continue;
       const n = whole(key, a - (before[key] ?? 0));
@@ -427,12 +424,17 @@ export class ShuffleEngine {
       table.lastTopHand = topPaid(tablePaid);
       table.earned += tableGain;
       if (tableGain > table.bestShuffleGain) table.bestShuffleGain = tableGain;
-      if (state.staff.floor) addTips(table, tableGain, state);
       feedJackpot(state, tableGain);
       challengeAfter(state, table.id, chBefore, tableGain, manual);
       table.lastBestHand = bestHand;
       table.lastBestCards = bestCards.length === 5 ? bestCards : table.lines[0]!.deck.cards.slice(0, 5);
       table.lastShuffleAt = now;
+    }
+
+    // Every table that played puts its share of the whole casino's pay in its jar.
+    const dealMs = tipClock();
+    if (state.staff.floor) {
+      for (const t of state.tables) if (!trialTableClosed(state, t.id)) addTips(t, totalGained, dealMs, state);
     }
 
     state.cash += totalGained;

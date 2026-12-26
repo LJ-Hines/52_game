@@ -72,7 +72,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
   // Tip runs: the Floor Manager empties full jars into your cash.
   if (autoOn(s, 'tips') && s.staff.floor) {
     for (const t of s.tables) {
-      if (!tipsFull(t, s)) continue;
+      if (!tipsFull(t)) continue;
       const amt = collectTips(s, t.id);
       if (amt > 0) { tipTally.n++; tipTally.amt += amt; changed = true; }
     }

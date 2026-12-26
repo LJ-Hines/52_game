@@ -1,4 +1,5 @@
-import { tipCap, forceHotCall } from '../../game/floorManager';
+import { addTips, TIPS, forceHotCall } from '../../game/floorManager';
+import { payPerMinute } from '../../game/offers';
 import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { showShuffleMatch } from '../ShuffleMatch';
@@ -365,7 +366,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            for (const t of state.tables) t.tips = tipCap(t, state);
+            for (const t of state.tables) addTips(t, payPerMinute(state) * (TIPS.fillMs / 60_000), TIPS.fillMs, state);
             state.events.emit('toast', { message: 'TEST · every tip jar filled', variant: 'info' });
             state.markChanged();
           },

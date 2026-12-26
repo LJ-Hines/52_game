@@ -152,7 +152,7 @@ export class AchievementEngine {
         this._toast('JACKPOT BARON — tables now put 10% of every shuffle into the jackpot');
         break;
       case 'tip_collector':
-        this._toast(`TIP COLLECTOR TIER ${tier} — tip jars hold +${25 * tier}%`);
+        this._toast(`TIP COLLECTOR TIER ${tier} — tip jars take in +${10 * tier}%`);
         break;
       case 'hot_hands':
         this._toast(`HOT HANDS TIER ${tier} — hot tables pay ×2 for ${30 + 10 * tier}s`);

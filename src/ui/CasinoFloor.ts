@@ -19,7 +19,7 @@
  */
 import { GLOW_MS, takeTableGlow } from './tableGlow';
 import { MYSTERY_NAME, newTablesKnown, popularityLock, staffKnown } from '../game/mysteries';
-import { tipCap, tipsFull, HOT } from '../game/floorManager';
+import { tipFill, tipsFull, HOT } from '../game/floorManager';
 import type { GameState, TableState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import type { HandType, Suit } from '../core/types';
@@ -1322,9 +1322,8 @@ export class CasinoFloor {
     // Tip jar on the felt, left of the cards: fills with gold, sparkles when full.
     // Jars come with the Floor Manager.
     if (st.staff.floor) {
-      const cap = tipCap(t, st);
-      const frac = Math.max(0, Math.min(1, t.tips / cap));
-      const full = tipsFull(t, st);
+      const frac = tipFill(t);
+      const full = tipsFull(t);
       // (The jar's glass: wider and taller on the biggest tables.)
       const jw = LARGE ? 13 : 9, jh = LARGE ? 18 : 10;
       const jx = x + (LARGE ? 9 : 5), jy = y + (PORTRAIT ? 10 : 9);
@@ -1620,7 +1619,7 @@ export class CasinoFloor {
   private fmTarget(): { x: number; y: number; tableId: number | null } {
     const st = this.deps.state;
     const post = STAFF_POST.floor;
-    const full = st.tables.filter((t) => SLOTS[t.slot] && tipsFull(t, st)).sort((a, b) => a.slot - b.slot)[0];
+    const full = st.tables.filter((t) => SLOTS[t.slot] && tipsFull(t)).sort((a, b) => a.slot - b.slot)[0];
     if (!full) return { ...post, tableId: null };
     const p = SLOTS[full.slot]!;
     return { x: Math.max(PORTRAIT ? 20 : 0, p.x - 10), y: p.y + TH + FH - 2, tableId: full.id };
