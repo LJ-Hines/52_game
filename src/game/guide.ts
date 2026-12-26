@@ -287,22 +287,20 @@ function steps(s: GameState): StepDef[] {
         ? 'Decks come in rounds of 5. This round costs more than Table 2 did, and the next one will cost more than Table 3. '
         : `Back to your first table: this round of 5 goes with Table ${n}. `) });
   };
+  /** One more tier with every table, as their prices climb together. */
+  const autoSpeed = (tier: number): void => {
+    out.push({ id: `speed_${tier}`, done: (st) => st.shop.autoShuffleSpeedTier >= tier, view: (st, p) => {
+      const cost = p.canBuySpeed().cost;
+      return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
+    } });
+  };
   growTable(2);
-  out.push({ id: 'speed_3', done: (st) => st.shop.autoShuffleSpeedTier >= 3, view: (st, p) => {
-    const cost = p.canBuySpeed().cost;
-    return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
-  } });
+  autoSpeed(3);
   growOldTable(2);
   openTable(3, 'Each new table costs more, but its decks start cheap again.');
   for (let n = 4; n <= pitAt; n++) {
     growTable(n - 1);
-    if (n === 4) {
-      out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {
-        const max = ECONOMY.autoShuffleSpeedMaxTier;
-        const cost = p.canBuySpeed().cost;
-        return { text: `Max out Auto Speed (${st.shop.autoShuffleSpeedTier}/${max})`, hint: `Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
-      } });
-    }
+    autoSpeed(n);
     growOldTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
       ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`

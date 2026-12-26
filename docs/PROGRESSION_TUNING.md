@@ -911,3 +911,33 @@ then Multi-Hand, then the dear rounds.
 | Run length | 2.9 to 3.0 h | 2.6 to 2.8 h | 2.6 to 2.7 h |
 
 Runs 2 to 4 are about as long as before (2.0, 2.7 and 2.6 h).
+
+## v24: Shop prices that grow through the run (Dec 2026)
+
+The popularity upgrades cost $15K to $40K when they opened, which was nothing beside the
+$1M in hand by then. The first level of each is now a real purchase, and each later one
+waits for a later stage.
+
+| Item | Before | Now, level by level |
+|---|---|---|
+| Auto Speed | $100K ×1.7 | $100K, $240K, $576K, $1.38M, $3.32M, $7.96M (×2.4) |
+| Late License | $15K ×12 | $750K, $3.75M, $18.8M, $93.8M, $469M (×5) |
+| Crowd Pleaser | $25K ×12 | $1M, $5M, $25M, $125M, $625M (×5) |
+| Word of Mouth | $40K ×12 | $1.5M, $7.5M, $37.5M, $188M, $938M (×5) |
+| Night Safe | $5M ×10 | $2M, $20M, $200M, $2B, $20B, $200B (×10) |
+| Valet Parking | $30M ×8 | $5M, $40M, $320M, $2.56B (×8) |
+
+Night Safe and Valet Parking start cheaper, so the first level comes while they are new.
+One full trip away still can't pay for the next Night Safe level.
+
+**NEXT STEP** asks for one more Auto Speed tier with every table (tier 3 at table 2, up to
+tier 6 at table 5).
+
+`SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`
+buys them all and prints when. The bot saves for tables first, so a player gets the first
+levels sooner. Levels owned by the end of runs 1 / 2 / 3: popularity upgrades 1 to 2 / 3 / 4,
+Night Safe 1 / 2 / 3, Valet Parking 0 to 1 / 2 / 2 to 3.
+
+Checked together with the new tip jars (PR #84), every jar emptied at once or half as often:
+run 1 is 2.9 to 3.2 h with table 6 at 1.9 to 2.6 h, runs 2 to 4 are 2.0 to 2.3, 2.6 to 2.8
+and 2.3 to 2.6 h.

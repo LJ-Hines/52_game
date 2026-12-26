@@ -54,17 +54,20 @@ export interface RushUpgradeDef {
   growth: number;
 }
 
+/** Prices (docs v23): the first levels cost about a minute or two of pay when
+ *  popularity starts (at 4 tables), the second and third come in reach at tables
+ *  5 to 7, the last two in later runs. */
 export const RUSH_UPGRADES: Record<RushUpgradeId, RushUpgradeDef> = {
   boost: {
-    id: 'boost', name: 'Crowd Pleaser', icon: '♪', max: 5, base: 25_000, growth: 12,
+    id: 'boost', name: 'Crowd Pleaser', icon: '♪', max: 5, base: 1_000_000, growth: 5,
     desc: 'Free drinks for the crowd. Every table pays more during Rush Hour.',
   },
   length: {
-    id: 'length', name: 'Late License', icon: '◷', max: 5, base: 15_000, growth: 12,
+    id: 'length', name: 'Late License', icon: '◷', max: 5, base: 750_000, growth: 5,
     desc: 'Stay open later. Rush Hour lasts longer.',
   },
   buzz: {
-    id: 'buzz', name: 'Word of Mouth', icon: '✉', max: 5, base: 40_000, growth: 12,
+    id: 'buzz', name: 'Word of Mouth', icon: '✉', max: 5, base: 1_500_000, growth: 5,
     desc: 'People talk. The popularity meter fills faster.',
   },
 };

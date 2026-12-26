@@ -18,6 +18,8 @@
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: it fills the newest table, then Table 1's round of decks, before it saves for the next table.
  * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
+ * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
+ * average pay (from 4 tables) and prints when each level was bought.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -48,6 +50,7 @@ import { tickBounties } from '../src/game/bounties';
 import { collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
+import { RUSH_UPGRADES, RUSH_UPGRADE_IDS, rushBonus, rushBuildMs, rushDurationMs } from '../src/game/rushHour';
 import { computeAngelEffects } from '../src/game/angelPrestige';
 
 const CHIPS_TARGET = Number(process.argv[2] ?? 2) || 2;
@@ -163,6 +166,10 @@ function step(dt: number): void {
   eng.hitTallies.pop();
   if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
+  if (SHOP && st.tables.length >= RUSH_TABLES) {
+    const on = rushDurationMs(st);
+    st.cash += (st.cash - cash0) * rushBonus(st) * on / (on + rushBuildMs(st));
+  }
   rate = Math.max(1e-9, (st.cash - cash0) / dt);
   if (VISITORS) tickVisits();
   ach.checkAll();
@@ -172,6 +179,11 @@ function step(dt: number): void {
   if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb, st)) collectTips(st, tb.id);
 }
 
+const SHOP = !!process.env.SHOP;
+/** Tables it takes for popularity to start. */
+const RUSH_TABLES = 4;
+/** SHOP: when each level was bought, this run. */
+let shopLog: Record<string, string[]> = {};
 /** Visitors: what each deal was worth in minutes of pay, after its price. */
 const VISITORS = !!process.env.VISITORS;
 const VISITOR_GAP_S = visitorGapMs(Number(process.env.VALET ?? 0)) / 1000;
@@ -276,8 +288,16 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), 'mh', () => pur.buyMultiHand(tb.id));
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   if (TAPS) add(pur.canBuyCombo(), 'chain', () => pur.buyCombo());
-  add(pur.canBuySpeed(), 'speed', () => pur.buySpeed());
+  { const c = pur.canBuySpeed(); add(c, 'speed', () => { const ok = pur.buySpeed(); if (ok) (shopLog['Auto Speed'] ??= []).push(`${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`); return ok; }); }
   for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
+  if (SHOP) {
+    if (st.staff.floor && st.tables.length >= 4) st.fmLessons.visitors = true;
+    const extra = (what: string, c: { ok: boolean; cost: number }, buy: () => boolean): void =>
+      add(c, what, () => { const ok = buy(); if (ok) (shopLog[what] ??= []).push(`${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`); return ok; });
+    extra('Night Safe', pur.canBuyNightSafe(), () => pur.buyNightSafe());
+    extra('Valet Parking', pur.canBuyValet(), () => pur.buyValet());
+    if (st.tables.length >= RUSH_TABLES) for (const id of RUSH_UPGRADE_IDS) extra(RUSH_UPGRADES[id].name, pur.canBuyRush(id), () => pur.buyRush(id));
+  }
   add(pur.canBuyTable(), 'NEW TABLE', () => { const ok = pur.buyTable(); tunePayTables(); return ok; });
   if (canUpgrade()) for (const tb of st.tables) {
     if (tb.lines.length < TABLE_DECK_COUNT) continue;
@@ -291,8 +311,8 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
 function savingFor(): { cost: number; buy?: () => boolean } | null {
   const tb = pur.canBuyTable();
   if (process.env.ROTATE && !(st.angel.cashOuts ?? 0) && st.shop.autoShuffleUnlocked) {
-    const speed = [1, 3][st.tables.length - 1] ?? ECONOMY.autoShuffleSpeedMaxTier;
-    const buySpeed = { cost: pur.canBuySpeed().cost, buy: () => pur.buySpeed() };
+    const speed = st.tables.length === 1 ? 1 : Math.min(st.tables.length + 1, ECONOMY.autoShuffleSpeedMaxTier);
+    const buySpeed = { cost: pur.canBuySpeed().cost, buy: () => wanted().find((x) => x.what === 'speed')!.buy() };
     if (st.tables.length === 1) return st.shop.autoShuffleSpeedTier < speed ? buySpeed : { cost: tb.cost };
     const newest = st.tables[st.tables.length - 1]!;
     if (newest.lines.length < Math.min(st.maxLines + 1, 1 + DECKS_PER_ROUND * ROTATION_ROUND)) {
@@ -409,6 +429,8 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   const since = (x?: number): string => x === undefined ? '-' : fmtT(x - runStart);
   console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${`${since(runLog.hands)} (${runLog.tables})`.padStart(18)}  ${since(hiredAt ?? undefined).padStart(10)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
   console.log(`     Auto-Shuffle at ${since(runLog.auto)} · tables opened: ${Object.entries(runLog.opened).map(([n, at]) => `${n} at ${fmtT(at - runStart)}`).join(' · ')}`);
+  if (SHOP) for (const [what, at] of Object.entries(shopLog)) console.log(`     ${what}: ${at.join(' · ')}`);
+  shopLog = {};
   runStart = t;
   led = {}; leadFrom = t;
   royalsFrom = st.stats.royalFlushesFound;
