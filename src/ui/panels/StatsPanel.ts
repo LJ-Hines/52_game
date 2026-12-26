@@ -13,7 +13,8 @@ import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { TWO_ROUND_CASH_OUTS } from '../../game/angelPrestige';
 import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
-import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
+import { CASH_DEMO_EVENT, type CashDemo } from '../CashBox';
+import type { WinSize } from '../winMeter';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
@@ -70,9 +71,10 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
-    { title: 'HANDS FOUND & SCORED', lines: [
-      { label: 'Pairs scored', get: () => formatFull(s().totalPairs) },
-      { label: 'Three of a kinds scored', get: () => formatFull(s().threeOfAKindsFound) },
+    { title: 'HANDS FOUND', lines: [
+      { label: 'Pairs found', get: () => formatFull(s().totalPairs) },
+      { label: 'Two pairs found', get: () => formatFull(s().twoPairsFound) },
+      { label: 'Three of a kinds found', get: () => formatFull(s().threeOfAKindsFound) },
       { label: 'Straights found', get: () => formatFull(s().straightsFound) },
       { label: 'Full houses found', get: () => formatFull(s().fullHousesFound) },
       { label: 'Four of a kinds found', get: () => formatFull(s().fourOfAKindsFound) },

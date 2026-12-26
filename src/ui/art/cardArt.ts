@@ -408,6 +408,20 @@ const SCENES: Record<string, Scene> = {
     p.sprite((q) => { q.suit(H, 89, 22, '#f2617e', 2); q.rect(93, 26, 4, 2, C.white); });
     twinkles(p, [60, 28], [140, 30]);
   },
+  two_pair_hunter: (p) => {
+    p.rays('#2b4f7a', '#345f90');
+    p.rail();
+    p.card(42, 16, 'K', S); p.card(62, 13, 'K', H);
+    p.card(112, 13, '4', K); p.card(132, 16, '4', D);
+    p.sprite((q) => { q.rect(97, 24, 6, 18, C.goldHi); q.rect(91, 30, 18, 6, C.goldHi); });
+    twinkles(p, [34, 12], [166, 12]);
+  },
+  three_kind_hunter: (p) => {
+    p.rays('#245c3c', '#2d6f49');
+    p.rail();
+    p.card(48, 17, '3', S); p.card(87, 12, '3', H); p.card(126, 17, '3', K);
+    p.sprite((q) => { q.star(61, 10, 5); q.star(100, 6, 6); q.star(139, 10, 5); });
+  },
   straight_shooter: (p) => {
     p.rays('#7e4a22', '#93592b');
     p.rail();

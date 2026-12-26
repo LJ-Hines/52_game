@@ -48,8 +48,8 @@ export const ECONOMY = Object.freeze({
    *  buys it early — about 1 run in 10. */
   autoShuffleUnlockPrice: 1_000_000,       // was 120_000 (~17 min)
   autoShuffleBaseIntervalMs: 5_000,
-  autoShuffleSpeedUpgradeBasePrice: 450_000, // was 280_000
-  autoShuffleSpeedUpgradeGrowth: 1.62,     // was 1.58
+  autoShuffleSpeedUpgradeBasePrice: 100_000, // was 450_000: makes up for the decks that now wait for Table 2 (docs v22)
+  autoShuffleSpeedUpgradeGrowth: 2.4,      // was 1.62: one tier for every table (docs v23)
   /** Per-tier interval multiplier (interval *= this each tier). */
   autoShuffleSpeedCutPerTier: 0.72,
   /** Max speed tiers */
@@ -69,7 +69,7 @@ export const ECONOMY = Object.freeze({
   awayCashCapBase: 1_000_000,
   awayCashCapGrowth: 10,
   nightSafeMaxTier: 6,
-  nightSafePriceShare: 0.5,
+  nightSafePriceShare: 0.2,         // was 0.5: the first level now costs $2M, between tables 2 and 3
   /** Trips shorter than this (a quick tab switch) aren't "away": no pop-up, no cap. */
   awayMinMs: 2 * 60 * 1000,
 
@@ -100,7 +100,7 @@ export function multiHandCost(currentTier: number): number {
 }
 
 export function speedUpgradeCost(currentTier: number): number {
-  return Math.ceil(
+  return Math.round(
     ECONOMY.autoShuffleSpeedUpgradeBasePrice *
     Math.pow(ECONOMY.autoShuffleSpeedUpgradeGrowth, currentTier),
   );

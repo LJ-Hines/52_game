@@ -21,7 +21,7 @@
  */
 import './sim-shim';
 import { staffTablesNeeded } from '../src/game/visitors';
-import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
+import { GameState, autoDoubler, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
 import { AchievementEngine } from '../src/game/achievementEngine';
@@ -146,10 +146,10 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     }
   }
 
-  /** The ×2 the bot buys for a table: the first one unlocked of Full House,
-   *  Flush, Straight (one per table). */
+  /** The ×2 the bot buys for a table, once it's unlocked. */
   function pickDoubler(tableId: number): TableDoubler | null {
-    return DOUBLER_PREFERENCE.find((d) => !pur.canBuyDoubler(d, tableId).locked) ?? null;
+    const d = autoDoubler(tableId);
+    return pur.canBuyDoubler(d, tableId).locked ? null : d;
   }
   /** Point New Deck at the table with the cheapest next deck. */
   function chooseDeckTable(): void {

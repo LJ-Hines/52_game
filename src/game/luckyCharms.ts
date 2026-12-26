@@ -49,12 +49,12 @@ interface CharmDef {
 }
 /** Royal Flush has no charm of its own: Straight Flush charms cover it. */
 export const CHARMS: Readonly<Partial<Record<CharmTarget, CharmDef>>> = Object.freeze({
-  'One Pair':        { name: 'Pair Charm',            step: 0.05, weight: 10 },
+  'One Pair':        { name: 'Pair Charm',            step: 0.10, weight: 10 },
   'Two Pair':        { name: 'Two Pair Charm',        step: 0.10, weight: 10 },
-  'Three of a Kind': { name: 'Three of a Kind Charm', step: 0.15, weight: 10 },
-  'Straight':        { name: 'Straight Charm',        step: 0.20, weight: 10 },
+  'Three of a Kind': { name: 'Three of a Kind Charm', step: 0.10, weight: 10 },
+  'Straight':        { name: 'Straight Charm',        step: 0.10, weight: 10 },
   'Flush':           { name: 'Flush Charm',           step: 0.10, weight: 10 },
-  'Full House':      { name: 'Full House Charm',      step: 0.20, weight: 10 },
+  'Full House':      { name: 'Full House Charm',      step: 0.10, weight: 10 },
   'Four of a Kind':  { name: 'Four of a Kind Charm',  step: 0.50, weight: 8 },
   'Straight Flush':  { name: 'Straight Flush Charm',  step: 3.00, weight: 5 },
   Spades:            { name: 'Spade Charm',           step: 0.06, weight: 6 },
@@ -132,8 +132,8 @@ export function luckyMults(s: GameState, tableId: number): ((hand: HandType, car
 /** Rough share of a plain table's income each hand brings in (Dec 2026 sims,
  *  steady from the Pit Boss on because Hand Upgrades grow together). */
 const INCOME_SHARE: Record<BoostHand, number> = {
-  'One Pair': 0.36, 'Two Pair': 0.185, 'Three of a Kind': 0.10, 'Straight': 0.08, 'Flush': 0.155,
-  'Full House': 0.08, 'Four of a Kind': 0.03, 'Straight Flush': 0.004, 'Royal Flush': 0.001,
+  'One Pair': 0.17, 'Two Pair': 0.17, 'Three of a Kind': 0.17, 'Straight': 0.165, 'Flush': 0.14,
+  'Full House': 0.15, 'Four of a Kind': 0.032, 'Straight Flush': 0.0025, 'Royal Flush': 0.0005,
 };
 const one = (suit: Suit): { suit: Suit } => ({ suit });
 /** Suits of a typical hand: all one suit, or two, two and one. */

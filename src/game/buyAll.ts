@@ -1,6 +1,7 @@
 /**
  * Buy All: the decks and Multi-Hand one table can buy with the cash in hand,
- * in one go. New decks come first, as many as the cash covers, then Multi-Hand.
+ * in one go. New decks come first, as many as the cash covers, then Multi-Hand,
+ * then the rounds of decks that cost more than a new table (see tables.ts).
  *
  * The rest is left for the player to buy: the ×2 payout and table upgrades are
  * choices (one hand or type over another), and Lucky Slots are a luxury.
@@ -12,7 +13,7 @@ import type { Purchases } from './purchase';
 import { maxMultiHandTier } from './sets';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
-import { TABLE_DECK_COUNT } from './tables';
+import { DECKS_PER_ROUND, ROTATION_ROUND, TABLE_DECK_COUNT } from './tables';
 
 export interface BuyAllPlan {
   decks: number;
@@ -34,14 +35,18 @@ export function planBuyAll(state: GameState, purchases: Purchases, tableId = sta
   };
 
   const maxDecks = Math.min(TABLE_DECK_COUNT, state.maxLines + 1);
-  while (t.lines.length + plan.decks < maxDecks
-    && take(purchases.deckCost(t.id, t.lines.length + plan.decks))) plan.decks += 1;
+  const takeDecks = (upTo: number): void => {
+    while (t.lines.length + plan.decks < upTo
+      && take(purchases.deckCost(t.id, t.lines.length + plan.decks))) plan.decks += 1;
+  };
+  takeDecks(Math.min(maxDecks, 1 + DECKS_PER_ROUND * ROTATION_ROUND));
 
   if (shopUnlockState(state, 'multi_hand').ok) {
     const max = maxMultiHandTier(state);
     while (t.multiHand + plan.multiHand < max
       && take(purchases.multiHandCostFor(t.id, t.multiHand + plan.multiHand))) plan.multiHand += 1;
   }
+  takeDecks(maxDecks);
   return plan;
 }
 

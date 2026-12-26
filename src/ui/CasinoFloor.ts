@@ -37,6 +37,7 @@ import { pitMode, fmtGoal } from '../game/challenges';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
+import { WinMeter } from './winMeter';
 import { h } from '../utils/dom';
 
 // ---------- World layout ----------
@@ -343,8 +344,6 @@ interface Pop {
   img?: HTMLCanvasElement;
 }
 
-/** Pops this many times the recent average get the bigger sizes. */
-const POP_BIG = 1.6, POP_HUGE = 3.5;
 
 export class CasinoFloor {
   readonly el: HTMLElement;
@@ -398,7 +397,8 @@ export class CasinoFloor {
   private last = 0;
   private pops: Pop[] = [];
   /** Running average of per-table payouts, for sizing the cash pops. */
-  private popAvg = 0;
+  /** What each table usually pays, to size its pops. */
+  private readonly popMeters = new Map<number, WinMeter>();
   /** Tables glowing because something was just bought for them. */
   private readonly glows = new Map<number, { col: string; t0: number }>();
   private hover: number | null = null;
@@ -466,16 +466,16 @@ export class CasinoFloor {
       state.tables.forEach((t, i) => {
         const gain = t.lastShuffleGain;
         if (gain <= 0) return;
-        // Size against the running average *before* this payout joins it,
-        // so a big hit stands out even with a single table.
-        const ratio = this.popAvg > 0 ? gain / this.popAvg : 1;
-        this.popAvg = this.popAvg > 0 ? this.popAvg * 0.9 + gain * 0.1 : gain;
+        // Sized against what this table usually pays, so a big hit stands out
+        // on a small table too, and a big table's everyday pay doesn't.
+        let meter = this.popMeters.get(t.id);
+        if (!meter) this.popMeters.set(t.id, meter = new WinMeter());
         this.pops.push({
           tableId: t.id,
           text: '+$' + formatShort(gain),
           t0: now + i * 45 + 220,
           col: (t.lastTopHand && HAND_COLOR[t.lastTopHand]) || '#f0c674',
-          sc: ratio >= POP_HUGE ? 3 : ratio >= POP_BIG ? 2 : 1,
+          sc: meter.add(gain, now),
         });
       });
       if (this.pops.length > 120) this.pops.splice(0, this.pops.length - 120);

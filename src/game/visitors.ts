@@ -102,9 +102,9 @@ export const VISITOR_NAMES: Record<VisitorKind, string> = {
 export const VALET = {
   max: 4,
   cutMs: 30_000,
-  /** Level n+1 costs base × growth^n: each comes in reach a table or two
-   *  after the last, for about half the price of the table after it. */
-  base: 30_000_000,
+  /** Level n+1 costs base × growth^n: the first comes in reach soon after
+   *  visitors do (4 tables), each later one two tables or so after the last. */
+  base: 5_000_000,                 // was $30M
   growth: 8,
 };
 export const valetCost = (level: number): number => VALET.base * Math.pow(VALET.growth, level);
