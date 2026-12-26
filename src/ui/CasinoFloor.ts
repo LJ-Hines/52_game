@@ -1098,9 +1098,10 @@ export class CasinoFloor {
     const uniq = st.shuffleArchive.uniqueCount;
     this.drawScoreboard(now, 'unique', 'UNIQUE SHUFFLES',
       uniq, uniq < 1_000_000_000 ? String(uniq) : formatShort(uniq));
-    // Best single deck shuffle ever recorded (the Archive's top entry).
+    // Best line ever: one deck's whole score from one shuffle, the same record
+    // as the Archive's Best Line. (Labels fit up to 20 letters on a board.)
     const best = Math.floor(st.shuffleArchive.bestScore || 0);
-    this.drawScoreboard(now, 'best', 'HIGHEST SCORING HAND',
+    this.drawScoreboard(now, 'best', 'BEST SCORING SHUFFLE',
       best, best < 100_000_000 ? '$' + best : '$' + formatShort(best));
     // Top-left: the Pit Boss's jackpot (builds once he's hired).
     if (st.staff.pit) {
