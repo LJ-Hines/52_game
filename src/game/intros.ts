@@ -72,7 +72,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
   moving_day: { name: 'Moving Day', prompt: true, office: true, due: keepTableOwned },
   charm_forge: { name: 'Charm Forge', prompt: true, office: true, due: forgeOwned },
 
-  hand_upgrades: { name: 'Hand Upgrades', due: (s) => handUpgradesOn(s) && Object.values(s.handUpgrades).some((r) => r.tier > 0) },
+  hand_upgrades: { name: 'Hand Upgrades', due: handUpgradesOn },
   // Line Collector's first tier: it plays as that achievement is completed.
   multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, atOnce: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {

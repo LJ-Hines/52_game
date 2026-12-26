@@ -28,7 +28,7 @@ export const SET_TUNING = Object.freeze({
   /** Suit Master reward: Flush hands pay this much more. */
   suitMasterFlushMult: 1.2,
   /** Royal Court: Royal Flush Hand Upgrade row tier needed. */
-  royalCourtRowTier: 4,   // ~245 Royal Flushes counted while the Pit Boss is in
+  royalCourtRowTier: 3,   // ~150 Royal Flushes, less what a cash-out takes
   /** Royal Court reward: Royal Flushes pay this much more. */
   royalCourtRoyalMult: 1.5,
   /** Statistician: unique shuffles + lifetime shuffles needed. */

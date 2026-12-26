@@ -116,6 +116,9 @@ export class AchievementEngine {
       case 'money_bags':
         this._toast(`MONEY BAGS — $10M lifetime`);
         break;
+      case 'cashed_out':
+        this._toast('CASHED OUT — Hand Upgrades unlocked! See the UPGRADES tab');
+        break;
       case 'daily_grind':
         this._toast(`DAILY GRIND — Daily Hands unlocked! Check your sidebar.`);
         break;

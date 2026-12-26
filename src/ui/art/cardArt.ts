@@ -359,6 +359,17 @@ const SCENES: Record<string, Scene> = {
     bag(70, 40, 15); bag(130, 40, 15); bag(100, 35, 19);
     p.coin(86, 53, 5, ''); p.coin(116, 54, 4, ''); p.coin(50, 53, 5, '');
   },
+  cashed_out: (p) => {
+    p.rays('#5a2a6e', '#6b3682');
+    p.rail();
+    p.sprite((q) => { // the open safe, chips spilling out
+      q.rect(70, 8, 52, 46, C.steelDk); q.rect(74, 12, 44, 38, '#20242e');
+      q.rect(52, 8, 16, 46, C.steel); q.rect(55, 12, 10, 38, C.steelDk); q.disc(60, 31, 4, C.goldHi);
+    });
+    p.pile(88, 50, 4); p.pile(104, 50, 6);
+    p.pile(136, 55, 3); p.coin(150, 53, 5, ''); p.coin(126, 54, 4, '');
+    twinkles(p, [42, 16], [134, 18], [158, 32]);
+  },
   unique_finder: (p) => {
     p.rays('#1c5d5d', '#236e6c');
     p.rail();

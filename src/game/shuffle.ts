@@ -158,7 +158,7 @@ export class ShuffleEngine {
     };
   }
 
-  /** A hand's Hand Upgrade multiplier: ×1 until the Pit Boss runs them. */
+  /** A hand's Hand Upgrade multiplier: ×1 until the first cash-out. */
   private _handUpgradeMult(type: HandType, suit?: Suit): number {
     return handUpgradesOn(this.state) ? getHandUpgradeMult(this.state.handUpgrades, type, suit) : 1;
   }

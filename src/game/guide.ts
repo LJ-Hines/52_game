@@ -23,7 +23,6 @@ import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
-import { handUpgradesKnown } from './mysteries';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
 import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
@@ -259,7 +258,7 @@ function steps(s: GameState): StepDef[] {
   } });
   for (let n = 4; n <= pitAt; n++) {
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
-      ? `At ${pitAt} tables a Pit Boss applies for the job, and brings ${handUpgradesKnown(s) ? 'Hand Upgrades back' : 'something that makes every hand pay more'}.`
+      ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : 'Give each new table Multi-Hand too: it pays for itself fast.');
     if (n === 5) {
       out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {

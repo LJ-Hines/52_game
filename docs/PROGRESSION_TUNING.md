@@ -771,3 +771,30 @@ tiers of the longest ladders in runs 3 and 4.
 
 Table 6 in runs 1 to 3: 2.3 h, 78 min and 68 min; run lengths 3.0, 2.4 and 3.3 h.
 So the pace of runs stays where v18 put it.
+
+## v20: Hand Upgrades come with the first cash-out (Dec 2026)
+
+A new achievement, **Cashed Out**, is earned by the first cash-out and unlocks Hand
+Upgrades for good (`handUpgradesOn`). This replaces v18's rule that they run only
+while the Pit Boss is hired. A first run already under way when this shipped, with
+tiers in it, keeps them.
+
+- **The curve** is twice as long (`HAND_CURVE.shuffles` 30,000 to 60,000), as they now
+  run from the first minute of run 2. There 2 tiers land in the first 5 minutes, 9 by
+  20 and 54 in an hour, for ×2.2 on pairs at an hour. Saved rows keep their tiers.
+- **Tables 7 on** grow ×2.1 (was ×2.4), so Table 10 costs $389M. At ×2.4 with the
+  longer curve the Casino Manager slipped to the last minutes of run 3.
+- **Royal Court** asks for tier 3 of the Royal Flush row (was 4).
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, 3 games:
+
+| Run | Table 6 in v19 | Now | Run length in v19 | Now |
+|---|---:|---:|---:|---:|
+| 1 | 2.3 h | 1.9 to 2.2 h | 3.0 h | 2.9 to 3.0 h |
+| 2 | 78 min | 59 to 65 min | 2.4 h | 2.3 to 2.4 h |
+| 3 | 68 min | 43 to 49 min | 3.3 h | 2.9 to 3.1 h |
+| 4 | 32 min | 19 to 21 min | 2.5 h | 2.5 to 2.6 h |
+
+Never tapping after Auto-Shuffle: runs of 5.0, 3.7, 4.4 and 3.7 h. Tapping without a
+break: 1.6, 1.2, 1.6 and 1.4 h, with table 6 at 42 minutes of run 1. The Casino Manager
+comes in run 3 every time. A curve of 120,000 lost him in runs 3 and 4.

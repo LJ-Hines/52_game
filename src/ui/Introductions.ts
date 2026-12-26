@@ -13,7 +13,6 @@ import { ACHIEVEMENTS } from '../game/achievements';
 import { COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
-import { getRowDef } from '../game/handUpgrades';
 import {
   INTROS, fullTable, introSeen, introsDue, markIntroSeen, settleOldSave, type IntroId,
 } from '../game/intros';
@@ -60,24 +59,19 @@ interface Intro {
   back?: boolean;
 }
 
-const firstTier = (s: GameState): string =>
-  Object.entries(s.handUpgrades).sort(([, a], [, b]) => b.tier - a.tier)[0]?.[0] ?? '';
-
 const WORDS: Record<IntroId, Intro> = {
   hand_upgrades: {
     back: true,
-    steps: (s) => {
-      const row = firstTier(s);
-      return [{
-        target: null, placement: 'center', view: 'game',
-        title: 'Your First Hand Upgrade',
-        body: `Your ${getRowDef(row)?.label ?? 'Pair'} hands just went up a tier, so from now on they pay more. Let's see where that's kept.`,
-      }, {
-        target: `.fx-urow[data-row-id="${row}"]`, view: 'upgrades', settleMs: 200, padding: 4,
-        title: 'Every Hand Levels Up',
-        body: 'Every hand found in a shuffle fills its own bar, whether or not it scored. A full bar is a new tier and a bigger payout. There is nothing to buy: just keep shuffling, and look in on the UPGRADES tab to see how they are doing.',
-      }];
-    },
+    steps: () => [{
+      target: '.fx-tab[data-tab="upgrades"]', placement: 'bottom', view: 'game', padding: 4,
+      phone: { target: '.fx-tabs__toggle' },
+      title: 'New: Hand Upgrades',
+      body: 'From now on your hands level up. The more you find of a hand, the more it pays, on every table. Let\'s look at the UPGRADES tab.',
+    }, {
+      target: '.fx-urow[data-row-id="one_pair"]', view: 'upgrades', settleMs: 200, padding: 4,
+      title: 'Every Hand Levels Up',
+      body: 'Every hand found in a shuffle fills its own bar, whether or not it scored. A full bar is a new tier and a bigger payout. There is nothing to buy: just keep shuffling. A cash-out takes most of the tiers, and the rest carry over.',
+    }],
   },
   multi_hand: {
     steps: (s) => {
