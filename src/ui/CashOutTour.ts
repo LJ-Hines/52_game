@@ -8,6 +8,7 @@ import type { GameState } from '../game/state';
 import { ANGEL_CONFIG, ANGEL_UPGRADES, TABLE_CAP_STEP, angelUpgradeCost, handKeep } from '../game/angelPrestige';
 import { LAP_HANDS } from '../game/laps';
 import { payTablesUnlocked } from '../game/payTables';
+import { handUpgradesOn } from '../game/visitors';
 import { Tutorial, CASH_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
 import { selectTalent } from './TalentLedger';
 
@@ -54,8 +55,9 @@ function steps(state: GameState): TutorialStep[] {
       title: 'What You Lose, What You Keep',
       body:
         'Cashing out starts the casino again: cash, tables, decks and shop ' +
-        'upgrades all go, and so do your staff, until you hire them back. Hand Upgrades ' +
-        `drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers and rest until the Pit Boss is back. Platinum, talents, Lucky Charms, ` +
+        'upgrades all go, and so do your staff, until you hire them back. ' +
+        (handUpgradesOn(state) ? `Hand Upgrades drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. ` : '') +
+        `Platinum, talents, Lucky Charms, ` +
         `achievements${payTablesUnlocked(state) ? ', pay tables' : ''} and mastered hands stay with you. ` +
         'The Hands book starts again from empty: fill it and you can cash out again.',
     },
@@ -120,7 +122,7 @@ function steps(state: GameState): TutorialStep[] {
       body:
         (ready ? `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` : 'The desk shows how far along this run is. ') +
         (!ready ? '' : (state.angel.cashOuts ?? 0) === 0
-          ? 'You can play on first, but this run won\'t pay more.'
+          ? 'You can play on first, but this run won\'t pay more. Your first cash-out also earns the Cashed Out achievement, which unlocks Hand Upgrades.'
           : `Or keep this run going: round ${state.runRounds + 1} has already started.`),
     },
   ];

@@ -9,8 +9,7 @@
  * vertical space; the rail is for quick reference).
  */
 import { GameState } from '../../game/state';
-import { MYSTERY_ICON, MYSTERY_NAME, handUpgradesKnown, staffHint } from '../../game/mysteries';
-import { handUpgradesOn, staffTablesNeeded } from '../../game/visitors';
+import { MYSTERY_ICON, MYSTERY_NAME, handUpgradesHint, handUpgradesKnown } from '../../game/mysteries';
 import {
   HAND_UPGRADE_ROWS,
   HAND_UPGRADE_GROUPS,
@@ -31,7 +30,6 @@ import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
 import { phonePager } from '../phonePager';
-import { tagBox } from '../tagBox';
 import { handArt } from '../art/cardArt';
 import { formatMoney, formatShort } from '../../utils/format';
 
@@ -55,7 +53,7 @@ function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult'
   };
   return {
     // Resting tiers don't pay, so what a hand pays is worked out without them.
-    bag: handUpgradesOn(state) ? state.handUpgrades : {},
+    bag: state.handUpgrades,
     flushBonusBySuit,
     // ×2 upgrades are per table now: show the selected table's.
     flushDoubler: state.activeTable.doubler === 'Flush',
@@ -155,7 +153,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     title: 'THE WORKSHOP',
     sub: !known() ? 'Nothing to see here yet.' : 'Every hand found in a shuffle counts toward its upgrade, whether or not it scored. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
       // Cashing out is a secret until every hand has been found once.
-      + (state.platinumUnlocked ? ' Cashing out takes most of the tiers, and the rest wait for the next Pit Boss; the Card Memory talent keeps more.' : ''),
+      + (state.platinumUnlocked ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : ''),
     purses: [
       { label: 'TOTAL TIERS', icon: '▲', tone: 'blue' },
       { label: 'TOP MULTIPLIER', icon: '×', tone: 'gold' },
@@ -236,12 +234,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   function lockedBox(): HTMLElement {
     return h('div', { class: 'fx-lucky__locked' },
       h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
-      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${staffHint(state, 'pit')}`)));
-  }
-  /** Between a cash-out and the next Pit Boss. */
-  function restingBox(): HTMLElement | null {
-    return handUpgradesOn(state) ? null : tagBox('RESTING', 'red', h('p', {},
-      `The Pit Boss runs Hand Upgrades. Hire him at ${staffTablesNeeded(state, 'pit')} tables and the tiers you kept pay again, and new hands count.`));
+      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${handUpgradesHint(state)}`)));
   }
 
   // ── Upgrade rows ────────────────────────────────────────────────────
@@ -400,14 +393,14 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     // Built once; after that a tier-up or payout change swaps just that
     // row (rebuilding all 12 rows + board on every tier-up cost a full
     // layout, often several times a second at top auto-shuffle speed).
-    key: () => (!known() ? 'secret' : handUpgradesOn(state) ? 'workshop' : 'resting'),
+    key: () => (known() ? 'workshop' : 'secret'),
     render: () => {
       if (!known()) return [shelf({ slug: 'ws-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })];
       const rows = model();
       const out: HTMLElement[] = [shelf({
         slug: 'ws-progress', title: 'Workshop Progress',
         blurb: 'Every hand found fills its upgrade bar. Tier up to make that hand pay more.',
-        body: [restingBox(), board()].filter((el) => el !== null), layout: 'free',
+        body: board(), layout: 'free',
       })];
       for (const grp of HAND_UPGRADE_GROUPS) {
         const list = rows.filter((r) => r.def.group === grp.id);

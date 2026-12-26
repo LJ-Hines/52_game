@@ -250,6 +250,17 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
    * One-shot badge for buying Auto-Shuffle. (It used to unlock Daily Hands;
    * missions are now on from the start.)
    */
+  cashed_out: {
+    id: 'cashed_out',
+    name: 'Cashed Out',
+    emblem: '♛',
+    group: 'general',
+    accent: 'var(--accent-gold)',
+    metric: 'cash-outs',
+    tiers: [1],
+    describe: (t) => t >= 1 ? 'You closed one casino and opened a better one.' : 'Cash out for the first time',
+    rewardHint: () => 'Unlocks Hand Upgrades',
+  },
   daily_grind: {
     id: 'daily_grind',
     name: 'Daily Grind',
@@ -547,6 +558,8 @@ export interface ProgressInputs {
   autoShuffleUnlocked?: boolean;
   /** Number of Casinos owned this run (for casino_owner). */
   casinosOwned?: number;
+  /** Times cashed out (state.angel.cashOuts, see setInputs). */
+  cashOuts?: number;
   /** Floor-staff counters (see staffInputs). */
   challengesWon?: number;
   jackpotPeak?: number;
@@ -571,10 +584,11 @@ export function staffInputs(s: GameState): Pick<ProgressInputs, 'challengesWon' 
 }
 
 /** The set-bonus counters every ProgressInputs builder adds. */
-export function setInputs(s: GameState): Pick<ProgressInputs, 'royalRowTier' | 'chipsLifetime'> {
+export function setInputs(s: GameState): Pick<ProgressInputs, 'royalRowTier' | 'chipsLifetime' | 'cashOuts'> {
   return {
     royalRowTier: s.handUpgrades['royal_flush']?.tier ?? 0,
     chipsLifetime: s.chipShop.chipsLifetime,
+    cashOuts: s.angel.cashOuts ?? 0,
   };
 }
 
@@ -602,6 +616,7 @@ export function progressFor(
     case 'rich_player':    current = inputs.lifetimeMoney; break;
     case 'unique_finder':  current = inputs.uniqueShuffles ?? 0; break;
     case 'combo_chainer':  current = inputs.bestCombo ?? 0; break;
+    case 'cashed_out':     current = inputs.cashOuts ?? 0; break;
     case 'daily_grind':    current = inputs.autoShuffleUnlocked ? 1 : 0; break;
     case 'casino_owner':   current = inputs.casinosOwned ?? 0; break;
     case 'challenge_champion': current = inputs.challengesWon ?? 0; break;

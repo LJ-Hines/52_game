@@ -84,10 +84,10 @@ export const VALUE_GROWTH = 1.25;
  * and income runs away as decks pile up. Tuned with `npm run sim`; numbers
  * in docs/PROGRESSION_TUNING.md.
  */
-export const HAND_CURVE = Object.freeze({ exponent: 0.75, shuffles: 30_000 });
+export const HAND_CURVE = Object.freeze({ exponent: 0.75, shuffles: 60_000 });
 
 /** Bump when the curve changes and saved rows need converting. */
-const CURVE_VERSION = 3;
+const CURVE_VERSION = 4;
 
 /** Every distinct 5-card hand, and the 5-card windows scanned per deck. */
 const ALL_HANDS = 2_598_960;
@@ -204,8 +204,8 @@ export function ensureRow(
     if (!Number.isFinite(state.rebirthCount as number) || (state.rebirthCount ?? 0) < 0) {
       state.rebirthCount = 0;
     }
-    if (state.curve === 2) {
-      // Same curve, but five times the hits (Dec 2026): tiers stay, and the
+    if (state.curve === 2 || state.curve === 3) {
+      // Same curve, but more hits a tier (Dec 2026, docs v19 and v20): tiers stay, and the
       // bar in progress is measured against its new length.
       state.target = def.initialTarget;
       for (let i = 0; i < state.tier; i++) state.target = nextTarget(state.target, def.targetGrowth);
