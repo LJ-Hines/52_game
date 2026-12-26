@@ -18,6 +18,10 @@
  * the average" rule would never see a big win again. As tuned, about 1
  * shuffle in 100 is big (1 in 30 with only a few decks).
  *
+ * Every win nudges the average up, so the same payout again could just miss.
+ * To keep it fair, a payout that matches a big win from the last MATCH_MS is
+ * big too, as long as it still beats the average.
+ *
  * LAST SHUFFLE flashes in the colour of the hand type that earned the most
  * in that shuffle, and keeps the colour until the next one.
  *
@@ -43,13 +47,20 @@ const GOOD = { swings: 2, times: 1.1 };
 const BIG = { swings: 4, times: 1.25 };
 /** This many times the average is big whatever the swing. */
 const ALWAYS_BIG = 3.5;
+/** For this long, a payout matching a big win counts as one as well... */
+const MATCH_MS = 20_000;
+/** ...give or take rounding ($1.23M is $1.23M), and while it still pays at
+ *  least this many times the average (income may have jumped since). */
+const MATCH_SHARE = 0.99;
+const MATCH_TIMES = GOOD.times;
 /** Rewards that aren't shuffles, in average shuffles. */
 const REWARD_GOOD = 3;
 const REWARD_BIG = 25;
 /** How fast the average and the swing follow new payouts. */
 const LEARN = 0.05;
-/** Kept special: at most one gold window, and one hop, this often. */
-const BIG_GAP_MS = 5000;
+/** At most one gold window, and one hop, this often. The gold one lasts 1.8 s
+ *  (cash-box.css), so the next can follow as soon as it has closed. */
+const BIG_GAP_MS = 2000;
 const HOP_GAP_MS = 4000;
 
 /** Fast shuffling recolours the box every time but flashes it no quicker. */
@@ -137,6 +148,10 @@ export class CashBox {
   /** ... and the part that's a bet paying back less than it cost: no party. */
   private fromLosses = 0;
 
+  /** Payouts that beat the bar themselves, and until when they set a match.
+   *  Matches aren't added, so a run of them can't hold the bar down for good. */
+  private recentBig: { amount: number; until: number }[] = [];
+
   private lastBig = -Infinity;
   private lastHop = -Infinity;
 
@@ -216,8 +231,14 @@ export class CashBox {
     const times = amount / this.avg;
     const swings = (amount - this.avg) / (this.swing || this.avg);
     const over = (t: { swings: number; times: number }): boolean => swings >= t.swings && times >= t.times;
-    const size: WinSize = times >= ALWAYS_BIG || over(BIG) ? 3 : over(GOOD) ? 2 : 1;
-    this.grow(size);
+    const now = performance.now();
+    this.recentBig = this.recentBig.filter((w) => w.until > now);
+    if (times >= ALWAYS_BIG || over(BIG)) {
+      this.recentBig.push({ amount, until: now + MATCH_MS });
+      this.grow(3);
+    } else if (times >= MATCH_TIMES && this.recentBig.some((w) => amount >= w.amount * MATCH_SHARE)) {
+      this.grow(3);
+    } else if (over(GOOD)) this.grow(2);
   }
 
   private grow(size: WinSize): void {
