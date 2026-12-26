@@ -70,16 +70,16 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
-    { title: 'HANDS FOUND', lines: [
-      { label: 'Pairs', get: () => formatFull(s().totalPairs) },
-      { label: 'Three of a kinds', get: () => formatFull(s().threeOfAKindsFound) },
-      { label: 'Straights', get: () => formatFull(s().straightsFound) },
-      { label: 'Full houses', get: () => formatFull(s().fullHousesFound) },
-      { label: 'Four of a kinds', get: () => formatFull(s().fourOfAKindsFound) },
-      { label: 'Straight flushes', get: () => formatFull(s().straightFlushesFound) },
-      { label: 'Royal flushes', get: () => formatFull(s().royalFlushesFound) },
+    { title: 'HANDS FOUND & SCORED', lines: [
+      { label: 'Pairs scored', get: () => formatFull(s().totalPairs) },
+      { label: 'Three of a kinds scored', get: () => formatFull(s().threeOfAKindsFound) },
+      { label: 'Straights found', get: () => formatFull(s().straightsFound) },
+      { label: 'Full houses found', get: () => formatFull(s().fullHousesFound) },
+      { label: 'Four of a kinds found', get: () => formatFull(s().fourOfAKindsFound) },
+      { label: 'Straight flushes found', get: () => formatFull(s().straightFlushesFound) },
+      { label: 'Royal flushes found', get: () => formatFull(s().royalFlushesFound) },
     ] },
-    { title: 'FLUSHES BY SUIT', lines: [
+    { title: 'FLUSHES FOUND BY SUIT', lines: [
       { label: 'Spades ♠', get: () => formatFull(s().flushesBySuit.Spades) },
       { label: 'Hearts ♥', get: () => formatFull(s().flushesBySuit.Hearts) },
       { label: 'Diamonds ♦', get: () => formatFull(s().flushesBySuit.Diamonds) },

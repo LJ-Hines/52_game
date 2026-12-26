@@ -408,7 +408,8 @@ export type GameEvents = {
     /** The hand type that paid the most in total, all tables together. */
     topHand: HandType | null;
   };
-  purchase: { kind: string; cost: number };
+  /** `tableId`: the table it was bought for, if it belongs to one. */
+  purchase: { kind: string; cost: number; tableId?: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
   achievement: { id: string; tier: number };
   cashout: { angelsGained: number };
@@ -663,6 +664,9 @@ export class GameState {
 
   /** Hand Upgrades — per-row { progress, target, valueMult, tier }. */
   handUpgrades: Record<string, HandUpgradeRowState> = {};
+  /** This first run began before they waited for a cash-out (Dec 2026), so it
+   *  keeps its Hand Upgrades. */
+  handUpgradesEarly = false;
 
   /** Currently pinned achievement id (HUD card), or null. */
   pinnedAchievementId: string | null = 'shuffle_master';
@@ -839,6 +843,7 @@ export class GameState {
 
     // Hand Upgrades lose most of their tiers (Card Memory keeps more).
     fadeRows(this.handUpgrades, handKeep(this.angel.levels));
+    this.handUpgradesEarly = false;
     // pinnedAchievementId persists.
     // Shuffle archive persists — it's a meta record of all play.
     // Profile persists.
@@ -1009,6 +1014,7 @@ export class GameState {
     );
     this.handUpgrades = snap.handUpgrades ?? {};
     repairRows(this.handUpgrades);
+    this.handUpgradesEarly = Object.values(this.handUpgrades).some((r) => r.tier > 0);
     this.pinnedAchievementId = snap.pinnedAchievementId ?? null;
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };

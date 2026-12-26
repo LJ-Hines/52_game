@@ -17,6 +17,7 @@
 import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint, tenTablesHint } from '../../game/mysteries';
 import { collectionTotals } from '../../game/handCollection';
 import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
+import { handUpgradesOn } from '../../game/visitors';
 import { payTablesUnlocked } from '../../game/payTables';
 import { BOUNTY_CHIPS, bountiesPaid } from '../../game/bounties';
 import { RULES, RULE_CHIPS, houseRulesOpen, ruleChips } from '../../game/houseRules';
@@ -288,8 +289,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       stayBox(),
       keepTableOwned(state) ? movingBox() : null,
       h('div', { class: 'fx-desk__lists' },
-        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades,${FEATURES.consumables ? ' consumables,' : ''} staff, this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers`)),
-        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, ' + (movingTable(state) ? `Table ${chosenTable(state).id}, ` : '') + 'Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + 'archive' + (FEATURES.chips ? ', chips' : '') + `, and ${keepPct()}% of your Hand Upgrade tiers`)),
+        tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades,${FEATURES.consumables ? ' consumables,' : ''} staff, ${handUpgradesOn(state) ? `this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers` : 'and this run\'s Hands book'}`)),
+        tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, ' + (movingTable(state) ? `Table ${chosenTable(state).id}, ` : '') + 'Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + (FEATURES.chips ? 'chips, ' : '') + (handUpgradesOn(state) ? `archive, and ${keepPct()}% of your Hand Upgrade tiers` : 'and archive'))),
       ),
     );
   }
@@ -431,7 +432,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
         `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
         (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
         'This resets your run (cash, tables, decks, shop upgrades), and the Hands book starts again from empty.\n' +
-        `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` +
+        (handUpgradesOn(state) ? `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` : 'It earns the Cashed Out achievement, which unlocks Hand Upgrades.\n') +
         (tenTablesHint(state) ? `\n${tenTablesHint(state)}\n\n` : '') +
         (movingTable(state) ? `Table ${chosenTable(state).id} comes with you.\n` : '') +
         'Platinum, talents, achievements and lifetime stats are kept.' +

@@ -24,6 +24,7 @@ import { HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../gam
 import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
+import { stepAside } from './helpFirst';
 import { tagBox } from './tagBox';
 import { PAY_STEP } from '../game/payTables';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
@@ -77,6 +78,7 @@ function dutyBoxes(rows: [string, string][], now: HTMLElement[] = []): HTMLEleme
 export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   const def = STAFF_ROLES[role];
   engageVisitor(state);
+  stepAside();
   const previousFocus = document.activeElement as HTMLElement | null;
   let decided = false;
 
@@ -185,6 +187,7 @@ export function FMLessonModal({ state, lesson, onClose }: { state: GameState; le
     },
   };
   const c = copy[lesson];
+  stepAside();
   const backdrop = h('div', { class: 'fx-modal fx-hire fx-lesson' });
   let closed = false;
   function close(): void {

@@ -1,0 +1,107 @@
+/* =====================================================================
+   Computers and tablets: the decks end above a strip that holds the goals,
+   SHUFFLE, AUTO and the shuffle chain, so none of them ever covers a card.
+   On a laptop's narrower stage the casino floor has it too, where they'd
+   hide Table 1; on a wide one they float over the floor (GamePanel sets
+   `has-strip`). Phones have a layout of their own in phone-game.css.
+   ===================================================================== */
+@media (min-width: 861px) {
+  .fx-stage.has-strip {
+    --strip: 106px;      /* from the stage's bottom edge to the decks */
+    --rim: 32px;         /* clear of the leather rail */
+    --shuffle-half: 110px;
+  }
+  .fx-stage.has-strip.is-floor { background: linear-gradient(180deg, #2a180c, #160c06); }
+  .fx-stage.has-strip > .casino-floor { bottom: var(--strip); border-bottom: 3px solid var(--fx-wood-edge); }
+  .fx-stage.has-strip > .fx-tableview {
+    bottom: var(--strip); padding-bottom: 12px;
+    border-bottom: 3px solid var(--fx-wood-edge);
+  }
+
+  /* ---------- Goals: two slim lines, left of SHUFFLE ---------- */
+  .fx-stage.has-strip > .fx-goalstack {
+    left: var(--rim); bottom: 28px; flex-direction: column; justify-content: flex-end; gap: 4px;
+    width: calc(50% - var(--shuffle-half) - var(--rim) - 14px); max-width: 330px;
+  }
+  .fx-stage.has-strip > .fx-goalstack > * {
+    flex: none; width: 100%; padding: 3px 7px 4px 4px; row-gap: 2px; border-width: 2px; box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
+  }
+  .fx-stage.has-strip > .fx-goalstack :is(.fx-cardtag, .fx-pinned__tier, .fx-goal__step, .fx-goal__go) { display: none; }
+  .fx-stage.has-strip > .fx-goalstack :is(.fx-pinned__cup, .fx-goal__star) { width: 18px; height: 18px; font-size: 11px; border-width: 1px; }
+  .fx-stage.has-strip > .fx-goalstack .fx-goal__star { background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  .fx-stage.has-strip > .fx-goalstack .fx-pinned__body { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  .fx-stage.has-strip > .fx-goalstack .fx-pinned__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-stage.has-strip > .fx-goalstack .fx-pinned__meta { white-space: nowrap; }
+  .fx-stage.has-strip > .fx-goalstack .fx-pinned__bar { grid-column: 1 / -1; }
+  .fx-stage.has-strip > .fx-goalstack .fx-goal__body { gap: 2px; }
+  .fx-stage.has-strip > .fx-goalstack .fx-goal__text {
+    font-size: 15px; line-height: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .fx-stage.has-strip > .fx-goalstack :is(.fx-pinned__name, .fx-pinned__meta) { font-size: 15px; line-height: 14px; }
+  .fx-stage.has-strip > .fx-goalstack :is(.fx-pinned__bar, .fx-goal__bar) { height: 5px; border-width: 1px; }
+
+  /* ---------- SHUFFLE | AUTO | chain ---------- */
+  .fx-stage.has-strip > .fx-shuffle { bottom: 30px; padding: 16px 32px 14px; }
+  .fx-stage.has-strip > .fx-auto { left: calc(50% + var(--shuffle-half) + 6px); bottom: 34px; }
+  .fx-stage.has-strip > .fx-combo.fx-tagbox {
+    left: auto; right: var(--rim); bottom: 34px; transform: none; min-width: 0; padding: 12px 10px 7px;
+  }
+  .fx-stage.has-strip > .fx-controls { display: none; }
+  /* Someone at the door, and a visitor's deal: just above the strip. */
+  .fx-stage.has-strip > .fx-visitor { bottom: calc(var(--strip) + 8px); }
+  .fx-stage.has-strip > .fx-offers { bottom: calc(var(--strip) + 14px); }
+  .fx-stage.has-strip > .fx-visitor:not([hidden]) ~ .fx-offers { bottom: calc(var(--strip) + 70px); }
+
+  /* The chain's small print only fits beside AUTO on a wide stage. */
+  @container fx-stage (max-width: 1060px) {
+    .fx-stage.has-strip > .fx-combo.fx-tagbox { grid-template-columns: auto; justify-items: center; min-width: 104px; }
+    .fx-stage.has-strip > .fx-combo .fx-combo__count { display: none; }
+    .fx-stage.has-strip > .fx-combo .fx-combo__mult { justify-self: center; font-size: 26px; }
+    .fx-stage.has-strip > .fx-combo > .fx-tagbox__tag {
+      top: -12px; left: 6px; width: min-content; max-width: none; white-space: normal; line-height: 1.15;
+    }
+    .fx-stage.has-strip > .fx-combo.fx-tagbox { padding-top: 16px; }
+  }
+
+  /* ---------- Laptops: room for a whole deck ----------
+     The value sits beside the title, and a deck is two rows of 26. */
+  @container fx-stage (min-width: 600px) and (max-width: 940px) {
+    .fx-tableview .fx-tv__head:not(.has-timer) { grid-template-columns: minmax(0, 1fr) auto; }
+    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__left { grid-column: 1; }
+    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__mid { justify-self: end; }
+    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__acts { grid-column: 1 / -1; justify-self: start; justify-content: flex-start; }
+    .fx-tableview .fx-cards { display: grid; grid-template-columns: repeat(26, minmax(0, 28px)); }
+    .fx-tableview .fx-c { width: auto; }
+  }
+  @container fx-stage (max-width: 740px) {
+    /* (Down the side they'd cover Table 2.) */
+    .fx-stage.has-strip .casino-floor__zoom { top: 10px; transform: none; flex-direction: row; align-items: center; }
+    .fx-stage.has-strip > :is(.fx-tableview, .casino-floor) { bottom: 116px; }
+    .fx-stage.has-strip > :is(.fx-goalstack, .fx-shuffle, .fx-auto, .fx-combo) { --shuffle-half: 84px; --rim: 28px; }
+    .fx-stage.has-strip > .fx-shuffle { padding-inline: 20px; font-size: 15px; }
+    .fx-stage.has-strip > .fx-auto { min-width: 80px; padding-inline: 8px; }
+    .fx-stage.has-strip > .fx-combo.fx-tagbox { min-width: 0; }
+  }
+
+  /* ---------- Tablets on their side: goals get a row of their own ---------- */
+  @container fx-stage (max-width: 599.98px) {
+    .fx-stage.has-strip > :is(.fx-tableview, .casino-floor) { bottom: 146px; }
+    .fx-stage.has-strip > .fx-goalstack { right: 28px; bottom: 100px; width: auto; max-width: none; flex-direction: row; }
+    .fx-stage.has-strip > .fx-goalstack > * { flex: 1 1 0; width: auto; }
+    .fx-stage.has-strip > .fx-shuffle { left: 28px; transform: none; padding-inline: 12px; font-size: 13px; letter-spacing: 1px; }
+    .fx-stage.has-strip > .fx-shuffle:is(:active, .is-press) { transform: translateY(5px); }
+    .fx-stage.has-strip > .fx-auto { left: 176px; }
+    .fx-stage.has-strip > .fx-visitor { bottom: 154px; }
+    .fx-stage.has-strip > .fx-offers { bottom: 160px; }
+    .fx-stage.has-strip > .fx-visitor:not([hidden]) ~ .fx-offers { bottom: 216px; }
+  }
+  /* Too narrow for the chain as well: it takes the goals' place. */
+  @container fx-stage (max-width: 380px) {
+    .fx-stage.has-strip > .fx-goalstack { display: none; }
+    .fx-stage.has-strip > .fx-auto { left: auto; right: 28px; }
+    .fx-stage.has-strip > .fx-shuffle { padding-inline: 6px; font-size: 11px; }
+    .fx-stage.has-strip > .fx-combo.fx-tagbox { right: 28px; left: 28px; bottom: 94px; padding: 6px 10px 5px; }
+    .fx-stage.has-strip > .fx-combo > .fx-tagbox__tag { width: auto; top: 6px; line-height: 1; }
+    .fx-stage.has-strip > .fx-combo .fx-combo__mult { justify-self: end; font-size: 22px; }
+  }
+}

@@ -21,7 +21,7 @@ import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
-import { STAFF_ROLES, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
+import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
 /** What a secret is called until it's unlocked. */
 export const MYSTERY_NAME = '???';
@@ -45,6 +45,10 @@ export function tableUpgradeKnown(s: GameState): boolean {
 }
 export function staffKnown(s: GameState, role: StaffRole): boolean {
   return s.staffMet[role];
+}
+/** Hand Upgrades: come with the first cash-out (Cashed Out). */
+export function handUpgradesKnown(s: GameState): boolean {
+  return handUpgradesOn(s);
 }
 export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
@@ -82,6 +86,10 @@ export function staffHint(s: GameState, role: StaffRole): string {
 /** Cashing out, before the first time every hand is found. */
 export function cashOutHint(): string {
   return `Find every poker hand ${FIND_OUT}. The Hands page keeps count.`;
+}
+/** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
+export function handUpgradesHint(s: GameState): string {
+  return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
 }
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {
@@ -152,6 +160,8 @@ export function achievementMystery(s: GameState, id: string): string | null {
     case 'challenge_champion':
     case 'jackpot_baron': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'tip_collector': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
+    case 'cashed_out': return s.platinumUnlocked ? null : cashOutHint();
+    case SET_IDS.royalCourt: return handUpgradesKnown(s) ? null : handUpgradesHint(s);
     case 'hot_hands': return hotTablesKnown(s) ? null : lessonHint(s, 'hot');
     default: return null;
   }
@@ -171,6 +181,7 @@ export function sfxMystery(s: GameState, id: SfxId): string | null {
     case 'betSpin':
     case 'betWin':
     case 'betLose': return veteran(s) || s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
+    case 'handUp': return handUpgradesKnown(s) ? null : handUpgradesHint(s);
     case 'boxSpin':
     case 'charm':
     case 'charmBig':

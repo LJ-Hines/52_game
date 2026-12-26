@@ -45,13 +45,16 @@ export const TABLE_TUNING = {
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
   deckPricePerCharm: 4,
-  /** Table 2's price; each further table costs ×newTableGrowth. */
-  newTableBase: 2_000_000,          // Dec 2026: was $250K. Table 2 now costs more than Auto-Shuffle ($1M), so it's the next big buy after it
-  newTableGrowth: 3.2,              // Dec 2026: 3.95 → 3.2 with the $2M Table 2, keeps 12 tables at ≈ 43h (sim eager: T2 ~74 min, T8 ~4.6h)
-  /** Growth after table 6, the last one a first run can open. Gentler, so the
-   *  run that has room for 10 tables gets there while it finds every hand
-   *  about three times (scripts/sim-campaign.ts). */
-  lateTableGrowth: 2,
+  /** Table 2's price; each further table up to the 6th costs ×newTableGrowth.
+   *  Tuned for a first run without Hand Upgrades (docs v18, v20): it earns
+   *  far less, and must still reach the Pit Boss at table 6. */
+  newTableBase: 1_250_000,          // was $2M. Still more than Auto-Shuffle ($1M), so it's the next big buy after it
+  newTableGrowth: 2,                // was 3.2. Table 6 costs $20M
+  /** Growth after table 6, the last one a first run can open. Steeper: Hand
+   *  Upgrades have come by then. The run that has room for 10 tables still
+   *  gets there while it finds every hand two or three times
+   *  (scripts/sim-campaign.ts). */
+  lateTableGrowth: 2.1,             // was 2. Table 10 costs $389M
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,

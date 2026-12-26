@@ -701,3 +701,100 @@ Everything below is sized in minutes of the casino's own play instead.
   up to about an hour and a half when a cash-out fell in the middle. The jackpot
   meter stood at 2 to 8 minutes of income once it had built up.
 - A held SPACE or Enter now shuffles once.
+
+## v18: Hand Upgrades come with the Pit Boss (Dec 2026)
+
+The first runs reached 6 tables and very large shuffles too soon. Hand Upgrades
+were the main cause: by the sixth table they had multiplied pay by about 16.
+Without them, a player who taps now and then didn't get past 4 or 5 tables in a
+first run.
+
+- **Hand Upgrades run while the Pit Boss is on the floor** (`handUpgradesOn`),
+  in every run. Until he's hired hands don't count towards them, and tiers kept
+  from the last run rest. A House Rule that keeps him out leaves them on from
+  the start. A first run already under way when this shipped keeps them until
+  its cash-out (`handUpgradesEarly`).
+- **Tables 2 to 6** cost $1.25M growing ×2 (was $2M, ×3.2), so a first run still
+  reaches him. **Tables 7 on** grow ×3.1 (was ×2; v19 makes it
+  ×2.4). Table 6 costs $20M (was $210M).
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`: taps
+quickly until Auto-Shuffle, then now and then. "Before" is 3 to 5 games, "now" 3:
+
+| Run | Table 6 before | Table 6 now | Run length before | Now |
+|---|---:|---:|---:|---:|
+| 1 | 61 to 84 min | 2.1 to 2.2 h | 2.3 h | 2.9 to 3.0 h |
+| 2 | 28 to 63 min | 78 to 96 min | 1.7 to 1.9 h | 2.3 to 2.5 h |
+| 3 | 26 to 57 min | 72 to 79 min | 2.5 to 2.7 h | 3.1 to 3.2 h |
+| 4 | 36 min | 32 min | 2.5 h | 2.5 h |
+
+Tapping 1.5 times a second without a break, table 6 comes at 44 to 46 min of the
+first run, was 41, but shuffles there no longer carry the ×15. Never tapping after
+Auto-Shuffle, it comes at 4.5 to 5.0 h of a 5.0 to 5.4 h run.
+
+**As a talent instead** (from the third cash-out on, not counting its price): runs
+2 and 3 took 2.7 and 3.9 h, the third stopped at 7 tables, so no Casino Manager,
+and the Pit Boss brought nothing for it. Hiring him makes a better moment, and it
+comes in the first run.
+
+House Rules in run 4: Self-Service 3.9 h, Table for One 7.7 h (measured without
+taps, one game each, just before the last price change).
+
+## v19: Slower hand trophies and Hand Upgrades (Dec 2026)
+
+v16's trophies still came too fast: most hand trophies were finished within the
+first hour or two. And 69 Hand Upgrade tiers landed in the Pit Boss's first two
+minutes.
+
+| Trophy | Before | Now |
+|---|---|---|
+| Pair Master | 75 / 500 / 2,500 / 15K / 100K | 1,000 / 25K / 250K / 2.5M / 25M |
+| Straight Shooter | 75 / 600 / 5,000 | 1,000 / 10K / 100K |
+| Full House Hunter | 25 / 200 / 1,500 / 10K | 200 / 2,500 / 25K / 250K |
+| Quad Hunter | 5 / 40 / 250 / 2,000 | 75 / 600 / 6,000 / 60K |
+| Razor Edge | 1 / 10 / 75 | 1 / 25 / 250 |
+| Flush Masters (and Suit Master) | 100 | 500 |
+| Unique Finder | 250 / 2,500 / 25K / 250K | 2,500 / 25K / 250K / 2.5M |
+
+When they come in one simulated game (`TAPS=1.5,0.3`): first tiers at 3 to 19
+minutes, second tiers at 11 to 56, third at 44 minutes to 2.7 hours, and the last
+tiers of the longest ladders in runs 3 and 4.
+
+- **Hand Upgrades** need 5 times the hits for every tier (`HAND_CURVE.shuffles`
+  6,000 to 30,000). In the Pit Boss's first minute 7 tiers land instead of about
+  50, 28 after two minutes instead of 69. Saved rows keep their tiers. Royal Court
+  asks for tier 4 of the Royal Flush row (was 5), about 245 royals.
+- **Pair Master** pays $4 / 8 / 10 / 12 / 15 a pair (was $2 / 4 / 6 / 8 / 10). With
+  the bonuses later, a player who never taps reached Table 6 only at 6.1 to 6.6 h;
+  with this it's 5.1 to 5.3 h of a 5.5 to 5.7 h run.
+- **Tables 7 on** grow ×2.4, so Table 10 costs $664M and run 3 still gets there.
+
+Table 6 in runs 1 to 3: 2.3 h, 78 min and 68 min; run lengths 3.0, 2.4 and 3.3 h.
+So the pace of runs stays where v18 put it.
+
+## v20: Hand Upgrades come with the first cash-out (Dec 2026)
+
+A new achievement, **Cashed Out**, is earned by the first cash-out and unlocks Hand
+Upgrades for good (`handUpgradesOn`). This replaces v18's rule that they run only
+while the Pit Boss is hired. A first run already under way when this shipped, with
+tiers in it, keeps them.
+
+- **The curve** is twice as long (`HAND_CURVE.shuffles` 30,000 to 60,000), as they now
+  run from the first minute of run 2. There 2 tiers land in the first 5 minutes, 9 by
+  20 and 54 in an hour, for ×2.2 on pairs at an hour. Saved rows keep their tiers.
+- **Tables 7 on** grow ×2.1 (was ×2.4), so Table 10 costs $389M. At ×2.4 with the
+  longer curve the Casino Manager slipped to the last minutes of run 3.
+- **Royal Court** asks for tier 3 of the Royal Flush row (was 4).
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, 3 games:
+
+| Run | Table 6 in v19 | Now | Run length in v19 | Now |
+|---|---:|---:|---:|---:|
+| 1 | 2.3 h | 1.9 to 2.2 h | 3.0 h | 2.9 to 3.0 h |
+| 2 | 78 min | 59 to 65 min | 2.4 h | 2.3 to 2.4 h |
+| 3 | 68 min | 43 to 49 min | 3.3 h | 2.9 to 3.1 h |
+| 4 | 32 min | 19 to 21 min | 2.5 h | 2.5 to 2.6 h |
+
+Never tapping after Auto-Shuffle: runs of 5.0, 3.7, 4.4 and 3.7 h. Tapping without a
+break: 1.6, 1.2, 1.6 and 1.4 h, with table 6 at 42 minutes of run 1. The Casino Manager
+comes in run 3 every time. A curve of 120,000 lost him in runs 3 and 4.

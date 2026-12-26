@@ -135,6 +135,13 @@ export function staffRuledOut(state: GameState, role: StaffRole): boolean {
   return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
 }
 
+/** Do Hand Upgrades count hits and pay? The Cashed Out achievement unlocks
+ *  them for good, so the first run goes without: there they made pay ×16 by
+ *  the sixth table (docs v18, v20). */
+export function handUpgradesOn(state: GameState): boolean {
+  return (state.angel.cashOuts ?? 0) > 0 || state.handUpgradesEarly;
+}
+
 /** Is a role unfilled, allowed, and the floor big enough for it? */
 function canHire(state: GameState, role: StaffRole): boolean {
   return !state.staff[role] && !staffRuledOut(state, role) && state.tables.length >= staffTablesNeeded(state, role);

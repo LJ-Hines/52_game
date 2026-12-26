@@ -24,11 +24,11 @@ export const SET_IDS = {
 
 export const SET_TUNING = Object.freeze({
   /** Suit Master: lifetime flushes of a suit for that suit's Flush Master. */
-  suitMasterFlushes: 100,
+  suitMasterFlushes: 500,
   /** Suit Master reward: Flush hands pay this much more. */
   suitMasterFlushMult: 1.2,
   /** Royal Court: Royal Flush Hand Upgrade row tier needed. */
-  royalCourtRowTier: 5,   // ~160 Royal Flushes (tier 10 before the rows shared a curve)
+  royalCourtRowTier: 3,   // ~150 Royal Flushes, less what a cash-out takes
   /** Royal Court reward: Royal Flushes pay this much more. */
   royalCourtRoyalMult: 1.5,
   /** Statistician: unique shuffles + lifetime shuffles needed. */

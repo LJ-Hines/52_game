@@ -16,6 +16,7 @@
 
 import { ACHIEVEMENTS } from './achievements';
 import { ruleReason } from './houseRules';
+import { SET_TUNING } from './sets';
 import type { GameState } from './state';
 import { staffRuledOut } from './visitors';
 
@@ -94,7 +95,7 @@ export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState
       : {
           ok: false,
           badge: 'FLUSH MASTER (ANY SUIT)',
-          reason: 'Complete any one Flush Master (100 flushes of one suit) to unlock this.',
+          reason: `Complete any one Flush Master (${SET_TUNING.suitMasterFlushes} flushes of one suit) to unlock this.`,
         };
   }
 

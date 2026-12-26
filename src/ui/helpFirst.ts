@@ -1,0 +1,43 @@
+/**
+ * helpFirst — help goes before everything else that pops up by itself.
+ *
+ * "Help" is a walkthrough (Tutorial.ts), a Floor Manager lesson or a job
+ * applicant's window. While one is open, or about to open, the news bubbles,
+ * milestone parties, Royal Flush party and the rest hold back. One that is
+ * already up when help starts steps aside, and comes back afterwards if the
+ * player hadn't had long enough to enjoy it.
+ *
+ * ADDING A POP-UP THAT OPENS BY ITSELF? Ask `helpFirst()` before it opens, and
+ * if it doesn't stop play, call `onStepAside` while it's up.
+ */
+const OPEN = '.tut-overlay, .fx-hire:not(.fx-brief, .fx-paytable, .fx-pit)';
+const STEP_ASIDE = 'fx:step-aside';
+const CHECK_MS = 200;
+
+type Due = () => boolean;
+const sources: Due[] = [];
+
+/** Tell the others when help would open right now if the screen were clear. */
+export function addHelpDue(due: Due): void { sources.push(due); }
+
+export const helpOpen = (): boolean => document.querySelector(OPEN) !== null;
+/** Help is open, or next in line. */
+export const helpFirst = (): boolean => helpOpen() || sources.some((due) => due());
+
+/** Help is opening: clear away whatever can wait. */
+export function stepAside(): void { document.dispatchEvent(new Event(STEP_ASIDE)); }
+/** Run `fn` if help opens. Returns an unsubscribe function. */
+export function onStepAside(fn: () => void): () => void {
+  document.addEventListener(STEP_ASIDE, fn);
+  return () => document.removeEventListener(STEP_ASIDE, fn);
+}
+
+/** Run `fn` now, or as soon as the help that's open has closed. */
+export function whenHelpCloses(fn: () => void): void {
+  if (!helpOpen()) { fn(); return; }
+  const timer = window.setInterval(() => {
+    if (helpOpen()) return;
+    window.clearInterval(timer);
+    fn();
+  }, CHECK_MS);
+}

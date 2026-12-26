@@ -76,6 +76,7 @@ function floorSteps(): TutorialStep[] {
         `Three upgrades for the crowd are on sale now. ${RUSH_UPGRADES.boost.name} makes Rush ` +
         `Hour pay more, ${RUSH_UPGRADES.length.name} makes it last longer, and ${RUSH_UPGRADES.buzz.name} ` +
         'fills the popularity bar faster.',
+      phone: { target: '.fx-tabs__toggle' },
     },
     {
       id: 'fm-grow',
@@ -163,6 +164,7 @@ function pitSteps(): TutorialStep[] {
         'on, and it multiplies with that table\'s ×2. Put them on in the new ' +
         `MANAGE tab. Each table holds ${LUCKY_SLOTS}; Lucky Slots in the Shop ` +
         'add more.',
+      phone: { target: '.fx-tabs__toggle' },
     },
     {
       id: 'pb-next',

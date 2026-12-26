@@ -100,7 +100,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
   fullhouse: { id: 'fullhouse', name: 'Full House Party', icon: '⌂', metric: 'fullHouse', perDeck: 0.070, baseMs: 5 * 60_000, goal: (n) => `Land ${n} full houses` },
   quads:     { id: 'quads', name: 'Four Play', icon: '4', metric: 'four', perDeck: 0.0109, baseMs: 6 * 60_000, goal: (n) => `Land ${n} four-of-a-kinds` },
   straights: { id: 'straights', name: 'Straight Shooter', icon: '⇒', metric: 'straight', perDeck: 0.186, baseMs: 4 * 60_000, goal: (n) => `Land ${n} straights` },
-  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 0.321, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
+  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 0.321, baseMs: 3 * 60_000, goal: (n) => `Score ${n} three-of-a-kinds` },
   cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
   chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', metric: 'chain', baseMs: 2 * 60_000,
     goal: (n) => `Sit here and hit a shuffle chain of ${n}`, needs: (s) => s.shop.comboUnlocked },

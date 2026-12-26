@@ -55,6 +55,7 @@
      TIP JAR], then as many decks as fit (their best 5 cards) */
   .fx-stage > .fx-felt { inset: 5px; box-shadow: inset 0 0 0 3px var(--fx-wood-edge), inset 0 0 0 5px #c9a14a, inset 0 0 0 9px #3a1410, inset 0 0 40px 10px rgba(0, 0, 0, .4); }
   .fx-felt::before { display: none; }
+  .fx-stage > .fx-tvglow { inset: 5px; }
   .fx-stage > .fx-tableview { inset: 5px; padding: 13px 13px 12px; gap: 5px; display: flex; flex-direction: column; overflow: visible; }
   .fx-tableview .fx-tv__head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; }
   /* Ends the first line. */

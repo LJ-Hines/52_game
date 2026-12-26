@@ -100,7 +100,7 @@ export class Purchases {
     st.cash -= check.cost;
     st.stats.totalLinesBought += 1;
     st.addLine();
-    st.events.emit('purchase', { kind: 'line', cost: check.cost });
+    st.events.emit('purchase', { kind: 'line', cost: check.cost, tableId: st.activeTableId });
     st.markChanged();
     return true;
   }
@@ -157,7 +157,7 @@ export class Purchases {
     const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= check.cost;
     t.multiHand += 1;
-    st.events.emit('purchase', { kind: 'multi_hand', cost: check.cost });
+    st.events.emit('purchase', { kind: 'multi_hand', cost: check.cost, tableId: t.id });
     st.markChanged();
     return true;
   }
@@ -272,7 +272,7 @@ export class Purchases {
     const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
     t.doubler = hand;
-    st.events.emit('purchase', { kind: DOUBLER_GATE[hand], cost: c.cost });
+    st.events.emit('purchase', { kind: DOUBLER_GATE[hand], cost: c.cost, tableId: t.id });
     st.events.emit('toast', { message: `TABLE ${t.id} · ${hand.toUpperCase()} PAYS ×2`, variant: 'success' });
     st.markChanged();
     return true;
@@ -295,7 +295,7 @@ export class Purchases {
     const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
     t.luckySlots += 1;
-    st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost });
+    st.events.emit('purchase', { kind: 'lucky_slot', cost: c.cost, tableId: t.id });
     st.events.emit('toast', { message: `♣ LUCKY SLOT · Table ${t.id} now holds ${luckySlots(st, t.id)} Lucky Charms`, variant: 'success' });
     st.markChanged();
     return true;
@@ -312,7 +312,7 @@ export class Purchases {
     st.addDecks(t, plan.decks);
     st.stats.totalLinesBought += plan.decks;
     t.multiHand += plan.multiHand;
-    st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost });
+    st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost, tableId: t.id });
     st.markChanged();
     return true;
   }
@@ -366,7 +366,7 @@ export class Purchases {
     table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
     st.activeTableId = id;
-    st.events.emit('purchase', { kind: 'table', cost: check.cost });
+    st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });
     st.markChanged();
     return true;
@@ -405,7 +405,7 @@ export class Purchases {
     t.lines = [{ id: 0, deck: fresh, highlighted: {}, lastScore: 0 }];
     t.lastBestHand = null;
     t.lastBestCards = [];
-    st.events.emit('purchase', { kind: `table_upgrade_${bonus}`, cost: check.cost });
+    st.events.emit('purchase', { kind: `table_upgrade_${bonus}`, cost: check.cost, tableId: t.id });
     st.events.emit('toast', {
       message: `TABLE ${t.id} → LEVEL ${t.charms.length + 1} · ${tableTypeName(bonus)}, ${tableTypeText(bonus)} · back to 1 deck`,
       variant: 'success',

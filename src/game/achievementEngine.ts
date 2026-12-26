@@ -86,7 +86,7 @@ export class AchievementEngine {
           : `LINE COLLECTOR TIER ${tier} — +1 bonus hand per deck`);
         break;
       case 'pair_master':
-        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per pair`);
+        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per scored pair`);
         break;
       case 'flush_master_spades':
         s.flushMaster.Spades.completed = true;
@@ -115,6 +115,9 @@ export class AchievementEngine {
         break;
       case 'money_bags':
         this._toast(`MONEY BAGS — $10M lifetime`);
+        break;
+      case 'cashed_out':
+        this._toast('CASHED OUT — Hand Upgrades unlocked! See the UPGRADES tab');
         break;
       case 'daily_grind':
         this._toast(`DAILY GRIND — Daily Hands unlocked! Check your sidebar.`);
