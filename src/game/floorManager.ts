@@ -5,13 +5,12 @@
  * teaches the rest as the floor grows (see LESSONS / pendingLesson):
  *   3 tables → hot tables     4 tables → random visitors
  *
- * Tip jars: every table puts a share of each shuffle's value (tipRate: 50% at
- * 2 tables, down to 10% from 10) into its jar, on top of the payout. A small
- * floor has few jars and you empty them yourself, so each is a big boost; a
- * big floor has many and the Automation Desk empties them. Every jar is the
- * same size: what an AVERAGE table tips in tipFillMs. So a table that earns more than average
- * fills its jar sooner and a weaker one later, which staggers the jars
- * instead of every table filling at once.
+ * Tip jars: every table's jar takes TIPS.fillMs of dealing to fill, however
+ * fast you shuffle, so there's a jar to empty every couple of minutes rather
+ * than every few shuffles. While it fills it takes a share (tipRate) of
+ * what the WHOLE casino makes, on top of your pay: a full jar is worth 20%
+ * of what you earned in those two minutes, so shuffling hard makes it bigger,
+ * not quicker. From 5 tables on the jars split a fixed share between them.
  * Tips only reach your cash when you sit at the table and empty the jar.
  * A full jar simply stops filling — never a penalty.
  *
@@ -23,25 +22,24 @@
  * DOM-free: the floor and the table header read this state.
  */
 import { HOT_STREAK_PER_LEVEL } from './angelPrestige';
-import { recentPay } from './offers';
 import type { GameState, TableState } from './state';
-import { autoIntervalMs } from './trials';
 
 export const TIPS = {
-  /** Share of each shuffle's value that goes into the jar (extra, not taken):
-   *  this much split between the tables, but never below `minRate`. */
-  floorShare: 1,
-  minRate: 0.1,
-  /** An average table fills its jar in this long, plus some per table (more
-   *  jars to walk round). */
-  fillMs: 10 * 60_000,
-  fillMsPerTable: 60_000,
-  /** Smallest cap, so a new table's jar still means something. */
-  minCap: 50,
+  /** Dealing time it takes to fill a jar, at any speed. */
+  fillMs: 2 * 60_000,
+  /** Share of the casino's pay that goes into each jar (extra, not taken)… */
+  share: 0.2,
+  /** …until all the jars together would take more than this. */
+  floorShare: 0.8,
+  /** A pause between shuffles counts as dealing for up to this long. */
+  maxGapMs: 10_000,
 };
-/** Share of each shuffle's value that drops into the table's jar. */
+/** Tip Collector tiers: each makes every jar's tips 10% bigger. */
+export const TIP_BONUS_PER_TIER = 0.1;
+/** Share of the casino's pay that drops into each table's jar. */
 export function tipRate(state: GameState): number {
-  return Math.max(TIPS.minRate, TIPS.floorShare / Math.max(2, state.tables.length));
+  return Math.min(TIPS.share, TIPS.floorShare / Math.max(1, state.tables.length))
+    * (1 + TIP_BONUS_PER_TIER * (state.achievementTiers['tip_collector'] ?? 0));
 }
 export const tipPercent = (state: GameState): string => `${Math.round(tipRate(state) * 100)}%`;
 
@@ -57,34 +55,24 @@ export const HOT = {
   mult: 2,
 };
 
-/** What an average table on the floor pays per shuffle. */
-function avgTablePay(state: GameState): number {
-  const n = Math.max(1, state.tables.length);
-  const recent = recentPay();
-  // Too few shuffles since the game loaded: go by the tables' best ones.
-  return recent > 0 ? recent / n : state.tables.reduce((sum, t) => sum + t.bestShuffleGain, 0) * 0.6 / n;
+/** How full a jar is, 0 to 1. */
+export const tipFill = (t: TableState): number => Math.min(1, t.tipMs / TIPS.fillMs);
+export const tipsFull = (t: TableState): boolean => t.tipMs >= TIPS.fillMs;
+
+let lastDealAt = 0;
+/** Dealing time since the last shuffle. Call once per shuffle of the floor. */
+export function tipClock(now = Date.now()): number {
+  const ms = Math.min(TIPS.maxGapMs, Math.max(0, now - lastDealAt));
+  lastDealAt = now;
+  return ms;
 }
-/** Tip Collector tiers: each makes every jar hold 25% more. */
-export const TIP_CAP_PER_TIER = 0.25;
-export function tipCapMult(state: GameState): number {
-  return 1 + TIP_CAP_PER_TIER * (state.achievementTiers['tip_collector'] ?? 0);
-}
-/** How much a jar holds — the same for every table on the floor. */
-export function tipCap(_t: TableState, state: GameState): number {
-  const shuffles = (TIPS.fillMs + TIPS.fillMsPerTable * state.tables.length) / autoIntervalMs(state);
-  return Math.max(TIPS.minCap, Math.round(shuffles * avgTablePay(state) * tipRate(state) * tipCapMult(state)));
-}
-export function tipsFull(t: TableState, state: GameState): boolean {
-  return t.tips >= tipCap(t, state) - 1e-9;
-}
-/** Put tips in a table's jar, up to the cap. A cap that has come down never
- *  takes out what's already in there. */
-export function fillJar(t: TableState, amount: number, state: GameState): void {
-  if (amount > 0) t.tips = Math.max(t.tips, Math.min(tipCap(t, state), t.tips + amount));
-}
-/** Drop this shuffle's tips into the table's jar. */
-export function addTips(t: TableState, gain: number, state: GameState): void {
-  fillJar(t, gain * tipRate(state), state);
+/** Drop tips into a table's jar: its share of the `gain` the whole casino
+ *  made in `ms` of dealing. Only what fits before the jar is full counts. */
+export function addTips(t: TableState, gain: number, ms: number, state: GameState): void {
+  const left = TIPS.fillMs - t.tipMs;
+  if (left <= 0) return;
+  t.tips += gain * tipRate(state) * (ms > left ? left / ms : 1);
+  t.tipMs = Math.min(TIPS.fillMs, t.tipMs + ms);
 }
 
 /** Empty a table's jar into cash. Returns the amount collected. */
@@ -93,6 +81,7 @@ export function collectTips(state: GameState, tableId: number): number {
   if (!t || !(t.tips > 0)) return 0;
   const amt = Math.floor(t.tips);
   t.tips = 0;
+  t.tipMs = 0;
   if (amt <= 0) return 0;
   state.tipJarsCollected += 1;
   state.cash += amt;

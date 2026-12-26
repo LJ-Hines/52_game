@@ -206,13 +206,13 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'staff',
     accent: '#f0c674',
     metric: 'Tip jars emptied',
-    tiers: [50, 150, 300, 600, 1000],
+    tiers: [100, 300, 750, 1500, 3000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.tip_collector.tiers;
       if (t >= tiers.length) return 'Mastered — the tippiest casino in town.';
       return `Empty ${tiers[t]!} tip jars`;
     },
-    rewardHint: (t) => `Tip jars hold +${25 * t}% (was +${25 * (t - 1)}%)`,
+    rewardHint: (t) => `Tip jars take in +${10 * t}% (was +${10 * (t - 1)}%)`,
   },
   hot_hands: {
     id: 'hot_hands',

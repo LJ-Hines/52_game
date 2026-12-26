@@ -20,7 +20,7 @@ import type { GameState } from '../game/state';
 import {
   STAFF_ROLES, engageVisitor, releaseVisitor, hireStaff, introVisitor, type StaffRole,
 } from '../game/visitors';
-import { HOT, LESSONS, tipsFull, tipCap, hotTablesOn, type Lesson } from '../game/floorManager';
+import { HOT, LESSONS, tipsFull, tipFill, TIPS, hotTablesOn, type Lesson } from '../game/floorManager';
 import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
@@ -48,7 +48,7 @@ function duties(role: StaffRole): [string, string][] {
   if (role === 'floor') {
     return [
       ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show next to the floor. Finish one for a cash bonus.'],
-      ['TIP JARS', `Every table gets a tip jar. A share of each shuffle's value drops into it, on top of your payout. Busier tables fill their jars faster. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
+      ['TIP JARS', `Every table gets a tip jar. It fills in ${TIPS.fillMs / 60_000} minutes of dealing with a share of what the whole casino makes, on top of your payout. The more you earn while it fills, the more is in it. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
       ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three new Shop upgrades make it even better.`],
       ['MORE SOON', `At ${LESSONS.hot} tables I'll start calling hot tables, and at ${LESSONS.visitors} the guests start coming. I'll tell you all about it then.`],
     ];
@@ -273,13 +273,13 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
     if (later.length) rows.push(['COMING UP', `I'll teach you ${later.join(', then ')}.`]);
 
     // Right now: full jars, fullest jar, hot call.
-    const full = state.tables.filter((t) => tipsFull(t, state));
+    const full = state.tables.filter((t) => tipsFull(t));
     if (full.length) {
       goTable = full.sort((a, b) => a.slot - b.slot)[0]!.id;
       now.push(h('li', {}, `🫙 ${full.length === 1 ? `Table ${full[0]!.id}'s tip jar is` : `${full.length} tip jars are`} full.`));
     } else if (state.tables.length) {
-      const best = [...state.tables].sort((a, b) => b.tips - a.tips)[0]!;
-      const pct = Math.floor((best.tips / tipCap(best, state)) * 100);
+      const best = [...state.tables].sort((a, b) => b.tipMs - a.tipMs)[0]!;
+      const pct = Math.floor(tipFill(best) * 100);
       now.push(h('li', {}, `🫙 Fullest jar: Table ${best.id} at ${pct}%.`));
     }
     const call = state.hotCall;

@@ -20,6 +20,7 @@
  * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought.
+ * TIPS=fillMinutes,share,floorShare tries other tip jars.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -47,7 +48,7 @@ import {
   recentPay, spinShuffler, startFortune, startInvestment, tickOffers,
 } from '../src/game/offers';
 import { tickBounties } from '../src/game/bounties';
-import { collectTips, tipsFull } from '../src/game/floorManager';
+import { TIPS, addTips, collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
 import { RUSH_UPGRADES, RUSH_UPGRADE_IDS, rushBonus, rushBuildMs, rushDurationMs } from '../src/game/rushHour';
@@ -80,6 +81,15 @@ const eng = new ShuffleEngine(st) as unknown as Eng;
 const pur = new Purchases(st);
 const ach = new AchievementEngine(st);
 ach.silent = true;
+
+/** Tips collected this run, and when each Tip Collector tier came. */
+let tipped = 0;
+const tipTiers: string[] = [];
+st.events.on('achievement', (a) => { if (a.id === 'tip_collector') tipTiers.push(fmtT(t)); });
+if (process.env.TIPS) {
+  const [min, share, floorShare] = process.env.TIPS.split(',').map(Number) as [number, number, number];
+  Object.assign(TIPS, { fillMs: min * 60_000, share, floorShare });
+}
 
 let t = 0, carry = 0, rate = 1;
 let runStart = 0, royalsFrom = 0;
@@ -151,6 +161,7 @@ function step(dt: number): void {
   if (N_TRACKED * Math.exp(-windowsSeen / N_ALL) < 0.5) endLap();
   if (ticks <= 0) return;
   const real = Math.min(ticks, REAL_TICKS);
+  const jars = st.tables.map((tb) => [tb.tips, tb.tipMs] as const);
   const cash0 = st.cash;
   const before = eng._snap();
   const tally = {};
@@ -170,13 +181,15 @@ function step(dt: number): void {
     const on = rushDurationMs(st);
     st.cash += (st.cash - cash0) * rushBonus(st) * on / (on + rushBuildMs(st));
   }
+  // Jars fill by the clock, so the whole step goes in at once.
+  st.tables.forEach((tb, i) => { [tb.tips, tb.tipMs] = jars[i]!; if (st.staff.floor) addTips(tb, st.cash - cash0, dt * 1000, st); });
   rate = Math.max(1e-9, (st.cash - cash0) / dt);
   if (VISITORS) tickVisits();
   ach.checkAll();
   tickBounties(st);
   // Staff join as soon as they can; full tip jars get emptied.
   for (let r = openRole(st); r; r = openRole(st)) { hireStaff(st, r); if (r === 'casino') tunePayTables(); }
-  if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb, st)) collectTips(st, tb.id);
+  if (st.staff.floor) for (const tb of st.tables) if (tipsFull(tb)) tipped += collectTips(st, tb.id);
 }
 
 const SHOP = !!process.env.SHOP;
@@ -421,6 +434,8 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   if (process.env.RULE && run === RULE_RUN) console.log(`under ${RULES[st.house.active!].name}: ${fmtT(t - runStart)}, ${st.tables.length} tables, ${st.totalLines()} decks, earned ${fmt(st.stats.runMoney)}, pays ${st.platinumPending}`);
   if (process.env.RULE && run === RULE_RUN - 1) st.house.next = RULE_IDS.find((id) => id === process.env.RULE) as RuleId;
   const plat = st.platinumPending;
+  const tipLine = `tips ${Math.round((tipped / st.stats.runMoney) * 100)}% of the run's money, ${st.tipJarsCollected} jars emptied so far`;
+  tipped = 0;
   const len = t - runStart;
   pur.cashOut();
   windowsSeen = 0;
@@ -428,7 +443,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   const bought = spendPlatinum();
   const since = (x?: number): string => x === undefined ? '-' : fmtT(x - runStart);
   console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${`${since(runLog.hands)} (${runLog.tables})`.padStart(18)}  ${since(hiredAt ?? undefined).padStart(10)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
-  console.log(`     Auto-Shuffle at ${since(runLog.auto)} · tables opened: ${Object.entries(runLog.opened).map(([n, at]) => `${n} at ${fmtT(at - runStart)}`).join(' · ')}`);
+  console.log(`     Auto-Shuffle at ${since(runLog.auto)} · tables opened: ${Object.entries(runLog.opened).map(([n, at]) => `${n} at ${fmtT(at - runStart)}`).join(' · ')} · ${tipLine}`);
   if (SHOP) for (const [what, at] of Object.entries(shopLog)) console.log(`     ${what}: ${at.join(' · ')}`);
   shopLog = {};
   runStart = t;
@@ -439,6 +454,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   if (allMaxed()) { console.log(`\nEVERYTHING BOUGHT after ${run} runs · ${fmtT(t)} of play · income mult ×${computeAngelEffects(st.angel.levels, st.angel.angelsLifetime).incomeMult.toFixed(2)}`); break; }
 }
 console.log(`Collection laps (on-screen play) ended at: ${lapEnds.map(fmtT).join(', ') || 'none yet'}`);
+console.log(`Tip Collector tiers at: ${tipTiers.join(', ') || 'none yet'}`);
 console.log(`Each took: ${lapEnds.map((x, i) => fmtT(x - (lapEnds[i - 1] ?? 0))).join(', ')}`);
 for (const [what, v] of Object.entries(visits).sort()) {
   const sorted = v.slice().sort((a, b) => a - b);
