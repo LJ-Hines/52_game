@@ -48,8 +48,8 @@ export const ECONOMY = Object.freeze({
    *  buys it early — about 1 run in 10. */
   autoShuffleUnlockPrice: 1_000_000,       // was 120_000 (~17 min)
   autoShuffleBaseIntervalMs: 5_000,
-  autoShuffleSpeedUpgradeBasePrice: 450_000, // was 280_000
-  autoShuffleSpeedUpgradeGrowth: 1.62,     // was 1.58
+  autoShuffleSpeedUpgradeBasePrice: 100_000, // was 450_000: makes up for the decks that now wait for Table 2 (docs v22)
+  autoShuffleSpeedUpgradeGrowth: 1.7,      // was 1.62
   /** Per-tier interval multiplier (interval *= this each tier). */
   autoShuffleSpeedCutPerTier: 0.72,
   /** Max speed tiers */

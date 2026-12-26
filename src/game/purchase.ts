@@ -13,7 +13,6 @@ import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from
 import { GameState } from './state';
 import {
   ECONOMY,
-  lineCost,
   multiHandCost,
   speedUpgradeCost,
   nightSafeCost,
@@ -52,6 +51,7 @@ import {
   TABLE_SLOT_COUNT,
   tableUpgradeCost,
   newTableCost,
+  tableDeckPrice,
   tableDeckPriceMult,
   TABLE_TUNING,
 } from './tables';
@@ -89,7 +89,7 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(lineCost((decks ?? t.lines.length) - 1) * tableDeckPriceMult(ordinal, t.charms.length)
+    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length) * tableDeckPriceMult(0, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 

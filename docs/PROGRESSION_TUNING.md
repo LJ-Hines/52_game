@@ -867,3 +867,47 @@ fixed 1.6 times, which a table with 20 decks almost never reaches, so they never
 They now use the CASH box's rule (`winMeter.ts`), table by table. With no one hand
 carrying the pay, shuffles vary less, so a BIG WIN needs 3.3 times the usual swing
 (was 4) to stay at about 1 shuffle in 100, 1 in 30 with five decks.
+
+## v22: Buying goes round in a loop (Dec 2026)
+
+Table 1 used to reach 17 decks before Table 2 opened, as decks 12 to 16 cost $48K to
+$119K each. Now the prices send the player round: open a table, fill its first decks,
+buy its Multi-Hand, add decks to an older table, open the next table.
+
+**Decks are sold in rounds of five** (`tableDeckPrice` in tables.ts). The first two rounds
+(decks 2 to 11) keep their old prices. From the third round on, a round goes with a newer
+table, and each deck in it costs 1.05 to 1.4 times what that table did:
+
+| Newest table | Its price (was) | Table 1's round | Each deck (was) |
+|---|---:|---|---:|
+| 2 | $1.25M (same) | decks 12 to 16 | $1.31M to $1.60M ($48K to $119K) |
+| 3 | $2.38M ($2.69M) | decks 17 to 21 | $2.49M to $3.03M ($223K to $554K) |
+| 4 | $4.51M ($5.78M) | decks 22 to 26 | $4.74M to $5.76M ($1.04M to $2.58M) |
+| 5 | $8.57M ($12.4M) | decks 27 to 31 | $9.00M to $12.1M ($4.89M to $12.1M) |
+| 6 | $16.3M ($26.7M) | decks 32 to 36 | $22.8M to $56.6M (same) |
+
+Table 2's third round goes with Table 3, and so on. It's price only: nothing is locked.
+Tables 5 and up all start their third round at table 6's price, and further on the old
+ladder catches up.
+
+**Paying for it.** Five decks at a table's price each cost far more than the table, so:
+- **Tables 3 to 6** grow ×1.9 (was ×2.15). Tables 7+ grow ×2.4 (was ×2.1), so Table 10
+  stays near its old price ($540M, was $519M).
+- **Auto Speed** starts at $100K and grows ×1.7 (was $450K, ×1.62): all six cost $3.3M
+  (was $12.4M). This makes up for the income of the decks that now wait for Table 2.
+
+**NEXT STEP** follows the same loop up to the Pit Boss (guide.ts). Table 1's rounds are
+only on the cards in the first run: later runs would open their tables much later with
+them (table 6 in run 2 at 1.6 h instead of 48 min). **BUY ALL** buys the first two rounds,
+then Multi-Hand, then the dear rounds.
+
+`ROTATE=1` in sim-campaign.ts plays the first run in the order of the cards (8 runs; 2 for the last column;
+`TAPS=1.5,0.3 VISITORS=1`):
+
+| First run | Before | Following the cards | Tables first, skipping the rounds |
+|---|---:|---:|---:|
+| Table 2 | 36 to 40 min | 37 to 50 min | 45 to 50 min |
+| Table 6 | 2.1 to 2.3 h | 2.0 to 2.2 h | 1.5 to 1.6 h |
+| Run length | 2.9 to 3.0 h | 2.6 to 2.8 h | 2.6 to 2.7 h |
+
+Runs 2 to 4 are about as long as before (2.0, 2.7 and 2.6 h).
