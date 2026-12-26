@@ -123,8 +123,7 @@ const DECKS = (n: string): string => `Shuffle ${n} decks`;
 const hand = (id: string, type: HandType, perDeck: number, plural: string): ObjectiveTemplate =>
   ({ id, perDeck, label: (n) => `Find ${n} ${plural}`, metric: (count) => ({ kind: 'specific_hand', hand: type, count }) });
 
-/** Only hands that count wherever they turn up in a deck. Pairs, two pairs and
- *  threes count when they score, which a cut pay table or a House Rule can stop. */
+/** Hands count wherever they turn up in a deck, scored or not. */
 const TEMPLATES: ObjectiveTemplate[] = [
   { id: 'shuffles', perDeck: 1, label: DECKS, metric: (count) => ({ kind: 'shuffles', count }) },
   hand('straights', 'Straight', 0.188, 'straights'),

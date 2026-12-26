@@ -1,6 +1,6 @@
-import { ACHIEVEMENTS, progressFor, ProgressInputs, staffInputs, setInputs } from './achievements';
+import { ACHIEVEMENTS, progressFor, ProgressInputs, handInputs, staffInputs, setInputs } from './achievements';
 import { SET_IDS, SET_TUNING } from './sets';
-import { bonusText, pairMasterDollars } from './achievementBonuses';
+import { bonusText, flushMasterDollars } from './achievementBonuses';
 
 const pct = (mult: number): number => Math.round((mult - 1) * 100);
 import { GameState } from './state';
@@ -43,13 +43,7 @@ export class AchievementEngine {
     return {
       totalShuffles: s.stats.totalShuffles,
       totalLinesBought: s.stats.totalLinesBought,
-      totalPairs: s.stats.totalPairs,
-      flushesBySuit: s.stats.flushesBySuit,
-      royalFlushesFound: s.stats.royalFlushesFound,
-      straightFlushesFound: s.stats.straightFlushesFound,
-      fourOfAKindsFound: s.stats.fourOfAKindsFound,
-      fullHousesFound: s.stats.fullHousesFound,
-      straightsFound: s.stats.straightsFound,
+      ...handInputs(s),
       lifetimeMoney: s.stats.lifetimeMoney,
       uniqueShuffles: s.shuffleArchive.uniqueCount,
       bestCombo: s.combo.bestChain,
@@ -86,23 +80,29 @@ export class AchievementEngine {
           : `LINE COLLECTOR TIER ${tier} — +1 bonus hand per deck`);
         break;
       case 'pair_master':
-        this._toast(`PAIR MASTER TIER ${tier} — +$${pairMasterDollars(tier)} per scored pair`);
+        this._toast(`PAIR MASTER TIER ${tier} — pairs pay ${bonusText('pair_master', tier)}`);
+        break;
+      case 'two_pair_hunter':
+        this._toast(`DOUBLE TROUBLE TIER ${tier} — Two Pairs pay ${bonusText('two_pair_hunter', tier)}`);
+        break;
+      case 'three_kind_hunter':
+        this._toast(`HAT TRICK TIER ${tier} — Three of a Kinds pay ${bonusText('three_kind_hunter', tier)}`);
         break;
       case 'flush_master_spades':
         s.flushMaster.Spades.completed = true;
-        this._toast(`FLUSH MASTER ♠ — +$100 per spade flush`);
+        this._toast(`FLUSH MASTER ♠ TIER ${tier} — +$${flushMasterDollars(tier)} per spade flush`);
         break;
       case 'flush_master_hearts':
         s.flushMaster.Hearts.completed = true;
-        this._toast(`FLUSH MASTER ♥ — +$100 per heart flush`);
+        this._toast(`FLUSH MASTER ♥ TIER ${tier} — +$${flushMasterDollars(tier)} per heart flush`);
         break;
       case 'flush_master_diamonds':
         s.flushMaster.Diamonds.completed = true;
-        this._toast(`FLUSH MASTER ♦ — +$100 per diamond flush`);
+        this._toast(`FLUSH MASTER ♦ TIER ${tier} — +$${flushMasterDollars(tier)} per diamond flush`);
         break;
       case 'flush_master_clubs':
         s.flushMaster.Clubs.completed = true;
-        this._toast(`FLUSH MASTER ♣ — +$100 per club flush`);
+        this._toast(`FLUSH MASTER ♣ TIER ${tier} — +$${flushMasterDollars(tier)} per club flush`);
         break;
       case 'royal_flush':
         if (!s.royalFlushRewardClaimed) {
@@ -152,7 +152,7 @@ export class AchievementEngine {
         this._toast('JACKPOT BARON — tables now put 10% of every shuffle into the jackpot');
         break;
       case 'tip_collector':
-        this._toast(`TIP COLLECTOR TIER ${tier} — tip jars hold +${25 * tier}%`);
+        this._toast(`TIP COLLECTOR TIER ${tier} — tip jars take in +${10 * tier}%`);
         break;
       case 'hot_hands':
         this._toast(`HOT HANDS TIER ${tier} — hot tables pay ×2 for ${30 + 10 * tier}s`);

@@ -25,7 +25,7 @@ import {
 import { computeAngelEffects } from '../../game/angelPrestige';
 import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
-import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from '../../game/achievementBonuses';
+import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from '../../game/achievementBonuses';
 import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
@@ -44,21 +44,13 @@ import { formatMoney, formatShort } from '../../utils/format';
  */
 function buildBaseCtx(state: GameState): Omit<RowValueContext, 'chipBoosterMult' | 'casinoBonusMult' | 'achievementMult'> {
   const angel = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
-  const pairMasterBonus = pairMasterDollars(state.achievementTiers['pair_master'] ?? 0);
-  const flushBonusBySuit = {
-    Spades:   state.flushMaster.Spades.completed   ? 100 : 0,
-    Hearts:   state.flushMaster.Hearts.completed   ? 100 : 0,
-    Diamonds: state.flushMaster.Diamonds.completed ? 100 : 0,
-    Clubs:    state.flushMaster.Clubs.completed    ? 100 : 0,
-  };
   return {
     // Resting tiers don't pay, so what a hand pays is worked out without them.
     bag: state.handUpgrades,
-    flushBonusBySuit,
+    flushBonusBySuit: flushMasterBonuses(state),
     // ×2 upgrades are per table now: show the selected table's.
     flushDoubler: state.activeTable.doubler === 'Flush',
     straightDoubler: state.activeTable.doubler === 'Straight',
-    pairMasterBonus,
     angelIncomeMult: angel.incomeMult,
   };
 }
@@ -123,9 +115,6 @@ function bonusesFor(state: GameState, def: HandUpgradeRowDef, ctx: RowValueConte
   }
   if (meta?.type === 'Flush' && ctx.flushDoubler) out.push({ label: 'SHOP UPGRADE', value: '×2', tip: 'Flush ×2 from the Shop', tone: 'mint' });
   if (meta?.type === 'Straight' && ctx.straightDoubler) out.push({ label: 'SHOP UPGRADE', value: '×2', tip: 'Straight ×2 from the Shop', tone: 'mint' });
-  if (meta?.type === 'One Pair' && ctx.pairMasterBonus > 0) {
-    out.push({ label: 'PAIR MASTER', value: `+$${ctx.pairMasterBonus}`, tip: 'Pair Master achievement', tone: 'gold' });
-  }
   if (ctx.achievementMult > 1.0001) {
     out.push({ label: 'ACHIEVEMENTS', value: multText(ctx.achievementMult), tip: 'Payout bonuses from the Achievements tab', tone: 'gold' });
   }

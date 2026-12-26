@@ -10,7 +10,7 @@
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
-import { LESSONS } from '../game/floorManager';
+import { LESSONS, TIPS } from '../game/floorManager';
 import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { TABLE_TUNING } from '../game/tables';
@@ -42,9 +42,9 @@ function floorSteps(): TutorialStep[] {
       padding: 6,
       title: 'New: Tip Jars',
       body:
-        `Every table has a tip jar now. A share of each ` +
-        'shuffle\'s value drops into it, on top of your payout, and busier ' +
-        'tables fill theirs faster. Sit at a table and tap TIP JAR to empty it ' +
+        `Every table has a tip jar now. It fills in ${TIPS.fillMs / 60_000} minutes of dealing with a ` +
+        'share of what the casino makes, on top of your payout, so keep ' +
+        'shuffling for a bigger one. Sit at a table and tap TIP JAR to empty it ' +
         'into your cash. When a jar is full it glows, and I\'ll wave at you from ' +
         'the floor.',
     },

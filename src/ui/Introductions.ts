@@ -352,11 +352,11 @@ function startCountingHelp(): void {
   new Tutorial([{
     id: 'count-scored', target: '.fx-ln', placement: 'bottom', scene: 'table', view: 'game', padding: 6,
     title: 'Scored Hands',
-    body: 'The outlined cards scored. Only the best hands in each deck score and pay: one a deck to start with, more as you upgrade. Pair Master counts these, so its number climbs slowly.',
+    body: 'The outlined cards scored. Only the best hands in each deck score and pay: one a deck to start with, more as you upgrade.',
   }, {
     id: 'count-found', target: '.fx-cprog__count', view: 'hands', settleMs: 200, padding: 6,
     title: 'Found Hands',
-    body: 'Any five cards in a row that make a hand are found, whether or not they scored. One shuffle of a deck holds around 20 pair hands, so this number is much bigger. This book adds each different hand once.',
+    body: 'Any five cards in a row that make a hand are found, whether or not they scored. One shuffle of a deck holds around 20 pair hands. Achievements, Hand Upgrades and your Stats count every hand found. This book adds each different hand once.',
   }], null, () => {
     document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
   }).start();

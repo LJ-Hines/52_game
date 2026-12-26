@@ -3,7 +3,7 @@ import { FEATURES } from './features';
 import type { Suit } from '../core/types';
 import type { GameState } from './state';
 import { SET_IDS, SET_TUNING } from './sets';
-import { bonusText, pairMasterDollars } from './achievementBonuses';
+import { bonusText, flushMasterDollars } from './achievementBonuses';
 
 export interface AchievementProgress {
   current: number;
@@ -62,6 +62,9 @@ function fmtMoneyGoal(n: number): string {
 }
 
 /** ================= Tier-based achievement definitions ================= */
+
+/** Flushes of one suit. Suit Master needs tier 1 of all four. */
+const FLUSH_MASTER_TIERS = [SET_TUNING.suitMasterFlushes, 5_000, 25_000];
 
 export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.freeze({
   shuffle_master: {
@@ -203,13 +206,13 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'staff',
     accent: '#f0c674',
     metric: 'Tip jars emptied',
-    tiers: [50, 150, 300, 600, 1000],
+    tiers: [100, 300, 750, 1500, 3000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.tip_collector.tiers;
       if (t >= tiers.length) return 'Mastered — the tippiest casino in town.';
       return `Empty ${tiers[t]!} tip jars`;
     },
-    rewardHint: (t) => `Tip jars hold +${25 * t}% (was +${25 * (t - 1)}%)`,
+    rewardHint: (t) => `Tip jars take in +${10 * t}% (was +${10 * (t - 1)}%)`,
   },
   hot_hands: {
     id: 'hot_hands',
@@ -279,18 +282,49 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     name: 'Pair Master',
     emblem: 'P',
     group: 'hand',
-    accent: 'var(--hand-two-pair)',
-    metric: 'scored pairs',
-    // Every scored hand on every deck adds its pairs: about 1 a shuffle on
-    // one deck, 80 on a dozen decks with Multi-Hand, thousands on a full
-    // floor. So the tiers climb about ×10 (docs v19, as do the ones below).
-    tiers: [1_000, 25_000, 250_000, 2_500_000, 25_000_000],
+    accent: 'var(--hand-one-pair)',
+    metric: 'pairs',
+    // Every hand trophy counts all the hands found in a deck, paid or not,
+    // like the Hands tab. A deck holds about 20 pairs, 2.3 two pairs, 1
+    // three of a kind, 0.19 straights, 0.07 full houses and 0.012 fours, so
+    // goals differ by that much to come at a similar pace (docs v21).
+    tiers: [20_000, 150_000, 850_000, 7_500_000, 70_000_000],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.pair_master.tiers;
       if (t >= tiers.length) return 'Mastered — pair sensei.';
-      return `Score ${fmtGoal(tiers[t]!)} pairs. Only hands that pay out count, not every pair found.`;
+      return `Find ${fmtGoal(tiers[t]!)} pairs`;
     },
-    rewardHint: (t) => `+$${pairMasterDollars(t)} per scored pair` + (FEATURES.chips ? ' · unlocks Pair/2P/3K chip boosters' : ''),
+    rewardHint: (t) => `${bonusText('pair_master', t)} One Pair value` + (FEATURES.chips ? ' · unlocks a chip booster' : ''),
+  },
+  two_pair_hunter: {
+    id: 'two_pair_hunter',
+    name: 'Double Trouble',
+    emblem: '2P',
+    group: 'hand',
+    accent: 'var(--hand-two-pair)',
+    metric: 'Two Pairs',
+    tiers: [5_000, 25_000, 200_000, 2_000_000],
+    describe: (t) => {
+      const tiers = ACHIEVEMENTS.two_pair_hunter.tiers;
+      if (t >= tiers.length) return 'Mastered — always seeing double.';
+      return `Find ${fmtGoal(tiers[t]!)} Two Pairs`;
+    },
+    rewardHint: (t) => `${bonusText('two_pair_hunter', t)} Two Pair value`,
+  },
+  three_kind_hunter: {
+    id: 'three_kind_hunter',
+    name: 'Hat Trick',
+    emblem: '3',
+    group: 'hand',
+    accent: 'var(--hand-three)',
+    metric: 'threes',
+    tiers: [3_500, 25_000, 150_000, 1_200_000],
+    describe: (t) => {
+      const tiers = ACHIEVEMENTS.three_kind_hunter.tiers;
+      if (t >= tiers.length) return 'Mastered — three cheers.';
+      return `Find ${fmtGoal(tiers[t]!)} Three-of-a-Kinds`;
+    },
+    rewardHint: (t) => `${bonusText('three_kind_hunter', t)} Three-of-a-Kind value`,
   },
   straight_shooter: {
     id: 'straight_shooter',
@@ -372,9 +406,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-sky)',
     metric: 'Spade flushes',
-    tiers: [SET_TUNING.suitMasterFlushes],
-    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Spade flushes`,
-    rewardHint: () => '+$100 per Spade flush',
+    tiers: FLUSH_MASTER_TIERS,
+    describe: (t) => t >= FLUSH_MASTER_TIERS.length ? 'Mastered.' : `Find ${fmtGoal(FLUSH_MASTER_TIERS[t]!)} Spade flushes`,
+    rewardHint: (t) => `+$${flushMasterDollars(t)} per Spade flush`,
   },
   flush_master_hearts: {
     id: 'flush_master_hearts',
@@ -383,9 +417,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-crimson)',
     metric: 'Heart flushes',
-    tiers: [SET_TUNING.suitMasterFlushes],
-    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Heart flushes`,
-    rewardHint: () => '+$100 per Heart flush',
+    tiers: FLUSH_MASTER_TIERS,
+    describe: (t) => t >= FLUSH_MASTER_TIERS.length ? 'Mastered.' : `Find ${fmtGoal(FLUSH_MASTER_TIERS[t]!)} Heart flushes`,
+    rewardHint: (t) => `+$${flushMasterDollars(t)} per Heart flush`,
   },
   flush_master_diamonds: {
     id: 'flush_master_diamonds',
@@ -394,9 +428,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-red)',
     metric: 'Diamond flushes',
-    tiers: [SET_TUNING.suitMasterFlushes],
-    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Diamond flushes`,
-    rewardHint: () => '+$100 per Diamond flush',
+    tiers: FLUSH_MASTER_TIERS,
+    describe: (t) => t >= FLUSH_MASTER_TIERS.length ? 'Mastered.' : `Find ${fmtGoal(FLUSH_MASTER_TIERS[t]!)} Diamond flushes`,
+    rewardHint: (t) => `+$${flushMasterDollars(t)} per Diamond flush`,
   },
   flush_master_clubs: {
     id: 'flush_master_clubs',
@@ -405,9 +439,9 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'flush',
     accent: 'var(--accent-sage)',
     metric: 'Club flushes',
-    tiers: [SET_TUNING.suitMasterFlushes],
-    describe: (t) => t >= 1 ? 'Mastered.' : `Find ${SET_TUNING.suitMasterFlushes} Club flushes`,
-    rewardHint: () => '+$100 per Club flush',
+    tiers: FLUSH_MASTER_TIERS,
+    describe: (t) => t >= FLUSH_MASTER_TIERS.length ? 'Mastered.' : `Find ${fmtGoal(FLUSH_MASTER_TIERS[t]!)} Club flushes`,
+    rewardHint: (t) => `+$${flushMasterDollars(t)} per Club flush`,
   },
 
   // ============ Set Bonuses (see sets.ts) ============
@@ -421,7 +455,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     accent: 'var(--hand-flush)',
     metric: 'Flush Masters',
     tiers: [4],
-    describe: (t) => t >= 1 ? 'Set complete — every suit mastered.' : 'Complete all four Flush Masters',
+    describe: (t) => t >= 1 ? 'Set complete — every suit mastered.' : 'Reach tier 1 of all four Flush Masters',
     rewardHint: () => `Flushes pay +${Math.round((SET_TUNING.suitMasterFlushMult - 1) * 100)}%`,
   },
   [SET_IDS.royalCourt]: {
@@ -529,8 +563,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
 /** Ordered list of groups for UI rendering. */
 export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: string; blurb: string }> = Object.freeze([
   { id: 'general', title: 'General Progress', blurb: 'Core meta milestones — shuffles, lines, lifetime $.' },
-  { id: 'hand',    title: 'Hand Mastery',     blurb: 'Per-hand counters. Each tier makes that hand pay more.' },
-  { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Each one adds $100 to that suit\'s flushes.' },
+  { id: 'hand',    title: 'Hand Mastery',     blurb: 'One for every hand. All the hands found in your decks count, and each tier makes that hand pay more.' },
+  { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Each tier adds more dollars to that suit\'s flushes.' },
   { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus that stays with you for good.' },
   { id: 'casino',  title: 'Casino Floor',  blurb: 'Table-upgrade milestones. Track resets on angel prestige.' },
   { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss challenges, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
@@ -541,6 +575,8 @@ export interface ProgressInputs {
   totalShuffles: number;
   totalLinesBought: number;
   totalPairs: number;
+  twoPairsFound: number;
+  threeOfAKindsFound: number;
   flushesBySuit: Record<Suit, number>;
   royalFlushesFound: number;
   straightFlushesFound: number;
@@ -573,6 +609,23 @@ export interface ProgressInputs {
   claimedTiers?: Record<string, number>;
 }
 
+/** Hands found so far, for every ProgressInputs builder. */
+export function handInputs(s: GameState): Pick<ProgressInputs, 'totalPairs' | 'twoPairsFound' | 'threeOfAKindsFound' | 'flushesBySuit'
+  | 'royalFlushesFound' | 'straightFlushesFound' | 'fourOfAKindsFound' | 'fullHousesFound' | 'straightsFound'> {
+  const st = s.stats;
+  return {
+    totalPairs: st.totalPairs,
+    twoPairsFound: st.twoPairsFound,
+    threeOfAKindsFound: st.threeOfAKindsFound,
+    flushesBySuit: st.flushesBySuit,
+    royalFlushesFound: st.royalFlushesFound,
+    straightFlushesFound: st.straightFlushesFound,
+    fourOfAKindsFound: st.fourOfAKindsFound,
+    fullHousesFound: st.fullHousesFound,
+    straightsFound: st.straightsFound,
+  };
+}
+
 /** The floor-staff counters every ProgressInputs builder adds. */
 export function staffInputs(s: GameState): Pick<ProgressInputs, 'challengesWon' | 'jackpotPeak' | 'tipJarsCollected' | 'hotSprees'> {
   return {
@@ -603,6 +656,8 @@ export function progressFor(
     case 'shuffle_master': current = inputs.totalShuffles; break;
     case 'line_collector': current = inputs.totalLinesBought; break;
     case 'pair_master':    current = inputs.totalPairs; break;
+    case 'two_pair_hunter':   current = inputs.twoPairsFound; break;
+    case 'three_kind_hunter': current = inputs.threeOfAKindsFound; break;
     case 'flush_master_spades':   current = inputs.flushesBySuit.Spades; break;
     case 'flush_master_hearts':   current = inputs.flushesBySuit.Hearts; break;
     case 'flush_master_diamonds': current = inputs.flushesBySuit.Diamonds; break;

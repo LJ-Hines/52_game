@@ -11,8 +11,9 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
+import { TIPS } from './floorManager';
 import { loadIntrosSeen, type IntroId } from './intros';
-import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
+import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
@@ -40,6 +41,7 @@ import {
   loadCollection,
   collectionComplete,
   collectionTotals,
+  HAND_TOTALS,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -92,6 +94,8 @@ export interface TableState {
   lastShuffleAt: number;
   /** Tip jar: extra cash waiting to be collected at the table (persisted). */
   tips: number;
+  /** Dealing time the jar has been filling for (persisted). */
+  tipMs: number;
   /** Date.now() until which a claimed hot-table bonus is active (transient). */
   boostUntil: number;
   /** Multi-Hand tiers bought for this table (each = +1 hand per deck). */
@@ -109,9 +113,11 @@ export interface TableState {
 /** Hands a table's ×2 payout upgrade can double (one per table). */
 export const TABLE_DOUBLERS = ['Flush', 'Straight', 'Full House'] as const;
 export type TableDoubler = typeof TABLE_DOUBLERS[number];
-/** Best-paying first (Full House is most of a table's income mid-game):
- *  the order the Automation Desk and the sims pick a ×2 in. */
-export const DOUBLER_PREFERENCE: readonly TableDoubler[] = ['Full House', 'Flush', 'Straight'];
+/** The ×2 the Automation Desk and the sims buy for a table. The three are worth
+ *  about the same, so tables take turns and the floor keeps a mix of hands. */
+export function autoDoubler(tableId: number): TableDoubler {
+  return (['Full House', 'Flush', 'Straight'] as const)[(tableId - 1) % 3]!;
+}
 export function isTableDoubler(v: unknown): v is TableDoubler {
   return typeof v === 'string' && (TABLE_DOUBLERS as readonly string[]).includes(v);
 }
@@ -132,6 +138,7 @@ export interface TableSnapshot {
   bestShuffleGain?: number;
   earned?: number;
   tips?: number;
+  tipMs?: number;
   /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
   multiHand?: number;
   doubler?: TableDoubler | null;
@@ -174,6 +181,7 @@ export function makeTable(id: number, slot: number): TableState {
     lastBestCards: [],
     lastShuffleAt: 0,
     tips: 0,
+    tipMs: 0,
     boostUntil: 0,
     multiHand: 0,
     doubler: null,
@@ -226,7 +234,9 @@ export interface Stats {
   totalLinesBought: number;
   lifetimeMoney: number;
   runMoney: number;
+  /** One Pair hands found (all of them, not only the ones that scored). */
   totalPairs: number;
+  twoPairsFound: number;
   straightsFound: number;
   flushesBySuit: Record<Suit, number>;
   royalFlushesFound: number;
@@ -625,6 +635,7 @@ export class GameState {
     lifetimeMoney: 0,
     runMoney: 0,
     totalPairs: 0,
+    twoPairsFound: 0,
     straightsFound: 0,
     flushesBySuit: { Spades: 0, Hearts: 0, Diamonds: 0, Clubs: 0 },
     royalFlushesFound: 0,
@@ -979,6 +990,7 @@ export class GameState {
         bestShuffleGain: t.bestShuffleGain,
         earned: t.earned,
         tips: Math.floor(t.tips),
+        tipMs: Math.floor(t.tipMs),
         multiHand: t.multiHand,
         doubler: t.doubler,
         luckySlots: t.luckySlots,
@@ -998,6 +1010,15 @@ export class GameState {
     }
     this.cash = snap.cash;
     this.stats = snap.stats;
+    if (typeof this.stats.twoPairsFound !== 'number') {
+      // Pairs and threes used to count only when they scored, and two pairs
+      // not at all. Work out what that many decks hold on average.
+      const found = (type: HandType): number =>
+        Math.round((this.stats.totalShuffles * WINDOWS_PER_DECK * HAND_TOTALS[type]) / ALL_HANDS);
+      this.stats.totalPairs = found('One Pair');
+      this.stats.twoPairsFound = found('Two Pair');
+      this.stats.threeOfAKindsFound = found('Three of a Kind');
+    }
     this.shop = {
       ...snap.shop,
       comboUnlocked: snap.shop.comboUnlocked === true,
@@ -1161,6 +1182,8 @@ export class GameState {
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
+        // Saves from before jars filled by time: what's in one is ready to collect.
+        tipMs: typeof t.tipMs === 'number' && t.tipMs >= 0 ? t.tipMs : (t.tips ?? 0) > 0 ? TIPS.fillMs : 0,
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,

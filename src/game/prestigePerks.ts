@@ -3,7 +3,7 @@
  * deck buyer, Pit Boss runs) and the Charm Forge. DOM-free; main.ts ticks
  * the desk once a second.
  */
-import { DOUBLER_PREFERENCE, type GameState, type TableDoubler } from './state';
+import { autoDoubler, type GameState, type TableDoubler } from './state';
 import type { CasinoBonusType } from './casinos';
 import type { Purchases } from './purchase';
 import { collectTips, tipsFull } from './floorManager';
@@ -72,7 +72,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
   // Tip runs: the Floor Manager empties full jars into your cash.
   if (autoOn(s, 'tips') && s.staff.floor) {
     for (const t of s.tables) {
-      if (!tipsFull(t, s)) continue;
+      if (!tipsFull(t)) continue;
       const amt = collectTips(s, t.id);
       if (amt > 0) { tipTally.n++; tipTally.amt += amt; changed = true; }
     }
@@ -134,16 +134,12 @@ function autoBuyPass(s: GameState, purchases: Purchases, runs: (kind: AutoKind) 
       [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
       [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
     ];
-    // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 (the first one unlocked of
-    // Full House, Flush, Straight) for every table.
+    // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 for every table.
     for (const t of buying) {
       items.push([() => purchases.canBuyMultiHand(t.id), () => purchases.buyMultiHand(t.id)]);
       items.push([() => purchases.canBuyLuckySlot(t.id), () => purchases.buyLuckySlot(t.id)]);
-      const pick = (): TableDoubler | null => DOUBLER_PREFERENCE.find((d) => !purchases.canBuyDoubler(d, t.id).locked) ?? null;
-      items.push([
-        () => { const d = pick(); return d ? purchases.canBuyDoubler(d, t.id) : { ok: false, cost: 0 }; },
-        () => { const d = pick(); return !!d && purchases.buyDoubler(d, t.id); },
-      ]);
+      const d = autoDoubler(t.id);
+      items.push([() => purchases.canBuyDoubler(d, t.id), () => purchases.buyDoubler(d, t.id)]);
     }
     for (let i = 0; i < 20; i++) {
       // Cheapest affordable item that fits the budget.

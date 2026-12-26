@@ -687,8 +687,8 @@ Everything below is sized in minutes of the casino's own play instead.
 |---|---|---|
 | Daily missions | fixed goals | about 10 / 20 / 30 min of dealing, all three at once; pay 3 / 5 / 8 min of income |
 | Weekly missions | fixed goals | about 90 / 150 / 240 min; pay 12 / 20 / 35 min |
-| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) |
-| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 |
+| Tip share | 2% of a shuffle | 100% ÷ tables, never under 10% (50% at 2 tables) (v23 changes it) |
+| Full tip jar | 5 best shuffles | fills in 10 min + 1 min a table: 3 min of income at 2 tables, about 0.4 at 12 (v23 changes it) |
 | Jackpot | 1% (3% Jackpot Baron, $1B) | 5% (10% Jackpot Baron, $5B) |
 | WANTED board | none | last 52 hands of a book pay 15 s of income each, the last one 3 min |
 
@@ -798,3 +798,147 @@ tiers in it, keeps them.
 Never tapping after Auto-Shuffle: runs of 5.0, 3.7, 4.4 and 3.7 h. Tapping without a
 break: 1.6, 1.2, 1.6 and 1.4 h, with table 6 at 42 minutes of run 1. The Casino Manager
 comes in run 3 every time. A curve of 120,000 lost him in runs 3 and 4.
+
+## v21: Hands take turns as the top earner (Dec 2026)
+
+The colour of LAST SHUFFLE, the floor's totals and the pops is the hand type that
+earned the most. From about 10 minutes into run 1 that was One Pair in nearly every
+shuffle, for good. With Multi-Hand bought a deck scores about five pairs but one
+straight in six shuffles, and Pair Master's flat dollars were made for one hand a deck:
+at tier 2 a pair ($14) paid more than Two Pair ($12), which then stopped scoring at
+all, and at tier 3 more than Three of a Kind.
+
+**Every hand trophy now counts every hand found**, paid or not, and each pays a share
+of its own hand (`HAND_BONUS` in achievementBonuses.ts). Two Pair (Double Trouble) and
+Three of a Kind (Hat Trick) are new.
+
+| Trophy | Goals | Bonus on that hand |
+|---|---|---|
+| Pair Master | 20K / 150K / 850K / 7.5M / 70M (was 1K / 25K / 250K / 2.5M / 25M scored) | +10 / 20 / 30 / 40 / 45% (was $4 to $15 a pair) |
+| Double Trouble | 5K / 25K / 200K / 2M | +20 / 100 / 110 / 120% |
+| Hat Trick | 3,500 / 25K / 150K / 1.2M | +70 / 200 / 300 / 320% |
+| Straight Shooter | same | +30 / 390 / 450% (was +5% a tier) |
+| Flush Masters | 500, new: 5K / 25K a suit | $100 / 240 / 300 a flush |
+| Full House Hunter | same | +100 / 290 / 430 / 500% (was +5% a tier) |
+| Quad Hunter | same | +100 / 170 / 300 / 400% (was +10% a tier) |
+| Razor Edge | same | +10 / 60 / 95% (was +5% a tier) |
+
+Pair Master's tiers come at the same moments as before (4, 12, 45 minutes, 2.1 hours,
+7 hours in the sim). One Pair is worth $5 (was $6).
+
+By the end of the first run each of the six hands from One Pair to Full House brings in
+about a sixth of the pay, so tiers and Hand Upgrades (which step at different times)
+decide who's ahead. `npm run sim:hands` prints each hand's income per deck stage by
+stage, and fails if a better hand would ever pay less than a worse one.
+
+`LEAD=10 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`,
+how often each hand led:
+
+| When | Before | Now |
+|---|---|---|
+| Run 1, 20 min | One Pair 100% | Two Pair 53, One Pair 40, Full House 5 |
+| Run 1, 1 h | One Pair 100% | Two Pair 30, One Pair 25, Straight 25, Full House 18 |
+| Run 1, 2 h | One Pair 100% | Flush 36, Full House 24, One Pair 13, Straight 12, Threes 12 |
+| Run 2, 1 h | One Pair 100% | Threes 29, Straight 24, Flush 23, Full House 17, Two Pair 7 |
+
+A ×2, a table type or a pay table still puts one hand in front at that table: that's the
+player's own choice.
+
+**What had to follow**
+
+- **Tables 3 to 6** grow ×2.15 (was ×2), as the hands together earn up to a quarter more
+  late in run 1 and after. Table 6 costs $27M, Table 10 $519M.
+- **Table types** for One Pair to Full House all pay ×2.5 (were ×1.5, 2.5, 3.5, 3, 2, 3),
+  each worth about +25% to a table. **Lucky Charms** for them are all +10% a step.
+- **Automation Desk** buys Full House, Flush and Straight ×2s in turn, table by table.
+- The Pit Boss's Triple Threat counts every three of a kind found, like his others.
+- **Old saves**: pairs, two pairs and threes found are worked out from the decks shuffled.
+  Tiers already earned stay.
+
+| Run | Table 6 before | Now | Run length before | Now |
+|---|---:|---:|---:|---:|
+| 1 | 2.2 to 2.3 h | 2.1 to 2.3 h | 3.0 to 3.1 h | 2.9 to 3.0 h |
+| 2 | 63 to 68 min | 48 to 55 min | 2.2 to 2.3 h | 2.0 to 2.2 h |
+| 3 | 43 to 50 min | 29 to 32 min | 3.0 to 3.1 h | 2.7 h |
+| 4 | 18 to 23 min | 22 to 28 min | 2.5 to 2.6 h | 2.5 to 2.6 h |
+
+**Win sizes.** The floor's pops were sized against one average for all tables and at a
+fixed 1.6 times, which a table with 20 decks almost never reaches, so they never grew.
+They now use the CASH box's rule (`winMeter.ts`), table by table. With no one hand
+carrying the pay, shuffles vary less, so a BIG WIN needs 3.3 times the usual swing
+(was 4) to stay at about 1 shuffle in 100, 1 in 30 with five decks.
+
+## v22: Buying goes round in a loop (Dec 2026)
+
+Table 1 used to reach 17 decks before Table 2 opened, as decks 12 to 16 cost $48K to
+$119K each. Now the prices send the player round: open a table, fill its first decks,
+buy its Multi-Hand, add decks to an older table, open the next table.
+
+**Decks are sold in rounds of five** (`tableDeckPrice` in tables.ts). The first two rounds
+(decks 2 to 11) keep their old prices. From the third round on, a round goes with a newer
+table, and each deck in it costs 1.05 to 1.4 times what that table did:
+
+| Newest table | Its price (was) | Table 1's round | Each deck (was) |
+|---|---:|---|---:|
+| 2 | $1.25M (same) | decks 12 to 16 | $1.31M to $1.60M ($48K to $119K) |
+| 3 | $2.38M ($2.69M) | decks 17 to 21 | $2.49M to $3.03M ($223K to $554K) |
+| 4 | $4.51M ($5.78M) | decks 22 to 26 | $4.74M to $5.76M ($1.04M to $2.58M) |
+| 5 | $8.57M ($12.4M) | decks 27 to 31 | $9.00M to $12.1M ($4.89M to $12.1M) |
+| 6 | $16.3M ($26.7M) | decks 32 to 36 | $22.8M to $56.6M (same) |
+
+Table 2's third round goes with Table 3, and so on. It's price only: nothing is locked.
+Tables 5 and up all start their third round at table 6's price, and further on the old
+ladder catches up.
+
+**Paying for it.** Five decks at a table's price each cost far more than the table, so:
+- **Tables 3 to 6** grow ×1.9 (was ×2.15). Tables 7+ grow ×2.4 (was ×2.1), so Table 10
+  stays near its old price ($540M, was $519M).
+- **Auto Speed** starts at $100K and grows ×1.7 (was $450K, ×1.62): all six cost $3.3M
+  (was $12.4M). This makes up for the income of the decks that now wait for Table 2.
+
+**NEXT STEP** follows the same loop up to the Pit Boss (guide.ts). Table 1's rounds are
+only on the cards in the first run: later runs would open their tables much later with
+them (table 6 in run 2 at 1.6 h instead of 48 min). **BUY ALL** buys the first two rounds,
+then Multi-Hand, then the dear rounds.
+
+`ROTATE=1` in sim-campaign.ts plays the first run in the order of the cards (8 runs; 2 for the last column;
+`TAPS=1.5,0.3 VISITORS=1`):
+
+| First run | Before | Following the cards | Tables first, skipping the rounds |
+|---|---:|---:|---:|
+| Table 2 | 36 to 40 min | 37 to 50 min | 45 to 50 min |
+| Table 6 | 2.1 to 2.3 h | 2.0 to 2.2 h | 1.5 to 1.6 h |
+| Run length | 2.9 to 3.0 h | 2.6 to 2.8 h | 2.6 to 2.7 h |
+
+Runs 2 to 4 are about as long as before (2.0, 2.7 and 2.6 h).
+
+## v23: tip jars fill in two minutes and pay 20% (Dec 2026)
+
+A jar used to be full after a set number of shuffles' worth of tips (144 plain ones at two
+tables before any Auto Speed), so tapping four times a second with a full ×2 chain filled
+every jar in about 18 seconds, each worth a few seconds of that tapping.
+
+- **Time:** a jar fills in 2 minutes of dealing, at any speed (`TIPS.fillMs`). Pauses
+  count for up to 10 seconds, so jars wait when nothing is dealt.
+- **Worth:** while it fills it takes 20% of what the whole casino makes, chain and bonuses
+  included. A full jar is 20% of what you earned in those two minutes: about 24 seconds
+  of pay. Shuffling harder makes it bigger, not quicker.
+- **Big floors:** all jars together take at most 80% (`TIPS.floorShare`), so each gets 20%
+  up to 4 tables, 13% at 6, 8% at 10. Without this the Automation Desk's Tip
+  Runs would triple a 10-table casino's income.
+- **Tip Collector:** +10% a tier (was +25%), as the jars are far bigger. Its goals are
+  100 / 300 / 750 / 1,500 / 3,000 jars (were 50 / 150 / 300 / 600 / 1,000), because
+  two-minute jars are emptied more often. Tiers already earned stay.
+- **Old saves:** a jar with something in it loads as full.
+
+`PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`. The bot
+empties every jar as soon as it's full, so these are the most tips can do:
+
+| Run | Tips' share of money before | Now | Table 6 before | Now | Run length before | Now |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 10% | 36 to 37% | 1.7 h | 80 to 83 min | 2.7 h | 2.6 to 2.7 h |
+| 2 | 7% | 38 to 41% | 42 to 46 min | 40 to 41 min | 2.0 h | 1.9 h |
+| 3 | 6% | 43% | 29 to 30 min | 26 to 27 min | 2.6 to 2.7 h | 2.5 h |
+| 4 | 6% | 42 to 46% | 23 to 24 min | 17 to 18 min | 2.5 to 2.6 h | 2.3 h |
+
+`TIPS=2,0.2,0.8` tries other values (minutes, share, share for all jars together).

@@ -1,6 +1,6 @@
 /**
  * BuyAllButton — "BUY ALL · 14 / $4.2M": buys the decks and Multi-Hand the
- * selected table can afford, decks first (game/buyAll.ts). Used by the Quick Shop and the
+ * selected table can afford, cheap decks first (game/buyAll.ts). Used by the Quick Shop and the
  * Shop tab, right by the table picker. It never hides, so nothing under it
  * moves; with nothing affordable it's greyed out.
  */
@@ -13,7 +13,7 @@ import { formatMoney } from '../utils/format';
 /** The button's tooltip, shared with the one on the table itself. */
 export function buyAllTitle(p: BuyAllPlan, tableId: number): string {
   return p.count
-    ? `Buy for Table ${tableId}: ${buyAllText(p)}. Decks first, then Multi-Hand.`
+    ? `Buy for Table ${tableId}: ${buyAllText(p)}. Cheap decks first, then Multi-Hand.`
     : `No decks or Multi-Hand to buy for Table ${tableId} right now`;
 }
 

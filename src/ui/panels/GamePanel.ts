@@ -56,7 +56,7 @@ import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
 import { PinnedTracker } from '../PinnedTracker';
-import { collectTips, tipCap, tipsFull, tipPercent, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
+import { collectTips, tipFill, tipsFull, tipPercent, TIPS, HOT, pendingLesson, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
@@ -295,7 +295,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (call === t.id) tg.push(['is-hot', '🔥 HOT']);
       if (t.boostUntil > now) tg.push(['is-boost', `×${HOT.mult}`]);
       if (rushActive(state, now)) tg.push(['is-boost', `RUSH ×${(1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '')}`]);
-      if (state.staff.floor && tipsFull(t, state)) tg.push(['is-tips', 'TIPS FULL']);
+      if (state.staff.floor && tipsFull(t)) tg.push(['is-tips', 'TIPS FULL']);
       if (t.lines.length >= TABLE_DECK_COUNT) tg.push(['is-up', 'FULL']);
       const sig = tg.map((x) => x[1]).join('|');
       if (sig !== r.sig) {
@@ -744,11 +744,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     // Tip jar (comes with the Floor Manager)
     tipBtn.hidden = !state.staff.floor;
     const tips = Math.floor(t.tips);
-    const jarFull = tipsFull(t, state);
+    const jarFull = tipsFull(t);
     setBtn(tipBtn, jarFull ? 'TIP JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
-      tips > 0 ? `Collect ${formatMoney(tips)} in tips (the jar holds up to ${formatMoney(tipCap(t, state))})`
-        : `${tipPercent(state)} of every shuffle's value drops into the jar`,
-      jarIcon(tips / Math.max(1, tipCap(t, state)), jarFull));
+      jarFull ? `Collect ${formatMoney(tips)} in tips`
+        : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
+      jarIcon(tipFill(t), jarFull));
     tipBtn.classList.toggle('is-full', jarFull);
     // Hot bonus
     const msLeft = t.boostUntil - Date.now();
