@@ -148,6 +148,7 @@ function pitSteps(): TutorialStep[] {
         'own bar, and a full bar is a new tier that makes that hand pay more on ' +
         'every table. There is nothing to buy. The UPGRADES tab shows how each ' +
         'one is doing.',
+      phone: { target: '.fx-tabs__toggle' },
     },
     {
       id: 'pb-doublers',
