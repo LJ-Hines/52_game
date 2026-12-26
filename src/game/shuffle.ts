@@ -5,7 +5,7 @@ import type { Suit, HandType, HighlightedCard, ScoredHand } from '../core/types'
 import type { Card } from '../core/Card';
 import { Deck } from '../core/Deck';
 import { computeAngelEffects } from './angelPrestige';
-import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
+import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { addShuffles, hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
 import { addTips, fillJar, tableBoost, trackHotSpree } from './floorManager';
@@ -71,7 +71,6 @@ const perfNow = (): number => (typeof performance !== 'undefined' ? performance.
  *  shuffleAll instead of once per deck. */
 interface TickContext {
   angelEff: ReturnType<typeof computeAngelEffects>;
-  pairMasterBonus: number;
   flushBonusBySuit: Partial<Record<Suit, number>>;
   casinoOwnerTier: number;
   /** Line Collector's bonus hands (each table adds its own Multi-Hand). */
@@ -108,7 +107,7 @@ import { noteDeal } from './shuffleMatch';
 type PaidBy = Partial<Record<HandType, number>>;
 
 /** `times`: how many decks this one stands for (big floors shuffle a sample). */
-function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
+export function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
   for (const hd of hands) {
     if (hd.score > 0) paid[hd.type] = (paid[hd.type] ?? 0) + hd.score * times;
   }
@@ -116,7 +115,7 @@ function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
 }
 
 /** The hand type that paid the most in total, or null if nothing paid. */
-function topPaid(paid: PaidBy): HandType | null {
+export function topPaid(paid: PaidBy): HandType | null {
   let top: HandType | null = null;
   for (const type of Object.keys(paid) as HandType[]) {
     if (!top || paid[type]! > paid[top]!) top = type;
@@ -144,8 +143,7 @@ export class ShuffleEngine {
     const { state } = this;
     return {
       angelEff: computeAngelEffects(state.angel.levels, state.angel.angelsLifetime),
-      pairMasterBonus: this._pairMasterBonus(),
-      flushBonusBySuit: this._flushBonusBySuit(),
+      flushBonusBySuit: flushMasterBonuses(state),
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       bonusHands: state.lineCollectorBonusHands(),
       setMults: setHandMults(state),
@@ -185,9 +183,6 @@ export class ShuffleEngine {
     const fortune = ctx.fortune;
     const fullHouse2x = table.doubler === 'Full House';
     return {
-      // Pair Master pays flat dollars, so take out the row multiplier the
-      // detector is about to apply (or a pair would outpay Two Pair).
-      pairMasterBonus: ctx.pairMasterBonus / this._handUpgradeMult('One Pair'),
       flushBonusBySuit: ctx.flushBonusBySuit,
       // This table's ×2 upgrade (Flush / Straight here, Full House below).
       flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
@@ -238,6 +233,7 @@ export class ShuffleEngine {
       '$life': st.lifetimeMoney - this.bonusPaid,
       totalShuffles: st.totalShuffles,
       totalPairs: st.totalPairs,
+      twoPairsFound: st.twoPairsFound,
       threeOfAKindsFound: st.threeOfAKindsFound,
       royalFlushesFound: st.royalFlushesFound,
       straightFlushesFound: st.straightFlushesFound,
@@ -596,8 +592,10 @@ export class ShuffleEngine {
     }
 
     // Update detected stats
-    state.stats.totalPairs += outcome.pairsFound;
-    state.stats.threeOfAKindsFound += outcome.threeOfAKindsFound;
+    // (every hand found in the deck, whether or not it scored)
+    state.stats.totalPairs += outcome.detected.onePairs.length;
+    state.stats.twoPairsFound += outcome.detected.twoPairs.length;
+    state.stats.threeOfAKindsFound += outcome.detected.threeOfAKinds.length;
     state.stats.royalFlushesFound += outcome.detected.royalFlushes.length;
     state.stats.straightFlushesFound += outcome.detected.straightFlushes.length;
     state.stats.fourOfAKindsFound += outcome.detected.fourOfAKinds.length;
@@ -780,8 +778,7 @@ export class ShuffleEngine {
     // Use the first line as the "primary" line for the moment record; we only
     // care about cross-line patterns (mirror, rainbow).
     const primary = batch[0]!;
-    const fakeOutcome = { totalScore: primary.score, highlighted: {}, pairsFound: 0,
-      threeOfAKindsFound: 0,
+    const fakeOutcome = { totalScore: primary.score, highlighted: {},
       detected: { royalFlushes: [], straightFlushes: [], fourOfAKinds: [], fullHouses: [],
                   straights: [], flushesBySuit: { Spades: [], Hearts: [], Diamonds: [], Clubs: [] },
                   threeOfAKinds: [], onePairs: [], twoPairs: [] },
@@ -1039,18 +1036,6 @@ export class ShuffleEngine {
     return total / n;
   }
 
-  private _pairMasterBonus(): number {
-    return pairMasterDollars(this.state.achievementTiers['pair_master'] ?? 0);
-  }
-
-  private _flushBonusBySuit(): Partial<Record<Suit, number>> {
-    const out: Partial<Record<Suit, number>> = {};
-    if (this.state.flushMaster.Spades.completed)   out.Spades = 100;
-    if (this.state.flushMaster.Hearts.completed)   out.Hearts = 100;
-    if (this.state.flushMaster.Diamonds.completed) out.Diamonds = 100;
-    if (this.state.flushMaster.Clubs.completed)    out.Clubs = 100;
-    return out;
-  }
 }
 
 function pickBestHighlight(

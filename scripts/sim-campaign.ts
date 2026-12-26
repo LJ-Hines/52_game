@@ -14,15 +14,18 @@
  * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
  * with the Shuffle Chain at its ×2 cap; without it the bot stops tapping at Auto-Shuffle.
+ * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
+ * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
 import './sim-shim';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { GameState, DOUBLER_PREFERENCE, type TableDoubler } from '../src/game/state';
+import { GameState, autoDoubler, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../src/game/shuffle';
 import { Purchases } from '../src/game/purchase';
+import { ACHIEVEMENTS } from '../src/game/achievements';
 import { AchievementEngine } from '../src/game/achievementEngine';
 import { computeAutoInterval } from '../src/game/economy';
 import { TABLE_DECK_COUNT, TABLE_TUNING, tableUpgradeCost } from '../src/game/tables';
@@ -83,8 +86,9 @@ const N_TRACKED = TRACKED_HANDS.reduce((n, h) => n + HAND_TOTALS[h], 0);
  *  rewards (1 = cashing out but nothing after). */
 const lapEnds: number[] = [];
 const REWARDED_LAPS = Number(process.env.LAPS ?? Infinity);
-/** A lap ends: master the best-paying hand left, and put each table's points
- *  on Pairs, with every other hand cut to pay for more. */
+/** A lap ends: master the hands one after another, and put each table's points
+ *  on one hand, with every other hand cut to pay for more. Tables differ, as a
+ *  floor with one favourite hand would only ever show that one. */
 function endLap(): void {
   lapEnds.push(t);
   windowsSeen = 0;
@@ -92,14 +96,15 @@ function endLap(): void {
   if (process.env.LOG) console.log(`     round at ${fmtT(t - runStart)}: ${st.stats.royalFlushesFound - royalsFrom} royals · earned ${st.stats.runMoney.toExponential(1)} · top table level ${1 + Math.max(...st.tables.map((x) => x.charms.length))}`);
   if (st.collectionLaps >= REWARDED_LAPS) { st.runRounds++; return; }
   finishLap(st);
-  while (masteryPicks(st) > 0) masterHand(st, BOOST_HANDS.find((x) => masteryOf(st, x) < MASTERY_MAX)!);
+  while (masteryPicks(st) > 0) masterHand(st, BOOST_HANDS.reduce((a, b) => masteryOf(st, b) < masteryOf(st, a) ? b : a));
   tunePayTables();
 }
 function tunePayTables(): void {
   if (!st.payTablesOpen) return;
   for (const tb of st.tables) {
-    for (const x of BOOST_HANDS.slice(1)) if (paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
-    while (addPayPoint(st, tb.id, 'One Pair').ok) { /* until it's full */ }
+    const pick = BOOST_HANDS[(tb.id - 1) % 6]!; // One Pair to Full House
+    for (const x of BOOST_HANDS) if (x !== pick && paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
+    while (addPayPoint(st, tb.id, pick).ok) { /* until it's full */ }
   }
 }
 
@@ -114,7 +119,24 @@ function ingestedDecks(): number {
   return st.tables.reduce((n, tb) => n + (tb.id === st.activeTableId ? tb.lines.length : Math.min(tb.lines.length, FLOOR_SAMPLE_DECKS)), 0);
 }
 
+/** LEAD: shuffles each hand type led since the last line was printed. */
+const LEAD_S = Number(process.env.LEAD ?? 0) * 60;
+let led: Record<string, number> = {}, leadFrom = 0, tickWeight = 1;
+if (LEAD_S) st.events.on('shuffleBatch', (b) => { if (b.topHand) led[b.topHand] = (led[b.topHand] ?? 0) + tickWeight; });
+const trophies: string[] = [];
+if (LEAD_S) st.events.on('achievement', (a) => {
+  const g = ACHIEVEMENTS[a.id]?.group;
+  if (g === 'hand' || g === 'flush') trophies.push(`${a.id} ${a.tier}: ${fmtT(t)}, ${fmt(st.stats.totalShuffles).slice(1)} dealt`);
+});
+function printLead(): void {
+  const all = Object.values(led).reduce((a, b) => a + b, 0);
+  const share = Object.entries(led).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${Math.round((n / all) * 100)}%`).slice(0, 5).join(' · ');
+  if (all) console.log(`     lead ${fmtT(leadFrom - runStart).padStart(5)}: ${share}  [${st.tables.length} tables, ${st.totalLines()} decks, ${fmt(st.stats.totalShuffles).slice(1)} dealt, Multi-Hand ${st.tables[0]!.multiHand}+${st.lineCollectorBonusHands()}, earned ${fmt(st.stats.runMoney)}]`);
+  led = {}; leadFrom = t;
+}
+
 function step(dt: number): void {
+  if (LEAD_S && t - leadFrom >= LEAD_S) printLead();
   const want = dt * (sps() + taps()) + carry;
   const ticks = Math.floor(want);
   carry = want - ticks;
@@ -133,7 +155,8 @@ function step(dt: number): void {
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;
     if (manual) st.combo.lastClickAt = Date.now(); // the bot never lets the chain lapse
-    eng.shuffleAll({ silent: true, manual });
+    tickWeight = ticks / real;
+    eng.shuffleAll({ silent: !LEAD_S, manual });
   }
   eng.hitTallies.pop();
   if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
@@ -211,10 +234,10 @@ function tickVisits(): void {
   if (t >= nextVisit) { visit(pickRandomVisitor(st)); nextVisit += VISITOR_GAP_S; }
 }
 
-/** The ×2 the bot buys for a table: the first one unlocked of Full House,
- *  Flush, Straight (one per table). */
+/** The ×2 the bot buys for a table, once it's unlocked. */
 function pickDoubler(tableId: number): TableDoubler | null {
-  return DOUBLER_PREFERENCE.find((d) => !pur.canBuyDoubler(d, tableId).locked) ?? null;
+  const d = autoDoubler(tableId);
+  return pur.canBuyDoubler(d, tableId).locked ? null : d;
 }
 function chooseDeckTable(): void {
   const open = st.tables.filter((x) => x.lines.length < Math.min(st.maxLines + 1, TABLE_DECK_COUNT));
@@ -359,6 +382,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   console.log(`${String(run).padStart(3)}  ${fmtT(len).padStart(6)}  ${`${since(runLog.hands)} (${runLog.tables})`.padStart(18)}  ${since(hiredAt ?? undefined).padStart(10)}  ${String(plat).padStart(4)}  ${fmtT(t).padStart(6)}  ${since(runLog.full).padStart(8)}  ${since(runLog.up).padStart(11)}  ${String(runLog.upgrades).padStart(8)}  ${bought.join(', ')}`);
   console.log(`     tables opened: ${Object.entries(runLog.opened).map(([n, at]) => `${n} at ${fmtT(at - runStart)}`).join(' · ')}`);
   runStart = t;
+  led = {}; leadFrom = t;
   royalsFrom = st.stats.royalFlushesFound;
   runLog = { opened: {}, upgrades: 0 };
   eng.shuffleAll({ silent: true, manual: false });
@@ -371,3 +395,4 @@ for (const [what, v] of Object.entries(visits).sort()) {
   const at = (p: number): string => sorted[Math.floor(p * (sorted.length - 1))]!.toFixed(1);
   console.log(`${what.padEnd(28)} ${String(v.length).padStart(4)} visits · worth ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)} min of pay on average (worst tenth ${at(0.1)}, middle ${at(0.5)}, best tenth ${at(0.9)})`);
 }
+if (trophies.length) console.log(`Hand trophies:\n  ${trophies.join('\n  ')}`);

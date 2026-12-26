@@ -3,7 +3,8 @@
  *
  * Same idea as the pops on the casino floor: after each shuffle, a
  * "+$X" pops up just above that deck's row, rises a little and fades.
- *   • colour = the best hand that row made this shuffle
+ *   • colour = the hand type that earned that row the most this shuffle,
+ *              the same rule as LAST SHUFFLE and the floor
  *   • size   = ×1 / ×2 / ×3 against a running average of row payouts
  *              (×2 at 1.6× average, ×3 at 3.5×), so a big hit stands out
  *              at any stage of the game.
@@ -13,7 +14,7 @@
  * keyframes do the animation.
  */
 import { GameState, type ViewId } from '../game/state';
-import { ShuffleEngine } from '../game/shuffle';
+import { ShuffleEngine, addPaid, topPaid } from '../game/shuffle';
 import type { ScoredHand, HandType } from '../core/types';
 import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
@@ -21,12 +22,8 @@ import { isLineVisible } from './lineVisibility';
 import { HAND_COLOR } from './CasinoFloor';
 import { uiZoom } from './uiScale';
 
-const HAND_RANK: Partial<Record<HandType, number>> = {
-  'One Pair': 1, 'Two Pair': 2, 'Three of a Kind': 3, 'Straight': 4, 'Flush': 5,
-  'Full House': 6, 'Four of a Kind': 7, 'Straight Flush': 8, 'Royal Flush': 9,
-};
-
-/** Same thresholds as the floor pops. */
+/** Times the average payout. One deck's pay swings a lot, so these stay simple
+ *  (the floor and the CASH box use winMeter.ts). */
 const POP_BIG = 1.6;
 const POP_HUGE = 3.5;
 const MAX_ACTIVE = 60;
@@ -71,10 +68,7 @@ export class CashFlyManager {
     this.avg = this.avg > 0 ? this.avg * 0.95 + ev.score * 0.05 : ev.score;
     // O(1) gate before anything else.
     if (!isLineVisible(ev.lineId)) return;
-    let best: HandType | null = null;
-    for (const hd of ev.hands) {
-      if (hd.score > 0 && (HAND_RANK[hd.type] ?? 0) > (best ? HAND_RANK[best] ?? 0 : 0)) best = hd.type;
-    }
+    const best = topPaid(addPaid({}, ev.hands));
     const sc = ratio >= POP_HUGE ? 3 : ratio >= POP_BIG ? 2 : 1;
     // Several shuffles before the next frame (spam / auto): keep the latest.
     this.pending.set(ev.lineId, { score: ev.score, best, sc });

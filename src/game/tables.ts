@@ -49,12 +49,12 @@ export const TABLE_TUNING = {
    *  Tuned for a first run without Hand Upgrades (docs v18, v20): it earns
    *  far less, and must still reach the Pit Boss at table 6. */
   newTableBase: 1_250_000,          // was $2M. Still more than Auto-Shuffle ($1M), so it's the next big buy after it
-  newTableGrowth: 2,                // was 3.2. Table 6 costs $20M
+  newTableGrowth: 2.15,             // was 2: the hands earn more together (docs v21). Table 6 costs $27M
   /** Growth after table 6, the last one a first run can open. Steeper: Hand
    *  Upgrades have come by then. The run that has room for 10 tables still
    *  gets there while it finds every hand two or three times
    *  (scripts/sim-campaign.ts). */
-  lateTableGrowth: 2.1,             // was 2. Table 10 costs $389M
+  lateTableGrowth: 2.1,             // was 2. Table 10 costs $519M
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,

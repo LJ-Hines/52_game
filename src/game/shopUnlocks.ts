@@ -58,8 +58,8 @@ function gateLabel(ach: string, tier: number, unit: string): string {
 const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
   multi_hand:            { ach: 'line_collector',         tier: 1, label: gateLabel('line_collector', 1, 'LINES') },
   booster_one_pair:      { ach: 'pair_master',            tier: 1, label: gateLabel('pair_master', 1, 'PAIRS') },
-  booster_two_pair:      { ach: 'pair_master',            tier: 2, label: gateLabel('pair_master', 2, 'PAIRS') },
-  booster_three_kind:    { ach: 'pair_master',            tier: 3, label: gateLabel('pair_master', 3, 'PAIRS') },
+  booster_two_pair:      { ach: 'two_pair_hunter',        tier: 1, label: gateLabel('two_pair_hunter', 1, 'TWO PAIRS') },
+  booster_three_kind:    { ach: 'three_kind_hunter',      tier: 1, label: gateLabel('three_kind_hunter', 1, '3-OF-KIND') },
   booster_straight:      { ach: 'straight_shooter',       tier: 1, label: gateLabel('straight_shooter', 1, 'STRAIGHTS') },
   booster_full_house:    { ach: 'full_house_hunter',      tier: 1, label: gateLabel('full_house_hunter', 1, 'FH') },
   booster_four_kind:     { ach: 'four_kind_hunter',       tier: 1, label: gateLabel('four_kind_hunter', 1, '4-OF-KIND') },
