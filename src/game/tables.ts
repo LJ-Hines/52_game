@@ -28,6 +28,12 @@ import { CASINO_BONUSES, timesText, type CasinoBonusType } from './casinos';
 /** Decks a table must hold before it can be upgraded. */
 export const TABLE_DECK_COUNT = 52;
 
+/** What a table's payout upgrade pays for its hand, level by level (0 = none). */
+export const PAYOUT_STEPS = [1, 1.2, 1.4, 1.6, 1.8, 2] as const;
+export const PAYOUT_LEVELS = PAYOUT_STEPS.length - 1;
+/** Tables it takes for payout upgrades to go on sale, each run. */
+export const PAYOUT_TABLES = 7;
+
 /** Number of table spots on the casino floor. */
 export const TABLE_SLOT_COUNT = 12;
 
@@ -69,11 +75,11 @@ export const TABLE_TUNING = {
   /** Every upgrade (table level) adds this to ALL income on that table:
    *  LV2 = ×1.5, LV3 = ×2, LV4 = ×2.5 … The charm picked rides on top. */
   levelBonus: 0.5,
-  /** Table ×2 payouts (Flush, Straight or Full House, one per table) on
-   *  Table 1; later tables ×deckPriceStep each, like their decks. Dec 2026:
-   *  all three share this price and unlock when the Pit Boss is hired
-   *  (6 tables). Was Flush/Straight $140K and Full House $1M. */
-  doublerBase: 50_000_000,       // sim: first ×2 ~30 min after the Pit Boss, Table 6's ~11h in
+  /** Payout upgrades (Flush, Straight or Full House, one hand per table): the
+   *  first level's price on Table 1, and what each further level multiplies it
+   *  by. Later tables ×deckPriceStep each, like their decks. */
+  doublerBase: 10_000_000,
+  doublerStep: 2,
   /** Deck prices are multiplied by this once the Table Upgrades talent is
    *  learned, so a second run fills its first table about two thirds of the way
    *  through (sim: 5h of 7h) instead of never. Run 1 is untouched. */

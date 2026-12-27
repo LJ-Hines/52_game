@@ -3,7 +3,7 @@
  * in one go. New decks come first, as many as the cash covers, then Multi-Hand,
  * then the rounds of decks that cost more than a new table (see tables.ts).
  *
- * The rest is left for the player to buy: the ×2 payout and table upgrades are
+ * The rest is left for the player to buy: payout and table upgrades are
  * choices (one hand or type over another), and Lucky Slots are a luxury.
  *
  * The plan is worked out from prices alone, so buttons can show it before

@@ -38,11 +38,11 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
 export function autoBuys(s: GameState): boolean {
   return autoOn(s, 'decks') || autoOn(s, 'shop') || autoOn(s, 'upgrades');
 }
-/** What it buys, for labels: "decks, Multi-Hand, ×2". */
+/** What it buys, for labels: "decks, Multi-Hand, payouts". */
 export function autoBuyText(s: GameState): string {
   const parts = [
     autoOn(s, 'decks') ? 'decks' : null,
-    autoOn(s, 'shop') ? 'Multi-Hand, ×2' : null,
+    autoOn(s, 'shop') ? 'Multi-Hand, payouts' : null,
     autoOn(s, 'upgrades') ? 'upgrades' : null,
   ].filter((x) => x !== null);
   return parts.join(', ');
@@ -57,7 +57,7 @@ export const AUTO_DECK_CASH_SHARE = 0.25;
 /** Shop Steward and Renovations spend up to this share on one purchase. */
 export const AUTO_BIG_CASH_SHARE = 0.5;
 /** The type Renovations gives a table: the same as last time, or the one that
- *  goes with its ×2 payout, or Pairs. */
+ *  goes with its payout upgrade, or Pairs. */
 const DOUBLER_TYPE: Record<TableDoubler, CasinoBonusType> = { Flush: 'flush_10', Straight: 'straight_10', 'Full House': 'full_house' };
 function renovationType(t: GameState['tables'][number]): CasinoBonusType {
   return t.charms.at(-1) ?? (t.doubler ? DOUBLER_TYPE[t.doubler] : 'one_pair');
@@ -134,11 +134,11 @@ function autoBuyPass(s: GameState, purchases: Purchases, runs: (kind: AutoKind) 
       [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
       [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
     ];
-    // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 for every table.
+    // Per-table upgrades: Multi-Hand, Lucky Slot, and the payout upgrade.
     for (const t of buying) {
       items.push([() => purchases.canBuyMultiHand(t.id), () => purchases.buyMultiHand(t.id)]);
       items.push([() => purchases.canBuyLuckySlot(t.id), () => purchases.buyLuckySlot(t.id)]);
-      const d = autoDoubler(t.id);
+      const d = t.doubler ?? autoDoubler(t.id);
       items.push([() => purchases.canBuyDoubler(d, t.id), () => purchases.buyDoubler(d, t.id)]);
     }
     for (let i = 0; i < 20; i++) {
@@ -208,7 +208,7 @@ export function awayBuyer(s: GameState, purchases: Purchases): AwayBuyer | null 
     decks: s.stats.totalLinesBought,
     tableUpgrades: s.totalCharms(),
     shopUpgrades: s.shop.autoShuffleSpeedTier
-      + s.tables.reduce((n, t) => n + t.multiHand + t.luckySlots + (t.doubler ? 1 : 0), 0),
+      + s.tables.reduce((n, t) => n + t.multiHand + t.luckySlots + t.doublerLevel, 0),
   });
   const from = count();
   let spent = 0;

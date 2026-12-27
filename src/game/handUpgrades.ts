@@ -349,7 +349,7 @@ export function getMultiplier(
  *
  * Two variants:
  *   • `rowBaseValue`  — value WITHOUT any run-bound transient boosters
- *      (no Flush/Straight ×2, no chip booster, no casino bonus). This
+ *      (no payout upgrade, no chip booster, no casino bonus). This
  *      is the "permanent" earnings line: HAND_VALUES × row tier mult ×
  *      angel income.
  *   • `rowCurrentValue` (a.k.a. boosted) — full payout including every
@@ -365,10 +365,8 @@ export interface RowValueContext {
   bag: Record<string, HandUpgradeRowState>;
   /** Dollars each suit's Flush Master adds to a flush. */
   flushBonusBySuit: Partial<Record<Suit, number>>;
-  /** True if "Flush Doubler" upgrade is owned. */
-  flushDoubler: boolean;
-  /** True if "Straight Doubler" upgrade is owned. */
-  straightDoubler: boolean;
+  /** The table's payout upgrade on this row's hand type (1 = none). */
+  payoutMult: number;
   /** Angel income multiplier (Phoenix etc). */
   angelIncomeMult: number;
   /** Multiplier from owned chip-shop hand boosters for this row's
@@ -384,7 +382,7 @@ export interface RowValueContext {
 }
 
 /** Permanent per-hit value — HAND_VALUES × row tier mult × angel only.
- *  Excludes Flush/Straight ×2 cash, Flush Master flat bonuses,
+ *  Excludes payout upgrades, Flush Master flat bonuses,
  *  chip boosters, and casino bonuses. Used as the "BASE" display. */
 export function rowBaseValue(rowId: string, ctx: RowValueContext): number {
   const def = ROW_BY_ID[rowId];
@@ -409,10 +407,9 @@ export function rowCurrentValue(rowId: string, ctx: RowValueContext): number {
 
   if (meta.type === 'Flush') {
     const suitBonus = (meta.suit && ctx.flushBonusBySuit[meta.suit]) || 0;
-    v = (v + suitBonus) * (ctx.flushDoubler ? 2 : 1);
-  } else if (meta.type === 'Straight') {
-    v *= ctx.straightDoubler ? 2 : 1;
+    v = v + suitBonus;
   }
+  v *= ctx.payoutMult;
 
   // Run-bound multipliers — match the engine's `improvementMult` chain
   // in `_shuffleLine` so the displayed number is what actually lands.

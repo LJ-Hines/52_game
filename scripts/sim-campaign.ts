@@ -19,7 +19,7 @@
  * ROTATE=1 plays the first run in the NEXT STEP order: it fills the newest table, then Table 1's round of decks, before it saves for the next table.
  * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
- * average pay (from 4 tables) and prints when each level was bought.
+ * average pay (from 4 tables) and prints when each level was bought (payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
  * LOG=1 prints what each run has done at the end of every round.
  *
@@ -261,9 +261,9 @@ function tickVisits(): void {
   if (t >= nextVisit) { visit(pickRandomVisitor(st)); nextVisit += VISITOR_GAP_S; }
 }
 
-/** The ×2 the bot buys for a table, once it's unlocked. */
+/** The payout upgrade the bot buys for a table, once it's unlocked. */
 function pickDoubler(tableId: number): TableDoubler | null {
-  const d = autoDoubler(tableId);
+  const d = st.tableById(tableId)?.doubler ?? autoDoubler(tableId);
   return pur.canBuyDoubler(d, tableId).locked ? null : d;
 }
 function chooseDeckTable(): void {
@@ -302,7 +302,11 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   if (TAPS) add(pur.canBuyCombo(), 'chain', () => pur.buyCombo());
   { const c = pur.canBuySpeed(); add(c, 'speed', () => { const ok = pur.buySpeed(); if (ok) (shopLog['Auto Speed'] ??= []).push(`${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`); return ok; }); }
-  for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), 'x2', () => pur.buyDoubler(d, tb.id)); }
+  for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) { const c = pur.canBuyDoubler(d, tb.id); add(c, 'payout', () => {
+    const ok = pur.buyDoubler(d, tb.id);
+    if (ok && SHOP && (tb.id === st.tables[0]!.id || tb.doublerLevel === 1)) (shopLog['Payout upgrades'] ??= []).push(`Table ${tb.id} level ${tb.doublerLevel} ${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`);
+    return ok;
+  }); } }
   if (SHOP) {
     if (st.staff.floor && st.tables.length >= 4) st.fmLessons.visitors = true;
     const extra = (what: string, c: { ok: boolean; cost: number }, buy: () => boolean): void =>

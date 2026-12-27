@@ -12,14 +12,15 @@
  */
 import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
+import { introSeen } from './intros';
 import { LESSONS, type Lesson } from './floorManager';
-import { ruleOn, ruleReason } from './houseRules';
+import { ruleOn, ruleReason, ruleTableCap } from './houseRules';
 import { rushUnlocked } from './rushHour';
 import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
-import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
@@ -42,6 +43,10 @@ export function newTablesKnown(s: GameState): boolean {
 export function tableUpgradeKnown(s: GameState): boolean {
   return veteran(s) || tableUpgradesOpen(s.angel.levels) || tier(s, 'casino_owner') > 0
     || s.tables.some((t) => t.charms.length > 0);
+}
+/** Payout upgrades: come with the 7th table. */
+export function payoutsKnown(s: GameState): boolean {
+  return shopUnlockState(s, 'flush_2x').ok || introSeen(s, 'payouts') || s.tables.some((t) => t.doubler);
 }
 export function staffKnown(s: GameState, role: StaffRole): boolean {
   return s.staffMet[role];
@@ -146,7 +151,10 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'multi': return multiHandKnown(s) ? null : multiHandHint(s);
     case 'flush':
     case 'straight':
-    case 'full_house':
+    case 'full_house': {
+      if (payoutsKnown(s)) return null;
+      return ruleTableCap(s) < PAYOUT_TABLES ? `${ruleReason(s)}.` : `Open ${PAYOUT_TABLES} tables ${FIND_OUT}.`;
+    }
     case 'lucky_slot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'rush_boost':
     case 'rush_length':

@@ -27,9 +27,11 @@ import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
-import { DECKS_PER_ROUND, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
 import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
+import { timesText } from './casinos';
+import { payoutsKnown } from './mysteries';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
@@ -129,7 +131,7 @@ function firstUpgrade(s: GameState): StepDef[] {
 function ruledOut(s: GameState, id: string): boolean {
   if (!s.house.active) return false;
   if (id === 'floor_mgr') return staffRuledOut(s, 'floor');
-  if (['pit_boss', 'doubler', 'pit_win'].includes(id)) return staffRuledOut(s, 'pit');
+  if (['pit_boss', 'pit_win'].includes(id)) return staffRuledOut(s, 'pit');
   if (id === 'casino_mgr') return staffRuledOut(s, 'casino');
   if (id.startsWith('mh_')) return ruleBlocksMultiHand(s);
   if (id.startsWith('decks_') || id.startsWith('round_')) return ruleOn(s, 'short_stack');
@@ -315,26 +317,31 @@ function steps(s: GameState): StepDef[] {
     hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
-  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
-    const cost = p.doublerCostFor('Full House', t1(st).id);
-    return {
-      text: `Buy a ×2 payout for Table 1 (${formatMoney(cost)})`,
-      hint: 'The Pit Boss unlocked these. One per table: Flush, Straight or Full House ×2, all the same price and worth about the same.',
-      pct: cashPct(st, cost), link: 'shop',
-    };
-  } });
   out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
     text: 'Click the Pit Boss and win a challenge',
     hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
   }) });
+  /** The first payout upgrade, on Table 1 where it's cheapest. */
+  const firstPayout = (): void => {
+    out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+      const cost = p.doublerCostFor('Full House', t1(st).id);
+      return {
+        text: `Buy a payout upgrade for Table 1 (${formatMoney(cost)})`,
+        hint: `Pick a hand: Flush, Straight or Full House. Each level makes it pay more at that table, from ${timesText(PAYOUT_STEPS[1]!)} up to ${timesText(PAYOUT_STEPS[PAYOUT_LEVELS]!)}.`,
+        pct: cashPct(st, cost), link: 'shop',
+      };
+    } });
+  };
   // ── Later runs: as far as the floor goes, or to the Casino Manager ──
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
   for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
     if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
-      : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
+      : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
+        : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
+    if (n === PAYOUT_TABLES) firstPayout();
   }
   if (s.tableCap >= casinoAt) out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
     text: 'Hire the Casino Manager: click the job applicant',

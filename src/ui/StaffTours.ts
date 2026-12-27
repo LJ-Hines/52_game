@@ -5,8 +5,7 @@
  * voice, showing what the hire just unlocked:
  *   Floor Manager (2 tables): tip jars, growing every table, missions.
  *     He teaches the rest later, as more tables open (see playLesson).
- *   Pit Boss (6 tables): the table ×2 payouts,
- *     Lucky Charms in the Manage tab, challenges.
+ *   Pit Boss (6 tables): Lucky Charms in the Manage tab, challenges.
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
@@ -14,9 +13,7 @@ import { LESSONS, TIPS, type Lesson } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
-import { TABLE_TUNING } from '../game/tables';
 import { STAFF_ROLES } from '../game/visitors';
-import { formatMoney } from '../utils/format';
 import { FMLessonModal } from './FMLesson';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, TOUR_EVENT, type TourEventDetail, type TutorialStep } from './Tutorial';
 
@@ -108,21 +105,6 @@ function pitSteps(): TutorialStep[] {
         'Let me walk you through them."',
     },
     {
-      id: 'pb-doublers',
-      target: '.fx-qs',
-      placement: 'right',
-      scene: 'table',
-      settleMs: 900,
-      padding: 4,
-      title: 'New: ×2 Payouts',
-      body:
-        'Every table can now buy one ×2 payout: Flush ×2, Straight ×2 or Full ' +
-        'House ×2. They all cost the same ' +
-        `(${formatMoney(TABLE_TUNING.doublerBase)} on Table 1, more on later ` +
-        'tables), so pick the hand that table scores most. Full Houses ' +
-        'usually pay the most. Every table buys its own.',
-    },
-    {
       id: 'pb-charms',
       target: '.fx-tab[data-tab="manage"]',
       placement: 'bottom',
@@ -133,7 +115,7 @@ function pitSteps(): TutorialStep[] {
       body:
         'Beat my challenges and you win reward boxes with Lucky Charms inside. ' +
         'Each one makes one hand or one suit pay more on the table you put it ' +
-        'on, and it multiplies with that table\'s ×2. Put them on in the new ' +
+        'on. Put them on in the new ' +
         `MANAGE tab. Each table holds ${LUCKY_SLOTS}; Lucky Slots in the Shop ` +
         'add more.',
       phone: { target: '.fx-tabs__toggle' },

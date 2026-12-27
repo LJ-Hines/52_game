@@ -29,6 +29,8 @@ import { rushActive, rushUnlocked } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES } from '../game/tables';
+import { timesText } from '../game/casinos';
 import { WANTED } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
 import { formatMoney } from '../utils/format';
@@ -153,7 +155,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: '.fx-prod[data-id="table_upgrade"]', view: 'shop', settleMs: 200, padding: 4,
       title: 'Pick What It\'s Good At',
-      body: 'You choose one poker hand or one suit that pays extra there: a Flush Table, a Spades Table and so on. It multiplies with the table\'s ×2 payout and its Lucky Charms.',
+      body: 'You choose one poker hand or one suit that pays extra there: a Flush Table, a Spades Table and so on. It multiplies with the table\'s other bonuses, like Lucky Charms.',
     }, {
       target: '.fx-prod[data-id="table_upgrade"]', view: 'shop', padding: 4,
       title: 'What It Costs You',
@@ -262,6 +264,27 @@ const WORDS: Record<IntroId, Intro> = {
         + (tableUpgradeKnown(s) ? ': one upgraded for that hand makes each count for more.' : '.')
         + ' Win, and that hand pays more for good.',
     }],
+  },
+  payouts: {
+    back: true,
+    // (Table 1 has the lowest prices.)
+    before: (s) => { s.activeTableId = s.tables[0]!.id; s.markChanged(); },
+    steps: (s) => {
+      const top = timesText(PAYOUT_STEPS[PAYOUT_LEVELS]!);
+      return [{
+        target: null, placement: 'center', view: 'game',
+        title: 'New: Payout Upgrades',
+        body: `${PAYOUT_TABLES} tables open! That unlocks a new upgrade in the Shop, and every table can have one. Let's take a look.`,
+      }, {
+        target: '.fx-prod[data-id="full_house"]', view: 'shop', settleMs: 200, padding: 4,
+        title: 'Pick One Hand per Table',
+        body: `Choose Flush, Straight or Full House for a table, and that hand pays more there. The first level you buy settles which one for this run. They cost the same and earn about the same.`,
+      }, {
+        target: '.fx-prod[data-id="full_house"]', view: 'shop', padding: 4,
+        title: `Build It Up to ${top}`,
+        body: `The first level pays ${timesText(PAYOUT_STEPS[1]!)}, and ${PAYOUT_LEVELS} levels take it all the way to ${top}. Each level costs more than the last. Table ${s.tables[0]!.id} is the cheapest place to start.`,
+      }];
+    },
   },
   automation: {
     steps: () => [{
@@ -397,6 +420,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
     intro('first_charm'),
+    intro('payouts'),
     intro('wanted'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
     intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),

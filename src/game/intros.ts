@@ -25,7 +25,7 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
   'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'wanted',
 ] as const;
@@ -64,6 +64,8 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => s.pit.charms.length > 0 && s.pit.charms.every((c) => c.tableId === null),
     met: (s) => s.pit.charms.length > 0,
   },
+  // Moved here from the Pit Boss in December 2026, so older saves are shown it too.
+  payouts: { name: 'Payout upgrades', prompt: true, due: (s) => shopUnlockState(s, 'flush_2x').ok, met: () => false },
   automation: { name: 'Automation', prompt: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },

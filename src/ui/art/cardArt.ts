@@ -104,7 +104,7 @@ const doubled = (cards: Hand, a: string, b: string, rise = 0): Scene => (p) => {
   p.rays(a, b);
   p.rail();
   p.hand(cards, 50, rise ? 21 : 13, { rise, bow: rise ? 0 : 1 });
-  p.burst(146, 38, 19, 'x2');
+  p.burst(146, 38, 19, 'UP');
 };
 
 /** One-table challenges: the hand, dealt at the only table with its lights on. */

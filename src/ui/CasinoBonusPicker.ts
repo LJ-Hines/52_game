@@ -9,7 +9,7 @@
  * (File keeps its Casino-era name so existing imports stay unchanged.)
  */
 import type { Purchases } from '../game/purchase';
-import type { GameState } from '../game/state';
+import { payoutMult, payoutText, type GameState } from '../game/state';
 import {
   CASINO_BONUSES, HAND_TYPE_IDS, SUIT_TYPE_IDS, tableTypeName, tableTypeText, timesText, type CasinoBonusType,
 } from '../game/casinos';
@@ -74,13 +74,13 @@ export function CasinoBonusPicker({ state, purchases, onClose }: Deps): HTMLElem
     }
     const d = CASINO_BONUSES[id];
     const n = owned(id);
-    // Types add up; the table's ×2 payout multiplies on top.
-    const x2 = table.doubler && boostShare(d.target, table.doubler, []) === 1;
+    // Types add up; the table's payout upgrade multiplies on top.
+    const boosted = table.doubler && boostShare(d.target, table.doubler, []) === 1;
     say.replaceChildren(
       h('b', {}, `${tableTypeText(id, n + 1)} on this table`),
       h('span', {}, `${d.often}.`
         + (n ? ` Up from ${timesText(1 + d.value * n)}.` : '')
-        + (x2 ? ` Stacks with its ${table.doubler} ×2: ${timesText((1 + d.value * (n + 1)) * 2)} in all.` : '')));
+        + (boosted ? ` Multiplies with its ${payoutText(table)} payout: ${timesText((1 + d.value * (n + 1)) * payoutMult(table, table.doubler!))} in all.` : '')));
     go.textContent = `UPGRADE · ${formatMoney(cost)}`;
     (go as HTMLButtonElement).disabled = false;
   }

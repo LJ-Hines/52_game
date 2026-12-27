@@ -1,4 +1,4 @@
-import { GameState, LineState, TableState, RARE_HANDS, RARE_HANDS_KEEP } from './state';
+import { GameState, LineState, TableState, RARE_HANDS, RARE_HANDS_KEEP, payoutMult } from './state';
 import type { DetectOptions } from '../core/HandDetector';
 import { HAND_VALUES } from '../core/HandDetector';
 import type { Suit, HandType, HighlightedCard, ScoredHand } from '../core/types';
@@ -181,12 +181,12 @@ export class ShuffleEngine {
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
-    const fullHouse2x = table.doubler === 'Full House';
+    const fullHousePay = payoutMult(table, 'Full House');
     return {
       flushBonusBySuit: ctx.flushBonusBySuit,
-      // This table's ×2 upgrade (Flush / Straight here, Full House below).
-      flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
-      straightMultiplier: table.doubler === 'Straight' ? 2 : 1,
+      // This table's payout upgrade (Flush / Straight here, Full House below).
+      flushMultiplier: payoutMult(table, 'Flush'),
+      straightMultiplier: payoutMult(table, 'Straight'),
       handsPerLineLimit: 1 + table.multiHand + ctx.bonusHands,
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
@@ -212,7 +212,7 @@ export class ShuffleEngine {
           * (mastered ? masteryMult(state, handType) : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
-          * (fullHouse2x && handType === 'Full House' ? 2 : 1)
+          * (handType === 'Full House' ? fullHousePay : 1)
           // 5) The Fortune Teller's card.
           * (fortune?.hand === handType ? fortune.mult : 1)
           // 6) Challenges: the running handicap and beaten-tier rewards.
@@ -972,7 +972,7 @@ export class ShuffleEngine {
     /** Average pay per deck by table, dealt again only once an upgrade changes it. */
     const pays = new Map<number, { key: string; pay: number }>();
     const payPerDeck = (t: TableState): number => {
-      const key = [t.charms.join(), t.multiHand, t.doubler].join('|');
+      const key = [t.charms.join(), t.multiHand, t.doubler, t.doublerLevel].join('|');
       let known = pays.get(t.id);
       if (known?.key !== key) {
         known = { key, pay: this._samplePay(t, ctx, known ? 0 : AWAY_SAMPLE_MS / state.tables.length) };

@@ -15,10 +15,10 @@
  */
 
 import { ACHIEVEMENTS } from './achievements';
-import { ruleReason } from './houseRules';
+import { ruleReason, ruleTableCap } from './houseRules';
 import { SET_TUNING } from './sets';
 import type { GameState } from './state';
-import { staffRuledOut } from './visitors';
+import { PAYOUT_TABLES } from './tables';
 
 export type ShopUnlockId =
   | 'multi_hand'
@@ -68,15 +68,15 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 
 /** Compute the unlock state for a given shop item against the current save. */
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
-  // ---- The table ×2 payouts come with the Pit Boss (Dec 2026) ----
+  // ---- The table payout upgrades open with the 7th table (Dec 2026) ----
   if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
-    if (!state.staff.pit && staffRuledOut(state, 'pit')) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
-    return state.staff.pit
+    if (ruleTableCap(state) < PAYOUT_TABLES) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
+    return state.tables.length >= PAYOUT_TABLES
       ? { ok: true, badge: '', reason: '' }
       : {
           ok: false,
-          badge: 'HIRE THE PIT BOSS',
-          reason: 'Hire the Pit Boss (he applies at 6 tables) to unlock the ×2 payouts.',
+          badge: `OPEN ${PAYOUT_TABLES} TABLES`,
+          reason: `Open ${PAYOUT_TABLES} tables to unlock payout upgrades.`,
         };
   }
 

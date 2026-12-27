@@ -60,7 +60,7 @@ export const ECONOMY = Object.freeze({
 
   /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
   comboUnlockPrice: 50_000,
-  /* Table ×2 payout prices live in TABLE_TUNING.doublerBase (tables.ts). */
+  /* Payout upgrade prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
   /** Time away: Auto-Shuffle keeps going, but only unique shuffles and cash
    *  move (see catchUpOffline). Every shuffle counts, but the cash it brings in is capped per return.

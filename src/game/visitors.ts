@@ -3,7 +3,7 @@
  *
  * Job applicants walk in once the player owns 2 tables (Floor Manager:
  * missions, tip jars, hot tables, and the random visitors below), 6 tables
- * (Pit Boss: challenges, Lucky Charms and the table ×2 payouts) and 10
+ * (Pit Boss: challenges and Lucky Charms) and 10
  * tables (Casino Manager: pay tables);
  * clicking one offers to hire them.
  *

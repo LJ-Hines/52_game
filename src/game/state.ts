@@ -53,9 +53,9 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import { TABLE_DECK_COUNT } from './tables';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
 import { movingTable, moveTable } from './keptTable';
-import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
+import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
 export interface LineState {
@@ -100,8 +100,10 @@ export interface TableState {
   boostUntil: number;
   /** Multi-Hand tiers bought for this table (each = +1 hand per deck). */
   multiHand: number;
-  /** This table's one ×2 payout upgrade (Flush, Straight or Full House). */
+  /** The hand this table's payout upgrade is for (Flush, Straight or Full House). */
   doubler: TableDoubler | null;
+  /** Levels of it bought: each adds to that hand's pay, up to ×2 (payoutMult). */
+  doublerLevel: number;
   /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
   luckySlots: number;
   /** Came from the run before (Moving Day). */
@@ -110,13 +112,21 @@ export interface TableState {
   autoOff?: boolean;
 }
 
-/** Hands a table's ×2 payout upgrade can double (one per table). */
+/** Hands a table's payout upgrade can raise to ×2 (one per table). */
 export const TABLE_DOUBLERS = ['Flush', 'Straight', 'Full House'] as const;
 export type TableDoubler = typeof TABLE_DOUBLERS[number];
-/** The ×2 the Automation Desk and the sims buy for a table. The three are worth
- *  about the same, so tables take turns and the floor keeps a mix of hands. */
+/** The hand the Automation Desk and the sims first raise on a table. The three are
+ *  worth about the same, so tables take turns and the floor keeps a mix of hands. */
 export function autoDoubler(tableId: number): TableDoubler {
   return (['Full House', 'Flush', 'Straight'] as const)[(tableId - 1) % 3]!;
+}
+/** What `t` pays for `hand` from its payout upgrade (1 = nothing extra). */
+export function payoutMult(t: Pick<TableState, 'doubler' | 'doublerLevel'>, hand: string): number {
+  return t.doubler === hand ? PAYOUT_STEPS[t.doublerLevel] ?? 1 : 1;
+}
+/** "Flush ×1.4", or '' for a table without a payout upgrade. */
+export function payoutText(t: Pick<TableState, 'doubler' | 'doublerLevel'>): string {
+  return t.doubler ? `${t.doubler} ${timesText(payoutMult(t, t.doubler))}` : '';
 }
 export function isTableDoubler(v: unknown): v is TableDoubler {
   return typeof v === 'string' && (TABLE_DOUBLERS as readonly string[]).includes(v);
@@ -142,6 +152,8 @@ export interface TableSnapshot {
   /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
   multiHand?: number;
   doubler?: TableDoubler | null;
+  /** Missing in saves from when one purchase gave the whole ×2: those keep it. */
+  doublerLevel?: number;
   luckySlots?: number;
   kept?: boolean;
   autoOff?: boolean;
@@ -185,6 +197,7 @@ export function makeTable(id: number, slot: number): TableState {
     boostUntil: 0,
     multiHand: 0,
     doubler: null,
+    doublerLevel: 0,
     luckySlots: 0,
   };
 }
@@ -899,7 +912,7 @@ export class GameState {
     if (!tier && !dbl) return;
     for (const t of this.tables) {
       t.multiHand = Math.max(t.multiHand, tier);
-      if (dbl && !t.doubler) t.doubler = dbl;
+      if (dbl && !t.doubler) { t.doubler = dbl; t.doublerLevel = PAYOUT_LEVELS; }
     }
     if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += 140_000 /* the old global Straight ×2 price */;
     shop.handsPerLineTier = 0;
@@ -993,6 +1006,7 @@ export class GameState {
         tipMs: Math.floor(t.tipMs),
         multiHand: t.multiHand,
         doubler: t.doubler,
+        doublerLevel: t.doublerLevel,
         luckySlots: t.luckySlots,
         ...(t.kept ? { kept: true } : {}),
         ...(t.autoOff ? { autoOff: true } : {}),
@@ -1191,6 +1205,8 @@ export class GameState {
         tipMs: typeof t.tipMs === 'number' && t.tipMs >= 0 ? t.tipMs : (t.tips ?? 0) > 0 ? TIPS.fillMs : 0,
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
+        doublerLevel: !isTableDoubler(t.doubler) ? 0
+          : typeof t.doublerLevel === 'number' ? Math.max(1, Math.min(PAYOUT_LEVELS, Math.floor(t.doublerLevel) || 1)) : PAYOUT_LEVELS,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
         kept: t.kept === true,
         autoOff: t.autoOff === true,

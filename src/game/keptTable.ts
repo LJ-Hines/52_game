@@ -1,7 +1,7 @@
 /**
  * Moving Day: a late talent that brings one table into the next run.
  *
- * The table comes as it stands: decks, level and types, ×2, Multi-Hand, Lucky
+ * The table comes as it stands: decks, level and types, payout upgrade, Multi-Hand, Lucky
  * Slots and the Lucky Charms on it, plus its pay table. It opens the new run
  * as Table 1. The cash-out has to be worth KEEP_TABLE_CHIPS, so quick
  * cash-outs don't move anything.

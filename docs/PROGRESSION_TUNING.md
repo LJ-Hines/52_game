@@ -990,3 +990,28 @@ After a cash-out each opens again at the same table count, without the lesson.
 lessons, now play at once on any tab. Before, most waited for the Game tab, for a
 shuffle chain to end, or for an open card to be closed. Only a running challenge or a
 window that's already open holds them back.
+
+## v26: Payout upgrades build up to ×2, from table 7 (Dec 2026)
+
+The Flush, Straight and Full House ×2 were one $50M purchase per table, on sale once the
+Pit Boss was hired (6 tables). Now they open with the **7th table**, each run, and build
+up over five levels. A table still picks one of the three hands.
+
+| Level | Pays | Table 1 | Table 2 | Table 3 |
+|---:|---:|---:|---:|---:|
+| 1 | ×1.2 | $10M | $25M | $62.5M |
+| 2 | ×1.4 | $20M | $50M | $125M |
+| 3 | ×1.6 | $40M | $100M | $250M |
+| 4 | ×1.8 | $80M | $200M | $500M |
+| 5 | ×2 | $160M | $400M | $1B |
+
+Knobs: `PAYOUT_STEPS`, `PAYOUT_TABLES`, `TABLE_TUNING.doublerBase` and `doublerStep` in
+tables.ts. The first run holds 6 tables, so they are new in the second run. A walkthrough
+shows them as table 7 is bought, NEXT STEP then asks for the first one, and the Pit Boss no
+longer mentions them. Self-Service (no managers) allows them now. A table saved with the
+old ×2 keeps the whole ×2.
+
+One playthrough each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx
+scripts/sim-campaign.ts 1 4`: runs 1 to 4 take 3.1, 2.1, 2.6 and 2.5 h (3.0, 2.0, 2.7 and
+2.4 h before). The bot buys its first level 24 to 30 minutes after table 7, as it saves for
+tables first, and has Table 1 at ×1.8 by the end of run 2 and ×2 at 1.8 to 1.9 h into runs 3 and 4.

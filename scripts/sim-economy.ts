@@ -134,7 +134,7 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     lastRate = Math.max(1e-9, (st.cash - cash0) / dt);
     ach.checkAll();
     // Staff join as soon as they apply: the Floor Manager at 2 tables, the
-    // Pit Boss at 6 (he unlocks the ×2 payouts). Flags only: the bot doesn't
+    // Pit Boss at 6. Flags only: the bot doesn't
     // empty tip jars, claim missions or play challenges.
     if (!st.staff.floor && st.tables.length >= staffTablesNeeded(st, 'floor')) { st.staff.floor = true; mark('hire Floor Manager', 0); }
     if (!st.staff.pit && st.tables.length >= staffTablesNeeded(st, 'pit')) { st.staff.pit = true; mark('hire Pit Boss', 0); }
@@ -146,9 +146,9 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     }
   }
 
-  /** The ×2 the bot buys for a table, once it's unlocked. */
+  /** The payout upgrade the bot buys for a table, once it's unlocked. */
   function pickDoubler(tableId: number): TableDoubler | null {
-    const d = autoDoubler(tableId);
+    const d = st.tableById(tableId)?.doubler ?? autoDoubler(tableId);
     return pur.canBuyDoubler(d, tableId).locked ? null : d;
   }
   /** Point New Deck at the table with the cheapest next deck. */
@@ -186,7 +186,7 @@ export function simulate(policy: Policy, hours: number, quiet = false) {
     for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), `multi-hand ${tb.multiHand + 1} (T${tb.id})`, () => pur.buyMultiHand(tb.id));
     add(pur.canBuyAutoShuffle(), 'AUTO-SHUFFLE', () => pur.buyAutoShuffle());
     add(pur.canBuySpeed(), `speed ${st.shop.autoShuffleSpeedTier + 1}`, () => pur.buySpeed());
-    for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), `${d} x2 (T${tb.id})`, () => pur.buyDoubler(d, tb.id)); }
+    for (const tb of st.tables) { const d = pickDoubler(tb.id); if (d) add(pur.canBuyDoubler(d, tb.id), `${d} payout (T${tb.id})`, () => pur.buyDoubler(d, tb.id)); }
     if (policy.buyTables) add(pur.canBuyTable(), `NEW TABLE ${st.tables.length + 1}`, () => pur.buyTable());
     if (policy.upgradeTables) {
       for (const tb of st.tables) {

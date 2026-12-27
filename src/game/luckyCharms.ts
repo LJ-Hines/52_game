@@ -7,7 +7,7 @@
  * won before Dec 2026, which kept what they did.
  *
  * What a hand or suit covers is the shared rule in boosts.ts. Charms on a
- * table add to each other, then multiply with the table's ×2, its upgrades
+ * table add to each other, then multiply with the table's payout upgrade, its upgrades
  * and its pay table, so matching them is what makes a flush table.
  *
  * Bonus sizes: a charm for a hand that brings in little has to pay more to be
@@ -17,7 +17,7 @@
  * `npm run sim:charms` prints the numbers.
  */
 import type { Card } from '../core/Card';
-import type { GameState, TableState } from './state';
+import { payoutMult, type GameState, type TableState } from './state';
 import { BOOST_HANDS, BOOST_LOOK, boostShare, boostSubject, isBoostTarget, isSuitTarget, type BoostHand, type BoostTarget } from './boosts';
 import { charmMult } from './tables';
 import { masteryMult } from './laps';
@@ -144,7 +144,7 @@ const suitsOf = (hand: BoostHand): { suit: Suit }[][] =>
   hand === 'Flush' || hand === 'Straight Flush' || hand === 'Royal Flush' ? FLUSH_SUITS : MIXED_SUITS;
 
 /** About how much a charm would lift a table's income (0.03 = 3%), counting
- *  the table's ×2, upgrades and pay table. Used to place charms where they
+ *  the table's payout upgrade, types and pay table. Used to place charms where they
  *  fit; the payout itself never reads it. */
 export function charmFit(s: GameState, c: CharmKind, t: TableState): number {
   const bonus = charmBonus(c);
@@ -156,7 +156,7 @@ export function charmFit(s: GameState, c: CharmKind, t: TableState): number {
   const tier = s.achievementTiers['casino_owner'] ?? 0;
   let total = 0, mine = 0;
   for (const hand of BOOST_HANDS) {
-    const v = INCOME_SHARE[hand] * (t.doubler === hand ? 2 : 1) * (pay?.[hand] ?? 1) * masteryMult(s, hand);
+    const v = INCOME_SHARE[hand] * payoutMult(t, hand) * (pay?.[hand] ?? 1) * masteryMult(s, hand);
     if (!suited) {
       const typed = v * charmMult(t.charms, hand, tier);
       total += typed;
