@@ -1015,3 +1015,10 @@ One playthrough each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 n
 scripts/sim-campaign.ts 1 4`: runs 1 to 4 take 3.1, 2.1, 2.6 and 2.5 h (3.0, 2.0, 2.7 and
 2.4 h before). The bot buys its first level 24 to 30 minutes after table 7, as it saves for
 tables first, and has Table 1 at ×1.8 by the end of run 2 and ×2 at 1.8 to 1.9 h into runs 3 and 4.
+
+## v27: Comps & Draws keeps climbing (Dec 2026)
+
+Comps & Draws has 8 levels but only had prices for 5, so levels 6 to 8 fell back to 1
+platinum each after a level 5 at 12. They now cost 16, 20 and 25. All 8 levels cost 90
+(was 32), and the whole ledger 251 (was 193). No other talent was missing prices. Levels
+already bought stay.

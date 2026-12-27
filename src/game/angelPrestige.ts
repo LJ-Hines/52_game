@@ -117,7 +117,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     desc: '+25% shuffle payouts per level, on top of House Edge.',
     maxLevel: 8,
     baseCost: 1,
-    costMult: 1, costs: [3, 3, 4, 7, 12],
+    costMult: 1, costs: [3, 3, 4, 7, 12, 16, 20, 25],
     incomeMultPerLevel: 0.25,
   },
   operations: {
