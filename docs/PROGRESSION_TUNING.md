@@ -1036,3 +1036,38 @@ It opens once the Challenges have been introduced. In `sim-campaign.ts` that is 
 five exact cards turn up equally often, so a board takes about 250,000 decks looked
 through whatever is on it. At that point $5M is about 3 minutes of income. It is flat,
 so it is worth less and less as the casino grows.
+
+## v29: Multi-Hand levels spread out (Dec 2026)
+
+A new table's first three Multi-Hand levels were bought within about a minute of each other,
+and Table 1's five within 8 minutes. Two changes:
+
+- **Price:** each level costs ×2.4 the one before (was ×1.95). The first level is the same.
+
+| Level | Table 1 was | Now | Table 2 now | Table 3 now |
+|---:|---:|---:|---:|---:|
+| 1 | $18K | $18K | $45K | $113K |
+| 2 | $35K | $43K | $108K | $270K |
+| 3 | $68K | $104K | $259K | $648K |
+| 4 | $133K | $249K | $622K | $1.56M |
+| 5 | $260K | $597K | $1.49M | $3.73M |
+
+- **NEXT STEP:** the levels take turns with other buys. A new table gets 6 decks, level 1,
+  11 decks, Auto Speed, level 2, Table 1's round of decks (first run), then level 3. On Table 1
+  it asks for 8 decks between levels 2 and 3, and 11 before level 4.
+
+`SHOP=1` in sim-campaign.ts now prints when every level was bought. First run, three playthroughs
+each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`:
+
+| First run | Before | Now |
+|---|---:|---:|
+| Table 1, levels 1 to 5 | 7 to 8 min | 10 to 11 min |
+| Tables 2 to 4, levels 1 to 3 | 0 to 2 min | 11 to 26 min |
+| Table 5, levels 1 to 3 | 1 to 2 min | 6 to 8 min |
+| Auto-Shuffle | 17 to 18 min | 17 to 21 min |
+| Table 2 | 46 min | 38 to 47 min |
+| Table 6 | 2.0 to 2.2 h | 2.0 to 2.1 h |
+| Run length | 3.0 to 3.2 h | 3.0 to 3.1 h |
+
+Runs 2 to 4 are as long as before (2.0, 2.5 to 2.6 and 2.4 to 2.5 h). **BUY ALL** still buys every level the
+cash covers in one go.

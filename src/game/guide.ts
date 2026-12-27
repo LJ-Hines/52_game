@@ -5,8 +5,8 @@
  * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables, all a
  * first run holds), finding every hand and cashing out. In the first run every
  * table goes the same way round, as the prices do (see roundMarkup in tables.ts):
- * open it, fill its first decks, buy its Multi-Hand, add a round of decks to
- * Table 1, open the next. Later runs have room for more tables, up to the
+ * open it, fill its first decks and buy its Multi-Hand in turns, add a round of
+ * decks to Table 1, open the next. Later runs have room for more tables, up to the
  * Casino Manager (10 tables). The goal card shows the first step that isn't
  * done yet, with a progress bar.
  *
@@ -74,7 +74,11 @@ const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.mul
 
 /** Decks a new table gets straight away, before its rounds cost more than a table. */
 const FIRST_DECKS = 1 + DECKS_PER_ROUND * ROTATION_ROUND;
-/** Multi-Hand levels a new table gets before the next one. */
+/** Decks a new table gets before its first Multi-Hand. */
+const HALF_DECKS = 1 + DECKS_PER_ROUND;
+/** Decks Table 1 gets between its second and third Multi-Hand (it takes 6 to unlock Multi-Hand). */
+const EARLY_DECKS = 8;
+/** Multi-Hand levels a new table gets before the next one, never two in a row. */
 const FIRST_MULTI_HAND = 3;
 
 /** What a step that fills a table shows: the next deck, or the shuffles that
@@ -216,14 +220,19 @@ function steps(s: GameState): StepDef[] {
       pct: cashPct(st, cost), link: 'shop',
     };
   });
-  early('mh_3', (st) => maxMH(st) >= 3, (st, p) => {
+  /** Table 1's Multi-Hand up to `goal`. */
+  const earlyMultiHand = (goal: number): void => early(`mh_${goal}`, (st) => maxMH(st) >= goal, (st, p) => {
     const cost = p.multiHandCostFor(t1(st).id);
     return {
-      text: `Multi-Hand ${roman(t1(st).multiHand + 1)} for Table 1 (${t1(st).multiHand}/3)`,
-      hint: `Keep stacking hands per deck. Next tier: ${formatMoney(cost)}.`,
+      text: `Multi-Hand ${roman(t1(st).multiHand + 1)} for Table 1 (${formatMoney(cost)})`,
+      hint: 'Each level scores one more hand per deck, every shuffle.',
       pct: cashPct(st, cost), link: 'shop',
     };
   });
+  earlyMultiHand(2);
+  early(`decks_${EARLY_DECKS}`, (st) => st.tables.some((t) => t.lines.length >= EARLY_DECKS),
+    (st, p) => deckView(st, p, 0, EARLY_DECKS, ''));
+  earlyMultiHand(3);
   early('decks_11', (st) => st.tables.some((t) => t.lines.length >= FIRST_DECKS),
     (st, p) => deckView(st, p, 0, FIRST_DECKS, ''));
   early('mh_5', (st) => maxMH(st) >= Math.min(5, maxMultiHandTier(st)), (st, p) => {
@@ -268,17 +277,17 @@ function steps(s: GameState): StepDef[] {
   }) });
   /** Between table `n` and the next one. Each step is over once the next table
    *  is open, so a player who goes their own way is never sent back. */
-  const growTable = (n: number): void => {
-    const past = (st: GameState): boolean => st.tables.length !== n;
-    const table = (st: GameState) => st.tables[n - 1];
-    out.push({ id: `decks_t${n}`, done: (st) => past(st) || (table(st)?.lines.length ?? 0) >= FIRST_DECKS,
-      view: (st, p) => deckView(st, p, n - 1, FIRST_DECKS, 'A new table starts with cheap decks. Pick the table with ◀ TABLE ▶ in the Quick Shop. ') });
-    out.push({ id: `mh_t${n}`, done: (st) => past(st) || (table(st)?.multiHand ?? 0) >= FIRST_MULTI_HAND, view: (st, p) => {
-      const t = table(st)!;
+  const deckStep = (n: number, goal: number): void => {
+    out.push({ id: `decks_t${n}_${goal}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.lines.length ?? 0) >= goal,
+      view: (st, p) => deckView(st, p, n - 1, goal, 'A new table starts with cheap decks. Pick the table with ◀ TABLE ▶ in the Quick Shop. ') });
+  };
+  const multiHandStep = (n: number, level: number): void => {
+    out.push({ id: `mh_t${n}_${level}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.multiHand ?? 0) >= level, view: (st, p) => {
+      const t = st.tables[n - 1]!;
       const cost = p.multiHandCostFor(t.id);
       return {
-        text: `Multi-Hand ${roman(t.multiHand + 1)} for Table ${t.id} (${t.multiHand}/${FIRST_MULTI_HAND})`,
-        hint: `Every table buys its own Multi-Hand. Next tier: ${formatMoney(cost)}.`,
+        text: `Multi-Hand ${roman(t.multiHand + 1)} for Table ${t.id} (${formatMoney(cost)})`,
+        hint: `Every table buys its own Multi-Hand. Table ${t.id} has ${t.multiHand} of the ${FIRST_MULTI_HAND} levels it needs before the next table.`,
         pct: cashPct(st, cost), link: 'shop',
       };
     } });
@@ -300,14 +309,21 @@ function steps(s: GameState): StepDef[] {
       return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
     } });
   };
+  /** Everything that comes with table `n`, before the next one: its Multi-Hand
+   *  levels take turns with the decks and Auto Speed. */
+  const growTable = (n: number): void => {
+    deckStep(n, HALF_DECKS);
+    multiHandStep(n, 1);
+    deckStep(n, FIRST_DECKS);
+    autoSpeed(n + 1);
+    multiHandStep(n, 2);
+    growOldTable(n);
+    multiHandStep(n, FIRST_MULTI_HAND);
+  };
   growTable(2);
-  autoSpeed(3);
-  growOldTable(2);
   openTable(3, `Each new table costs more, but its decks start cheap again.${news(3)}`);
   for (let n = 4; n <= pitAt; n++) {
     growTable(n - 1);
-    autoSpeed(n);
-    growOldTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
       ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : `Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.${news(n)}`);

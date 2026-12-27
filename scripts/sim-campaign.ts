@@ -16,10 +16,10 @@
  * with the Shuffle Chain at its ×2 cap; without it the bot stops tapping at Auto-Shuffle.
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
- * ROTATE=1 plays the first run in the NEXT STEP order: it fills the newest table, then Table 1's round of decks, before it saves for the next table.
+ * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
  * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
- * average pay (from 4 tables) and prints when each level was bought (payout upgrades: Table 1's levels and every table's first).
+ * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
  * LOG=1 prints what each run has done at the end of every round.
  *
@@ -293,12 +293,19 @@ function bestType(idx: number): CasinoBonusType {
   }
   return CASINO_BONUS_IDS.reduce((a, b) => (gain[b] ?? 0) > (gain[a] ?? 0) ? b : a);
 }
+/** Buys a Multi-Hand level and, with SHOP=1, notes when, table by table. */
+function buyMultiHand(id: number): boolean {
+  const cost = pur.multiHandCostFor(id);
+  const ok = pur.buyMultiHand(id);
+  if (ok) (shopLog[`Multi-Hand, Table ${id}`] ??= []).push(`${fmt(cost)} at ${((t - runStart) / 60).toFixed(1)}m/T${st.tables.length}`);
+  return ok;
+}
 function wanted(): { cost: number; what: string; buy: () => boolean }[] {
   const out: { cost: number; what: string; buy: () => boolean }[] = [];
   const add = (c: { ok: boolean; cost: number }, what: string, buy: () => boolean) => { if (c.ok) out.push({ cost: c.cost, what, buy }); };
   chooseDeckTable();
   add(pur.canBuyLine(), 'deck', () => pur.buyLine());
-  for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), 'mh', () => pur.buyMultiHand(tb.id));
+  for (const tb of st.tables) add(pur.canBuyMultiHand(tb.id), 'mh', () => buyMultiHand(tb.id));
   add(pur.canBuyAutoShuffle(), 'auto', () => pur.buyAutoShuffle());
   if (TAPS) add(pur.canBuyCombo(), 'chain', () => pur.buyCombo());
   { const c = pur.canBuySpeed(); add(c, 'speed', () => { const ok = pur.buySpeed(); if (ok) (shopLog['Auto Speed'] ??= []).push(`${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`); return ok; }); }
@@ -332,14 +339,15 @@ function savingFor(): { cost: number; buy?: () => boolean } | null {
     const buySpeed = { cost: pur.canBuySpeed().cost, buy: () => wanted().find((x) => x.what === 'speed')!.buy() };
     if (st.tables.length === 1) return st.shop.autoShuffleSpeedTier < speed ? buySpeed : { cost: tb.cost };
     const newest = st.tables[st.tables.length - 1]!;
-    if (newest.lines.length < Math.min(st.maxLines + 1, 1 + DECKS_PER_ROUND * ROTATION_ROUND)) {
-      return { cost: pur.deckCost(newest.id), buy: () => { pur.selectTable(newest.id); return pur.buyLine(); } };
-    }
-    if (newest.multiHand < 3) return { cost: pur.multiHandCostFor(newest.id), buy: () => pur.buyMultiHand(newest.id) };
-    if (st.shop.autoShuffleSpeedTier < speed) return buySpeed;
-    const first = st.tables[0]!;
-    const decks = Math.min(st.maxLines + 1, TABLE_DECK_COUNT, 1 + DECKS_PER_ROUND * (st.tables.length + 1));
-    if (first.lines.length < decks) return { cost: pur.deckCost(first.id), buy: () => { pur.selectTable(first.id); return pur.buyLine(); } };
+    const deckGoal = (tb2: typeof newest, goal: number) => tb2.lines.length < Math.min(st.maxLines + 1, TABLE_DECK_COUNT, goal)
+      ? { cost: pur.deckCost(tb2.id), buy: () => { pur.selectTable(tb2.id); return pur.buyLine(); } } : null;
+    const handGoal = (level: number) => newest.multiHand < level
+      ? { cost: pur.multiHandCostFor(newest.id), buy: () => buyMultiHand(newest.id) } : null;
+    const goal = deckGoal(newest, 1 + DECKS_PER_ROUND) ?? handGoal(1)
+      ?? deckGoal(newest, 1 + DECKS_PER_ROUND * ROTATION_ROUND) 
+      ?? (st.shop.autoShuffleSpeedTier < speed ? buySpeed : null) ?? handGoal(2)
+      ?? deckGoal(st.tables[0]!, 1 + DECKS_PER_ROUND * (st.tables.length + 1)) ?? handGoal(3);
+    if (goal) return goal;
   }
   return tb.ok || tb.reason === 'Not enough cash' ? { cost: tb.cost } : null;
 }

@@ -37,7 +37,7 @@ export const ECONOMY = Object.freeze({
   /** Multi-Hand: allow more than one scored 5-card hand per line.
    *  Gated by Line Collector T1 (5 lines) — see Purchases.canBuyMultiHand. */
   handsPerLineUpgradeBasePrice: 18_000,   // was 5_500  (Multi-Hand is a real mid-game gate now)
-  handsPerLineUpgradeGrowth: 1.95,        // was 1.72
+  handsPerLineUpgradeGrowth: 2.4,         // was 1.95: levels came seconds apart (docs v29)
   /** Max Multi-Hand tier (0..N). Each tier = +1 hand per line. */
   handsPerLineUpgradeMaxTier: 5,
 
