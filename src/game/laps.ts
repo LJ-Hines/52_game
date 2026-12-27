@@ -49,7 +49,6 @@ export function finishLap(s: GameState): void {
   s.collectionLaps += 1;
   s.runRounds += 1;
   s.handCollection = emptyCollection();
-  s.wanted = null;
   s.collectionPartyDue = true;
 }
 

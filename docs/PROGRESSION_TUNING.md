@@ -990,3 +990,17 @@ After a cash-out each opens again at the same table count, without the lesson.
 lessons, now play at once on any tab. Before, most waited for the Game tab, for a
 shuffle chain to end, or for an open card to be closed. Only a running challenge or a
 window that's already open holds them back.
+
+## v26: The WANTED board goes daily (Dec 2026)
+
+Was: the last 52 hands of a book, each paying 15 s of income (v17). Now: 52 hands picked
+from the date, the same for everyone, on the Challenges tab right under the Challenges. A
+new board goes up at local midnight. It only watches what is dealt: the hands themselves
+score and count as usual, and finding all 52 pays a flat **$5M** once a day
+(`WANTED.reward` in `src/game/wanted.ts`).
+
+It opens once the Challenges have been introduced. In `sim-campaign.ts` that is around
+1.9 to 2.0 h, with 5 tables, and a board then takes about 28 minutes of steady play. Any
+five exact cards turn up equally often, so a board takes about 250,000 decks looked
+through whatever is on it. At that point $5M is about 3 minutes of income. It is flat,
+so it is worth less and less as the casino grows.

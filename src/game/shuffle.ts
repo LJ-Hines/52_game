@@ -25,7 +25,7 @@ import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { handUpgradesOn } from './visitors';
-import { handsLeft, openWanted, wantedPay } from './wanted';
+import { WANTED, WANTED_HANDS, stampWanted, wantedIndices } from './wanted';
 import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
 import { ruleHandMods, ruleTableMult } from './houseRules';
@@ -720,20 +720,11 @@ export class ShuffleEngine {
     // tracks every 5-card poker hand present in the deal, including ones
     // that didn't score (overlap with a higher hand or were past the
     // handsPerLineLimit cap).
-    const ingest = ingestHandCollection(state.handCollection, outcome.detected, line.deck.cards);
+    const ingest = ingestHandCollection(state.handCollection, outcome.detected, line.deck.cards, wantedIndices(state));
+    if (ingest.watched.length > 0) this._foundWanted(ingest.watched);
     if (ingest.newKeys.length > 0) {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
-      }
-      if (state.wanted) {
-        let left = handsLeft(state) + ingest.newKeys.length;
-        for (const nk of ingest.newKeys) {
-          const reward = wantedPay(state, --left);
-          this._payBonus(reward);
-          state.events.emit('wanted', { phase: 'found', ...nk, reward, left });
-        }
-      } else if (openWanted(state)) {
-        state.events.emit('wanted', { phase: 'open', left: handsLeft(state) });
       }
       // That was the last one: on to the next lap. The party and the rewards
       // follow (ui/CollectionFinish.ts).
@@ -857,6 +848,23 @@ export class ShuffleEngine {
     this.bonusPaid += amount;
     state.stats.runMoney += amount;
     state.stats.lifetimeMoney += amount;
+  }
+
+  /** Hands on today's WANTED board turned up. The last one pays for them all. */
+  private _foundWanted(hands: readonly { type: HandType; index: number }[]): void {
+    const { state } = this;
+    for (const hand of hands) {
+      if (!stampWanted(state, hand.index)) continue;
+      const board = state.wanted!;
+      const left = WANTED_HANDS - board.found.length;
+      let reward = 0;
+      if (left === 0) {
+        board.paid = true;
+        reward = WANTED.reward;
+        this._payBonus(reward);
+      }
+      state.events.emit('wanted', { ...hand, left, reward });
+    }
   }
 
   /** Update Daily Hands and Weekly Missions progress and pay out

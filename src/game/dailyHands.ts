@@ -75,7 +75,7 @@ export function dateKeyFor(d: Date = new Date()): string {
 }
 
 /** Cyrb53-derived seeded RNG. Deterministic per date string. */
-function seededRng(seed: string): () => number {
+export function seededRng(seed: string): () => number {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
   for (let i = 0; i < seed.length; i++) {

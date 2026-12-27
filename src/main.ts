@@ -219,6 +219,7 @@ state.events.on('achievement',     saveSoon);
 state.events.on('handUpgradeTier', saveSoon);
 state.events.on('cashout',         saveNow);
 state.events.on('trial',           saveNow);
+state.events.on('wanted',          saveSoon);
 state.events.on('bounty',          saveNow);
 state.events.on('houseRule',       saveNow);
 

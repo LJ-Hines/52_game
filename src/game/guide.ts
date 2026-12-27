@@ -351,9 +351,7 @@ function steps(s: GameState): StepDef[] {
     const progress = pct < 0.99 ? `${(Math.floor(pct * 1000) / 10).toFixed(1)}%` : `${left.toLocaleString('en-US')} left`;
     return {
       text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
-      hint: st.wanted
-        ? 'The last ones are on the WANTED board. Each one you find pays a bonus.'
-        : st.house.active
+      hint: st.house.active
         ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
         : st.platinumUnlocked
         ? st.roundsNeeded > 1
