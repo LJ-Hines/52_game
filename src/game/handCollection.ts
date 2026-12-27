@@ -330,8 +330,11 @@ export function ingestHands(
   collection: HandCollection,
   detected: DetectedDetails,
   cards: ReadonlyArray<Card>,
-): { newKeys: { type: HandType; index: number }[] } {
+  /** Hands to report even if they're in the book already (the WANTED board). */
+  watch: ReadonlySet<number> | null = null,
+): { newKeys: { type: HandType; index: number }[]; watched: { type: HandType; index: number }[] } {
   const out: { type: HandType; index: number }[] = [];
+  const watched: { type: HandType; index: number }[] = [];
 
   const addAt = (type: HandType, start: number): void => {
     if (start < 0 || start + 5 > cards.length) return;
@@ -339,6 +342,7 @@ export function ingestHands(
     if (!set) return;
     const idx = handIndex(cards.slice(start, start + 5));
     if (idx < 0) return;
+    if (watch?.has(idx)) watched.push({ type, index: idx });
     if (!set.has(idx)) {
       set.add(idx);
       const b = bitmaps.get(set);
@@ -360,7 +364,7 @@ export function ingestHands(
     for (const i of detected.flushesBySuit[suit]) addAt('Flush', i);
   }
 
-  return { newKeys: out };
+  return { newKeys: out, watched };
 }
 
 /**

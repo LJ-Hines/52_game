@@ -5,9 +5,9 @@ import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { showShuffleMatch } from '../ShuffleMatch';
 import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
-import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
+import { devToolsOn, isDevCode, leaveHands, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
-import { WANTED, leaveWanted } from '../../game/wanted';
+import { leaveOneWanted } from '../../game/wanted';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
@@ -40,6 +40,9 @@ interface Deps {
   state: GameState;
   saveSystem: SaveSystem;
 }
+
+/** Back Room: how many hands LEAVE … HANDS TO FIND leaves. */
+const HANDS_LEFT = 52;
 
 /**
  * StatsPanel — "The Ledger": the lifetime numbers as an accounts book,
@@ -516,11 +519,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            leaveWanted(state);
-            state.events.emit('toast', { message: `TEST · ${WANTED.hands} hands left to find`, variant: 'info' });
+            leaveHands(state, HANDS_LEFT);
+            state.events.emit('toast', { message: `TEST · ${HANDS_LEFT} hands left to find`, variant: 'info' });
             saveSystem.save();
           },
-        }, `LEAVE ${WANTED.hands} HANDS TO FIND`),
+        }, `LEAVE ${HANDS_LEFT} HANDS TO FIND`),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => { leaveOneWanted(state); saveSystem.save(); },
+        }, 'LEAVE 1 WANTED HAND'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

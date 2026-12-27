@@ -30,7 +30,7 @@ import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trial
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
-import { type WantedHand, loadWanted, openWanted } from './wanted';
+import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
@@ -386,8 +386,8 @@ export interface StateSnapshot {
   weekly?: DailyProgress;
   /** How fast this casino deals lately (sizes the missions). */
   dealPace?: number;
-  /** The posters on the WANTED board. */
-  wanted?: WantedHand[] | null;
+  /** Today's WANTED board. (Before Dec 2026: a list of hands.) */
+  wanted?: unknown;
   /** Counts of each moment ever triggered (lifetime). */
   momentCounts?: Record<string, number>;
   /** Player profile for leaderboard attribution + portability. */
@@ -447,8 +447,8 @@ export type GameEvents = {
   moment: { id: string; lineId: number };
   /** Daily objective completed. */
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
-  /** The WANTED board went up, or a hand on it was found. */
-  wanted: { phase: 'open'; left: number } | { phase: 'found'; type: HandType; index: number; reward: number; left: number };
+  /** A hand on today's WANTED board was found; `reward` came with the last one. */
+  wanted: { type: HandType; index: number; left: number; reward: number };
   tipsCollected: { tableId: number; amount: number };
   /** Rush Hour started or ended, or its popularity meter passed a warm-up mark. */
   rushHour: { phase: 'start' | 'end' | 'warm' };
@@ -719,8 +719,8 @@ export class GameState {
   weekly: DailyProgress = freshMissions('weekly', null);
   /** Decks a minute this casino has been dealing over the last hours of play. */
   dealPace = 0;
-  /** The last hands of the book, once it's nearly full (wanted.ts). */
-  wanted: WantedHand[] | null = null;
+  /** Today's 52 hands to find (wanted.ts). Null until it opens; lasts through cash-outs. */
+  wanted: WantedBoard | null = null;
   /** Per-moment lifetime trigger counts. */
   momentCounts: Record<string, number> = {};
 
@@ -815,7 +815,6 @@ export class GameState {
     // Every run fills its own book: finding them all is what ends a run.
     this.handsBanked += collectionTotals(this.handCollection).discovered;
     this.handCollection = emptyCollection();
-    this.wanted = null;
     this.runRounds = 0;
     this.runBonusChips = 0;
     // Lucky Charms are kept, but come off the tables that are gone.
@@ -877,14 +876,14 @@ export class GameState {
     this.speedrunSubmitted = false;
   }
 
-  /** Roll the daily set at midnight and the weekly set on Monday.
+  /** Roll the daily set and the WANTED board at midnight and the weekly set on Monday.
    *  Call on tick / load. Missions run from the start of the game.
-   *  Returns true if either set rolled over. */
+   *  Returns true if any of them rolled over. */
   ensureDailyFresh(): boolean {
     let rolled = false;
     if (dailyExpired(this.daily)) { this.daily = freshMissions('daily', this); rolled = true; }
     if (weeklyExpired(this.weekly)) { this.weekly = freshMissions('weekly', this); rolled = true; }
-    return rolled;
+    return freshWanted(this) || rolled;
   }
 
   /** Hands each deck on a table scores: 1 + that table's Multi-Hand tiers
@@ -1255,7 +1254,6 @@ export class GameState {
       this.weekly = freshMissions('weekly', this);
     }
     this.wanted = loadWanted(snap.wanted);
-    openWanted(this);
 
     this.lastSaveAt = snap.lastSaveAt;
   }

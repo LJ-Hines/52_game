@@ -27,8 +27,7 @@ import { handColor } from '../handColors';
 import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
 import { payTablesUnlocked } from '../../game/payTables';
 import { handArt } from '../art/cardArt';
-import { HandBrowser, handEl } from '../HandBrowser';
-import { wantedFound } from '../../game/wanted';
+import { HandBrowser } from '../HandBrowser';
 import { MasteryModal } from '../MasteryModal';
 import { tagBox } from '../tagBox';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
@@ -150,24 +149,6 @@ export function HandsPanel({ state }: Deps): HTMLElement {
           }, HAND_EMBLEM[t] ?? '·'))),
       ),
     );
-  }
-
-  // ── WANTED board (the last hands of the book) ───────────────────────
-  function wantedShelf(): HTMLElement {
-    return shelf({
-      slug: 'album-wanted', title: 'Wanted',
-      blurb: 'The last hands in the book. Each one you find pays a bonus, and the very last pays the most.',
-      body: h('div', { class: 'fx-wanted' }, ...state.wanted!.map((w, i) =>
-        h('div', { class: 'fx-wanted__poster', dataset: { i: String(i) }, style: { '--acc': handColor(w.type) } },
-          h('small', {}, w.type.toUpperCase()), handEl(w.index), h('span', { class: 'fx-wanted__stamp' }, 'FOUND')))),
-      layout: 'free',
-    });
-  }
-  function paintWanted(): void {
-    host.querySelectorAll<HTMLElement>('.fx-wanted__poster').forEach((el) => {
-      const w = state.wanted?.[Number(el.dataset.i)];
-      if (w) el.classList.toggle('is-found', wantedFound(state, w));
-    });
   }
 
   // ── Lap rewards (from Lap 2 on) ─────────────────────────────────────
@@ -293,7 +274,6 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   }
 
   function paintBoard(): void {
-    paintWanted();
     const totals = collectionTotals(state.handCollection);
     const d = totals.discovered;
     const share = totals.total ? d / totals.total : 0;
@@ -361,14 +341,13 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     // Rebuild only when a type is first found or completed, or a lap ends.
-    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, state.wanted?.length ?? 0, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
+    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
     render: () => {
       // Rarest first: sort by total ascending.
       const order = [...TRACKED_HANDS].sort((a, b) => HAND_TOTALS[a] - HAND_TOTALS[b]);
       const complete = TRACKED_HANDS.filter(done).length;
       const started = TRACKED_HANDS.filter((t) => found(t) > 0).length;
       return [
-        ...(state.wanted ? [wantedShelf()] : []),
         shelf({
           slug: 'album-progress', title: state.collectionLaps ? `Round ${state.runRounds + 1} Progress` : 'Collection Progress',
           blurb: state.runComplete
@@ -442,8 +421,8 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   });
   const pager = phonePager(root, {
     id: 'hands',
-    shelves: { 'album-wanted': ['!', 'WANTED'], 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
-    first: state.wanted ? 'album-wanted' : 'album-ladder',
+    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
+    first: 'album-ladder',
   });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off();

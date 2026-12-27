@@ -176,8 +176,12 @@
 .fx-browse__arrow:active { transform: translateY(2px); }
 .fx-browse__arrow:disabled { cursor: not-allowed; color: #7a6a5c; background: var(--fx-disabled); box-shadow: inset 0 -4px 0 #2a2420; }
 
-/* ── WANTED board: the last hands of the book (Hands tab) ── */
-.fx-wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+/* ── WANTED board: today's hands to find (Challenges tab) ── */
+.fx-wanted__top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.fx-wanted__top > .fx-tagbox { display: grid; align-content: center; justify-items: center; gap: 4px; padding: 14px 10px 10px; text-align: center; }
+.fx-wanted__top b { font-size: 26px; font-weight: normal; line-height: 1; }
+.fx-wanted__top .fx-prod__meter-bar { width: 100%; }
+.fx-wanted { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .fx-wanted__poster { position: relative; background: #120c0a; border: 3px solid var(--acc); }
 .fx-wanted__poster > small { display: block; padding: 5px 4px 4px; text-align: center; font-family: var(--font-title); font-size: 9px; color: #160c08; background: var(--acc); }
 .fx-wanted__stamp {
@@ -205,9 +209,21 @@
   .fx-browse__pick { min-width: 0; padding-inline: 4px; }
   .fx-browse__picks > .fx-browse__pick { flex: 1 1 0; }
   .fx-browse__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 16px 6px 6px; }
-  .fx-wanted { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .fx-browse__hand { gap: 2px; padding: 4px 3px; }
   .fx-browse__card { height: 44px; border-width: 1px; }
   .fx-browse__card b { font-size: 21px; }
   .fx-browse__card i { font-size: 18px; }
+  /* The board: small posters, so a page holds plenty. */
+  .fx-wanted { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .fx-wanted__poster { border-width: 2px; }
+  .fx-wanted__poster > small { padding: 3px 0 2px; font-size: 7px; letter-spacing: 0; white-space: nowrap; }
+  .fx-wanted__stamp { font-size: 10px; padding: 3px 5px 2px; border-width: 2px; }
+  .fx-wanted .fx-browse__hand { gap: 1px; padding: 2px; }
+  .fx-wanted .fx-browse__card { height: 30px; }
+  .fx-wanted .fx-browse__card b { font-size: 17px; }
+  .fx-wanted .fx-browse__card i { font-size: 14px; }
+  .fx-wanted__top { gap: 6px; margin: 8px 0; }
+  .fx-wanted__top > .fx-tagbox { gap: 2px; padding: 11px 4px 5px; }
+  .fx-wanted__top b { font-size: 20px; }
+  .fx-wanted__top b + span:not(.fx-prod__meter-bar) { display: none; }
 }

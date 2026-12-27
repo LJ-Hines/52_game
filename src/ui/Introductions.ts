@@ -31,7 +31,7 @@ import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
 import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES } from '../game/tables';
 import { timesText } from '../game/casinos';
-import { WANTED } from '../game/wanted';
+import { WANTED, WANTED_HANDS } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
 import { formatMoney } from '../utils/format';
 import { STOPPED, tourDue } from './CollectionFinish';
@@ -206,16 +206,16 @@ const WORDS: Record<IntroId, Intro> = {
       body: `Cash out now for ${s.platinumPending} chip${s.platinumPending === 1 ? '' : 's'}, or stay: each time you find every hand again in this run adds 1 more. The bar shows how far along you are.`,
     }],
   },
-  wanted: {
+  daily_wanted: {
     back: true,
-    steps: (s) => [{
+    steps: () => [{
       target: null, placement: 'center', view: 'game',
       title: 'New: The WANTED Board',
-      body: `Only ${s.wanted?.length ?? WANTED.hands} poker hands are left to find. The last few take the longest, so now there's a reward out for them.`,
+      body: `Every day ${WANTED_HANDS} poker hands go up on a board in the Back Room. Find them all before midnight for ${formatMoney(WANTED.reward)}.`,
     }, {
-      target: '.fx-shelf--album-wanted', view: 'hands', settleMs: 200, padding: 4,
+      target: '.fx-wanted__top', view: 'challenges', settleMs: 200, padding: 4,
       title: 'Hands on the Run',
-      body: 'Every hand you still need is up here. Each one you find pays a bonus and gets stamped, and the very last one pays the most. There\'s nothing to start: just keep shuffling.',
+      body: 'There\'s nothing to start: just keep shuffling. A hand is stamped when it turns up on any table, scored or not. At midnight a new board goes up, finished or not.',
     }],
   },
   two_books: {
@@ -416,12 +416,11 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
-    intro('challenges'), intro('one_table'),
+    intro('challenges'), intro('daily_wanted'), intro('one_table'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
     intro('first_charm'),
     intro('payouts'),
-    intro('wanted'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
     intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],

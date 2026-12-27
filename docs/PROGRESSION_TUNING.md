@@ -1022,3 +1022,17 @@ Comps & Draws has 8 levels but only had prices for 5, so levels 6 to 8 fell back
 platinum each after a level 5 at 12. They now cost 16, 20 and 25. All 8 levels cost 90
 (was 32), and the whole ledger 251 (was 193). No other talent was missing prices. Levels
 already bought stay.
+
+## v28: The WANTED board goes daily (Dec 2026)
+
+Was: the last 52 hands of a book, each paying 15 s of income (v17). Now: 52 hands picked
+from the date, the same for everyone, on the Challenges tab right under the Challenges. A
+new board goes up at local midnight. It only watches what is dealt: the hands themselves
+score and count as usual, and finding all 52 pays a flat **$5M** once a day
+(`WANTED.reward` in `src/game/wanted.ts`).
+
+It opens once the Challenges have been introduced. In `sim-campaign.ts` that is around
+1.9 to 2.0 h, with 5 tables, and a board then takes about 28 minutes of steady play. Any
+five exact cards turn up equally often, so a board takes about 250,000 decks looked
+through whatever is on it. At that point $5M is about 3 minutes of income. It is flat,
+so it is worth less and less as the casino grows.
