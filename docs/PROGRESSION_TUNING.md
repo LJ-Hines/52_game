@@ -990,3 +990,10 @@ After a cash-out each opens again at the same table count, without the lesson.
 lessons, now play at once on any tab. Before, most waited for the Game tab, for a
 shuffle chain to end, or for an open card to be closed. Only a running challenge or a
 window that's already open holds them back.
+
+## v26: Comps & Draws keeps climbing (Dec 2026)
+
+Comps & Draws has 8 levels but only had prices for 5, so levels 6 to 8 fell back to 1
+platinum each after a level 5 at 12. They now cost 16, 20 and 25. All 8 levels cost 90
+(was 32), and the whole ledger 251 (was 193). No other talent was missing prices. Levels
+already bought stay.
