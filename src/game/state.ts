@@ -371,6 +371,8 @@ export interface StateSnapshot {
   fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
   challengesOpen?: boolean;
+  guideDone?: string[];
+  guidePaid?: boolean;
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
@@ -580,6 +582,10 @@ export class GameState {
   introsSeen: IntroId[] | null = [];
   /** The Challenges tab: opens with the 9th table (CHALLENGE_TABLES) and stays open. */
   challengesOpen = false;
+  /** NEXT STEP steps done in any run (guide.ts): kept through cash-outs. */
+  guideDone = new Set<string>();
+  /** The reward for doing every step has been paid (once ever). */
+  guidePaid = false;
   /** Manage tab: opened by the Pit Boss (Lucky Charms) or the first full collection.
    *  Saves that already earned platinum keep access after a cash-out. */
   get manageUnlocked(): boolean {
@@ -1009,6 +1015,8 @@ export class GameState {
       dealPace: this.dealPace,
       wanted: this.wanted,
       challengesOpen: this.challengesOpen,
+      guideDone: [...this.guideDone],
+      guidePaid: this.guidePaid,
       momentCounts: this.momentCounts,
       profile: this.profile,
       runStartedAt: this.runStartedAt,
@@ -1313,6 +1321,9 @@ export class GameState {
     this.challengesOpen = this.tables.length >= CHALLENGE_TABLES || (snap.challengesOpen
       ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
         || !!this.house.active || !!this.house.next || this.house.done.length > 0));
+
+    this.guidePaid = snap.guidePaid === true;
+    this.guideDone = new Set(Array.isArray(snap.guideDone) ? snap.guideDone.filter((id) => typeof id === 'string') : []);
 
     this.lastSaveAt = snap.lastSaveAt;
   }

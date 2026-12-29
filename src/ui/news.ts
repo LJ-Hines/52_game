@@ -40,7 +40,7 @@ const isSavingStep = (id: string): boolean =>
   ['deck_2', 'chain', 'auto', 'doubler'].includes(id) || /^(mh|speed|table)_/.test(id);
 
 /** Every step leads to its place; the ones about buying only to the goal card. */
-const stepDestination = (step: GuideView | null): Destination => (step?.link === 'achievements'
+const stepDestination = (step: GuideView): Destination => (step.link === 'achievements'
   ? { view: 'achievements', find: card('shuffle_master') }
   : { view: 'game', table: null, find: '.fx-goal' });
 
@@ -244,27 +244,26 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       return;
     }
     const next = currentGuideStep(state, purchases);
-    const was = step?.n ?? Infinity;
-    // Only forwards: a cash-out sends the path back a few steps quietly.
-    // The very end (no step left) counts only once everyone is hired.
-    if (next ? next.n > was : step !== null) {
+    // Steps can also be done out of turn: then the one on the card stays.
+    // Cashing out has its own big moment.
+    if (next.n > step.n && next.id !== step.id && !step.id.startsWith('cash_out')) {
       cue('step');
       // Most steps are finished by buying something, which is no news.
-      if (step?.link !== 'shop') {
+      if (step.link !== 'shop') {
         say({
           tag: 'STEP DONE', tone: 'mint', icon: '✓', rank: 2,
-          text: next ? 'Next step' : 'Every step done!',
-          sub: !next ? 'The casino is all yours' : next.link === 'shop' ? 'See what to aim for now' : next.text,
-          go: next?.link === 'achievements' ? 'TROPHIES' : 'GAME',
+          text: 'Next step',
+          sub: next.link === 'shop' ? 'See what to aim for now' : next.text,
+          go: next.link === 'achievements' ? 'TROPHIES' : 'GAME',
           to: stepDestination(next),
-          fresh: () => step?.id === next?.id,
+          fresh: () => step.id === next.id,
         });
       }
     }
-    if (next?.id !== step?.id) savingSince = null;
+    if (next.id !== step.id) savingSince = null;
     step = next;
 
-    const saving = !!next && next.link === 'shop' && isSavingStep(next.id);
+    const saving = next.link === 'shop' && isSavingStep(next.id);
     if (saving && next.pct < 1) savingSince ??= performance.now();
     else if (saving && savingSince !== null) {
       if (performance.now() - savingSince >= SAVING_MS && state.currentView !== 'shop') cue('unlock');

@@ -2818,3 +2818,47 @@
    Flush Hearts/Diamonds), keep the red colour scheme on the suit. */
 .hands-cell.is-found .hands-cell__label { font-feature-settings: 'tnum' 1; }
 
+
+/* ------------------- NEXT STEP: every step (StepsModal.ts) ------------------- */
+.fx-steps .fx-modal__card { max-width: 560px; height: 720px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: hidden; padding-bottom: 14px; }
+.fx-steps__now, .fx-steps__foot { margin-inline: 12px; }
+.fx-steps__now { margin-top: 8px; }
+.fx-steps__now b { font-weight: normal; font-size: 21px; line-height: 1.05; }
+.fx-steps__now > span:not(.fx-goal__bar) { font-size: 17px; line-height: 1.05; color: var(--text-muted); }
+.fx-steps__go { justify-self: start; margin-top: 4px; padding: 8px 14px 7px; }
+.fx-steps__go[hidden] { display: none; }
+.fx-steps__list { display: grid; align-content: start; gap: 6px; margin-inline: 12px; overflow-y: auto; overscroll-behavior: contain; }
+.fx-steps__chapter {
+  display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px;
+  font-family: var(--font-title); font-size: 10px; line-height: 1.3; text-align: left; color: var(--text); cursor: pointer;
+  background: #2b180d; border: 2px solid #7e4a1c;
+}
+.fx-steps__chapter:hover, .fx-steps__chapter:focus-visible { background: #472510; border-color: var(--accent-gold); outline: none; }
+.fx-steps__chapter i { font-style: normal; font-size: 9px; color: var(--accent-gold); }
+.fx-steps__chapter b { font-weight: normal; color: var(--accent-gold); }
+.fx-steps__chapter.is-done b { color: #8fd16a; }
+.fx-steps__rows { display: grid; gap: 2px; margin: 0 0 4px; padding: 0; list-style: none; }
+.fx-steps__rows li { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 8px; padding: 3px 8px; font-size: 19px; line-height: 1.05; }
+.fx-steps__rows li > i {
+  display: grid; place-items: center; width: 18px; height: 18px; font-style: normal; font-size: 13px; line-height: 1;
+  color: #1d4a1d; border: 2px solid var(--fx-wood-dk, #5a3416);
+}
+.fx-steps__rows small { display: block; font-size: 16px; color: var(--text-dim); }
+.fx-steps__rows .is-done { color: var(--text-muted); }
+.fx-steps__rows .is-done > i { background: #8fd16a; border-color: #8fd16a; }
+.fx-steps__rows .is-now { background: #472510; box-shadow: inset 0 0 0 2px var(--fx-mint); }
+.fx-steps__rows .is-now > i { color: var(--fx-ink, #1c1410); background: var(--fx-brass); border-color: var(--fx-brass); }
+.fx-steps__rows em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.fx-steps__foot { display: grid; gap: 5px; font-size: 18px; line-height: 1.05; }
+.fx-steps__foot b { font-weight: normal; }
+.fx-steps__foot > span:last-child { color: var(--fx-brass); }
+.fx-steps-done .fx-modal__card { position: relative; max-width: 420px; }
+.fx-steps-done .fx-modal__card > p { padding-inline: 12px; }
+.fx-steps-done .fx-tagbox { margin: 6px 12px 0; }
+.fx-steps-done .fx-tagbox b { font-weight: normal; font-size: 26px; color: #e6ecf2; }
+.fx-steps-done canvas { pointer-events: none; }
+@media (max-width: 600px) {
+  .fx-steps { padding: 8px; }
+  .fx-steps .fx-modal__card { height: calc(calc(100dvh / var(--ui-zoom, 1)) - 16px); max-height: none; gap: 10px; }
+  .fx-steps__chapter { min-height: 36px; }
+}

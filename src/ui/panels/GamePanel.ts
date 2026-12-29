@@ -26,7 +26,7 @@ import type { HandType } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import { formatMoney } from '../../utils/format';
-import { tableUpgradesOpen } from '../../game/angelPrestige';
+import { StepsModal } from '../StepsModal';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
@@ -127,13 +127,9 @@ const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" 
   + '<rect x="6" y="8" width="2" height="6" fill="#f6ecd8"/><rect x="5" y="10" width="4" height="2" fill="#f6ecd8"/>'
   + '</svg>';
 
-/** Goal card: the button's label, and the page it opens, by link. */
-const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
-  shop: ['SHOP ›', 'the Shop'],
-  achievements: ['TROPHIES ›', 'Achievements'],
-  talents: ['LEDGER ›', 'the Talent Ledger'],
-  hands: ['HANDS ›', 'the Collection'],
-  cashout: ['CASH OUT ›', 'the cash-out desk'],
+/** The steps pane's button to the current step's place, by link. */
+const GOAL_GO: Record<NonNullable<GuideLink>, string> = {
+  shop: 'GO TO SHOP', achievements: 'GO TO TROPHIES', talents: 'GO TO LEDGER', hands: 'GO TO HANDS', cashout: 'GO TO CASH OUT',
 };
 
 /** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
@@ -490,20 +486,25 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const goalStep = h('div', { class: 'fx-goal__step', hidden: true }, '');
   const goalText$ = h('div', { class: 'fx-goal__text' }, '');
   const goalFill = h('span', { class: 'fx-goal__fill' });
-  const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
+  const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'STEPS ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
     h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
     goalStar,
     h('div', { class: 'fx-goal__body' }, goalStep, goalText$, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
   );
-  // Most steps are bought in the Shop; achievement steps open Achievements.
+  /** Where the current step is done. */
+  function goToStep(link: NonNullable<GuideLink>, talent = 'table_upgrades'): void {
+    if (link === 'achievements') onOpenView?.('achievements');
+    else if (link === 'talents') { openOfficePage('talents'); selectTalent(talent); onOpenView?.('manage'); }
+    else if (link === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
+    else if (link === 'hands') onOpenView?.('hands');
+    else onOpenShop?.();
+  }
+  // (A bonus run's goal has no steps behind it.)
   goal.addEventListener('click', () => {
-    if (goalLink === 'achievements') onOpenView?.('achievements');
-    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent(goalTalent); onOpenView?.('manage'); }
-    else if (goalLink === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
-    else if (goalLink === 'hands') onOpenView?.('hands');
-    else if (goalLink === 'shop') onOpenShop?.();
+    if (state.bonusRun || document.querySelector('.fx-steps')) return;
+    document.body.appendChild(StepsModal({ state, purchases, goLabel: (link) => GOAL_GO[link], onGo: goToStep }));
   });
   // Pinned achievement sits just above the goal card.
   const pinned = PinnedTracker({ state, onOpen: () => onOpenView?.('achievements') });
@@ -519,15 +520,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   );
 
   /** One clear next step, like a quest tracker: the guided path first
-   *  (src/game/guide.ts), then the endless fill-and-upgrade goal. */
-  let goalLink: GuideLink = null;
-  let goalTalent = 'table_upgrades';
-  /** Step number shown last (Infinity once the path is done). */
+   *  (src/game/guide.ts), then the run's own goal. */
+  /** Step shown last. */
   let lastStepN: number | undefined;
+  let lastStepId = '';
   let starTimer = 0;
   /** During a bonus run its goal takes the card's place. */
   function syncBonusGoal(run: NonNullable<GameState['bonusRun']>): void {
-    goalLink = null;
     goal.classList.remove('is-link');
     goalGo.hidden = true;
     goal.title = '';
@@ -541,31 +540,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     pinned.el.classList.toggle('is-away', !!state.bonusRun);
     if (state.bonusRun) { syncBonusGoal(state.bonusRun); return; }
     pinned.refresh();
-    const t = state.activeTable;
-    let text: string;
-    let pct: number;
-    let hint = '';
-    let step = '';
     const g = currentGuideStep(state, purchases);
-    const canUpgrade = tableUpgradesOpen(state.angel.levels);
-    if (g) {
-      text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
-      if (g.talent) goalTalent = g.talent;
-      step = `STEP ${g.n} OF ${g.total}`;
-    } else if (t.lines.length < TABLE_DECK_COUNT || !canUpgrade) {
-      text = `Fill Table ${t.id} to 52 decks${canUpgrade ? ' to upgrade it' : ''} (${t.lines.length}/52)`;
-      pct = t.lines.length / TABLE_DECK_COUNT;
-      goalLink = 'shop';
-    } else {
-      const cost = purchases.canUpgradeTable().cost;
-      text = `Upgrade Table ${t.id} to level ${t.charms.length + 2} (${formatMoney(cost)}) and pick its type`;
-      pct = Math.min(1, state.cash / cost);
-      goalLink = 'shop';
-    }
+    const { text, pct, hint, label: step } = g;
     // A step just finished: the card flashes and shows a tick for a moment.
-    // (Only forwards: a cash-out sends the path back a few steps quietly.)
-    const n = g ? g.n : Infinity;
-    if (lastStepN !== undefined && n > lastStepN) {
+    // (Steps can also be done out of turn: then the one on the card stays.)
+    const n = g.n;
+    if (lastStepN !== undefined && n > lastStepN && g.id !== lastStepId) {
       replayClass(goal, 'is-done');
       dock.nudge('goals');
       goalStar.textContent = '✓';
@@ -573,12 +553,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       starTimer = window.setTimeout(() => { goalStar.textContent = '★'; goal.classList.remove('is-done'); }, 1600);
     }
     lastStepN = n;
-    const link = goalLink !== null;
-    goal.classList.toggle('is-link', link);
-    goalGo.hidden = !link;
-    const [go, opens] = GOAL_GO[goalLink ?? 'shop'];
-    if (goalGo.textContent !== go) goalGo.textContent = go;
-    goal.title = hint + (link ? (hint ? '\n' : '') + `Click to open ${opens}` : '');
+    lastStepId = g.id;
+    goal.classList.add('is-link');
+    goalGo.hidden = false;
+    goal.title = `${hint}\nClick to see every step`;
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
     if (goalText$.textContent !== text) goalText$.textContent = text;

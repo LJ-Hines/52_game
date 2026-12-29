@@ -23,6 +23,7 @@ import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
 import { attachIntroductions } from './Introductions';
+import { attachGuideFinish } from './StepsModal';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { attachBonusRuns } from './BonusRuns';
@@ -70,6 +71,7 @@ export class App {
     attachCollectionFinish(this.state);
     attachIntroductions(this.state);
     attachMilestones(this.state);
+    attachGuideFinish(this.state, this.purchases);
     this.bonusBar = attachBonusRuns(this.state, () => this._casinoChanged());
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();

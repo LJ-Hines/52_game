@@ -9,6 +9,7 @@ import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
+import { noteGuideSteps } from './guide';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { CHAIN_STEP_TEXT } from './combo';
@@ -669,6 +670,8 @@ export class Purchases {
     const c = this.canCashOut();
     if (!c.ok) return false;
     const st = this.state;
+    // Before it counts as the next run: what this one got done.
+    noteGuideSteps(st, this);
     st.angel.angelsBanked += c.angels;
     st.angel.angelsLifetime += c.angels;
     st.angel.cashOuts = (st.angel.cashOuts ?? 0) + 1;

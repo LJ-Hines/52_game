@@ -1198,3 +1198,21 @@ finds every hand before cashing out; two rounds pay the extra chip that buys the
 | Casino Manager first hired in run | 3 | 4 | 3 | 5 |
 
 At 3 chips, like the talents beside it, the Casino Manager slipped to run 5, so it costs 1.
+
+## v34: NEXT STEP runs across cash-outs (Dec 2026)
+
+The steps used to be read from the run, so a cash-out sent the card back to the start of the floor. Now it's one path of
+67 steps over about three runs, and a step done in any run stays done (`state.guideDone`, saved). Older saves are placed by
+what their save shows: any cash-out finishes run 1's lessons, and staff met tell how many tables were open.
+
+- **Early in a new run** the next step is far off, so the card counts the tables back up to it ("Open Table 7 (1 of 7
+  tables open)") and its hint names the next thing to buy. Nothing from run 1 is asked for twice.
+- **Steps this run can't do** (no room for the table, a House Rule) are passed over. With none left the card shows the
+  run's own goal: find every hand, then cash out.
+- **Platinum to spend** on More Tables, Hand Upgrades or Table Upgrades goes first.
+- **The pane:** pressing the card opens every step, by chapter, with a button to where the current one is done
+  (`src/ui/StepsModal.ts`). Locked things are listed as ???.
+- **Every step done** pays 10 platinum, once ever, with a pop-up. The longest ones are filling a table to 52 decks and
+  upgrading it, which needs the 3-chip Table Upgrades talent.
+
+`npx tsx scripts/check-guide.ts` checks the path, older saves and the reward. The Back Room has FINISH EVERY NEXT STEP.

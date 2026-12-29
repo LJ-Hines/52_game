@@ -35,6 +35,8 @@ import { PaneFront, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { Tutorial } from '../Tutorial';
 import { INTRO_IDS } from '../../game/intros';
+import { finishGuideForTest } from '../../game/guide';
+import { Purchases } from '../../game/purchase';
 
 interface Deps {
   state: GameState;
@@ -455,6 +457,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             state.markChanged();
           },
         }, 'FINISH THIS ROUND (EVERY HAND)'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          // Pays the platinum and shows the message, a second later.
+          onClick: () => finishGuideForTest(state, new Purchases(state)),
+        }, 'FINISH EVERY NEXT STEP'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

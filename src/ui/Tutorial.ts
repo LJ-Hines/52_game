@@ -174,7 +174,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'This card walks you through the casino one step at a time, with a ' +
       'progress bar: your first decks, Auto-Shuffle, new upgrades and on to ' +
-      'the Pit Boss. Click it to jump to the Shop.',
+      'the Pit Boss. Click it to see every step, done and still to come.',
   },
   {
     id: 'rail',
