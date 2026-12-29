@@ -10,6 +10,7 @@ import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
+import { CHAIN_STEP_TEXT } from './combo';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -322,7 +323,7 @@ export class Purchases {
     return true;
   }
 
-  /** Shuffle Chain: the manual combo (+5% per shuffle in a row). */
+  /** Shuffle Chain: the manual combo (a little more per shuffle in a row). */
   canBuyCombo(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
     const cost = ECONOMY.comboUnlockPrice;
@@ -336,7 +337,7 @@ export class Purchases {
     this.state.cash -= c.cost;
     this.state.shop.comboUnlocked = true;
     this.state.events.emit('purchase', { kind: 'combo_unlock', cost: c.cost });
-    this.state.events.emit('toast', { message: '⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +5% a shuffle', variant: 'success' });
+    this.state.events.emit('toast', { message: `⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +${CHAIN_STEP_TEXT} a shuffle`, variant: 'success' });
     this.state.markChanged();
     return true;
   }

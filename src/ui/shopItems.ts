@@ -22,6 +22,7 @@ import {
   isSpeedRunActive,
   type ConsumableId,
 } from '../game/consumables';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
 import { FEATURES } from '../game/features';
 import { LESSONS } from '../game/floorManager';
 import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
@@ -238,8 +239,8 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const cb = purchases.canBuyCombo();
     speedItems.push({
       id: 'combo', icon: '⛓', title: 'Shuffle Chain',
-      effect: '+5% per shuffle in a row (up to ×2)',
-      desc: 'Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays 5% more; a meter above SHUFFLE shows it.',
+      effect: `+${CHAIN_STEP_TEXT} per shuffle in a row (up to ×${COMBO_CONFIG.BASE_CAP})`,
+      desc: `Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays ${CHAIN_STEP_TEXT} more, so a long chain is worth protecting: stop for too long and it starts again from nothing.`,
       price: ECONOMY.comboUnlockPrice, currency: 'cash',
       state: state.shop.comboUnlocked ? 'owned' : stateFrom(cb.ok, true),
       buyLabel: 'UNLOCK',

@@ -12,7 +12,7 @@
  * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
 import { ACHIEVEMENTS } from '../game/achievements';
-import { COMBO_CONFIG } from '../game/combo';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
 import {
@@ -111,7 +111,7 @@ const WORDS: Record<IntroId, Intro> = {
     steps: () => [{
       target: '.fx-combo', placement: 'top', view: 'game', padding: 6,
       title: 'New: Shuffle Chain',
-      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${COMBO_CONFIG.STEP * 100}% more, up to ×${COMBO_CONFIG.BASE_CAP}. This meter shows the bonus and how long you have left.`,
+      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly, and one long pause drops it to nothing. This meter shows the bonus and how long you have left.`,
     }],
   },
   auto_shuffle: {

@@ -13,7 +13,8 @@
  * Parking levels) and reports what each was worth, in minutes of the casino's pay.
  * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
- * with the Shuffle Chain at its ×2 cap; without it the bot stops tapping at Auto-Shuffle.
+ * building the Shuffle Chain; without it the bot stops tapping at Auto-Shuffle.
+ * CHAIN_MIN=n drops the Shuffle Chain every n minutes (default: never dropped).
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
@@ -150,6 +151,9 @@ function printLead(): void {
   led = {}; leadFrom = t;
 }
 
+const CHAIN_S = Number(process.env.CHAIN_MIN ?? Infinity) * 60;
+let chainFrom = 0;
+
 function step(dt: number): void {
   if (LEAD_S && t - leadFrom >= LEAD_S) printLead();
   const want = dt * (sps() + taps()) + carry;
@@ -168,12 +172,18 @@ function step(dt: number): void {
   eng.hitTallies.push(tally);
   const extra0 = st.offers.fortune?.extra ?? 0;
   const byHand = TAPS ? taps() / (taps() + sps()) : 0;
+  // Only a few of the step's shuffles are really played: count the rest here,
+  // half before and half after, so the chain is as long as the taps make it.
+  const chained = st.shop.comboUnlocked && ticks > real ? byHand * (ticks - real) / 2 : 0;
+  if (t - chainFrom >= CHAIN_S) { st.combo.count = 0; chainFrom = t; }
+  st.combo.count += chained;
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;
     if (manual) st.combo.lastClickAt = Date.now(); // the bot never lets the chain lapse
     tickWeight = ticks / real;
     eng.shuffleAll({ silent: !LEAD_S, manual });
   }
+  st.combo.count += chained;
   eng.hitTallies.pop();
   if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);

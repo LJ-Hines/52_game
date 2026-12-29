@@ -8,9 +8,12 @@
  * player hadn't had long enough to enjoy it.
  *
  * ADDING A POP-UP THAT OPENS BY ITSELF? Ask `helpFirst()` before it opens, and
- * if it doesn't stop play, call `onStepAside` while it's up.
+ * if it doesn't stop play, call `onStepAside` while it's up. If it does, add it
+ * to HOLDS_CHAIN.
  */
 const OPEN = '.tut-overlay, .fx-hire:not(.fx-brief, .fx-paytable, .fx-pit)';
+/** What the game opens by itself and stops play: the shuffle chain waits for it. */
+export const HOLDS_CHAIN = `${OPEN}, .fx-lesson, .rf-cel`;
 const STEP_ASIDE = 'fx:step-aside';
 const CHECK_MS = 200;
 

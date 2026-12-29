@@ -197,6 +197,7 @@
   .fx-shufbar > .fx-combo.fx-tagbox { position: relative; inset: auto; transform: none; justify-self: end; max-width: 100%; padding: 15px 9px 7px; }
   .fx-shufbar > .fx-combo > .fx-tagbox__tag { top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal; }
   .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
+  @media (max-width: 385px) { .fx-shufbar > .fx-combo .fx-combo__mult { font-size: 16px; } }
   .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
   .fx-shufbar > .fx-shuffle:active,
   .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }

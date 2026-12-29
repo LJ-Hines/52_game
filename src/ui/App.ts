@@ -26,6 +26,8 @@ import { attachIntroductions } from './Introductions';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { settleCombo } from '../game/comboLapse';
+import { holdChain } from '../game/combo';
+import { HOLDS_CHAIN } from './helpFirst';
 import { attachNews } from './news';
 import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
@@ -97,6 +99,8 @@ export class App {
     // after the window runs out. 8Hz is plenty for the visual fade.
     this._comboTimer = window.setInterval(() => {
       settleCombo(this.state);
+      // A walkthrough or a party stops play: that's not the player's pause.
+      if (document.querySelector(HOLDS_CHAIN)) holdChain(this.state.combo);
     }, 125);
 
     // Hourly daily-fresh check (also runs on every shuffle through engine).
