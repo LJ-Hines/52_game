@@ -141,10 +141,12 @@ const WORDS: Record<IntroId, Intro> = {
       tryIt: () => s.pit.charms.some((c) => c.tableId !== null),
       title: 'Your First Lucky Charm',
       body: 'A charm does nothing until it\'s on a table. Press AUTO-PLACE BEST and it goes where it earns the most. Later you can pick the table yourself from the list beside each charm.',
+      phone: { body: 'A charm does nothing until it\'s on a table. Press AUTO-PLACE BEST and it goes where it earns the most. Later you can pick the table yourself: tap a charm under SPARE CHARMS.' },
     }, {
       target: '.fx-ltable.is-on', view: 'manage', office: 'charms', settleMs: 200, padding: 4,
       title: 'Working for You',
       body: `Its hand or suit now pays more at this table. Every table has ${LUCKY_SLOTS} slots, and ✕ takes a charm off again, free of charge. Charms are yours for good.`,
+      phone: { body: `Its hand or suit now pays more at this table. Every table has ${LUCKY_SLOTS} slots. Tap a table to add a charm or take one off, free of charge. Charms are yours for good.` },
     }],
   },
   table_types: {

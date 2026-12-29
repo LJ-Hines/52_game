@@ -201,30 +201,66 @@
   .fx-paged .fx-desk__chip { width: 44px; height: 44px; font-size: 20px; }
   .fx-paged .fx-desk__copy { gap: 3px; }
   .fx-paged .fx-desk__big { font-size: 11px; }
-  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__count span, .fx-desk__move span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
+  .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-desk__stay, .fx-desk__move span, .fx-prod__meter-text) { font-size: 16px; line-height: 1; }
   .fx-paged .fx-desk__btn { grid-column: 1 / -1; padding-block: 11px 10px; }
-  .fx-paged .fx-desk__count { padding: 5px 8px; gap: 4px 10px; align-items: center; }
-  .fx-paged .fx-desk__count .fx-desk__go { order: 1; margin-left: auto; }
-  .fx-paged .fx-desk__count span { display: none; }
   .fx-paged .fx-desk__lists { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .fx-paged .fx-lucky { gap: 7px; }
-  .fx-paged .fx-lucky__cols { gap: 7px; }
-  .fx-paged .fx-lucky__cap { font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: 1; margin-bottom: 4px; }
-  .fx-paged .fx-lucky__list { max-height: none; overflow: visible; padding: 0; }
-  .fx-paged .fx-charm__pick { width: 126px; padding-inline: 3px; }
-  .fx-paged .fx-lucky__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .fx-paged .fx-ltable { gap: 4px; padding: 5px; border-width: 2px; }
-  /* Two tables across: the charm's name gets a line of its own, and the frame alone says its rarity. */
-  .fx-paged .fx-ltable .fx-charm { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 6px; padding: 3px 4px; }
-  .fx-paged .fx-ltable .fx-charm__txt { display: contents; }
-  .fx-paged .fx-ltable .fx-charm__txt b { grid-column: 1 / -1; grid-row: 2; line-height: 1; }
-  .fx-paged .fx-ltable .fx-charm__pct { align-self: center; font-size: 20px; }
-  .fx-paged .fx-ltable .fx-charm__pct small { display: none; }
-  .fx-paged .fx-lucky__boxes { padding-block: 5px; }
-  .fx-paged .fx-lucky__boxes.is-empty { display: none; }
-  .fx-paged .fx-lucky__top:not(:has(button)) { display: none; }
-  .fx-paged .fx-lucky__top > * { flex: 1 1 auto; }
-  .fx-paged .fx-lucky__auto { padding-block: 8px 7px; }
+  /* Charms: tables and spares as tiles, three across, so a full floor of
+     twelve fits. A tapped table opens as a pop-up (compactCards). */
+  .fx-paged .fx-shelf:is(.fx-shelf--ltables, .fx-shelf--lspare, .fx-shelf--lforge) > .fx-shelf__sign { display: none; }
+  .fx-paged .fx-lucky__top { flex-wrap: nowrap; gap: 6px; padding: 0; margin: 0; }
+  .fx-paged .fx-lucky__top > button {
+    flex: 1 1 0; display: block; min-height: 34px; padding: 6px 4px; cursor: pointer; touch-action: manipulation;
+    font-family: var(--font-title); font-size: 9px; letter-spacing: 0; border: 3px solid var(--fx-wood-edge);
+  }
+  .fx-paged .fx-lucky__top > .fx-lucky__boxes { color: var(--fx-ink); background: var(--fx-brass-hi); box-shadow: inset 0 -4px 0 var(--fx-brass-dk), 2px 2px 0 rgba(0, 0, 0, .5); }
+  .fx-paged :is(.fx-lucky__grid, .fx-spares) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px 6px; padding-top: 7px; }
+  .fx-paged .fx-spares { gap: 6px; padding-top: 0; }
+  .fx-paged .fx-ltable.fx-tagbox:not(.fx-pop) { padding: 8px 3px 3px; border-width: 2px; cursor: pointer; }
+  .fx-ltable:not(.fx-pop) > :is(.fx-ltable__head, .fx-ltable__slots), .fx-ltable.fx-pop > .fx-ltable__mini { display: none; }
+  .fx-paged .fx-ltable:not(.fx-pop) > .fx-tagbox__tag { top: -8px; left: 3px; padding: 0 4px; border-width: 1px; font-family: var(--font-body); font-size: 14px; line-height: 13px; letter-spacing: 0; box-shadow: none; }
+  .fx-ltable__mini { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .fx-ltable__mini > span { display: grid; justify-items: center; align-content: center; height: 38px; min-width: 0; overflow: hidden; border: 1px solid var(--rc); background: color-mix(in srgb, var(--hc) 24%, #0c0705); }
+  .fx-ltable__mini b { font-family: var(--font-body); font-weight: normal; font-size: 16px; line-height: 14px; color: #fff3e0; }
+  .fx-ltable__mini .fx-charmart { width: 38px; height: 22px; }
+  .fx-ltable__mini > .is-empty { font-size: 20px; line-height: 1; color: #8a7a66; border: 1px dashed #5a4a3a; background: none; }
+  .fx-ltable__mini.is-many { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
+  .fx-ltable__mini.is-many > span { height: 18px; }
+  .fx-ltable__mini.is-many .fx-charmart { width: 24px; height: 14px; }
+  .fx-ltable__mini.is-many > .is-empty { font-size: 16px; }
+  .fx-ltable__mini.is-five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; }
+  .fx-ltable__mini.is-five .fx-charmart { width: 17px; height: 10px; }
+
+  .fx-compact .fx-ltable.fx-pop {
+    display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px;
+    background: #1a1411; box-shadow: var(--fx-frame), 0 0 0 200vmax rgba(7, 5, 4, .72);
+  }
+  .fx-ltable.fx-pop > .fx-tagbox__tag { position: static; align-self: start; font-size: 11px; padding: 7px 9px 6px; }
+  .fx-ltable.fx-pop .fx-prod__close { top: 10px; right: 10px; }
+  .fx-ltable.fx-pop .fx-ltable__head { justify-content: flex-start; }
+  .fx-ltable.fx-pop .fx-ltable__head span { font-size: 18px; line-height: 1.05; }
+  .fx-ltable.fx-pop .fx-ltable__slots { gap: 6px; }
+  .fx-ltable.fx-pop .fx-charm__x { width: 34px; height: 34px; font-size: 15px; }
+  .fx-ltable.fx-pop :is(.fx-ltable__add, .fx-ltable__empty) { width: 100%; height: 40px; }
+  /* 16px and up, or an iPhone zooms the page in when a list opens. */
+  .fx-ltable__add { padding: 0 8px; font-family: var(--font-body); font-size: 19px; color: #8fe0b0; background: #0c0705; border: 2px dashed #3fae73; }
+
+  .fx-spare {
+    position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 5px; padding: 4px;
+    background: #0c0705; border: 2px solid var(--rc); font-family: var(--font-body); line-height: 1;
+  }
+  .fx-spare .fx-charmart { padding: 1px; box-sizing: content-box; background: color-mix(in srgb, var(--hc) 32%, #0c0705); border: 1px solid var(--hc); }
+  .fx-spare b { font-weight: normal; font-size: 19px; color: #fff3e0; }
+  .fx-spare > span { grid-column: 1 / -1; font-size: 17px; color: var(--hc); white-space: nowrap; }
+  .fx-spare em { position: absolute; right: 3px; bottom: 3px; padding: 0 4px; font-style: normal; font-size: 15px; color: var(--fx-ink); background: var(--rc); }
+  .fx-spare__pick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+  .fx-spare:focus-within { outline: 2px solid var(--fx-brass-hi); }
+
+  .fx-paged .fx-forge.fx-tagbox { margin-top: 7px; padding: 14px 8px 8px; }
+  .fx-paged .fx-forge__hint { display: none; } /* behind the sign's (i) */
+  .fx-paged .fx-forge__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fx-paged .fx-forge__btn { flex-wrap: wrap; gap: 1px 5px; align-content: start; padding: 5px 6px; line-height: 1; text-align: left; }
+  .fx-paged .fx-forge__btn small { flex-basis: 100%; font-size: 15px; }
+  .fx-paged .fx-charm__pick { padding-inline: 3px; }
   /* The CASH OUT button above already names this page. */
   .fx-paged:has(.fx-front__bar) .fx-shelf--office:first-child > .fx-shelf__sign { display: none; }
 
@@ -260,6 +296,7 @@
     min-width: 0; padding: 2px 0; color: #d8c4a8; background: #3a2216;
     font-family: var(--font-body); font-size: 13px; line-height: 1; letter-spacing: -.3px; white-space: nowrap;
   }
+  .fx-pager__tab.is-named { font-size: 15px; white-space: normal; line-height: .95; }
   .fx-pager__tab i { font-style: normal; font-size: 17px; line-height: 1; }
   .fx-pager__tab.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
   /* More than one page in this section: a segment each, the current one lit. */
@@ -357,9 +394,12 @@
   .fx-paged .fx-board .fx-podium__step--1 .fx-podium__block { height: 38px; }
   .fx-paged .fx-board .fx-podium__step--2 .fx-podium__block { height: 30px; }
   .fx-paged .fx-board .fx-podium__step--3 .fx-podium__block { height: 22px; }
-  /* Its TALENT LEDGER button is also in the row of buttons above. */
-  .fx-paged .fx-desk__count { display: none; }
   .fx-paged .fx-desk { gap: 6px; padding: 7px; }
+  /* Ten tables or more: shorter tiles, so all twelve share the page. */
+  .fx-paged .fx-lucky__grid:has(> :nth-child(10)) { row-gap: 9px; }
+  .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) > span { height: 26px; }
+  .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) .fx-charmart { width: 24px; height: 14px; }
+  .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) b { font-size: 15px; line-height: 11px; }
   .fx-paged .fx-desk :is(.fx-desk__copy > span, .fx-desk__lists span, .fx-prod__meter-text) { font-size: 15px; }
 }
 /* Shortest: upgrade tiles drop the emblem and put the tier beside the pay. */
@@ -370,6 +410,16 @@
 }
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-paged .fx-cprog__sets { display: none; }
+  .fx-paged .fx-desk__main { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .fx-paged .fx-desk__chip { display: none; }
+  .fx-spare { gap: 1px 4px; padding: 2px 3px; }
+  .fx-spare .fx-charmart { width: 38px; height: 22px; }
+  /* Ten tables or more: pictures only, the numbers are in the pop-up. */
+  .fx-paged .fx-lucky__top > button { min-height: 32px; }
+  .fx-paged .fx-lucky__grid:has(> :nth-child(10)) { row-gap: 8px; }
+  .fx-paged .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini > span { height: 17px; }
+  .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) .fx-charmart { width: 26px; height: 15px; }
+  .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) b { display: none; }
   .fx-paged .fx-board .fx-pool__odds:not(:last-child) { display: none; } /* the odds are behind the (i) too */
 }
 @media (max-width: 380px) {
@@ -377,4 +427,17 @@
   .fx-paged .fx-cprog__stone { padding-inline: 2px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 15px; line-height: 13px; letter-spacing: -.3px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 2px; padding: 0 2px; }
+}
+
+@media (max-width: 385px) {
+  .fx-paged.view--manage .fx-front__filter { font-size: 15px; letter-spacing: -.3px; }
+  .fx-spare b { font-size: 16px; letter-spacing: -.4px; }
+}
+@media (max-width: 385px) and (max-height: 690px) {
+  .fx-paged .fx-forge.fx-tagbox { padding: 12px 6px 6px; }
+  .fx-paged .fx-forge__row { gap: 4px; }
+  .fx-paged .fx-forge__btn { padding: 3px 5px; }
+  .fx-paged .fx-forge__btn small { font-size: 14px; }
+  .fx-paged .fx-desk__main { gap: 4px; }
+  .fx-paged .fx-desk__btn { padding-block: 7px 6px; }
 }
