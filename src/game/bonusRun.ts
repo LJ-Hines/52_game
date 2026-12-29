@@ -142,13 +142,13 @@ export const ROYALS = { count: 3, windowMs: 10 * 60_000 } as const;
 const ROYALS_PER_MILLION_DECKS = (48 * 4 * 1e6) / 2_598_960;
 
 export const GOALS: Record<GoalId, GoalDef> = {
-  cash_dash: { name: 'Cash Dash', icon: '$', size: 1, minutes: 15, money: true, target: (g) => tidy(2.4e7 * g.early), text: (n) => `Earn ${cash(n)}` },
+  cash_dash: { name: 'Cash Dash', icon: '$', size: 1, minutes: 15, money: true, target: (g) => tidy(2.8e7 * g.early), text: (n) => `Earn ${cash(n)}` },
   tables: { name: 'Grand Opening', icon: '⊞', size: 1, minutes: 25, target: (g) => Math.min(10, Math.round(2 + 4 * g.count)), text: (n) => `Have ${n} tables open`, clash: ['small_room', 'no_spades'] },
-  quads: { name: 'Four Play', icon: '4', size: 1, minutes: 20, target: (g) => tidy(290 * g.count), text: (n) => `Find ${whole(n)} four of a kinds`, clash: ['no_spades'] },
-  decks: { name: 'Dealer\'s Shift', icon: '▤', size: 1, minutes: 20, target: (g) => tidy(25_000 * g.count), text: (n) => `Shuffle ${whole(n)} decks` },
-  big_one: { name: 'The Big One', icon: '★', size: 2, minutes: 40, money: true, target: (g) => tidy(2.2e5 * g.best), text: (n) => `Earn ${cash(n)} in one shuffle` },
-  cash_haul: { name: 'Big Haul', icon: '⛁', size: 2, minutes: 45, money: true, target: (g) => tidy(1e9 * g.money), text: (n) => `Earn ${cash(n)}` },
-  straight_flush: { name: 'Straight and Narrow', icon: '⇒', size: 2, minutes: 40, target: (g) => tidy(105 * g.count), text: (n) => `Find ${whole(n)} straight flushes` },
+  quads: { name: 'Four Play', icon: '4', size: 1, minutes: 20, target: (g) => tidy(310 * g.count), text: (n) => `Find ${whole(n)} four of a kinds`, clash: ['no_spades'] },
+  decks: { name: 'Dealer\'s Shift', icon: '▤', size: 1, minutes: 20, target: (g) => tidy(28_000 * g.count), text: (n) => `Shuffle ${whole(n)} decks` },
+  big_one: { name: 'The Big One', icon: '★', size: 2, minutes: 40, money: true, target: (g) => tidy(2.7e5 * g.best), text: (n) => `Earn ${cash(n)} in one shuffle` },
+  cash_haul: { name: 'Big Haul', icon: '⛁', size: 2, minutes: 45, money: true, target: (g) => tidy(1.1e9 * g.money), text: (n) => `Earn ${cash(n)}` },
+  straight_flush: { name: 'Straight and Narrow', icon: '⇒', size: 2, minutes: 40, target: (g) => tidy(120 * g.count), text: (n) => `Find ${whole(n)} straight flushes` },
   royals: { name: 'Royal Family', icon: '♛', size: 1, minutes: null, target: () => ROYALS.count, text: (n) => `Find ${n} Royal Flushes within ${ROYALS.windowMs / 60_000} minutes of each other` },
   every_hand: { name: 'By the Book', icon: '▦', size: 3, minutes: null, target: () => 1, text: () => 'Find every poker hand' },
 };

@@ -1,8 +1,8 @@
 /**
  * ComboMeter — the shuffle-chain readout beside the SHUFFLE button.
  *
- *   ×1.2500      this shuffle's payout multiplier (+0.05% per shuffle in a row)
- *   501 IN A ROW   the current chain
+ *   ×1.250       this shuffle's payout multiplier (+0.1% per shuffle in a row)
+ *   251 IN A ROW   the current chain
  *   ▬▬▬▬▬▬▭▭▭    time left (3s, 6s during Hot Streak) before the chain resets
  *
  * Driven by `comboChange`; the timer bar animates with rAF only while a

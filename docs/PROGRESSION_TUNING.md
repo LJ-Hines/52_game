@@ -1090,17 +1090,17 @@ but doesn't play challenges.
 
 ## v31: The Shuffle Chain builds slowly (Dec 2026)
 
-Each shuffle in a row adds **0.05%** (was 5%), so a dropped chain hurts. The window (3 s) and
+Each shuffle in a row adds **0.1%** (was 5%; 0.05% was tried first), so a dropped chain hurts. The window (3 s) and
 the caps (×2, up to ×7 with talents, +0.05 a Combo Chainer tier) are unchanged. `COMBO_CONFIG.STEP`
 in `src/game/combo.ts` is the only number to change: every text and the meter follow it.
 
 | To reach | Presses in a row | At 2 a second | At 4 a second |
 |---|---:|---:|---:|
-| ×1.1 | 201 | 1.7 min | 50 s |
-| ×1.5 | 1,001 | 8 min | 4 min |
-| ×2 | 2,001 | 17 min | 8 min |
-| ×3 (Combo Mastery) | 4,001 | 33 min | 17 min |
-| ×7 (all of Combo Amplifier) | 12,001 | 1.7 h | 50 min |
+| ×1.1 | 101 | 50 s | 25 s |
+| ×1.5 | 501 | 4 min | 2 min |
+| ×2 | 1,001 | 8 min | 4 min |
+| ×3 (Combo Mastery) | 2,001 | 17 min | 8 min |
+| ×7 (all of Combo Amplifier) | 6,001 | 50 min | 25 min |
 
 Walkthroughs, job applicants and the full-screen parties hold the chain while they are open,
 so only the player's own pause drops it.
@@ -1108,17 +1108,17 @@ so only the player's own pause drops it.
 `CHAIN_MIN=10 SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, three playthroughs each
 (`CHAIN_MIN`: the bot drops its chain every 10 minutes; one more never dropped it):
 
-| | Before | Now | Now, never dropped |
+| | At 5% | At 0.1% | At 0.1%, never dropped |
 |---|---:|---:|---:|
-| Auto-Shuffle, first run | 19 to 20 min | 18 to 27 min | 18 min |
-| Table 2 | 47 to 48 min | 56 to 62 min | 51 min |
-| Run 1 | 3.1 h | 3.4 to 3.5 h | 3.2 h |
-| Run 2 | 2.0 to 2.1 h | 2.3 to 2.4 h | 2.1 h |
+| Auto-Shuffle, first run | 19 to 20 min | 25 min | 23 min |
+| Table 2 | 47 to 48 min | 42 to 45 min | 48 min |
+| Run 1 | 3.1 h | 3.2 to 3.3 h | 3.1 h |
+| Run 2 | 2.0 to 2.1 h | 2.3 h | 2.1 h |
 
 **Combo King** (one free extra window after every pause) now needs a best chain of **2,000**, was
-250, so it arrives about when ×2 does. Anyone who already has it keeps it.
+250: twice as long as ×2 takes, and where ×3 is with Combo Mastery. Anyone who already has it keeps it.
 
 **Bonus Runs** were first sized with the old chain, which reached ×2 within seconds. With the slow one a
-bonus casino earns about a third as much in its first 15 minutes and half as much by 45, so every goal was
+bonus casino earns about 40% as much in its first 15 minutes and half as much by 45, so every goal was
 resized (`GOALS` and `LEFT` in `src/game/bonusRun.ts`) to 40 to 50% of what `scripts/sim-bonus.ts` reaches,
 four playthroughs for each handicap. Grand Opening is no longer offered with No Spades.

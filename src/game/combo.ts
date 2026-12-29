@@ -4,10 +4,10 @@
  * Mechanics:
  *  - Each manual SHUFFLE within `WINDOW_MS` (3s) of the previous one
  *    adds 1 to the chain; a slower click starts a new chain at 1.
- *  - Every shuffle in a row adds +0.05% to that shuffle's payout:
- *    1 in a row = ×1, 2 = ×1.0005, 3 = ×1.001 … up to the combo cap. It is
+ *  - Every shuffle in a row adds +0.1% to that shuffle's payout:
+ *    1 in a row = ×1, 2 = ×1.001, 3 = ×1.002 … up to the combo cap. It is
  *    slow on purpose: a long chain is worth a lot and hurts to lose.
- *  - The cap starts at ×2 (reached at 2,001 in a row). Combo Mastery /
+ *  - The cap starts at ×2 (reached at 1,001 in a row). Combo Mastery /
  *    Combo Amplifier (platinum upgrades) and Combo Chainer achievement
  *    tiers raise it.
  *  - Combo Insurance / Combo King save a lapsed chain once per pause: one
@@ -40,14 +40,14 @@ export const COMBO_CONFIG: {
   /** Max time between clicks to keep the chain alive. */
   WINDOW_MS: 3000,
   /** Payout bonus added per shuffle in a row. */
-  STEP: 0.0005,
+  STEP: 0.001,
   /** Multiplier cap before any upgrades. */
   BASE_CAP: 2,
-  /** The chain pays from this many in a row (the 2nd shuffle is ×1.0005). */
+  /** The chain pays from this many in a row (the 2nd shuffle is ×1.001). */
   MIN_ACTIVE: 2,
 });
 
-/** STEP in words, for every text that mentions it: "0.05%". */
+/** STEP in words, for every text that mentions it: "0.1%". */
 export const CHAIN_STEP_TEXT = `${+(COMBO_CONFIG.STEP * 100).toFixed(4)}%`;
 
 /** Enough decimals for a single shuffle to show. */
