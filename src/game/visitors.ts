@@ -5,7 +5,8 @@
  * missions, tip jars, hot tables, and the random visitors below), 6 tables
  * (Pit Boss: challenges and Lucky Charms) and 10
  * tables (Casino Manager: pay tables);
- * clicking one offers to hire them.
+ * clicking one offers to hire them. That happens once per manager: in later
+ * runs, and in bonus runs, they join by themselves (signStaffOn).
  *
  * The High Roller: click him and he offers a wager —
  *   • Coin Flip: call heads or tails; win = stake back ×2.5, lose = it's gone.
@@ -122,9 +123,9 @@ export const APPLICANT_RETRY_MS = 3 * 60_000;
 const nextApplicantAt: Record<StaffRole, number> = { floor: 0, pit: 0, casino: 0 };
 
 /** Tables a role needs: fewer for the Floor Manager and Pit Boss with
- *  Staff Contracts LV2+ (the Casino Manager always needs 10). */
+ *  Staff Contracts (the Casino Manager always needs 10). */
 export function staffTablesNeeded(state: GameState, role: StaffRole): number {
-  const extra = Math.max(0, (state.angel.levels['staff_contracts'] ?? 0) - 1);
+  const extra = Math.max(0, state.angel.levels['staff_contracts'] ?? 0);
   const base = STAFF_ROLES[role].tablesNeeded;
   if (role === 'floor') return extra > 0 ? 1 : base;
   if (role === 'pit') return Math.max(1, base - extra);
@@ -179,6 +180,15 @@ export function hireStaff(state: GameState, role: StaffRole): void {
   // 'purchase' saves the game straight away and plays the buy sound.
   state.events.emit('purchase', { kind: `staff_${role}`, cost: 0 });
   state.markChanged();
+}
+
+/** Managers the player has hired before join as soon as there are tables
+ *  enough, with no applicant or window. Someone new still applies in person
+ *  and gets introduced, except in a bonus run, where nobody does. */
+export function signStaffOn(state: GameState): void {
+  for (const role of STAFF_ORDER) {
+    if ((state.staffMet[role] || state.bonusRun) && canHire(state, role)) hireStaff(state, role);
+  }
 }
 
 /** Visitors still to come before anyone comes twice. */
@@ -273,14 +283,7 @@ export function visitorAvailable(state: GameState): boolean {
 
 /** Advance phases and roll random arrivals. Call about once a second. */
 export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpawn?: boolean } = {}): void {
-  // Staff Contracts: staff sign straight back on, no applicant needed. Someone
-  // never hired before still applies in person, and gets introduced.
-  if ((state.angel.levels['staff_contracts'] ?? 0) >= 1) {
-    for (let role = openRole(state); role && state.staffMet[role]; role = openRole(state)) {
-      hireStaff(state, role);
-      state.events.emit('toast', { message: `✎ ${STAFF_ROLES[role].title.toUpperCase()} IS BACK ON CONTRACT`, variant: 'success' });
-    }
-  }
+  signStaffOn(state);
   const v = state.visitor;
   if (v) {
     // The run ended, or a House Rule began, while they waited: the job is gone.

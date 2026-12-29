@@ -377,6 +377,7 @@ export function attachIntroductions(state: GameState): void {
   });
   /** The one to show now, if nothing else is open. */
   const nextUp = (): (() => void) | null => {
+    if (state.bonusRun) return null; // No help pops up there.
     const now = performance.now();
     const due = introsDue(state);
     for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
@@ -442,6 +443,12 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
     intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),
   ];
+  // In a bonus run, only what's on that floor: the rest is back home.
+  if (state.bonusRun) {
+    const here = ['The basics', 'Scored and found hands', 'Floor Manager', 'Hot tables', 'Popularity and Rush Hour', 'Visitors',
+      ...(['multi_hand', 'chain', 'auto_shuffle'] as const).map((id) => INTROS[id].name)];
+    return { helps: all.filter(([open, name]) => open && here.includes(name)).map(([, name, replay]) => ({ name, replay })), more: false };
+  }
   const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));
   return { helps, more: helps.length < all.length };
 }

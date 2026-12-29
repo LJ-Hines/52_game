@@ -11,6 +11,7 @@ import { BOOST_IDS, GOAL_IDS, HANDICAP_IDS, REWARD_IDS, goalTarget, offeredGoals
 import { bonusPower, currentOffer, goHome, quitBonusRun, resumeBonusRun, startBonusRun, tickBonusRun } from '../src/game/bonusSession';
 import { TRACKED_HANDS, collectionTotals, handsOfType } from '../src/game/handCollection';
 import { Purchases } from '../src/game/purchase';
+import { tickVisitors } from '../src/game/visitors';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { GameState } from '../src/game/state';
 
@@ -98,6 +99,27 @@ for (let i = 0; i < n; i++) for (const end of ['won', 'lost', 'quit'] as const) 
   ok('away with the run done: no more rounds', full.r.rounds === 0 && full.book.total - full.book.discovered === 1);
   ok('away: saves and loads', (() => { const g = new GameState(); g.loadFromJSON(JSON.parse(JSON.stringify(long.s.saveJSON()))); return g.runRounds === long.s.runRounds && collectionTotals(g.handCollection).discovered === long.book.discovered; })());
   console.log(`away 20 min from an empty book: ${(100 * hour.book.discovered / hour.book.total).toFixed(1)}% · 48 h took ${long.took.toFixed(0)} ms`);
+}
+// Staff: whoever you've hired before joins by themselves; newcomers apply. In a bonus run nobody applies.
+{
+  const at = (tables: number, prep: (s: GameState) => void) => {
+    const s = fresh(); s.visitor = null; s.angel.levels['staff_contracts'] = 0;
+    s.staff = { floor: false, pit: false, casino: false }; s.staffMet = { floor: false, pit: false, casino: false };
+    s.tables = s.tables.slice(0, tables); prep(s); tickVisitors(s, Date.now() + 1e9);
+    return `${s.staff.floor ? 'F' : ''}${s.staff.pit ? 'P' : ''}${s.staff.casino ? 'C' : ''}|${s.visitor?.kind ?? ''}`;
+  };
+  const met = (s: GameState): void => { s.staffMet = { floor: true, pit: true, casino: false }; };
+  const cases: [string, string, string][] = [
+    ['first run, 2 tables', at(2, () => {}), '|applicant_floor'],
+    ['later run, 1 table', at(1, (s) => { met(s); s.offers.invest = null; }), '|'],
+    ['later run, 2 tables', at(2, met), 'F|'],
+    ['later run, 6 tables', at(6, met), 'FP|'],
+    ['later run, 10 tables, new Casino Manager', at(10, met), 'FP|applicant_casino'],
+    ['all met', at(10, (s) => { s.staffMet = { floor: true, pit: true, casino: true }; }), 'FPC|'],
+    ['Self-Service rule', at(10, (s) => { met(s); s.house.active = 'no_staff'; }), '|'],
+    ['Staff Contracts 1', at(5, (s) => { met(s); s.angel.levels['staff_contracts'] = 1; }), 'FP|'],
+  ];
+  for (const [name, got, want] of cases) ok(`staff: ${name}`, got.replace(/\|(?!applicant).*/, '|') === want, got);
 }
 // Offers always hold three cards a step, whatever is picked.
 for (let i = 0; i < 2000; i++) {

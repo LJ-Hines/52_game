@@ -325,7 +325,8 @@ function steps(s: GameState): StepDef[] {
   for (let n = 4; n <= pitAt; n++) {
     growTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
-      ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
+      ? s.staffMet.pit ? `At ${pitAt} tables your Pit Boss comes back, with new jobs for you.`
+        : `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : `Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.${news(n)}`);
   }
   out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
@@ -354,7 +355,8 @@ function steps(s: GameState): StepDef[] {
   for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
     if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
-      ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
+      ? s.staffMet.casino ? `At ${casinoAt} tables your Casino Manager comes back.`
+        : `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
       : n === CHALLENGE_TABLES && !s.challengesOpen ? 'It unlocks the Challenges tab, for good.'
         : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');

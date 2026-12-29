@@ -550,7 +550,7 @@ export class GameState {
   /** Pay tables, opened by the first Casino Manager. Kept for good. */
   payTablesOpen = false;
   /** Managers hired in any run: what they bring is no longer a secret, and
-   *  only they can sign on again by themselves (Staff Contracts). */
+   *  only they can sign on again by themselves (signStaffOn). */
   staffMet: StaffState = { floor: false, pit: false, casino: false };
   /** Hands mastered with lap rewards: +10% each on every table, for good. */
   handMastery: HandMastery = {};

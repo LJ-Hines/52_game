@@ -51,7 +51,7 @@ import { h, clearNode } from './utils/dom';
 import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
 import { watchTableGlow } from './ui/tableGlow';
 import { startMusic } from './game/music';
-import { tickVisitors } from './game/visitors';
+import { signStaffOn, tickVisitors } from './game/visitors';
 import { awayBuyer, tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
 import { tickOffers } from './game/offers';
@@ -301,6 +301,8 @@ function tick(now: number): void {
 requestAnimationFrame((n) => { lastTickMs = n; requestAnimationFrame(tick); });
 
 // ============ Casino visitors ============
+// Staff who know the place join the moment there are tables enough.
+state.events.on('purchase', ({ kind }) => { if (kind === 'table') signStaffOn(state); });
 // Walks visitors in/out and (when VISITOR_TUNING.randomEnabled) rolls
 // random arrivals. Never spawns into a hidden tab.
 setInterval(() => {

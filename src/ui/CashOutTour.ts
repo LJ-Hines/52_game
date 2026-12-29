@@ -55,7 +55,7 @@ function steps(state: GameState): TutorialStep[] {
       title: 'What You Lose, What You Keep',
       body:
         'Cashing out starts the casino again: cash, tables, decks and shop ' +
-        'upgrades all go, and so do your staff, until you hire them back. ' +
+        'upgrades all go, and so do your staff. They come back by themselves once you have the tables. ' +
         (handUpgradesOn(state) ? `Hand Upgrades drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. ` : '') +
         `Platinum, talents, Lucky Charms, ` +
         `achievements${payTablesUnlocked(state) ? ', pay tables' : ''} and mastered hands stay with you. ` +

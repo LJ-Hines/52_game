@@ -311,7 +311,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     const now = el.closest<HTMLElement>('[data-start-rule]');
     if (now) {
       const id = now.dataset.startRule as RuleId;
-      if (confirm(`Play this run under ${RULES[id].name}?\n\n${RULES[id].rule}\n\nAnything the rule forbids comes off the floor now, managers have to be hired again, and the Hands book starts again from empty. You keep your cash.`)) startRuleNow(state, id);
+      if (confirm(`Play this run under ${RULES[id].name}?\n\n${RULES[id].rule}\n\nAnything the rule forbids comes off the floor now, ${id === 'no_staff' ? 'your managers leave' : 'your managers leave until you have the tables for them'}, and the Hands book starts again from empty. You keep your cash.`)) startRuleNow(state, id);
       return;
     }
     const drop = el.closest<HTMLElement>('[data-drop-rule]');
