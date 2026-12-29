@@ -26,6 +26,8 @@ import {
   HAND_BOOSTER_IDS,
   ROW_REBIRTH_COST,
   COMBO_INSURANCE_COST,
+  COMBO_INSURANCE_MAX,
+  INSURANCE_SLOWS,
   ARCHIVE_CAP_BONUS_COST,
   ARCHIVE_CAP_BONUS_PER_PURCHASE,
   PREMIUM_THEME_COST,
@@ -160,10 +162,10 @@ export function ShopPanel(deps: Deps): HTMLElement {
     const utility: Item[] = [];
     utility.push({
       id: 'insurance', icon: '🛡', title: 'Combo Insurance',
-      effect: `${state.chipShop.comboInsurance} → ${state.chipShop.comboInsurance + 1} charges`,
-      desc: 'Each charge gives a lapsed shuffle chain one more chance before it resets. Kept across runs.',
+      effect: `Chain drops ${Math.round(INSURANCE_SLOWS * 100 * Math.min(COMBO_INSURANCE_MAX, state.chipShop.comboInsurance + 1))}% slower`,
+      desc: 'When you stop, your shuffle chain slides back down. Each level makes it slide slower. Kept across runs.',
       price: COMBO_INSURANCE_COST, currency: 'chips',
-      state: stateFrom(purchases.canBuyComboInsurance().ok, true),
+      state: state.chipShop.comboInsurance >= COMBO_INSURANCE_MAX ? 'owned' : stateFrom(purchases.canBuyComboInsurance().ok, true),
       stack: state.chipShop.comboInsurance,
     });
     actions.set('insurance', () => { purchases.buyComboInsurance(); });

@@ -112,7 +112,7 @@ const WORDS: Record<IntroId, Intro> = {
     steps: () => [{
       target: '.fx-combo', placement: 'top', view: 'game', padding: 6,
       title: 'New: Shuffle Chain',
-      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly, and one long pause drops it to nothing. This meter shows the bonus and how long you have left.`,
+      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly. Stop for longer and it slides back down fast, until you press SHUFFLE and catch it. This meter shows the bonus and how long you have left.`,
     }],
   },
   auto_shuffle: {
@@ -361,7 +361,8 @@ function busy(state: GameState, waited: number): boolean {
   // Anything on a clock.
   if (state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
   if (state.hotCall || rushActive(state) || state.tables.some((t) => t.boostUntil > now)) return true;
-  if (state.combo.count > 0) {
+  // (Once it slides the player has stopped, and help holds it where it is.)
+  if (state.combo.count > 0 && !state.combo.slidAt) {
     const mayBreak = !state.shop.comboUnlocked && waited > PATIENCE_MS;
     if (!mayBreak && (state.shop.comboUnlocked || now - state.combo.lastClickAt < PAUSE_MS)) return true;
   }

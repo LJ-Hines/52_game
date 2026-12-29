@@ -13,8 +13,8 @@
  *  2. **Row Rebirth** — reset one Hand Upgrade row's tier to 0 in exchange
  *     for a permanent +25% multiplier on that row (stacks per rebirth).
  *
- *  3. **Combo Insurance** — stackable charges that prevent one combo break
- *     each (so a missed click at chain 50 doesn't drop you to 0).
+ *  3. **Combo Insurance** — levels that make a dropped shuffle chain slide
+ *     back slower. (It used to be charges that saved a chain once each.)
  *
  *  4. **Archive Capacity** — raises the per-player archive record cap by
  *     +250 per purchase, for unique-shuffle collectors.
@@ -130,6 +130,9 @@ export const ROW_REBIRTH_BONUS = 1.25;
 /** ===== Other chip-shop items ===== */
 
 export const COMBO_INSURANCE_COST = 12;
+export const COMBO_INSURANCE_MAX = 5;
+/** Each level takes this much off the speed of the slide. */
+export const INSURANCE_SLOWS = 0.1;
 export const ARCHIVE_CAP_BONUS_COST = 30;
 export const ARCHIVE_CAP_BONUS_PER_PURCHASE = 250;
 export const PREMIUM_THEME_COST = 75;
@@ -177,7 +180,7 @@ export interface ChipShopState {
   chipsLifetime: number;
   /** Per-booster ownership flags. */
   handBoosters: Record<HandBoosterId, boolean>;
-  /** Available combo-insurance charges (each prevents one combo break). */
+  /** Combo Insurance levels, for good. */
   comboInsurance: number;
   /** Extra archive-record slots purchased on top of ARCHIVE_RECORD_CAP. */
   archiveCapBonus: number;
@@ -223,7 +226,10 @@ export function loadChipShop(raw: unknown): ChipShopState {
     }
   }
   if (typeof r.comboInsurance === 'number' && Number.isFinite(r.comboInsurance) && r.comboInsurance >= 0) {
-    out.comboInsurance = Math.floor(r.comboInsurance);
+    // Old charges became levels; any past the last one are paid back.
+    const had = Math.floor(r.comboInsurance);
+    out.comboInsurance = Math.min(COMBO_INSURANCE_MAX, had);
+    out.chips += (had - out.comboInsurance) * COMBO_INSURANCE_COST;
   }
   if (typeof r.archiveCapBonus === 'number' && Number.isFinite(r.archiveCapBonus) && r.archiveCapBonus >= 0) {
     out.archiveCapBonus = Math.floor(r.archiveCapBonus);

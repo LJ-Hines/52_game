@@ -12,12 +12,11 @@ import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
-import { settleCombo } from './comboLapse';
-import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
+import { chainCap, settleCombo } from './comboLapse';
+import { tickManualClick, computeMultiplier } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
 import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
 import { SUIT_SYMBOL } from '../core/types';
-import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
@@ -322,16 +321,10 @@ export class ShuffleEngine {
     let comboMult = 1;
     // The chain only runs once the Shuffle Chain is bought in the Pro Shop.
     if (manual && state.shop.comboUnlocked) {
-      const windowMs = isHotStreakActive(state.consumables)
-        ? HOT_STREAK_COMBO_WINDOW_MS
-        : COMBO_CONFIG.WINDOW_MS;
-      // Cap: ×2 base, raised by platinum talents and Combo Chainer tiers.
-      const angelEff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
-      const cap = effectiveComboCap(angelEff.comboCap, state.achievementTiers['combo_chainer'] ?? 0);
-      // A click just after the window closed can still use the save.
+      // Slides first, if the player stopped for too long.
       settleCombo(state);
       const bestBefore = state.combo.bestChain;
-      comboMult = tickManualClick(state.combo, Date.now(), windowMs, cap);
+      comboMult = tickManualClick(state.combo, Date.now(), chainCap(state));
       // A new best chain goes straight onto the leaderboard.
       if (state.combo.bestChain > bestBefore) this.lbForce = true;
       state.events.emit('comboChange', {

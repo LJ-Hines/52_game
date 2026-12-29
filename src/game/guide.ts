@@ -217,7 +217,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.comboUnlockPrice;
     return {
       text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
-      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}.`,
+      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
       pct: cashPct(st, cost), link: 'shop',
     };
   });

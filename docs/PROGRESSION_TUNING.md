@@ -1111,12 +1111,27 @@ so only the player's own pause drops it.
 | | At 5% | At 0.1% | At 0.1%, never dropped |
 |---|---:|---:|---:|
 | Auto-Shuffle, first run | 19 to 20 min | 25 min | 23 min |
-| Table 2 | 47 to 48 min | 42 to 45 min | 48 min |
-| Run 1 | 3.1 h | 3.2 to 3.3 h | 3.1 h |
+| Table 2 | 47 to 48 min | 42 to 59 min | 48 to 50 min |
+| Run 1 | 3.1 h | 3.2 to 3.5 h | 3.1 h |
 | Run 2 | 2.0 to 2.1 h | 2.3 h | 2.1 h |
 
-**Combo King** (one free extra window after every pause) now needs a best chain of **2,000**, was
+**Combo King** now needs a best chain of **2,000**, was
 250: twice as long as ×2 takes, and where ×3 is with Combo Mastery. Anyone who already has it keeps it.
+
+**A pause slides the chain, it doesn't reset it.** Once the 3 s window is out the multiplier loses
+`COMBO_CONFIG.SLIDE` (0.05) a second, from the cap down, until the next press picks it up from there.
+Combo King halves the speed (it used to save a chain once a pause), and each of Combo Insurance's 5
+levels takes 10% off (they were charges; any past the fifth are paid back in chips).
+
+| From ×2 to ×1, after the 3 s | |
+|---|---:|
+| Plain | 20 s |
+| Combo King | 40 s |
+| Combo King and full Insurance | 80 s |
+
+The Pit Boss's Hot Hands job counts presses without a 3 s break, since a chain can now be carried into it.
+With a 15 s pause every 10 minutes run 1 takes 3.3 to 3.5 h, the same as with a reset (3.4 to 3.5 h, same day),
+and the bonus goals still fit.
 
 **Bonus Runs** were first sized with the old chain, which reached ×2 within seconds. With the slow one a
 bonus casino earns about 40% as much in its first 15 minutes and half as much by 45, so every goal was

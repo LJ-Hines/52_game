@@ -103,7 +103,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
   trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
   cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
   chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', metric: 'chain', baseMs: 2 * 60_000,
-    goal: (n) => `Sit here and hit a shuffle chain of ${n}`, needs: (s) => s.shop.comboUnlocked },
+    goal: (n) => `Sit here and press SHUFFLE ${n} times without a 3-second break`, needs: (s) => s.shop.comboUnlocked },
 };
 
 /** Every challenge is the same difficulty: this share of what the table
@@ -274,7 +274,7 @@ export function challengeAfter(s: GameState, tableId: number, before: ChallengeS
   const m = CHALLENGES[a.defId].metric;
   if (m === 'cash') a.progress += tableGain;
   else if (m === 'chain') {
-    if (manual && s.floorOpenTableId === tableId) a.progress = Math.max(a.progress, s.combo.count);
+    if (manual && s.floorOpenTableId === tableId) a.progress = s.combo.streak <= 1 ? 1 : a.progress + 1;
   } else {
     const now = counts(s);
     a.progress += Math.max(0, now[m] - before[m]);

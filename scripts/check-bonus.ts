@@ -11,6 +11,9 @@ import { BOOST_IDS, GOAL_IDS, HANDICAP_IDS, REWARD_IDS, goalTarget, offeredGoals
 import { bonusPower, currentOffer, goHome, quitBonusRun, resumeBonusRun, startBonusRun, tickBonusRun } from '../src/game/bonusSession';
 import { TRACKED_HANDS, collectionTotals, handsOfType } from '../src/game/handCollection';
 import { Purchases } from '../src/game/purchase';
+import { loadChipShop } from '../src/game/chipShop';
+import { computeMultiplier, holdChain, slideChain, tickManualClick } from '../src/game/combo';
+import { slideRate } from '../src/game/comboLapse';
 import { tickVisitors } from '../src/game/visitors';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { GameState } from '../src/game/state';
@@ -120,6 +123,31 @@ for (let i = 0; i < n; i++) for (const end of ['won', 'lost', 'quit'] as const) 
     ['Staff Contracts 1', at(5, (s) => { met(s); s.angel.levels['staff_contracts'] = 1; }), 'FP|'],
   ];
   for (const [name, got, want] of cases) ok(`staff: ${name}`, got.replace(/\|(?!applicant).*/, '|') === want, got);
+}
+// The Shuffle Chain slides once its window has run out, and a click catches it.
+{
+  const s = fresh(); const c = s.combo; const T = 1e9;
+  s.achievementTiers['set_combo_king'] = 0; s.chipShop.comboInsurance = 0;
+  const after = (sec: number, prep = (): void => {}, steps = 1): number => {
+    Object.assign(c, { count: 1001, lastClickAt: T, slidAt: 0, streak: 50 }); prep();
+    for (let i = 1; i <= steps; i++) slideChain(c, slideRate(s), 2, T + (sec * 1000 * i) / steps);
+    return computeMultiplier(c.count, 2);
+  };
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.002;
+  ok('chain: safe for 3 s', after(3) === 2);
+  ok('chain: 13 s leaves x1.5', near(after(13), 1.5) && near(after(13, undefined, 104), 1.5), after(13));
+  ok('chain: gone at 23 s', after(23.1) === 1 && c.count === 0);
+  ok('chain: overlong one slides from the cap', near(after(13, () => { c.count = 5000; }), 1.5));
+  after(13); tickManualClick(c, T + 13_000, 2);
+  ok('chain: a click catches it', c.count === 502 && c.streak === 1 && !c.slidAt, c);
+  after(13); holdChain(c, T + 60_000); slideChain(c, 1, 2, T + 60_000);
+  ok('chain: held while a window is open', near(computeMultiplier(c.count, 2), 1.5), c.count);
+  s.achievementTiers['set_combo_king'] = 1;
+  ok('chain: Combo King halves it', near(after(23), 1.5));
+  s.chipShop.comboInsurance = 5;
+  ok('chain: with Insurance too', near(after(23), 1.75));
+  s.chipShop = loadChipShop({ chips: 1, comboInsurance: 8 });
+  ok('chain: spare charges paid back', s.chipShop.comboInsurance === 5 && s.chipShop.chips === 37, s.chipShop);
 }
 // Offers always hold three cards a step, whatever is picked.
 for (let i = 0; i < 2000; i++) {

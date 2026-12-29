@@ -7,10 +7,11 @@
  *   npx tsx scripts/sim-bonus.ts /tmp/s12.json [minutes=60] [term …]
  *
  * TAPS=n taps a second (default 1.5; a third of that once Auto-Shuffle runs).
- * CHAIN_MIN=n drops the Shuffle Chain every n minutes (default 10).
+ * CHAIN_MIN=n stops pressing for PAUSE seconds (default 15) every n minutes, so the Shuffle Chain slides (default 10).
  * PERKS=house_edge:5,velocity:2 plays a player with more talents.
  */
 import './sim-shim';
+import { pauseChain } from './sim-pause';
 import { readFileSync } from 'node:fs';
 import { GameState, autoDoubler, type StateSnapshot } from '../src/game/state';
 import { ShuffleEngine } from '../src/game/shuffle';
@@ -87,7 +88,7 @@ function play(boost: string, handicap: string): string {
       eng.hitTallies.push(tally);
       // The shuffles that aren't really played count for the chain too.
       const chained = s.shop.comboUnlocked && ticks > real ? (taps / (taps + auto)) * (ticks - real) : 0;
-      if (t % CHAIN_S < DT) s.combo.count = 0;
+      if (t % CHAIN_S < DT) pauseChain(s.combo);
       s.combo.count += chained;
       for (let i = 0; i < real; i++) {
         const manual = Math.random() < taps / (taps + auto);

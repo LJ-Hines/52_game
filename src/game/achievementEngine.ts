@@ -172,7 +172,7 @@ export class AchievementEngine {
         this._toast(`SET COMPLETE: COIN COUNTER — chip drops +${pct(SET_TUNING.coinCounterDropMult)}%`);
         break;
       case SET_IDS.comboKing:
-        this._toast('SET COMPLETE: COMBO KING — Combo Insurance is now free forever');
+        this._toast('SET COMPLETE: COMBO KING — a dropped chain slides back at half the speed');
         break;
       default:
         break;

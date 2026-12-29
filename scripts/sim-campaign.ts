@@ -14,7 +14,7 @@
  * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
  * building the Shuffle Chain; without it the bot stops tapping at Auto-Shuffle.
- * CHAIN_MIN=n drops the Shuffle Chain every n minutes (default: never dropped).
+ * CHAIN_MIN=n stops pressing for PAUSE seconds (default 15) every n minutes, so the Shuffle Chain slides (default: never dropped).
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
@@ -28,6 +28,7 @@
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
 import './sim-shim';
+import { pauseChain } from './sim-pause';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { GameState, autoDoubler, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../src/game/shuffle';
@@ -176,7 +177,7 @@ function step(dt: number): void {
   // Only a few of the step's shuffles are really played: count the rest here,
   // half before and half after, so the chain is as long as the taps make it.
   const chained = st.shop.comboUnlocked && ticks > real ? byHand * (ticks - real) / 2 : 0;
-  if (t - chainFrom >= CHAIN_S) { st.combo.count = 0; chainFrom = t; }
+  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo); chainFrom = t; }
   st.combo.count += chained;
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;

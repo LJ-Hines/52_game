@@ -38,6 +38,7 @@ import {
   type HandBoosterId,
   ROW_REBIRTH_COST,
   COMBO_INSURANCE_COST,
+  COMBO_INSURANCE_MAX,
   ARCHIVE_CAP_BONUS_COST,
   ARCHIVE_CAP_BONUS_PER_PURCHASE,
   PREMIUM_THEME_COST,
@@ -585,6 +586,7 @@ export class Purchases {
 
   canBuyComboInsurance(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
+    if (st.chipShop.comboInsurance >= COMBO_INSURANCE_MAX) return { ok: false, cost: 0, reason: 'Maxed' };
     if (st.chipShop.chips < COMBO_INSURANCE_COST) {
       return { ok: false, cost: COMBO_INSURANCE_COST, reason: 'Not enough chips' };
     }
@@ -599,7 +601,7 @@ export class Purchases {
     st.chipShop.comboInsurance += 1;
     st.events.emit('purchase', { kind: 'combo_insurance', cost: c.cost });
     st.events.emit('toast', {
-      message: `🛡  COMBO INSURANCE — Charges: ${st.chipShop.comboInsurance}`,
+      message: `🛡  COMBO INSURANCE — Level ${st.chipShop.comboInsurance}`,
       variant: 'success',
     });
     st.markChanged();
