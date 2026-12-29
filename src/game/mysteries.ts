@@ -20,7 +20,7 @@ import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
-import { PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { CHALLENGE_TABLES, PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
@@ -99,6 +99,12 @@ export function cashOutHint(): string {
 /** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
 export function handUpgradesHint(s: GameState): string {
   return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
+}
+/** How to open the Challenges tab. */
+export function challengesHint(s: GameState): string {
+  if (ruleTableCap(s) < CHALLENGE_TABLES) return `${ruleReason(s)}.`;
+  const room = s.tableCap >= CHALLENGE_TABLES ? '' : ` ${tableCapHint(s)}.`;
+  return `Open ${CHALLENGE_TABLES} tables ${FIND_OUT}. You have ${s.tables.length} so far.${room}`;
 }
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {

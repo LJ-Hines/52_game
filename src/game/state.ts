@@ -53,7 +53,7 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
+import { CHALLENGE_TABLES, PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
 import { movingTable, moveTable } from './keptTable';
 import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
@@ -359,6 +359,7 @@ export interface StateSnapshot {
   visitorIntroDone?: boolean;
   fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
+  challengesOpen?: boolean;
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
@@ -555,6 +556,8 @@ export class GameState {
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
+  /** The Challenges tab: opens with the 9th table (CHALLENGE_TABLES) and stays open. */
+  challengesOpen = false;
   /** Manage tab: opened by the Pit Boss (Lucky Charms) or the first full collection.
    *  Saves that already earned platinum keep access after a cash-out. */
   get manageUnlocked(): boolean {
@@ -971,6 +974,7 @@ export class GameState {
       weekly: this.weekly,
       dealPace: this.dealPace,
       wanted: this.wanted,
+      challengesOpen: this.challengesOpen,
       momentCounts: this.momentCounts,
       profile: this.profile,
       runStartedAt: this.runStartedAt,
@@ -1254,6 +1258,11 @@ export class GameState {
       this.weekly = freshMissions('weekly', this);
     }
     this.wanted = loadWanted(snap.wanted);
+    // Challenges were open from the start before CHALLENGE_TABLES (Dec 2026).
+    // Anyone who had been shown them, or used them, keeps them.
+    this.challengesOpen = this.tables.length >= CHALLENGE_TABLES || (snap.challengesOpen
+      ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
+        || !!this.house.active || !!this.house.next || this.house.done.length > 0));
 
     this.lastSaveAt = snap.lastSaveAt;
   }

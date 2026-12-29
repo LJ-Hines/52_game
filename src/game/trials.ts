@@ -196,6 +196,7 @@ export function trialGoal(id: TrialId, tier: number): number {
 }
 
 export function canStartTrial(s: GameState, id: TrialId): { ok: boolean; reason?: string } {
+  if (!s.challengesOpen) return { ok: false, reason: 'Locked' };
   if (s.trials.done[id] >= TRIAL_TIERS) return { ok: false, reason: 'All tiers beaten' };
   if (activeTrial(s)) return { ok: false, reason: 'Another challenge is running' };
   return { ok: true };

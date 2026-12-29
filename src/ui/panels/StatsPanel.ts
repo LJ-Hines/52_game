@@ -457,6 +457,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
             state.angel.cashOuts = Math.max(TWO_ROUND_CASH_OUTS, state.angel.cashOuts ?? 0);
+            state.challengesOpen = true;
             state.runStartedAt = Date.now();
             state.events.emit('toast', { message: 'TEST · House Rules open, and this run counts as just begun', variant: 'info' });
             state.markChanged();
@@ -464,7 +465,22 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'OPEN HOUSE RULES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); },
+          onClick: () => {
+            // Locking hides the tab again, so its introductions replay when it opens.
+            state.challengesOpen = !state.challengesOpen;
+            if (!state.challengesOpen) {
+              state.trials.active = null;
+              state.wanted = null;
+              state.introsSeen = (state.introsSeen ?? []).filter((id) => !['challenges', 'daily_wanted', 'one_table', 'bounties', 'house_rules'].includes(id));
+            }
+            state.events.emit('toast', { message: `TEST · Challenges ${state.challengesOpen ? 'open' : 'locked'}`, variant: 'info' });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'LOCK / OPEN CHALLENGES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.challengesOpen = true; state.markChanged(); },
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
@@ -526,7 +542,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, `LEAVE ${HANDS_LEFT} HANDS TO FIND`),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { leaveOneWanted(state); saveSystem.save(); },
+          onClick: () => { state.challengesOpen = true; leaveOneWanted(state); saveSystem.save(); },
         }, 'LEAVE 1 WANTED HAND'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',

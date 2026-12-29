@@ -108,8 +108,9 @@ export function loadHouse(raw: unknown): HouseState {
 
 // ── Picking, dropping, beating ───────────────────────────────────────────
 
-/** They open when runs start needing two books: by then every run is alike. */
-export const houseRulesOpen = (s: GameState): boolean => (s.angel.cashOuts ?? 0) >= TWO_ROUND_CASH_OUTS;
+/** They open when runs start needing two books: by then every run is alike.
+ *  Their shelf is in the Challenges tab, so that has to be open too. */
+export const houseRulesOpen = (s: GameState): boolean => s.challengesOpen && (s.angel.cashOuts ?? 0) >= TWO_ROUND_CASH_OUTS;
 export const ruleOn = (s: GameState, id: RuleId): boolean => s.house.active === id;
 export const ruleBeaten = (s: GameState, id: RuleId): boolean => s.house.done.includes(id);
 

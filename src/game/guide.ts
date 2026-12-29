@@ -27,7 +27,7 @@ import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
-import { DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
 import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
 import { timesText } from './casinos';
@@ -356,6 +356,7 @@ function steps(s: GameState): StepDef[] {
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
+      : n === CHALLENGE_TABLES && !s.challengesOpen ? 'It unlocks the Challenges tab, for good.'
         : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
     if (n === PAYOUT_TABLES) firstPayout();
   }

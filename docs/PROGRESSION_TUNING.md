@@ -1071,3 +1071,19 @@ each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`:
 
 Runs 2 to 4 are as long as before (2.0, 2.5 to 2.6 and 2.4 to 2.5 h). **BUY ALL** still buys every level the
 cash covers in one go.
+
+## v30: Challenges wait for the 9th table (Dec 2026)
+
+The Challenges tab (Challenges, WANTED board, One-Table Challenges, House Rules, Run Bounties)
+used to be there from the start, with its introduction at around 5 tables. It is now locked
+until the 9th table is bought (`CHALLENGE_TABLES`), and then open for good
+(`state.challengesOpen`). Floors hold 6, 8 and 10 tables in runs 1 to 3, so that is run 3 at
+the earliest. Bounties can't pay before then; in the run that opens the tab they count from
+the start of the run. The Pit Boss's own challenges still come with him at 6 tables.
+
+Saves from before this keep the tab if they had been shown it or used it.
+
+One playthrough each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx
+scripts/sim-campaign.ts 1 4`: table 9 comes 70 minutes into run 3, about 6.3 h of play. Runs
+1 to 4 take 3.0, 2.1, 2.7 and 2.5 h (3.1, 2.0, 2.7 and 2.5 h before). The bot takes bounties
+but doesn't play challenges.

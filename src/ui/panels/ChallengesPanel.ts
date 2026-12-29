@@ -1,6 +1,9 @@
 /**
  * ChallengesPanel — "The Back Room": opt-in, three-minute handicap runs.
  *
+ * Locked until the 9th table (state.challengesOpen): the whole tab shows one
+ * "???" box that says how to open it, like the Upgrades tab.
+ *
  * One card per challenge: the rule, the goal for the next tier, the
  * permanent reward so far and next, and START (or the live meter + clock
  * and GIVE UP while it runs). Goals are fixed amounts, so they start out
@@ -30,7 +33,7 @@ import {
 import { missionEndsAt } from '../../game/dailyHands';
 import { WANTED, WANTED_HANDS, wantedHands } from '../../game/wanted';
 import { collectionTotals } from '../../game/handCollection';
-import { rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, challengesHint, rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
 import { formatMoney } from '../../utils/format';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
@@ -41,15 +44,18 @@ import { handColor } from '../handColors';
 import { tagBox } from '../tagBox';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
+  const open = (): boolean => state.challengesOpen;
   const front = PaneFront({
     theme: 'challenge',
     title: 'THE BACK ROOM',
-    sub: `Optional challenges. Switch one on and play under its rule for 3 minutes. Hit the goal to beat that tier and keep its reward for good${state.platinumUnlocked ? ', even after you cash out' : ''}. The goals never shrink, so a challenge that looks impossible now gets easier as your casino grows.`,
+    sub: !open() ? 'Nothing to see here yet.' : `Optional challenges. Switch one on and play under its rule for 3 minutes. Hit the goal to beat that tier and keep its reward for good${state.platinumUnlocked ? ', even after you cash out' : ''}. The goals never shrink, so a challenge that looks impossible now gets easier as your casino grows.`,
     purses: [
       { label: 'TIERS BEATEN', icon: '♛' },
       { label: 'RUNNING', icon: '⏱', tone: 'red' },
     ],
   });
+  // The counters would give the secret away.
+  if (!open()) front.el.querySelector('.fx-front__purses')?.remove();
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane view--challenges' }, front.el, host);
 
@@ -108,6 +114,12 @@ export function ChallengesPanel(state: GameState): HTMLElement {
         h('div', { class: 'fx-prod__rows' }, ...rows)),
       foot,
     );
+  }
+
+  function lockedBox(): HTMLElement {
+    return h('div', { class: 'fx-lucky__locked' },
+      h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
+      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${challengesHint(state)}`)));
   }
 
   const beatenOf = (ids: readonly TrialId[]): number => ids.reduce((n, id) => n + state.trials.done[id], 0);
@@ -212,11 +224,12 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     state, root, host,
     also: ['trial', 'houseRule'],
     key: () => {
+      if (!open()) return `secret ${challengesHint(state)}`;
       const a = activeTrial(state);
       return JSON.stringify([state.wanted && [state.wanted.day, state.wanted.found.length], houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
-    render: () => [shelf({
+    render: () => !open() ? [shelf({ slug: 'ch-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })] : [shelf({
       slug: 'trials',
       title: 'Challenges',
       blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
@@ -242,6 +255,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       body: BOUNTY_IDS.map(bountyCard),
     })] : [])],
     live: () => {
+      if (!open()) return;
       front.setPurse(0, `${beatenOf(TRIAL_IDS)}/${TRIAL_IDS.length * TRIAL_TIERS}`);
       const untilNew = host.querySelector<HTMLElement>('[data-wanted-clock]');
       if (untilNew) {
@@ -300,7 +314,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: { trials: ['⏱', 'CHALLENGES'], wanted: ['!', 'WANTED'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'HOUSE RULES'], bounties: ['♛', 'BOUNTIES'] } });
+  const pager = phonePager(root, { id: 'challenges', shelves: { 'ch-secret': [MYSTERY_ICON, MYSTERY_NAME], trials: ['⏱', 'CHALLENGES'], wanted: ['!', 'WANTED'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'HOUSE RULES'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

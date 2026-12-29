@@ -29,7 +29,7 @@ import { rushActive, rushUnlocked } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
-import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES } from '../game/tables';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, CHALLENGE_TABLES } from '../game/tables';
 import { timesText } from '../game/casinos';
 import { WANTED, WANTED_HANDS } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
@@ -244,7 +244,7 @@ const WORDS: Record<IntroId, Intro> = {
     steps: (s) => [{
       target: null, placement: 'center', view: 'game',
       title: 'New: Challenges',
-      body: 'Your casino earns enough to take on the Back Room. Its challenges are hard, but what you win there lasts. Have a look.',
+      body: `${CHALLENGE_TABLES} tables open the CHALLENGES tab, in this run and every run after it. Challenges are hard, but what you win there lasts. Have a look.`,
     }, {
       target: '.fx-shelf--trials .fx-prod', view: 'challenges', settleMs: 200, padding: 4,
       title: 'Three Minutes, One Rule',

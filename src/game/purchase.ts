@@ -54,6 +54,7 @@ import {
   tableDeckPrice,
   tableDeckPriceMult,
   PAYOUT_LEVELS, TABLE_TUNING,
+  CHALLENGE_TABLES,
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, payoutMult, type TableDoubler } from './state';
@@ -370,6 +371,7 @@ export class Purchases {
     // Auto-buy off everywhere stays off: the player is saving up.
     table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
+    if (st.tables.length >= CHALLENGE_TABLES) st.challengesOpen = true;
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });
