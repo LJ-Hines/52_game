@@ -64,6 +64,11 @@ export const TABLE_TUNING = {
   /** Every deck from the third round on (deck 12 and up) costs this share of
    *  that, on every table: the jump at 11 decks was too steep (docs v32). */
   roundDiscount: 0.5,
+  /** Table 1's third round (decks 12 to 16) starts at this many Auto-Shuffles
+   *  instead, so Auto-Shuffle is the cheaper buy, and rises by the step a deck.
+   *  That keeps it under deck 17, which is half price again. */
+  firstTableMarkup: 1.05,
+  firstTableStep: 1.03,
   /** Each charm a table holds multiplies its deck prices by this, so a
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
@@ -115,6 +120,9 @@ export function tableDeckPrice(ordinal: number, decks: number): number {
   if (round < ROTATION_ROUND) return ladder;
   const table = Math.min(TABLE_CAP_BASE, Math.max(0, ordinal) + ROTATION_ROUND);
   const first = newTableCost(table - 1) * Math.pow(TABLE_TUNING.newTableGrowth, round - ROTATION_ROUND) * TABLE_TUNING.roundMarkup;
+  if (ordinal <= 0 && round === ROTATION_ROUND) {
+    return ECONOMY.autoShuffleUnlockPrice * TABLE_TUNING.firstTableMarkup * Math.pow(TABLE_TUNING.firstTableStep, index % DECKS_PER_ROUND);
+  }
   const price = Math.max(ladder, first * Math.pow(TABLE_TUNING.roundStep, index % DECKS_PER_ROUND)) * TABLE_TUNING.roundDiscount;
   // Never less than the last deck of the cheap rounds (it would be on late tables).
   return Math.max(price, lineCost(DECKS_PER_ROUND * ROTATION_ROUND - 1) * tableDeckPriceMult(ordinal, 0));

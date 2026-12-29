@@ -1146,28 +1146,31 @@ are unchanged, and deck 12 never costs less than deck 11 (it would on tables 8 a
 
 | Table | Deck 11 | Deck 12 (was) | Deck 17 (was) |
 |---|---:|---:|---:|
-| 1 | $25.5K | $656K ($1.31M) | $1.25M ($2.49M) |
+| 1 | $25.5K | $1.05M ($1.31M) | $1.25M ($2.49M) |
 | 2 | $63.7K | $1.25M ($2.49M) | $2.37M ($4.74M) |
 | 3 | $159K | $2.37M ($4.74M) | $4.50M ($9.00M) |
 | 6 | $2.49M | $8.55M ($17.1M) | $16.3M ($32.5M) |
 
-This undoes one rule of v22: a round no longer costs more than the table it goes with, so Table 1's deck 12
-is now cheaper than Table 2 ($1.25M) and Auto-Shuffle ($1M). NEXT STEP still leads round the same loop.
+Table 1's decks 12 to 16 are the exception: $1.05M to $1.18M (`firstTableMarkup`, `firstTableStep`), just above
+Auto-Shuffle ($1M). At half price ($656K) a player buying the cheapest thing got Auto-Shuffle at 33 to 36 minutes.
 
-Two playthroughs each, `CHAIN_MIN=10 SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`:
+This undoes one rule of v22: a round no longer costs more than the table it goes with, so Table 1's decks 12 to 16
+are now cheaper than Table 2 ($1.25M). NEXT STEP still leads round the same loop.
+
+`CHAIN_MIN=10 SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, two playthroughs before and three now:
 
 | | Before | Now |
 |---|---:|---:|
-| Auto-Shuffle, run 1 (the bot buys the cheapest thing first) | 23 to 24 min | 33 to 36 min |
-| Table 2, run 1 | 42 to 57 min | 50 to 53 min |
-| Table 6, run 1 | 2.6 to 2.7 h | 1.9 h |
-| Runs 1 / 2 / 3 / 4 | 3.2 to 3.4 / 2.2 to 2.3 / 3.0 / 2.7 h | 2.9 / 2.2 to 2.3 / 2.8 / 2.5 to 2.6 h |
+| Auto-Shuffle, run 1 | 23 to 24 min | 23 to 24 min |
+| Table 2, run 1 (the bot buys the cheaper decks 12 to 16 first) | 42 to 57 min | 60 to 90 min |
+| Table 6, run 1 | 2.6 to 2.7 h | 2.2 to 2.8 h |
+| Runs 1 / 2 / 3 / 4 | 3.2 to 3.4 / 2.2 to 2.3 / 3.0 / 2.7 h | 3.3 to 3.6 / 2.2 to 2.3 / 2.8 to 2.9 / 2.6 h |
 
 **Jackpot.** Tables put 15% of every shuffle into it (was 5%), and 30% with Jackpot Baron (was 10%).
 Jackpot Baron's $5B goal is unchanged, so it comes after a third of the earnings. The sim opens no reward
 boxes, so the times above don't include jackpot wins.
 
-**Bonus Runs.** The goals were left alone. In `scripts/sim-bonus.ts` a bonus casino now earns about 25% more by
-45 minutes, so the medium goals are a bit easier. One bot result went the other way: under Tourist Prices it
-spends on Table 1's cheaper decks first and has 3 tables at 25 minutes (5 before), when Grand Opening asks for
-4. A player going for tables can skip those decks, as nothing costs more than it did.
+**Bonus Runs.** The goals were left alone. In `scripts/sim-bonus.ts` a bonus casino earned about 25% more by 45
+minutes (measured before Table 1's exception), so the medium goals are a bit easier. Tourist Prices went the
+other way: the bot buys Table 1's decks 12 to 16 before Table 2 and falls short of Grand Opening and Big Haul there.
+Nothing costs more than it did, so a player who opens tables first still gets there.
