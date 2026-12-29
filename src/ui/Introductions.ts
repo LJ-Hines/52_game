@@ -12,7 +12,8 @@
  * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
 import { ACHIEVEMENTS } from '../game/achievements';
-import { COMBO_CONFIG } from '../game/combo';
+import { BONUS_TABLES } from '../game/bonusRun';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
 import {
@@ -20,7 +21,7 @@ import {
 } from '../game/intros';
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
 import { FORGE_COST, autoOn } from '../game/prestigePerks';
-import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
+import { TALENT_RESET_FEE, TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
 import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
@@ -29,7 +30,7 @@ import { rushActive, rushUnlocked } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import { maxMultiHandTier } from '../game/sets';
 import type { GameState } from '../game/state';
-import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES } from '../game/tables';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, CHALLENGE_TABLES } from '../game/tables';
 import { timesText } from '../game/casinos';
 import { WANTED, WANTED_HANDS } from '../game/wanted';
 import { HAND_TRIAL_SHUFFLES, activeTrial } from '../game/trials';
@@ -111,7 +112,7 @@ const WORDS: Record<IntroId, Intro> = {
     steps: () => [{
       target: '.fx-combo', placement: 'top', view: 'game', padding: 6,
       title: 'New: Shuffle Chain',
-      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${COMBO_CONFIG.STEP * 100}% more, up to ×${COMBO_CONFIG.BASE_CAP}. This meter shows the bonus and how long you have left.`,
+      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly. Stop for longer and it slides back down fast, until you press SHUFFLE and catch it. This meter shows the bonus and how long you have left.`,
     }],
   },
   auto_shuffle: {
@@ -127,7 +128,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: '.fx-prod[data-id="night_safe"]', view: 'shop', settleMs: 200, padding: 4,
       title: 'It Works While You\'re Away',
-      body: `Close the game and unique shuffles and cash keep coming. The Night Safe holds the cash, ${formatMoney(awayCashCap(0)).replace(/\.0+(?=\D|$)/, '')} a trip to begin with. Upgrade it here to hold more.`,
+      body: `Close the game and it keeps shuffling, finding hands and earning cash. The Night Safe holds the cash, ${formatMoney(awayCashCap(0)).replace(/\.0+(?=\D|$)/, '')} a trip to begin with. Upgrade it here to hold more.`,
     }, {
       target: '.fx-prod[data-id="table"]', view: 'shop', settleMs: 200, padding: 4,
       title: 'New: More Tables',
@@ -140,10 +141,12 @@ const WORDS: Record<IntroId, Intro> = {
       tryIt: () => s.pit.charms.some((c) => c.tableId !== null),
       title: 'Your First Lucky Charm',
       body: 'A charm does nothing until it\'s on a table. Press AUTO-PLACE BEST and it goes where it earns the most. Later you can pick the table yourself from the list beside each charm.',
+      phone: { body: 'A charm does nothing until it\'s on a table. Press AUTO-PLACE BEST and it goes where it earns the most. Later you can pick the table yourself: tap a charm under SPARE CHARMS.' },
     }, {
       target: '.fx-ltable.is-on', view: 'manage', office: 'charms', settleMs: 200, padding: 4,
       title: 'Working for You',
       body: `Its hand or suit now pays more at this table. Every table has ${LUCKY_SLOTS} slots, and ✕ takes a charm off again, free of charge. Charms are yours for good.`,
+      phone: { body: `Its hand or suit now pays more at this table. Every table has ${LUCKY_SLOTS} slots. Tap a table to add a charm or take one off, free of charge. Charms are yours for good.` },
     }],
   },
   table_types: {
@@ -177,7 +180,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: null, placement: 'center', view: 'manage', office: 'talents',
       title: 'Talents Are for Good',
-      body: 'Nothing takes a talent away again, and the chip keeps its bonus to your payouts too. Come back here with every chip you earn. Now, back to the floor.',
+      body: 'A cash-out never takes a talent away, and the chip keeps its bonus to your payouts too. Come back here with every chip you earn. Now, back to the floor.',
     }],
   },
   bounties: {
@@ -244,12 +247,27 @@ const WORDS: Record<IntroId, Intro> = {
     steps: (s) => [{
       target: null, placement: 'center', view: 'game',
       title: 'New: Challenges',
-      body: 'Your casino earns enough to take on the Back Room. Its challenges are hard, but what you win there lasts. Have a look.',
+      body: `${CHALLENGE_TABLES} tables open the CHALLENGES tab, in this run and every run after it. Challenges are hard, but what you win there lasts. Have a look.`,
     }, {
       target: '.fx-shelf--trials .fx-prod', view: 'challenges', settleMs: 200, padding: 4,
       title: 'Three Minutes, One Rule',
       body: 'Press START and play under its rule for 3 minutes. Reach the goal and the reward is yours for good. Run out of time and you lose nothing: come back with a bigger casino.'
-        + (s.staffMet.pit ? ' These are separate from the Pit Boss\'s challenges.' : ''),
+        + (s.staffMet.pit ? ' These are separate from Pit Boss Jobs.' : ''),
+    }],
+  },
+  bonus_runs: {
+    steps: () => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: Bonus Runs',
+      body: `${BONUS_TABLES} tables! You've earned a night off. From now on you can visit a second casino and play a short run there with rules you pick yourself.`,
+    }, {
+      target: '.fx-bonus__shelf', view: 'challenges', settleMs: 200, padding: 4,
+      title: 'Four Picks',
+      body: 'Before each run you pick a boost, a handicap, a goal and a reward, from three cards each. Reach the goal and the reward goes to your own casino. Lose and it costs you nothing.',
+    }, {
+      target: '.fx-bonus__go', view: 'challenges', padding: 4,
+      title: 'Your Casino Keeps Dealing',
+      body: 'Nothing here is cashed out or reset. While you play a bonus run, your own casino keeps shuffling, earning, finding hands and finishing achievements. Press PLAY whenever you like to see the cards.',
     }],
   },
   one_table: {
@@ -300,6 +318,13 @@ const WORDS: Record<IntroId, Intro> = {
       body: 'Your staff now spend cash on your tables. Saving up for something? Switch that off here, for the table you\'ve picked or for all of them.',
     }],
   },
+  talent_reset: {
+    steps: () => [{
+      target: '.fx-tl__reset', view: 'manage', office: 'talents', settleMs: 200, padding: 6,
+      title: 'New: Reset Your Talents',
+      body: `From here the page branches, so you choose what to learn first. Changed your mind? This unlearns every talent and gives back all the platinum you paid for them, for ${TALENT_RESET_FEE} platinum.`,
+    }],
+  },
   moving_day: {
     steps: () => [{
       target: '.fx-desk__move', view: 'manage', office: 'cash', settleMs: 200, padding: 6,
@@ -345,7 +370,8 @@ function busy(state: GameState, waited: number): boolean {
   // Anything on a clock.
   if (state.visitor?.phase === 'busy' || state.offers.boost || state.offers.fortune) return true;
   if (state.hotCall || rushActive(state) || state.tables.some((t) => t.boostUntil > now)) return true;
-  if (state.combo.count > 0) {
+  // (Once it slides the player has stopped, and help holds it where it is.)
+  if (state.combo.count > 0 && !state.combo.slidAt) {
     const mayBreak = !state.shop.comboUnlocked && waited > PATIENCE_MS;
     if (!mayBreak && (state.shop.comboUnlocked || now - state.combo.lastClickAt < PAUSE_MS)) return true;
   }
@@ -361,6 +387,7 @@ export function attachIntroductions(state: GameState): void {
   });
   /** The one to show now, if nothing else is open. */
   const nextUp = (): (() => void) | null => {
+    if (state.bonusRun) return null; // No help pops up there.
     const now = performance.now();
     const due = introsDue(state);
     for (const id of dueAt.keys()) if (!due.includes(id)) dueAt.delete(id);
@@ -416,16 +443,23 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
-    intro('challenges'), intro('daily_wanted'), intro('one_table'),
+    intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('bonus_runs'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
     intro('first_charm'),
     intro('payouts'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
+    intro('talent_reset'),
     intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
     intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),
   ];
+  // In a bonus run, only what's on that floor: the rest is back home.
+  if (state.bonusRun) {
+    const here = ['The basics', 'Scored and found hands', 'Floor Manager', 'Hot tables', 'Popularity and Rush Hour', 'Visitors',
+      ...(['multi_hand', 'chain', 'auto_shuffle'] as const).map((id) => INTROS[id].name)];
+    return { helps: all.filter(([open, name]) => open && here.includes(name)).map(([, name, replay]) => ({ name, replay })), more: false };
+  }
   const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));
   return { helps, more: helps.length < all.length };
 }

@@ -23,6 +23,8 @@ export class AchievementEngine {
 
   /** Call after any action that could change achievement progress. */
   checkAll(): void {
+    // A bonus casino has a copy of the trophies: only the real one adds to them.
+    if (this.state.bonusRun) return;
     const inputs = this._inputs();
     for (const def of Object.values(ACHIEVEMENTS)) {
       const prog = progressFor(def, inputs);
@@ -117,7 +119,7 @@ export class AchievementEngine {
         this._toast(`MONEY BAGS — $10M lifetime`);
         break;
       case 'cashed_out':
-        this._toast('CASHED OUT — Hand Upgrades unlocked! See the UPGRADES tab');
+        this._toast('CASHED OUT — your first platinum chip! Spend it in the Talent Ledger');
         break;
       case 'daily_grind':
         this._toast(`DAILY GRIND — Daily Hands unlocked! Check your sidebar.`);
@@ -146,10 +148,10 @@ export class AchievementEngine {
         this._toast(`UNIQUE FINDER TIER ${tier} — all payouts ${bonusText('unique_finder', tier)}`);
         break;
       case 'challenge_champion':
-        this._toast(`CHALLENGE CHAMPION TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
+        this._toast(`JOB MASTER TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
         break;
       case 'jackpot_baron':
-        this._toast('JACKPOT BARON — tables now put 10% of every shuffle into the jackpot');
+        this._toast('JACKPOT BARON — tables now put 30% of every shuffle into the jackpot');
         break;
       case 'tip_collector':
         this._toast(`TIP COLLECTOR TIER ${tier} — tip jars take in +${10 * tier}%`);
@@ -170,7 +172,7 @@ export class AchievementEngine {
         this._toast(`SET COMPLETE: COIN COUNTER — chip drops +${pct(SET_TUNING.coinCounterDropMult)}%`);
         break;
       case SET_IDS.comboKing:
-        this._toast('SET COMPLETE: COMBO KING — Combo Insurance is now free forever');
+        this._toast('SET COMPLETE: COMBO KING — a dropped chain slides back at half the speed');
         break;
       default:
         break;

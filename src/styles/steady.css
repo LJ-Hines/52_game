@@ -1,0 +1,72 @@
+/* =====================================================================
+   steady.css — numbers change all the time; nothing around them may move.
+   Every changing number or label gets a slot as wide as the longest thing it
+   can say (1ch = one letter), and anything that comes and goes has its place
+   kept. Loaded last. (The cash and last-shuffle slots are in cash-box.css.)
+   Check: change only the numbers, then compare every element's position.
+   ===================================================================== */
+
+/* ---------- Top bar ---------- */
+.fx-hud__stat--life .fx-hud__val b { min-width: 7ch; }              /* $99.9Qi */
+.fx-hud__stat--unique .fx-hud__val b { min-width: 5ch; }            /* 1.23M */
+.fx-hud__stat--unique .fx-hud__val .ms-next { min-width: 6ch; }     /* / 500K */
+.fx-hud__stat--plat .fx-hud__val b { min-width: 5ch; }
+/* Lamps: letters are 1ch + 1px of spacing; 37px is the light and the frame. */
+.fx-pill { min-width: calc(var(--chars, 0) * (1ch + 1px) + 37px); }
+.fx-pill--trial > span:last-child { min-width: calc(var(--chars, 0) * (1ch + 1px)); }
+
+@media (min-width: 601px) { .fx-hud__pills { gap: 7px 5px; } }
+
+/* ---------- Plaques at the top of the tabs ---------- */
+.fx-shop__purse b { min-width: 7ch; }
+.fx-front__purse b { min-width: calc(max(4, var(--chars, 4)) * 1ch); }
+
+/* ---------- Shop cards ----------
+   Saving up and BUY take the same room, so a card you can suddenly afford
+   doesn't stretch its shelf. */
+:is(.fx-shop, .fx-pane) .fx-prod__save { min-height: 54px; align-content: end; }
+
+/* ---------- Cash Out desk ---------- */
+.fx-desk__count > span { flex: 1 1 auto; }
+.fx-desk__count > .fx-desk__go { margin-left: 0; }
+
+/* ---------- Table view ---------- */
+.fx-tv__value { box-sizing: border-box; width: 178px; padding-inline: 8px; padding-bottom: 6px; }
+.fx-tv__mid.is-rush .fx-tagbox__tag { box-sizing: border-box; min-width: calc(17ch + 14px); }   /* RUSH ×2.25 · 120S */
+
+@media (min-width: 601px) {
+  .fx-tv__act--tip { width: 148px; }
+  /* Hot table, Pit Boss job and the jumps to them: one line on the top rim. */
+  .fx-tv__rim {
+    position: absolute; z-index: 5; top: 5px; left: 24px; right: 24px;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; pointer-events: none;
+  }
+  .fx-tv__rim > div { display: flex; gap: 8px; min-width: 0; }
+  .fx-tv__rim > div:first-child { justify-content: flex-end; }
+  .fx-tv__rim > div > * { pointer-events: auto; }
+  .fx-tv__rim :is(.fx-tv__hot, .fx-tv__ch, .fx-tv__hotcall, .fx-tv__chcall) {
+    display: inline-flex; align-items: center; gap: 8px; min-width: 0; height: 26px; margin: 0; padding: 0 8px; border-width: 2px; white-space: nowrap;
+  }
+  .fx-tv__rim > div > [hidden] { display: none; }
+  .fx-tv__rim .fx-tagbox__tag { position: static; max-width: none; padding: 0; color: inherit; background: none; border: 0; box-shadow: none; }
+  .fx-tv__rim .fx-fire { height: 16px; }
+  .fx-tv__rim .fx-tv__ch-icon { font-size: 18px; line-height: 1; }
+  .fx-tv__rim :is(.fx-tv__hot-time, .fx-tv__ch-txt b) { font-size: 19px; line-height: 1; }
+  .fx-tv__rim .fx-tv__hot-time { min-width: 9ch; }
+  .fx-tv__rim :is(.fx-tv__hot-bar, .fx-tv__ch-bar) { left: 2px; right: 2px; bottom: 1px; height: 2px; }
+}
+
+@media (max-width: 600px) {
+  .fx-pill { min-width: 0; }
+  .fx-paged .fx-front__purse b { min-width: 0; }
+  .fx-tv__mid.is-rush .fx-tagbox__tag { min-width: 0; }
+  .fx-tableview .fx-tv__value { width: 96px; min-width: 0; padding: 11px 6px 1px; }
+  .fx-tableview .fx-tv__act--tip:not([hidden]) { width: 122px; justify-content: flex-start; }
+  .fx-stage > .fx-tv__ch { width: max-content; }
+  /* A count that comes and goes keeps its place on the tab. */
+  .fx-dock__badge { min-width: calc(1ch + 10px); text-align: center; }
+  .fx-dock__badge:empty { display: block; height: 18px; visibility: hidden; }
+  /* A tile you can afford loses its savings bar: keep the bar's room. */
+  .fx-compact .fx-prod:not(.fx-pop) .fx-prod__save { min-height: 0; }
+  .fx-compact .fx-shop__shelves .fx-prod.is-buy:not(.fx-pop)::after { content: ''; display: block; height: 7px; }
+}

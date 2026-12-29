@@ -113,7 +113,7 @@ function pitSteps(): TutorialStep[] {
       padding: 4,
       title: 'New: Lucky Charms',
       body:
-        'Beat my challenges and you win reward boxes with Lucky Charms inside. ' +
+        'Finish my jobs and you win reward boxes with Lucky Charms inside. ' +
         'Each one makes one hand or one suit pay more on the table you put it ' +
         'on. Put them on in the new ' +
         `MANAGE tab. Each table holds ${LUCKY_SLOTS}; Lucky Slots in the Shop ` +
@@ -125,9 +125,9 @@ function pitSteps(): TutorialStep[] {
       target: null,
       placement: 'center',
       scene: 'floor',
-      title: 'Challenges',
+      title: 'New: Pit Boss Jobs',
       body:
-        '"Click me on the floor and I\'ll offer three challenges, each on one ' +
+        '"Click me on the floor and I\'ll offer three jobs, each on one ' +
         'of your tables. Hit the goal before the clock runs out. I also run ' +
         'the jackpot: it builds from every shuffle and can drop from any ' +
         'reward box. Good luck, boss."',

@@ -22,7 +22,8 @@ import {
   type RowValueContext,
   REBIRTH_BONUS_PER_LEVEL,
 } from '../../game/handUpgrades';
-import { computeAngelEffects } from '../../game/angelPrestige';
+import { handUpgradesOn } from '../../game/visitors';
+import { ANGEL_UPGRADES, computeAngelEffects } from '../../game/angelPrestige';
 import { chipBoosterMult } from '../../game/chipShop';
 import { charmMult } from '../../game/tables';
 import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from '../../game/achievementBonuses';
@@ -133,11 +134,13 @@ function bonusesFor(state: GameState, def: HandUpgradeRowDef, ctx: RowValueConte
  * payout change and flashes TIER UP!.
  */
 export function HandUpgradesPanel({ state }: Props): HTMLElement {
-  const known = (): boolean => handUpgradesKnown(state);
+  const on = (): boolean => handUpgradesOn(state);
+  /** What the tab is called while it's locked: a secret until the first cash-out. */
+  const lockedName = (): string => handUpgradesKnown(state) ? ANGEL_UPGRADES.hand_upgrades!.name : MYSTERY_NAME;
   const front = PaneFront({
     theme: 'workshop',
     title: 'THE WORKSHOP',
-    sub: !known() ? 'Nothing to see here yet.' : 'Every hand found in a shuffle counts toward its upgrade, whether or not it scored. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
+    sub: !on() ? (handUpgradesKnown(state) ? 'Learn the talent and every hand you find levels up.' : 'Nothing to see here yet.') : 'Every hand found in a shuffle counts toward its upgrade, whether or not it scored. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
       // Cashing out is a secret until every hand has been found once.
       + (state.platinumUnlocked ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : ''),
     purses: [
@@ -147,7 +150,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     ],
   });
   // The counters would give the secret away.
-  if (!known()) front.el.querySelector('.fx-front__purses')?.remove();
+  if (!on()) front.el.querySelector('.fx-front__purses')?.remove();
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane view--upgrades' }, front.el, host);
 
@@ -220,7 +223,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   function lockedBox(): HTMLElement {
     return h('div', { class: 'fx-lucky__locked' },
       h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
-      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${handUpgradesHint(state)}`)));
+      h('div', {}, h('b', {}, lockedName()), h('span', {}, `🔒 ${handUpgradesHint(state)}`)));
   }
 
   // ── Upgrade rows ────────────────────────────────────────────────────
@@ -365,7 +368,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     if (paintTimer !== null) return;
     paintTimer = window.setTimeout(() => {
       paintTimer = null;
-      if (!root.isConnected || !known()) return;
+      if (!root.isConnected || !on()) return;
       lastPaint = performance.now();
       const rows = model();
       syncRows(rows);
@@ -379,9 +382,9 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     // Built once; after that a tier-up or payout change swaps just that
     // row (rebuilding all 12 rows + board on every tier-up cost a full
     // layout, often several times a second at top auto-shuffle speed).
-    key: () => (known() ? 'workshop' : 'secret'),
+    key: () => (on() ? 'workshop' : lockedName()),
     render: () => {
-      if (!known()) return [shelf({ slug: 'ws-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })];
+      if (!on()) return [shelf({ slug: 'ws-secret', title: lockedName(), body: lockedBox(), layout: 'free' })];
       const rows = model();
       const out: HTMLElement[] = [shelf({
         slug: 'ws-progress', title: 'Workshop Progress',
@@ -434,7 +437,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     shelves: {
       'ws-rows': ['⚡', 'UPGRADES'],
       'ws-progress': ['▲', 'PROGRESS'],
-      'ws-secret': [MYSTERY_ICON, MYSTERY_NAME],
+      'ws-secret': [MYSTERY_ICON, lockedName()],
     },
     first: 'ws-rows',
   });

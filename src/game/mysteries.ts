@@ -12,6 +12,7 @@
  */
 import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
+import { BONUS_TABLES } from './bonusRun';
 import { introSeen } from './intros';
 import { LESSONS, type Lesson } from './floorManager';
 import { ruleOn, ruleReason, ruleTableCap } from './houseRules';
@@ -20,7 +21,7 @@ import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
-import { PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { CHALLENGE_TABLES, PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
@@ -51,9 +52,9 @@ export function payoutsKnown(s: GameState): boolean {
 export function staffKnown(s: GameState, role: StaffRole): boolean {
   return s.staffMet[role];
 }
-/** Hand Upgrades: come with the first cash-out (Cashed Out). */
+/** Hand Upgrades: a talent, so named once the ledger is open. */
 export function handUpgradesKnown(s: GameState): boolean {
-  return handUpgradesOn(s);
+  return veteran(s) || handUpgradesOn(s);
 }
 export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
@@ -98,7 +99,20 @@ export function cashOutHint(): string {
 }
 /** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
 export function handUpgradesHint(s: GameState): string {
+  if (handUpgradesKnown(s)) return `Learn ${ANGEL_UPGRADES.hand_upgrades!.name} in the Talent Ledger`;
   return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
+}
+/** How to unlock Bonus Runs. */
+export function bonusRunsHint(s: GameState): string {
+  if (ruleTableCap(s) < BONUS_TABLES) return `${ruleReason(s)}.`;
+  const room = s.tableCap >= BONUS_TABLES ? '' : ` ${tableCapHint(s)}.`;
+  return `Open ${BONUS_TABLES} tables ${FIND_OUT}.${room}`;
+}
+/** How to open the Challenges tab. */
+export function challengesHint(s: GameState): string {
+  if (ruleTableCap(s) < CHALLENGE_TABLES) return `${ruleReason(s)}.`;
+  const room = s.tableCap >= CHALLENGE_TABLES ? '' : ` ${tableCapHint(s)}.`;
+  return `Open ${CHALLENGE_TABLES} tables ${FIND_OUT}. You have ${s.tables.length} so far.${room}`;
 }
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {

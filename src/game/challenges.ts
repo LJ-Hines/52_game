@@ -1,5 +1,5 @@
 /**
- * Pit Boss challenges, reward boxes, the jackpot and Lucky Charms.
+ * Pit Boss Jobs ("challenges" in the code and in saves), reward boxes, the jackpot and Lucky Charms.
  *
  *   Hire the Pit Boss (6 tables) → click him → he offers 3 challenges (all
  *   the same difficulty, each on a table) → pick one and he walks to that
@@ -9,7 +9,7 @@
  *   put on (luckyCharms.ts); LUCKY_SLOTS per table, in the Manage tab.
  *
  *   The jackpot builds once the Pit Boss is hired: every table adds
- *   JACKPOT_RATE (5%) of each shuffle's value on top of the payout. It is
+ *   JACKPOT_RATE (15%) of each shuffle's value on top of the payout. It is
  *   shown on the floor's top-left board; winning it pays it all out and
  *   resets it to zero. It is run money, so a cash-out resets it too.
  *
@@ -53,9 +53,9 @@ export const BOX = {
   weights: { common: 30, uncommon: 35, rare: 22, epic: 10, legendary: 3 } as Record<Rarity, number>,
 };
 /** Share of every table's shuffle value that goes into the jackpot. */
-export const JACKPOT_RATE = 0.05;
-/** …10% once the Jackpot Baron achievement is earned. */
-export const JACKPOT_RATE_BARON = 0.10;
+export const JACKPOT_RATE = 0.15;
+/** …30% once the Jackpot Baron achievement is earned. */
+export const JACKPOT_RATE_BARON = 0.30;
 export function jackpotRate(s: GameState): number {
   return (s.achievementTiers['jackpot_baron'] ?? 0) >= 1 ? JACKPOT_RATE_BARON : JACKPOT_RATE;
 }
@@ -103,7 +103,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
   trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
   cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
   chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', metric: 'chain', baseMs: 2 * 60_000,
-    goal: (n) => `Sit here and hit a shuffle chain of ${n}`, needs: (s) => s.shop.comboUnlocked },
+    goal: (n) => `Sit here and press SHUFFLE ${n} times without a 3-second break`, needs: (s) => s.shop.comboUnlocked },
 };
 
 /** Every challenge is the same difficulty: this share of what the table
@@ -111,7 +111,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
 export const DIFFICULTY = { factor: 0.75, time: 1.0, chain: 40 };
 
 /** Gap between challenges (after a win, a loss or giving up): 5 minutes,
- *  30 seconds shorter for each Challenge Champion tier. */
+ *  30 seconds shorter for each Job Master tier. */
 export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
 export const COOLDOWN_CUT_PER_TIER_MS = 30_000;
 export function challengeCooldownMs(s: GameState): number {
@@ -229,7 +229,7 @@ function complete(s: GameState, now: number): void {
   s.pit.completed += 1;
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
   s.pit.boxes += 1;
-  s.events.emit('toast', { message: '🎯 CHALLENGE COMPLETE · REWARD BOX EARNED', variant: 'success' });
+  s.events.emit('toast', { message: '🎯 PIT BOSS JOB DONE · REWARD BOX EARNED', variant: 'success' });
   s.events.emit('challenge', { phase: 'complete', tableId: a.tableId });
   s.events.emit('purchase', { kind: 'challenge', cost: 0 });
   s.markChanged();
@@ -274,7 +274,7 @@ export function challengeAfter(s: GameState, tableId: number, before: ChallengeS
   const m = CHALLENGES[a.defId].metric;
   if (m === 'cash') a.progress += tableGain;
   else if (m === 'chain') {
-    if (manual && s.floorOpenTableId === tableId) a.progress = Math.max(a.progress, s.combo.count);
+    if (manual && s.floorOpenTableId === tableId) a.progress = s.combo.streak <= 1 ? 1 : a.progress + 1;
   } else {
     const now = counts(s);
     a.progress += Math.max(0, now[m] - before[m]);

@@ -25,6 +25,7 @@
  */
 import type { Card } from '../core/Card';
 import type { HandType } from '../core/types';
+import { handicapOn } from './bonusRun';
 import type { GameState, TableState } from './state';
 import { setRushLengthBonus } from './rushHour';
 import { formatMoney as fmt } from '../utils/format';
@@ -196,6 +197,8 @@ export function trialGoal(id: TrialId, tier: number): number {
 }
 
 export function canStartTrial(s: GameState, id: TrialId): { ok: boolean; reason?: string } {
+  if (s.bonusRun) return { ok: false, reason: 'Not in a bonus run' };
+  if (!s.challengesOpen) return { ok: false, reason: 'Locked' };
   if (s.trials.done[id] >= TRIAL_TIERS) return { ok: false, reason: 'All tiers beaten' };
   if (activeTrial(s)) return { ok: false, reason: 'Another challenge is running' };
   return { ok: true };
@@ -316,7 +319,7 @@ export function trialHandMods(s: GameState, now = Date.now()): {
 
 /** Hands Only: Auto-Shuffle (and Speed Run's forced shuffles) stop. */
 export function trialBlocksAuto(s: GameState): boolean {
-  return isOn(s, 'hands_only');
+  return isOn(s, 'hands_only') || handicapOn(s, 'no_auto');
 }
 /** Skeleton Crew and the one-table challenges: true for every table but the
  *  one the player sits at. */

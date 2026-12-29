@@ -4,12 +4,15 @@
  */
 import { STAFF_ROLES, VALET, staffRuledOut, valetCost, visitorsOpen } from './visitors';
 import { ruleBlocksMultiHand, ruleDeckPrice, ruleOn, ruleReason, ruleTableCap, startMultiHand } from './houseRules';
+import { BONUS_TABLES, bonusPrice, bonusStartHands, handicapOn } from './bonusRun';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
+import { noteGuideSteps } from './guide';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
+import { CHAIN_STEP_TEXT } from './combo';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -20,6 +23,7 @@ import {
 import {
   ANGEL_UPGRADES,
   talentOpen,
+  TALENT_RESET_FEE,
   talentNeeds,
   angelUpgradeCost,
   tableUpgradesOpen,
@@ -36,6 +40,7 @@ import {
   type HandBoosterId,
   ROW_REBIRTH_COST,
   COMBO_INSURANCE_COST,
+  COMBO_INSURANCE_MAX,
   ARCHIVE_CAP_BONUS_COST,
   ARCHIVE_CAP_BONUS_PER_PURCHASE,
   PREMIUM_THEME_COST,
@@ -54,6 +59,7 @@ import {
   tableDeckPrice,
   tableDeckPriceMult,
   PAYOUT_LEVELS, TABLE_TUNING,
+  CHALLENGE_TABLES,
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, payoutMult, type TableDoubler } from './state';
@@ -166,6 +172,7 @@ export class Purchases {
     const st = this.state;
     if (st.shop.autoShuffleUnlocked) return { ok: false, cost: 0, reason: 'Already unlocked' };
     const cost = ECONOMY.autoShuffleUnlockPrice;
+    if (handicapOn(st, 'no_auto')) return { ok: false, cost, reason: ruleReason(st) };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -322,7 +329,7 @@ export class Purchases {
     return true;
   }
 
-  /** Shuffle Chain: the manual combo (+5% per shuffle in a row). */
+  /** Shuffle Chain: the manual combo (a little more per shuffle in a row). */
   canBuyCombo(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
     const cost = ECONOMY.comboUnlockPrice;
@@ -336,7 +343,7 @@ export class Purchases {
     this.state.cash -= c.cost;
     this.state.shop.comboUnlocked = true;
     this.state.events.emit('purchase', { kind: 'combo_unlock', cost: c.cost });
-    this.state.events.emit('toast', { message: '⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +5% a shuffle', variant: 'success' });
+    this.state.events.emit('toast', { message: `⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +${CHAIN_STEP_TEXT} a shuffle`, variant: 'success' });
     this.state.markChanged();
     return true;
   }
@@ -347,9 +354,9 @@ export class Purchases {
   /** `locked`: every table the floor holds for now is open (More Tables). */
   canBuyTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    const cost = newTableCost(st.tables.length);
+    const cost = Math.ceil(newTableCost(st.tables.length) * bonusPrice(st));
     if (st.tables.length >= ruleTableCap(st)) return { ok: false, cost, reason: ruleReason(st), locked: true };
-    if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
+    if (!st.shop.autoShuffleUnlocked && !handicapOn(st, 'no_auto')) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
     if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
     if (st.tables.length >= st.tableCap) return { ok: false, cost, reason: tableCapHint(st), locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
@@ -365,11 +372,16 @@ export class Purchases {
     while (used.has(slot)) slot++;
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
-    table.multiHand = startMultiHand(st);
+    table.multiHand = Math.max(startMultiHand(st), bonusStartHands(st));
     st.fillStartingDecks(table);
     // Auto-buy off everywhere stays off: the player is saving up.
     table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
+    if (st.tables.length >= CHALLENGE_TABLES && !st.bonusRun) st.challengesOpen = true;
+    if (st.tables.length >= BONUS_TABLES && !st.bonusRun && !st.bonus.open) {
+      st.bonus.open = true;
+      st.events.emit('bonusRun', { phase: 'open' });
+    }
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });
@@ -576,6 +588,7 @@ export class Purchases {
 
   canBuyComboInsurance(): { ok: boolean; cost: number; reason?: string } {
     const st = this.state;
+    if (st.chipShop.comboInsurance >= COMBO_INSURANCE_MAX) return { ok: false, cost: 0, reason: 'Maxed' };
     if (st.chipShop.chips < COMBO_INSURANCE_COST) {
       return { ok: false, cost: COMBO_INSURANCE_COST, reason: 'Not enough chips' };
     }
@@ -590,7 +603,7 @@ export class Purchases {
     st.chipShop.comboInsurance += 1;
     st.events.emit('purchase', { kind: 'combo_insurance', cost: c.cost });
     st.events.emit('toast', {
-      message: `🛡  COMBO INSURANCE — Charges: ${st.chipShop.comboInsurance}`,
+      message: `🛡  COMBO INSURANCE — Level ${st.chipShop.comboInsurance}`,
       variant: 'success',
     });
     st.markChanged();
@@ -657,6 +670,8 @@ export class Purchases {
     const c = this.canCashOut();
     if (!c.ok) return false;
     const st = this.state;
+    // Before it counts as the next run: what this one got done.
+    noteGuideSteps(st, this);
     st.angel.angelsBanked += c.angels;
     st.angel.angelsLifetime += c.angels;
     st.angel.cashOuts = (st.angel.cashOuts ?? 0) + 1;
@@ -698,7 +713,34 @@ export class Purchases {
     const st = this.state;
     st.angel.angelsBanked -= c.cost;
     st.angel.levels[id] = (st.angel.levels[id] ?? 0) + 1;
+    st.angel.talentsPaid = (st.angel.talentsPaid ?? 0) + c.cost;
     st.events.emit('purchase', { kind: `angel_${id}`, cost: c.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Unlearn every talent and get back what they cost, less the fee. The fee
+   *  can come out of the refund, so an empty bank is no obstacle; a refund
+   *  that the fee would swallow whole is. `after`: platinum in the bank then. */
+  canResetTalents(): { ok: boolean; refund: number; after: number; reason?: string } {
+    const st = this.state;
+    const refund = st.angel.talentsPaid ?? 0;
+    const after = st.angel.angelsBanked + refund - TALENT_RESET_FEE;
+    if (st.bonusRun) return { ok: false, refund, after, reason: 'Not during a bonus run' };
+    if (refund <= TALENT_RESET_FEE) return { ok: false, refund, after, reason: 'Nothing to get back yet' };
+    return { ok: true, refund, after };
+  }
+  /** What the talents already did this run stays: open tables (even past the
+   *  floor's limit), table types and decks. They just stop working from here. */
+  resetTalents(): boolean {
+    const c = this.canResetTalents();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.angel.angelsBanked = c.after;
+    st.angel.levels = {};
+    st.angel.talentsPaid = 0;
+    st.events.emit('purchase', { kind: 'talent_reset', cost: TALENT_RESET_FEE });
+    st.events.emit('toast', { message: `TALENTS RESET · ♛ ${c.after} TO SPEND`, variant: 'success' });
     st.markChanged();
     return true;
   }

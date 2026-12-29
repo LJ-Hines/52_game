@@ -1,24 +1,28 @@
 /**
  * The guided "NEXT STEP" path — a light hand-hold through the first hours.
  *
- * One ordered list of steps, from the first SHUFFLE presses through Multi-Hand
- * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables, all a
- * first run holds), finding every hand and cashing out. In the first run every
- * table goes the same way round, as the prices do (see roundMarkup in tables.ts):
- * open it, fill its first decks and buy its Multi-Hand in turns, add a round of
- * decks to Table 1, open the next. Later runs have room for more tables, up to the
- * Casino Manager (10 tables). The goal card shows the first step that isn't
- * done yet, with a progress bar.
+ * One ordered list of steps that runs across cash-outs: a step done in any run
+ * stays done (state.guideDone), and the goal card shows the first one that isn't.
  *
- * Every step is read straight from the save (nothing extra is stored), so
- * old saves land on the right step and a player who skips ahead (a lucky
- * Royal Flush buys Auto-Shuffle early) never gets stuck on a step behind
- * them: everything before Auto-Shuffle counts as done once it's bought.
- * After a cash-out the run-scoped steps (tables, staff) simply come back,
- * led by the first talents and joined by the first table upgrade.
+ *  - Run 1 teaches the loop: SHUFFLE, Multi-Hand, Auto-Shuffle, then table by table
+ *    up to the Pit Boss (6 tables, all a first run holds). Every table goes the same
+ *    way round, as the prices do (see roundMarkup in tables.ts): open it, fill its
+ *    first decks and buy its Multi-Hand in turns, add a round of decks to Table 1,
+ *    open the next. Cashing out for the first time finishes these lessons.
+ *  - Later runs carry on from there: the talents, tables 7 to 10, the payout
+ *    upgrades, the first table upgrade, the Casino Manager and the next cash-outs.
+ *    A cash-out closes all tables but one, so a step that needs more of them than
+ *    are open counts the tables on the way back up.
  *
- * Cashing out is the last step and ends the run, so the path never runs out.
+ * What can be told from the save counts as done without having been noted, so older
+ * saves land on the right step, and a player who skips ahead (a lucky Royal Flush
+ * buys Auto-Shuffle early) never gets stuck on a step behind them.
+ *
+ * Steps this run can't do (no room for the table, a House Rule) are passed over until
+ * one that can. With nothing left to do, the card shows the run's own goal, finding
+ * every hand and cashing out, so the path never runs out.
  */
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
@@ -27,11 +31,11 @@ import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
-import { DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
-import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
+import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded } from './visitors';
 import { timesText } from './casinos';
-import { payoutsKnown } from './mysteries';
+import { MYSTERY_NAME, multiHandKnown, newTablesKnown, payoutsKnown, staffKnown, tableUpgradeKnown } from './mysteries';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
@@ -51,16 +55,36 @@ export interface GuideStep {
 }
 
 export interface GuideView extends GuideStep {
-  /** 1-based position in the path, and the path's length. */
+  /** Steps done so far plus one. Never goes down, but for the run's own goal below. */
   n: number;
-  total: number;
+  /** What the card is headed: the step's number, or the run it's a goal for. */
+  label: string;
 }
 
 interface StepDef {
   id: string;
   done: (s: GameState, p: Purchases) => boolean;
   view: (s: GameState, p: Purchases) => Omit<GuideStep, 'id'>;
+  /** Open tables it takes. With fewer, the card counts the way back up to them. */
+  needs?: number;
+  /** Can't be done right now, so the card passes it over. */
+  blocked?: (s: GameState, p: Purchases) => boolean;
+  /** Platinum to spend: goes before everything else. */
+  first?: boolean;
 }
+
+const runsDone = (s: GameState): number => s.angel.cashOuts ?? 0;
+/** The first cash-out finishes everything run 1 teaches. */
+const taught = (s: GameState): boolean => runsDone(s) > 0;
+/** The most tables this player is known to have had, in any run. */
+const mostTables = (s: GameState): number => Math.max(
+  s.tables.length,
+  s.staffMet.floor ? staffTablesNeeded(s, 'floor') : 0,
+  s.staffMet.pit ? staffTablesNeeded(s, 'pit') : 0,
+  s.staffMet.casino ? staffTablesNeeded(s, 'casino') : 0,
+);
+/** Cash-outs that are steps of the path. The floor holds the Casino Manager's 10 tables by the third run. */
+const PATH_RUNS = 3;
 
 const clamp01 = (x: number): number => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
 const cashPct = (s: GameState, cost: number): number => clamp01(cost > 0 ? s.cash / cost : 1);
@@ -68,11 +92,11 @@ const roman = (n: number): string => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VI
 
 /** Before Auto-Shuffle: done once the step's own test passes, or once the
  *  player is past this stage altogether. */
-const pastEarly = (s: GameState): boolean => s.shop.autoShuffleUnlocked || s.tables.length > 1;
+const pastEarly = (s: GameState): boolean => taught(s) || s.shop.autoShuffleUnlocked || s.tables.length > 1;
 const t1 = (s: GameState) => s.tables[0]!;
 const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.multiHand));
 
-/** Decks a new table gets straight away, before its rounds cost more than a table. */
+/** Decks a new table gets straight away, before the price jumps to go with a newer table. */
 const FIRST_DECKS = 1 + DECKS_PER_ROUND * ROTATION_ROUND;
 /** Decks a new table gets before its first Multi-Hand. */
 const HALF_DECKS = 1 + DECKS_PER_ROUND;
@@ -104,14 +128,15 @@ function deckView(s: GameState, p: Purchases, index: number, goal: number, hint:
 
 /** The first table upgrade joins the path just before this table. */
 const FIRST_UPGRADE_BEFORE = 9;
-/** Once the talent is learned: fill a table and upgrade it. Shown until the
- *  player has done it once. */
+/** Once the talent is learned: fill a table and upgrade it. */
 function firstUpgrade(s: GameState): StepDef[] {
-  if (!tableUpgradesOpen(s.angel.levels)) return [];
   const done = (st: GameState): boolean => (st.achievementTiers['casino_owner'] ?? 0) >= 1 || st.totalCharms() > 0;
+  const blocked = (st: GameState): boolean => !tableUpgradesOpen(st.angel.levels);
+  // Tables first: filling one costs more than opening the next few.
+  const needs = Math.min(FIRST_UPGRADE_BEFORE - 1, s.tableCap);
   const fullest = (st: GameState) => st.tables.reduce((a, b) => b.lines.length > a.lines.length ? b : a);
   return [
-    { id: 'fill_52', done: (st) => done(st) || fullest(st).lines.length >= TABLE_DECK_COUNT, view: (st, p) => {
+    { id: 'fill_52', needs, blocked, done: (st) => done(st) || fullest(st).lines.length >= TABLE_DECK_COUNT, view: (st, p) => {
       const t = fullest(st);
       return {
         text: `Fill Table ${t.id} to ${TABLE_DECK_COUNT} decks (${t.lines.length}/${TABLE_DECK_COUNT})`,
@@ -119,7 +144,7 @@ function firstUpgrade(s: GameState): StepDef[] {
         pct: t.lines.length / TABLE_DECK_COUNT, link: 'shop',
       };
     } },
-    { id: 'upgrade_1', done, view: (st, p) => {
+    { id: 'upgrade_1', needs, blocked, done, view: (st, p) => {
       const t = fullest(st);
       const cost = p.tableUpgradeCostFor(t.id);
       return {
@@ -131,6 +156,31 @@ function firstUpgrade(s: GameState): StepDef[] {
   ];
 }
 
+/** On the way back up to `goal` tables after a cash-out. */
+function rebuildView(s: GameState, p: Purchases, goal: number, text: string): Omit<GuideStep, 'id'> {
+  const have = s.tables.length;
+  const next = s.shop.autoShuffleUnlocked
+    ? `Next: Table ${have + 1} (${formatMoney(p.canBuyTable().cost)}).`
+    : `Next: Auto-Shuffle (${formatMoney(ECONOMY.autoShuffleUnlockPrice)}). New tables need it.`;
+  return {
+    text: `${text} (${have} of ${goal} tables open)`,
+    hint: `Your steps carry on from your last run. ${next}`,
+    pct: have / goal, link: 'shop',
+  };
+}
+
+/** `table_7` takes 6 tables, but it's the 7th the player is after. */
+const rebuildGoal = (d: StepDef): number => /^table_\d+$/.test(d.id) ? Number(d.id.slice('table_'.length)) : d.needs ?? 0;
+const REBUILD_TEXT: Record<string, string> = {
+  pit_boss: 'Hire the Pit Boss',
+  pit_win: 'Finish a job for the Pit Boss',
+  doubler: 'Buy a payout upgrade',
+  fill_52: `Fill a table to ${TABLE_DECK_COUNT} decks`,
+  upgrade_1: 'Upgrade a table',
+  casino_mgr: 'Hire the Casino Manager',
+};
+const rebuildText = (id: string): string => REBUILD_TEXT[id] ?? `Open Table ${id.slice('table_'.length)}`;
+
 /** Steps this run's House Rule leaves no way to finish. */
 function ruledOut(s: GameState, id: string): boolean {
   if (!s.house.active) return false;
@@ -139,39 +189,29 @@ function ruledOut(s: GameState, id: string): boolean {
   if (id === 'casino_mgr') return staffRuledOut(s, 'casino');
   if (id.startsWith('mh_')) return ruleBlocksMultiHand(s);
   if (id.startsWith('decks_') || id.startsWith('round_')) return ruleOn(s, 'short_stack');
-  if (id.startsWith('table_') && id !== 'table_talent') return Number(id.slice('table_'.length)) > s.tableCap;
   return ruleOn(s, 'short_stack') && ['fill_52', 'upgrade_1'].includes(id);
 }
 
 function steps(s: GameState): StepDef[] {
   const out: StepDef[] = [];
+  const more = ANGEL_UPGRADES.more_tables!;
+  const moreTables = (st: GameState): Omit<GuideStep, 'id'> => {
+    const cost = angelUpgradeCost(more, perkLevel(st.angel.levels, more.id));
+    return {
+      text: `Learn ${more.name} in the Talent Ledger (${cost} platinum chip${cost === 1 ? '' : 's'})`,
+      hint: `Your floor holds ${st.tableCap} tables. This makes room for 2 more, in every run.`,
+      pct: 1, link: 'talents', talent: more.id,
+    };
+  };
+  const talent = (id: string, def: { id: string }, done: StepDef['done'], view: StepDef['view']): void => {
+    out.push({ id, first: true, done, blocked: (st, p) => !taught(st) || !p.canBuyAngelUpgrade(def.id).ok, view });
+  };
+  /** Room for 2 more tables. After the 10 the Casino Manager needs, it's the player's call. */
+  const learnMoreTables = (level: number): void => talent(`more_tables_${level}`, more,
+    (st) => perkLevel(st.angel.levels, more.id) >= level, moreTables);
   const early = (id: string, done: (s: GameState) => boolean, view: StepDef['view']): void => {
     out.push({ id, done: (st) => pastEarly(st) || done(st), view });
   };
-
-  // ── After a cash-out: spend the first chip ──
-  if ((s.angel.cashOuts ?? 0) > 0) {
-    // Up to 10 tables, where the Casino Manager is. After that it's their call.
-    const more = ANGEL_UPGRADES.more_tables!;
-    out.push({
-      id: 'more_tables',
-      done: (st, p) => st.tableCap >= STAFF_ROLES.casino.tablesNeeded || !p.canBuyAngelUpgrade(more.id).ok,
-      view: (st) => {
-        const cost = angelUpgradeCost(more, perkLevel(st.angel.levels, more.id));
-        return {
-          text: `Learn ${more.name} in the Talent Ledger (${cost} platinum chip${cost === 1 ? '' : 's'})`,
-          hint: `Your floor holds ${st.tableCap} tables. This makes room for 2 more, in every run.`,
-          pct: 1, link: 'talents', talent: more.id,
-        };
-      },
-    });
-    const def = ANGEL_UPGRADES.table_upgrades!;
-    out.push({ id: 'table_talent', done: (st, p) => tableUpgradesOpen(st.angel.levels) || !p.canBuyAngelUpgrade(def.id).ok, view: () => ({
-      text: `Learn ${def.name} in the Talent Ledger (${angelUpgradeCost(def, 0)} platinum chips)`,
-      hint: 'It opens something new for every table that reaches 52 decks.',
-      pct: 1, link: 'talents', talent: 'table_upgrades',
-    }) });
-  }
 
   // ── First half hour: learn the loop, grow Table 1, save for Auto ──
   early('shuffle_25', (st) => st.stats.totalShuffles >= 25, (st) => ({
@@ -216,7 +256,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.comboUnlockPrice;
     return {
       text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
-      hint: 'Shuffle again within 3 seconds and each shuffle in a row pays 5% more, up to ×2.',
+      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
       pct: cashPct(st, cost), link: 'shop',
     };
   });
@@ -243,7 +283,7 @@ function steps(s: GameState): StepDef[] {
       pct: cashPct(st, cost), link: 'shop',
     };
   });
-  out.push({ id: 'auto', done: (st) => st.shop.autoShuffleUnlocked, view: (st) => {
+  out.push({ id: 'auto', done: (st) => taught(st) || st.shop.autoShuffleUnlocked, view: (st) => {
     const cost = ECONOMY.autoShuffleUnlockPrice;
     return {
       text: `Unlock Auto-Shuffle (${formatMoney(cost)})`,
@@ -254,23 +294,27 @@ function steps(s: GameState): StepDef[] {
 
   // ── Building the casino floor, up to the Pit Boss ──
   const openTable = (n: number, hint: string): void => {
-    out.push({ id: `table_${n}`, done: (st) => st.tables.length >= n, view: (st, p) => {
+    // The talent that made room for it may have been taken back since.
+    const relearn = (st: GameState, p: Purchases): boolean => n > st.tableCap && !st.house.active && p.canBuyAngelUpgrade(more.id).ok;
+    out.push({ id: `table_${n}`, needs: Math.min(n - 1, s.tableCap), done: (st) => mostTables(st) >= n, blocked: (st, p) => n > st.tableCap && !relearn(st, p), view: (st, p) => {
+      if (relearn(st, p)) return moreTables(st);
       const cost = p.canBuyTable().cost;
       return { text: `Open Table ${n} (${formatMoney(cost)})`, hint, pct: cashPct(st, cost), link: 'shop' };
     } });
   };
-  const pitAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'pit'));
+  // The path is the same length for everyone: Staff Contracts only brings them sooner.
+  const pitAt = STAFF_ROLES.pit.tablesNeeded;
   const floorAt = Math.max(2, staffTablesNeeded(s, 'floor'));
   /** The Floor Manager opens something at table `n`. */
   const news = (n: number): string => s.staff.floor && LESSON_IDS.some((l) => LESSONS[l] === n && !s.fmLessons[l])
     ? ' The Floor Manager has something new to show you there.' : '';
 
-  out.push({ id: 'speed_1', done: (st) => st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
+  out.push({ id: 'speed_1', done: (st) => taught(st) || st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
     const cost = p.canBuySpeed().cost;
     return { text: `Buy Auto Speed I (${formatMoney(cost)})`, hint: 'Auto-Shuffle runs 28% faster on every table.', pct: cashPct(st, cost), link: 'shop' };
   } });
   openTable(2, 'A second table with its own decks and upgrades. Buy it in the Shop or click the empty spot on the floor.');
-  out.push({ id: 'floor_mgr', done: (st) => st.staff.floor, view: (st) => ({
+  out.push({ id: 'floor_mgr', done: (st) => st.staffMet.floor || st.staff.floor, view: (st) => ({
     text: st.tables.length >= floorAt ? 'Hire the Floor Manager: click the job applicant' : `Open Table ${floorAt} to hire a Floor Manager`,
     hint: 'A job applicant walks onto the floor once you have 2 tables. Hire them to see what they bring.',
     pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
@@ -278,11 +322,11 @@ function steps(s: GameState): StepDef[] {
   /** Between table `n` and the next one. Each step is over once the next table
    *  is open, so a player who goes their own way is never sent back. */
   const deckStep = (n: number, goal: number): void => {
-    out.push({ id: `decks_t${n}_${goal}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.lines.length ?? 0) >= goal,
+    out.push({ id: `decks_t${n}_${goal}`, done: (st) => taught(st) || st.tables.length > n || (st.tables[n - 1]?.lines.length ?? 0) >= goal,
       view: (st, p) => deckView(st, p, n - 1, goal, 'A new table starts with cheap decks. Pick the table with ◀ TABLE ▶ in the Quick Shop. ') });
   };
   const multiHandStep = (n: number, level: number): void => {
-    out.push({ id: `mh_t${n}_${level}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.multiHand ?? 0) >= level, view: (st, p) => {
+    out.push({ id: `mh_t${n}_${level}`, done: (st) => taught(st) || st.tables.length > n || (st.tables[n - 1]?.multiHand ?? 0) >= level, view: (st, p) => {
       const t = st.tables[n - 1]!;
       const cost = p.multiHandCostFor(t.id);
       return {
@@ -295,16 +339,15 @@ function steps(s: GameState): StepDef[] {
   /** Table 1's round of decks that comes with table `n`: first run only. Later
    *  runs know the way round, and get to their tables faster without it. */
   const growOldTable = (n: number): void => {
-    if ((s.angel.cashOuts ?? 0) > 0) return;
     const goal = 1 + DECKS_PER_ROUND * (n + 1);
-    out.push({ id: `round_${n}`, done: (st) => st.tables.length !== n || t1(st).lines.length >= goal,
+    out.push({ id: `round_${n}`, done: (st) => taught(st) || st.tables.length > n || (st.tables.length === n && t1(st).lines.length >= goal),
       view: (st, p) => deckView(st, p, 0, goal, n === 2
-        ? 'Decks come in rounds of 5. This round costs more than Table 2 did, and the next one will cost more than Table 3. '
+        ? 'Decks come in rounds of 5. The price jumps with each new round, so one round goes with each new table. '
         : `Back to your first table: this round of 5 goes with Table ${n}. `) });
   };
   /** One more tier with every table, as their prices climb together. */
   const autoSpeed = (tier: number): void => {
-    out.push({ id: `speed_${tier}`, done: (st) => st.shop.autoShuffleSpeedTier >= tier, view: (st, p) => {
+    out.push({ id: `speed_${tier}`, done: (st) => taught(st) || st.shop.autoShuffleSpeedTier >= tier, view: (st, p) => {
       const cost = p.canBuySpeed().cost;
       return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
     } });
@@ -325,22 +368,24 @@ function steps(s: GameState): StepDef[] {
   for (let n = 4; n <= pitAt; n++) {
     growTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
-      ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
+      ? s.staffMet.pit ? `At ${pitAt} tables your Pit Boss comes back, with new jobs for you.`
+        : `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
       : `Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.${news(n)}`);
   }
-  out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
+  const pitTables = Math.min(s.tableCap, staffTablesNeeded(s, 'pit'));
+  out.push({ id: 'pit_boss', needs: pitTables, done: (st) => st.staffMet.pit || st.staff.pit, view: (st) => ({
     text: 'Hire the Pit Boss: click the job applicant',
     hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
-  out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
-    text: 'Click the Pit Boss and win a challenge',
-    hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
+  out.push({ id: 'pit_win', needs: pitTables, done: (st) => st.pit.completed >= 1, view: () => ({
+    text: 'Click the Pit Boss and finish one of his jobs',
+    hint: 'Pit Boss Jobs win you reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
   }) });
   /** The first payout upgrade, on Table 1 where it's cheapest. */
   const firstPayout = (): void => {
-    out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+    out.push({ id: 'doubler', needs: PAYOUT_TABLES, blocked: (st) => PAYOUT_TABLES > st.tableCap, done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
       const cost = p.doublerCostFor('Full House', t1(st).id);
       return {
         text: `Buy a payout upgrade for Table 1 (${formatMoney(cost)})`,
@@ -349,63 +394,211 @@ function steps(s: GameState): StepDef[] {
       };
     } });
   };
-  // ── Later runs: as far as the floor goes, or to the Casino Manager ──
-  const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
-  for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
-    if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
+  // ── Later runs: tables 7 to 10 and the Casino Manager ──
+  const casinoAt = STAFF_ROLES.casino.tablesNeeded;
+  const laterTable = (n: number): void => {
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
       : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
+      : n === CHALLENGE_TABLES && !s.challengesOpen ? 'It unlocks the Challenges tab, for good.'
         : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
-    if (n === PAYOUT_TABLES) firstPayout();
-  }
-  if (s.tableCap >= casinoAt) out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
+  };
+  /** Finishing run `n`: steps of the path while it lasts, and the goal of every run after. */
+  const finish = (n: number): void => {
+    out.push({ id: `find_hands_${n}`, done: (st) => runsDone(st) >= n || (runsDone(st) === n - 1 && st.runComplete), view: findHands, blocked: (st) => runsDone(st) !== n - 1 });
+    out.push({ id: `cash_out_${n}`, done: (st) => runsDone(st) >= n, view: cashOut, blocked: (st) => runsDone(st) !== n - 1 });
+  };
+
+  finish(1);
+  learnMoreTables(1);
+  const hands = ANGEL_UPGRADES.hand_upgrades!;
+  talent('hand_talent', hands, (st) => handUpgradesOn(st), () => {
+    const cost = angelUpgradeCost(hands, 0);
+    return {
+      text: `Learn ${hands.name} in the Talent Ledger (${cost} platinum chip${cost === 1 ? '' : 's'})`,
+      hint: 'The more you find of a hand, the more it pays, in every run.',
+      pct: 1, link: 'talents', talent: hands.id,
+    };
+  });
+  laterTable(PAYOUT_TABLES);
+  firstPayout();
+  laterTable(8);
+  finish(2);
+  learnMoreTables(2);
+  const upgrades = ANGEL_UPGRADES.table_upgrades!;
+  talent('table_talent', upgrades, (st) => tableUpgradesOpen(st.angel.levels), () => ({
+    text: `Learn ${upgrades.name} in the Talent Ledger (${angelUpgradeCost(upgrades, 0)} platinum chips)`,
+    hint: 'It opens something new for every table that reaches 52 decks.',
+    pct: 1, link: 'talents', talent: upgrades.id,
+  }));
+  out.push(...firstUpgrade(s));
+  laterTable(FIRST_UPGRADE_BEFORE);
+  laterTable(casinoAt);
+  out.push({ id: 'casino_mgr', needs: casinoAt, blocked: (st) => casinoAt > st.tableCap, done: (st) => st.staffMet.casino || st.staff.casino, view: (st) => ({
     text: 'Hire the Casino Manager: click the job applicant',
     hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_casino' ? 1 : 0.5, link: null,
   }) });
-
-  // ── Finishing the run ──
-  out.push({ id: 'find_hands', done: (st) => st.runComplete, view: (st) => {
-    const { discovered, total } = collectionTotals(st.handCollection);
-    const pct = discovered / total;
-    // The last 1% is most of the work, so count the hands from there.
-    const left = total - discovered;
-    const progress = pct < 0.99 ? `${(Math.floor(pct * 1000) / 10).toFixed(1)}%` : `${left.toLocaleString('en-US')} left`;
-    return {
-      text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
-      hint: st.house.active
-        ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
-        : st.platinumUnlocked
-        ? st.roundsNeeded > 1
-          ? `Find them all ${st.roundsNeeded} times and you can cash out. Each time pays 1 platinum.`
-          : 'Every shuffle finds new ones. Find them all and you can cash out this run.'
-        : 'Every shuffle finds new ones. Find them all to unlock something big.',
-      pct, link: 'hands',
-    };
-  } });
-  out.push({ id: 'cash_out', done: () => false, view: (st) => {
-    const chips = st.platinumPending;
-    const more = st.nextRoundChips;
-    return {
-      text: `Cash out for ${chips} platinum chip${chips === 1 ? '' : 's'} when you're ready`,
-      hint: st.house.active
-        ? `That beats ${RULES[st.house.active].name}: ${RULE_CHIPS} extra platinum and its reward for good.`
-        : more
-        ? `Or find every hand again in this run for ${more} more.`
-        : 'Your first run pays 1 chip. Every run after it pays 1 each time you find them all.',
-      pct: 1, link: 'cashout',
-    };
-  } });
+  finish(PATH_RUNS);
   return out;
 }
 
-/** The step to show now, or null when the guided path is finished. */
-export function currentGuideStep(s: GameState, p: Purchases): GuideView | null {
-  const list = steps(s).filter((d) => !ruledOut(s, d.id));
-  const i = list.findIndex((d) => !d.done(s, p));
-  if (i < 0) return null;
-  const d = list[i]!;
-  const v = d.view(s, p);
-  return { id: d.id, ...v, pct: clamp01(v.pct), n: i + 1, total: list.length };
+// ── Finishing the run ──
+const findHands: StepDef['view'] = (st) => {
+  const { discovered, total } = collectionTotals(st.handCollection);
+  const pct = discovered / total;
+  // The last 1% is most of the work, so count the hands from there.
+  const left = total - discovered;
+  const progress = pct < 0.99 ? `${(Math.floor(pct * 1000) / 10).toFixed(1)}%` : `${left.toLocaleString('en-US')} left`;
+  return {
+    text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
+    hint: st.house.active
+      ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
+      : st.platinumUnlocked
+      ? st.roundsNeeded > 1
+        ? `Find them all ${st.roundsNeeded} times and you can cash out. Each time pays 1 platinum.`
+        : 'Every shuffle finds new ones. Find them all and you can cash out this run.'
+      : 'Every shuffle finds new ones. Find them all to unlock something big.',
+    pct, link: 'hands',
+  };
+};
+const cashOut: StepDef['view'] = (st) => {
+  const chips = st.platinumPending;
+  const more = st.nextRoundChips;
+  return {
+    text: `Cash out for ${chips} platinum chip${chips === 1 ? '' : 's'} when you're ready`,
+    hint: st.house.active
+      ? `That beats ${RULES[st.house.active].name}: ${RULE_CHIPS} extra platinum and its reward for good.`
+      : more
+      ? `Or find every hand again in this run for ${more} more.`
+      : 'Your first run pays 1 chip. Every run after it pays 1 each time you find them all.',
+    pct: 1, link: 'cashout',
+  };
+};
+
+/** Note every step done by now, so it stays done through a cash-out. Called with
+ *  each look at the path, and by the cash-out itself. */
+export function noteGuideSteps(s: GameState, p: Purchases): StepDef[] {
+  const list = steps(s);
+  // A bonus run's casino isn't the player's own.
+  if (!s.bonusRun) for (const d of list) if (!s.guideDone.has(d.id) && d.done(s, p)) s.guideDone.add(d.id);
+  return list;
+}
+
+/** The step to show now. */
+export function currentGuideStep(s: GameState, p: Purchases): GuideView {
+  const list = noteGuideSteps(s, p);
+  const left = list.filter((d) => !s.guideDone.has(d.id));
+  const n = list.length - left.length + 1;
+  const open = left.filter((d) => !ruledOut(s, d.id) && !d.blocked?.(s, p));
+  const d = open.find((x) => x.first) ?? open[0];
+  if (!d) {
+    // Nothing on the path to do in this run: its own goal.
+    const id = s.runComplete ? 'cash_out' : 'find_hands';
+    const v = (s.runComplete ? cashOut : findHands)(s, p);
+    return { id, ...v, pct: clamp01(v.pct), n: n + (s.runComplete ? 1 : 0), label: left.length ? `RUN ${runsDone(s) + 1}` : 'ALL STEPS DONE' };
+  }
+  const v = s.tables.length < (d.needs ?? 0) ? rebuildView(s, p, rebuildGoal(d), rebuildText(d.id)) : d.view(s, p);
+  return { id: d.id, ...v, pct: clamp01(v.pct), n, label: `STEP ${n} OF ${list.length}` };
+}
+
+// ── The whole path, for the pane behind the card (ui/StepsModal.ts) ──────
+
+/** Platinum for doing every step, paid once ever. */
+export const GUIDE_REWARD = 10;
+
+/** Each chapter's first step, and its name. */
+const CHAPTERS: readonly [string, string][] = [
+  ['shuffle_25', 'TABLE 1'], ['speed_1', 'TABLE 2'], ['table_3', 'TABLES 3 AND 4'],
+  ['table_5', 'TABLES 5 AND 6'], ['more_tables_1', 'TABLES 7 AND 8'], ['more_tables_2', 'TABLES 9 AND 10'],
+];
+
+export interface GuideRow {
+  id: string;
+  /** What the step is, or `???` while it would give away something locked. */
+  name: string;
+  /** For a `???`: how to find out. */
+  hint: string;
+  state: 'done' | 'now' | 'todo';
+}
+export interface GuideChapter { name: string; rows: GuideRow[]; done: number }
+export interface GuideOverview {
+  now: GuideView;
+  chapters: GuideChapter[];
+  done: number;
+  total: number;
+}
+
+/** A step's name on the list, and what to do first if it's still a secret. */
+function rowName(s: GameState, id: string): [name: string, secretUntil: string | false] {
+  const n = Number(/_(\d+)$/.exec(id)?.[1] ?? 0);
+  const t = Number(/_t(\d+)_/.exec(id)?.[1] ?? 1);
+  const multiHand = !multiHandKnown(s) && 'Buy more decks to find out';
+  const tables = !newTablesKnown(s) && 'Unlock Auto-Shuffle to find out';
+  const cash = !taught(s) && 'Finish your first run to find out';
+  if (/^mh_/.test(id)) return [`Table ${t}: Multi-Hand ${roman(n)}`, multiHand || (t > 1 && tables)];
+  if (/^decks_/.test(id)) return [`Table ${t}: ${n} decks`, t > 1 && tables];
+  if (/^round_/.test(id)) return [`Table 1: ${1 + DECKS_PER_ROUND * (n + 1)} decks`, tables];
+  if (/^speed_/.test(id)) return [`Auto Speed ${roman(n)}`, tables];
+  if (/^table_\d/.test(id)) return [`Open Table ${n}`, tables];
+  if (/^find_hands_/.test(id)) return [`Run ${n}: find every poker hand`, false];
+  if (/^cash_out_/.test(id)) return [`Run ${n}: cash out`, !s.platinumUnlocked && 'Find every poker hand to find out'];
+  if (/^more_tables_/.test(id)) return [`Talent: ${ANGEL_UPGRADES.more_tables!.name} ${roman(n)}`, cash];
+  switch (id) {
+    case 'shuffle_25': return ['Press SHUFFLE 25 times', false];
+    case 'deck_2': return ['Table 1: 2 decks', false];
+    case 'sm_1': return [`Shuffle ${ACHIEVEMENTS.shuffle_master!.tiers[0]} times`, false];
+    case 'lc_1': return [`Buy ${ACHIEVEMENTS.line_collector!.tiers[0]} decks`, false];
+    case 'chain': return ['Unlock the Shuffle Chain', !s.shop.comboUnlocked && multiHand];
+    case 'auto': return ['Unlock Auto-Shuffle', false];
+    case 'floor_mgr': return ['Hire the Floor Manager', !staffKnown(s, 'floor') && 'Open Table 2 to find out'];
+    case 'pit_boss': return ['Hire the Pit Boss', !staffKnown(s, 'pit') && 'Open Table 6 to find out'];
+    case 'pit_win': return ['Finish a job for the Pit Boss', !staffKnown(s, 'pit') && 'Open Table 6 to find out'];
+    case 'hand_talent': return [`Talent: ${ANGEL_UPGRADES.hand_upgrades!.name}`, cash];
+    case 'table_talent': return [`Talent: ${ANGEL_UPGRADES.table_upgrades!.name}`, cash];
+    case 'doubler': return ['Buy a payout upgrade', !payoutsKnown(s) && `Open Table ${PAYOUT_TABLES} to find out`];
+    case 'fill_52': return [`Fill a table to ${TABLE_DECK_COUNT} decks`, tables];
+    case 'upgrade_1': return ['Upgrade a table', !tableUpgradeKnown(s) && 'Finish your first run to find out'];
+    case 'casino_mgr': return ['Hire the Casino Manager', !staffKnown(s, 'casino') && 'Open Table 10 to find out'];
+    default: return [id, false];
+  }
+}
+
+export function guideOverview(s: GameState, p: Purchases): GuideOverview {
+  const now = currentGuideStep(s, p);
+  const list = steps(s);
+  const chapters: GuideChapter[] = [];
+  let done = 0;
+  for (const { id } of list) {
+    const start = CHAPTERS.find(([first]) => first === id);
+    if (start) chapters.push({ name: start[1], rows: [], done: 0 });
+    const c = chapters[chapters.length - 1]!;
+    const isDone = s.guideDone.has(id);
+    const [name, until] = rowName(s, id);
+    const secret = !isDone && id !== now.id && until;
+    c.rows.push({ id, name: secret ? MYSTERY_NAME : name, hint: secret || '', state: isDone ? 'done' : id === now.id ? 'now' : 'todo' });
+    if (isDone) { c.done++; done++; }
+  }
+  for (const c of chapters) if (c.rows.every((r) => r.name === MYSTERY_NAME)) c.name = MYSTERY_NAME;
+  return { now, chapters, done, total: list.length };
+}
+
+export const guideFinished = (s: GameState, p: Purchases): boolean => noteGuideSteps(s, p).every((d) => s.guideDone.has(d.id));
+
+/** Pay for the finished path. True the one time it does. */
+export function payGuideReward(s: GameState, p: Purchases): boolean {
+  if (s.guidePaid || s.bonusRun || !guideFinished(s, p)) return false;
+  s.guidePaid = true;
+  s.angel.angelsBanked += GUIDE_REWARD;
+  s.angel.angelsLifetime += GUIDE_REWARD;
+  s.markChanged();
+  return true;
+}
+
+/** Back Room: tick everything off, and let the reward be paid again. */
+export function finishGuideForTest(s: GameState, p: Purchases): void {
+  for (const d of steps(s)) s.guideDone.add(d.id);
+  s.guidePaid = false;
+  noteGuideSteps(s, p);
+  s.markChanged();
 }

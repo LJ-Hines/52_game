@@ -144,9 +144,10 @@ function payload(state: GameState) {
  * Send this player's numbers if they changed and the last send was at least
  * `gapMs` ago. Never throws; the board just misses an update.
  */
-export async function submitScores(state: GameState, opts: { gapMs?: number; keepalive?: boolean } = {}): Promise<void> {
+export async function submitScores(played: GameState, opts: { gapMs?: number; keepalive?: boolean } = {}): Promise<void> {
   if (!canSubmit || inFlight) return;
-  const body = payload(state);
+  // During a bonus run the numbers that count are the real casino's.
+  const body = payload(played.home ?? played);
   if (body.shuffles <= 0) return; // nothing worth posting yet
   const key = JSON.stringify(body);
   const now = Date.now();

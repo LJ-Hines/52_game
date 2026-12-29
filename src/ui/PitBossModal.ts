@@ -106,17 +106,17 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
       liveBar.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
       liveSub.textContent = `${mmss(a.endsAt - Date.now())} LEFT · TABLE ${a.tableId}`;
     } else if (!a && liveSub) {
-      liveSub.textContent = `Next challenge in ${mmss(state.pit.cooldownUntil - Date.now())}`;
+      liveSub.textContent = `Next job in ${mmss(state.pit.cooldownUntil - Date.now())}`;
     }
   }
   function render(): void {
     liveNum = liveBar = liveSub = null;
     const mode = pitMode(state);
     if (mode === 'offer') {
-      title.textContent = 'PIT BOSS · PICK A CHALLENGE';
+      title.textContent = 'PIT BOSS · PICK A JOB';
       const offer = currentOffer(state);
       body.replaceChildren(
-        h('p', { class: 'fx-pit__quote' }, '"Pick your poison, boss. Beat it before the clock runs out and the box is yours."'),
+        h('p', { class: 'fx-pit__quote' }, '"Pick a job, boss. Finish it before the clock runs out and the box is yours."'),
         h('div', { class: 'fx-pit__cards' }, ...offer.map(card)),
         jackpotRow(),
         boxesRow() ?? '',
@@ -152,9 +152,9 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
       title.textContent = 'PIT BOSS · ON A BREAK';
       body.replaceChildren(
         h('p', { class: 'fx-pit__quote' }, '"Give me a minute to set up the next one, boss."'),
-        tagBox('CHALLENGES', 'mint',
-          (liveSub = h('p', { class: 'fx-pit__next' }, `Next challenge in ${mmss(state.pit.cooldownUntil - Date.now())}`)),
-          h('p', { class: 'fx-pit__stats' }, `Won: ${state.pit.completed} · lost: ${state.pit.failed}`),
+        tagBox('PIT BOSS JOBS', 'mint',
+          (liveSub = h('p', { class: 'fx-pit__next' }, `Next job in ${mmss(state.pit.cooldownUntil - Date.now())}`)),
+          h('p', { class: 'fx-pit__stats' }, `Done: ${state.pit.completed} · missed: ${state.pit.failed}`),
         ),
         jackpotRow(),
         boxesRow() ?? '',

@@ -7,6 +7,8 @@
  *            with more tiles than fit is cut into parts to suit the
  *            screen; ▶ steps through the parts, then on to the next page.
  *            Swiping left / right does the same.
+ *            A tab that is one shelf shows PAGE 1 / 3, or a button per part
+ *            when what each part starts with has a `data-page-name`.
  *   ⓘ sign   the room's description (and the shelf's) opens from its sign.
  *
  * Panels keep rendering every shelf; this only hides what isn't on the
@@ -19,11 +21,11 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 /** Things a page can be cut between, and the block (with its heading) each sits in. */
 const ITEMS = [
   '.fx-shelf__items > :not([data-more])', '.fx-hrow', '.fx-urow', '.fx-ranks__row',
-  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-lucky__row', '.fx-ltable', '.fx-wanted__poster',
+  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-ltable', '.fx-spare', '.fx-desk > *', '.fx-wanted__poster',
 ].join(', ');
-const BLOCKS = '.fx-wanted, .fx-lucky__inv, .fx-lucky__tables, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
+const BLOCKS = '.fx-wanted, .fx-lucky__grid, .fx-spares, .fx-desk, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
 /** Shown on a shelf's first part only, so later parts hold more. */
-const FIRST_PART_ONLY = '.fx-podium, .fx-wanted__top, .fx-lucky__top, .fx-forge';
+const FIRST_PART_ONLY = '.fx-podium, .fx-wanted__top';
 /** Space kept clear under the last tile: frame, padding and a little air. */
 const BOTTOM_GAP = 16;
 
@@ -111,6 +113,9 @@ export function phonePager(root: HTMLElement, opts: {
     if (!items.length) return out;
     const blockOf = (el: HTMLElement): Element => el.closest(BLOCKS) ?? el.parentElement!;
     let room = limit - box(blockOf(items[0]!)).top;
+    // The desk is a frame round its boxes: leave room for its lower edge.
+    const desk = items[0]!.closest('.fx-desk');
+    if (desk) room -= box(desk).bottom - box(items[items.length - 1]!).bottom;
     let block: Element | null = null;
     let heading = 0;
     let start = 0;
@@ -169,7 +174,7 @@ export function phonePager(root: HTMLElement, opts: {
     items.forEach((el, i) => isOff(el, (i < from || i >= to) && !el.classList.contains('fx-pop')));
     for (const el of within(page, FIRST_PART_ONLY)) isOff(el, from > 0);
     // A block (or a shelf sharing the page) with nothing left on this part goes too.
-    const holders = [...within(page, '.fx-lucky__inv, .fx-lucky__tables'), ...(page.shelves.length > 1 ? page.shelves : [])];
+    const holders = page.shelves.length > 1 ? page.shelves : [];
     for (const b of holders) {
       const own = items.filter((el) => b.contains(el));
       isOff(b, own.length ? own.every((el) => el.classList.contains('fx-off')) : from > 0);
@@ -177,10 +182,10 @@ export function phonePager(root: HTMLElement, opts: {
 
     const text = within(page, '.fx-shelf__sign > p').map((p) => p.textContent).join(' ');
     if (blurb.textContent !== text) blurb.textContent = text;
-    paintBar(all, cur, within(page, '[data-more]').length > 0);
+    paintBar(all, cur, within(page, '[data-more]').length > 0, cuts.map((c) => items[c]?.dataset.pageName ?? ''));
   }
 
-  function paintBar(all: Page[], cur: number, more: boolean): void {
+  function paintBar(all: Page[], cur: number, more: boolean, names: string[]): void {
     const part = cuts.length > 1 ? `${at.part + 1}/${cuts.length}${more ? '+' : ''}` : '';
     all[cur]!.shelves.forEach((s) => s.querySelector('.fx-shelf__sign')
       ?.setAttribute('data-part', all.length > 1 && all[cur]!.shelves.length === 1 ? part : ''));
@@ -188,9 +193,16 @@ export function phonePager(root: HTMLElement, opts: {
       const [icon, name] = opts.shelves[p.slug] ?? ['·', within(p, 'h3')[0]?.textContent ?? ''];
       return { slug: p.slug, icon, name, ready: within(p, '.fx-prod.is-buy').length > 0 };
     });
-    const key = JSON.stringify([model, cur, part]);
+    const key = JSON.stringify([model, cur, part, names]);
     if (key === barKey) return;
     barKey = key;
+    if (all.length === 1 && names.every(Boolean)) {
+      replaceChildren(middle, ...names.map((name, i) => h('button', {
+        class: `fx-pager__tab is-named${i === at.part ? ' is-on' : ''}`, type: 'button',
+        aria: { pressed: String(i === at.part) }, onClick: () => show(at.shelf, i),
+      }, h('span', {}, name))));
+      return;
+    }
     if (all.length === 1) {
       replaceChildren(middle, h('span', { class: 'fx-pager__count' }, h('small', {}, 'PAGE'), part.replace('/', ' / ')));
       return;

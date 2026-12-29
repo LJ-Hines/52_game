@@ -40,7 +40,7 @@ const isSavingStep = (id: string): boolean =>
   ['deck_2', 'chain', 'auto', 'doubler'].includes(id) || /^(mh|speed|table)_/.test(id);
 
 /** Every step leads to its place; the ones about buying only to the goal card. */
-const stepDestination = (step: GuideView | null): Destination => (step?.link === 'achievements'
+const stepDestination = (step: GuideView): Destination => (step.link === 'achievements'
   ? { view: 'achievements', find: card('shuffle_master') }
   : { view: 'game', table: null, find: '.fx-goal' });
 
@@ -56,6 +56,9 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   const say = (n: News): void => { if (popupOn('news') && !hushed()) bubble.add(n); };
   const { events } = state;
   const offs: (() => void)[] = [onPopupChange(() => { if (!popupOn('news')) bubble.clear(); })];
+
+  // News from one casino means nothing in the other.
+  offs.push(events.on('bonusRun', ({ phase }) => { if (phase === 'start' || phase === 'home') bubble.clear(); }));
 
   offs.push(events.on('achievement', ({ id, tier }) => {
     const def = ACHIEVEMENTS[id];
@@ -166,7 +169,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     if (phase === 'start' || quit) return;
     const won = phase === 'complete';
     say({
-      tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: '◎', rank: won ? 3 : 2,
+      tag: won ? 'PIT BOSS JOB DONE' : 'PIT BOSS JOB OVER', tone: won ? 'green' : 'silver', icon: '◎', rank: won ? 3 : 2,
       go: won ? 'OPEN IT' : 'FLOOR',
       text: won ? 'You won a reward box' : 'Out of time',
       sub: won ? 'It is waiting in the Back Office' : 'See the Pit Boss for another go',
@@ -229,30 +232,38 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   let offer = onOffer();
   /** When the player was first seen short of cash for the current step. */
   let savingSince: number | null = null;
+  let away = !!state.bonusRun;
 
   function compare(): void {
+    // Two casinos aren't compared, and a bonus run has its own goal.
+    if (state.bonusRun || away) {
+      away = !!state.bonusRun;
+      step = currentGuideStep(state, purchases);
+      offer = onOffer();
+      savingSince = null;
+      return;
+    }
     const next = currentGuideStep(state, purchases);
-    const was = step?.n ?? Infinity;
-    // Only forwards: a cash-out sends the path back a few steps quietly.
-    // The very end (no step left) counts only once everyone is hired.
-    if (next ? next.n > was : step !== null) {
+    // Steps can also be done out of turn: then the one on the card stays.
+    // Cashing out has its own big moment.
+    if (next.n > step.n && next.id !== step.id && !step.id.startsWith('cash_out')) {
       cue('step');
       // Most steps are finished by buying something, which is no news.
-      if (step?.link !== 'shop') {
+      if (step.link !== 'shop') {
         say({
           tag: 'STEP DONE', tone: 'mint', icon: '✓', rank: 2,
-          text: next ? 'Next step' : 'Every step done!',
-          sub: !next ? 'The casino is all yours' : next.link === 'shop' ? 'See what to aim for now' : next.text,
-          go: next?.link === 'achievements' ? 'TROPHIES' : 'GAME',
+          text: 'Next step',
+          sub: next.link === 'shop' ? 'See what to aim for now' : next.text,
+          go: next.link === 'achievements' ? 'TROPHIES' : 'GAME',
           to: stepDestination(next),
-          fresh: () => step?.id === next?.id,
+          fresh: () => step.id === next.id,
         });
       }
     }
-    if (next?.id !== step?.id) savingSince = null;
+    if (next.id !== step.id) savingSince = null;
     step = next;
 
-    const saving = !!next && next.link === 'shop' && isSavingStep(next.id);
+    const saving = next.link === 'shop' && isSavingStep(next.id);
     if (saving && next.pct < 1) savingSince ??= performance.now();
     else if (saving && savingSince !== null) {
       if (performance.now() - savingSince >= SAVING_MS && state.currentView !== 'shop') cue('unlock');

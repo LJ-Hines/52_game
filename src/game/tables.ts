@@ -33,6 +33,9 @@ export const PAYOUT_STEPS = [1, 1.2, 1.4, 1.6, 1.8, 2] as const;
 export const PAYOUT_LEVELS = PAYOUT_STEPS.length - 1;
 /** Tables it takes for payout upgrades to go on sale, each run. */
 export const PAYOUT_TABLES = 7;
+/** Tables open when the Challenges tab unlocks, for good. The first two runs
+ *  can't get there (their floors hold 6 and 8), so it's the third at the earliest. */
+export const CHALLENGE_TABLES = 9;
 
 /** Number of table spots on the casino floor. */
 export const TABLE_SLOT_COUNT = 12;
@@ -52,12 +55,20 @@ export const TABLE_TUNING = {
    *  cheap, so a new table fills up straight away. From the third round on,
    *  a round belongs to a newer table: Table 1's third round (decks 12 to 16)
    *  to Table 2, its fourth to Table 3, Table 2's third to Table 3 and so on.
-   *  Each of its decks costs a little more than that table did, so the buying
+   *  It starts at about half that table's price (`roundDiscount`), so the buying
    *  goes table, its decks, its Multi-Hand, then more decks for the older
    *  tables. `roundMarkup` is the round's first deck in prices of that table,
    *  `roundStep` the rise from one deck to the next. */
   roundMarkup: 1.05,
   roundStep: 1.05,
+  /** Every deck from the third round on (deck 12 and up) costs this share of
+   *  that, on every table: the jump at 11 decks was too steep (docs v32). */
+  roundDiscount: 0.5,
+  /** Table 1's third round (decks 12 to 16) starts at this many Auto-Shuffles
+   *  instead, so Auto-Shuffle is the cheaper buy, and rises by the step a deck.
+   *  That keeps it under deck 17, which is half price again. */
+  firstTableMarkup: 1.05,
+  firstTableStep: 1.03,
   /** Each charm a table holds multiplies its deck prices by this, so a
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
@@ -109,7 +120,12 @@ export function tableDeckPrice(ordinal: number, decks: number): number {
   if (round < ROTATION_ROUND) return ladder;
   const table = Math.min(TABLE_CAP_BASE, Math.max(0, ordinal) + ROTATION_ROUND);
   const first = newTableCost(table - 1) * Math.pow(TABLE_TUNING.newTableGrowth, round - ROTATION_ROUND) * TABLE_TUNING.roundMarkup;
-  return Math.max(ladder, first * Math.pow(TABLE_TUNING.roundStep, index % DECKS_PER_ROUND));
+  if (ordinal <= 0 && round === ROTATION_ROUND) {
+    return ECONOMY.autoShuffleUnlockPrice * TABLE_TUNING.firstTableMarkup * Math.pow(TABLE_TUNING.firstTableStep, index % DECKS_PER_ROUND);
+  }
+  const price = Math.max(ladder, first * Math.pow(TABLE_TUNING.roundStep, index % DECKS_PER_ROUND)) * TABLE_TUNING.roundDiscount;
+  // Never less than the last deck of the cheap rounds (it would be on late tables).
+  return Math.max(price, lineCost(DECKS_PER_ROUND * ROTATION_ROUND - 1) * tableDeckPriceMult(ordinal, 0));
 }
 
 /** Table-wide income multiplier from its level (one level per charm). */

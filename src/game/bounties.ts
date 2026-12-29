@@ -1,7 +1,7 @@
 /**
  * Run bounties: platinum for things only a long run reaches.
  *
- * They open after the first cash-out and sit under the Challenges. Nothing to
+ * They open with the Challenges tab, which they sit at the bottom of. Nothing to
  * switch on: each counts by itself from the start of a run, pays one chip a
  * tier the moment it's reached, and starts again with the next run. The chips
  * join the run's platinum (`state.runBonusChips`) and are banked at the cash-out.
@@ -60,7 +60,7 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
   pit: {
     name: "Boss's Favourite", icon: '◎', art: 'challenge_champion', targets: [5, 15],
     desc: 'Click the Pit Boss on the casino floor to take one on.',
-    goal: (n) => `Beat ${count(n)} Pit Boss challenges in one run`,
+    goal: (n) => `Finish ${count(n)} Pit Boss Jobs in one run`,
     have: (s) => s.pit.completed - s.bounties.pitFrom, show: count,
   },
 };
@@ -98,7 +98,7 @@ export function loadBounties(raw: unknown, royals: number, pitWins: number): Bou
 }
 
 export function bountiesOpen(s: GameState): boolean {
-  return (s.angel.cashOuts ?? 0) > 0;
+  return s.challengesOpen && (s.angel.cashOuts ?? 0) > 0;
 }
 export function bountiesPaid(s: GameState): number {
   return BOUNTY_IDS.reduce((n, id) => n + s.bounties.paid[id], 0);

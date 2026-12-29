@@ -5,7 +5,8 @@
  *   ┌ YOUR TAKE ───────────────────────────┐
  *   │ +$1.00M   ▓▓▓▓▓▓  SAFE FULL           │  cash, capped by the Night Safe
  *   └──────────────────────────────────────┘
- *   ┌ SHUFFLES ───────┐ ┌ BOUGHT ─────────┐  if automation shops while away
+ *   ┌ SHUFFLES ───────┐ ┌ HANDS FOUND ────┐  new ones in the Hands book
+ *   ┌ BOUGHT ──────────────────────────────┐  if automation shops while away
  *   ┌ ACHIEVEMENTS ────────────────────────┐
  *   [ ×2 · 1 CHIP ]  [ COLLECT ]
  *
@@ -13,6 +14,7 @@
  * optional ×2 button spends one platinum chip and credits the same again.
  */
 import type { GameState } from '../game/state';
+import { collectionTotals } from '../game/handCollection';
 import type { AwayResult } from '../game/shuffle';
 import { noteAwayCash } from '../game/bounties';
 import { cueNow } from '../game/gameAudio';
@@ -56,6 +58,13 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     h('b', {}, summary.simulated.toLocaleString('en-US')),
     h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${summary.unique.toLocaleString('en-US')} unique`),
   );
+  const book = collectionTotals(state.handCollection);
+  const hands = summary.hands > 0 ? tagBox('HANDS FOUND', 'gold',
+    h('b', {}, `${summary.hands.toLocaleString('en-US')} new`),
+    h('span', {}, summary.rounds && state.runComplete ? 'You found every hand. You can cash out!'
+      : summary.rounds ? `Hands book finished! ${state.runRounds} of ${state.roundsNeeded} this run`
+        : `Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full`),
+  ) : null;
   // What automation bought, once a talent lets it work while away.
   const b = summary.bought;
   const lines = b ? [
@@ -115,7 +124,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     ),
     h('div', { class: 'fx-wb__body' },
       take,
-      h('div', { class: 'fx-wb__pair' }, shuffles, bought),
+      h('div', { class: 'fx-wb__pair' }, shuffles, hands, bought),
       achievements,
     ),
     h('div', { class: 'fx-hire__foot' }, doubleBtn, collectBtn),

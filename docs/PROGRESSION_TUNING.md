@@ -1071,3 +1071,148 @@ each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`:
 
 Runs 2 to 4 are as long as before (2.0, 2.5 to 2.6 and 2.4 to 2.5 h). **BUY ALL** still buys every level the
 cash covers in one go.
+
+## v30: Challenges wait for the 9th table (Dec 2026)
+
+The Challenges tab (Challenges, WANTED board, One-Table Challenges, House Rules, Run Bounties)
+used to be there from the start, with its introduction at around 5 tables. It is now locked
+until the 9th table is bought (`CHALLENGE_TABLES`), and then open for good
+(`state.challengesOpen`). Floors hold 6, 8 and 10 tables in runs 1 to 3, so that is run 3 at
+the earliest. Bounties can't pay before then; in the run that opens the tab they count from
+the start of the run. The Pit Boss's own challenges still come with him at 6 tables.
+
+Saves from before this keep the tab if they had been shown it or used it.
+
+One playthrough each, `SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3 npx tsx
+scripts/sim-campaign.ts 1 4`: table 9 comes 70 minutes into run 3, about 6.3 h of play. Runs
+1 to 4 take 3.0, 2.1, 2.7 and 2.5 h (3.1, 2.0, 2.7 and 2.5 h before). The bot takes bounties
+but doesn't play challenges.
+
+## v31: The Shuffle Chain builds slowly (Dec 2026)
+
+Each shuffle in a row adds **0.1%** (was 5%; 0.05% was tried first), so a dropped chain hurts. The window (3 s) and
+the caps (×2, up to ×7 with talents, +0.05 a Combo Chainer tier) are unchanged. `COMBO_CONFIG.STEP`
+in `src/game/combo.ts` is the only number to change: every text and the meter follow it.
+
+| To reach | Presses in a row | At 2 a second | At 4 a second |
+|---|---:|---:|---:|
+| ×1.1 | 101 | 50 s | 25 s |
+| ×1.5 | 501 | 4 min | 2 min |
+| ×2 | 1,001 | 8 min | 4 min |
+| ×3 (Combo Mastery) | 2,001 | 17 min | 8 min |
+| ×7 (all of Combo Amplifier) | 6,001 | 50 min | 25 min |
+
+Walkthroughs, job applicants and the full-screen parties hold the chain while they are open,
+so only the player's own pause drops it.
+
+`CHAIN_MIN=10 SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, three playthroughs each
+(`CHAIN_MIN`: the bot drops its chain every 10 minutes; one more never dropped it):
+
+| | At 5% | At 0.1% | At 0.1%, never dropped |
+|---|---:|---:|---:|
+| Auto-Shuffle, first run | 19 to 20 min | 25 min | 23 min |
+| Table 2 | 47 to 48 min | 42 to 59 min | 48 to 50 min |
+| Run 1 | 3.1 h | 3.2 to 3.5 h | 3.1 h |
+| Run 2 | 2.0 to 2.1 h | 2.3 h | 2.1 h |
+
+**Combo King** now needs a best chain of **2,000**, was
+250: twice as long as ×2 takes, and where ×3 is with Combo Mastery. Anyone who already has it keeps it.
+
+**A pause slides the chain, it doesn't reset it.** Once the 3 s window is out the multiplier loses
+`COMBO_CONFIG.SLIDE` (0.05) a second, from the cap down, until the next press picks it up from there.
+Combo King halves the speed (it used to save a chain once a pause), and each of Combo Insurance's 5
+levels takes 10% off (they were charges; any past the fifth are paid back in chips).
+
+| From ×2 to ×1, after the 3 s | |
+|---|---:|
+| Plain | 20 s |
+| Combo King | 40 s |
+| Combo King and full Insurance | 80 s |
+
+The Pit Boss's Hot Hands job counts presses without a 3 s break, since a chain can now be carried into it.
+With a 15 s pause every 10 minutes run 1 takes 3.3 to 3.5 h, the same as with a reset (3.4 to 3.5 h, same day),
+and the bonus goals still fit.
+
+**Bonus Runs** were first sized with the old chain, which reached ×2 within seconds. With the slow one a
+bonus casino earns about 40% as much in its first 15 minutes and half as much by 45, so every goal was
+resized (`GOALS` and `LEFT` in `src/game/bonusRun.ts`) to 40 to 50% of what `scripts/sim-bonus.ts` reaches,
+four playthroughs for each handicap. Grand Opening is no longer offered with No Spades.
+
+## v32: Half-price decks from the 12th, a jackpot that builds three times as fast (Dec 2026)
+
+**Decks.** A table with 11 decks used to face a wall: Table 1's 11th deck costs $25.5K and its 12th cost
+$1.31M. Every deck from the 12th on is now half price, on every table (`roundDiscount`, 0.5). Decks 2 to 11
+are unchanged, and deck 12 never costs less than deck 11 (it would on tables 8 and up).
+
+| Table | Deck 11 | Deck 12 (was) | Deck 17 (was) |
+|---|---:|---:|---:|
+| 1 | $25.5K | $1.05M ($1.31M) | $1.25M ($2.49M) |
+| 2 | $63.7K | $1.25M ($2.49M) | $2.37M ($4.74M) |
+| 3 | $159K | $2.37M ($4.74M) | $4.50M ($9.00M) |
+| 6 | $2.49M | $8.55M ($17.1M) | $16.3M ($32.5M) |
+
+Table 1's decks 12 to 16 are the exception: $1.05M to $1.18M (`firstTableMarkup`, `firstTableStep`), just above
+Auto-Shuffle ($1M). At half price ($656K) a player buying the cheapest thing got Auto-Shuffle at 33 to 36 minutes.
+
+This undoes one rule of v22: a round no longer costs more than the table it goes with, so Table 1's decks 12 to 16
+are now cheaper than Table 2 ($1.25M). NEXT STEP still leads round the same loop.
+
+`CHAIN_MIN=10 SHOP=1 ROTATE=1 PATTERN=1,1,2,2 VISITORS=1 TAPS=1.5,0.3`, two playthroughs before and three now:
+
+| | Before | Now |
+|---|---:|---:|
+| Auto-Shuffle, run 1 | 23 to 24 min | 23 to 24 min |
+| Table 2, run 1 (the bot buys the cheaper decks 12 to 16 first) | 42 to 57 min | 60 to 90 min |
+| Table 6, run 1 | 2.6 to 2.7 h | 2.2 to 2.8 h |
+| Runs 1 / 2 / 3 / 4 | 3.2 to 3.4 / 2.2 to 2.3 / 3.0 / 2.7 h | 3.3 to 3.6 / 2.2 to 2.3 / 2.8 to 2.9 / 2.6 h |
+
+**Jackpot.** Tables put 15% of every shuffle into it (was 5%), and 30% with Jackpot Baron (was 10%).
+Jackpot Baron's $5B goal is unchanged, so it comes after a third of the earnings. The sim opens no reward
+boxes, so the times above don't include jackpot wins.
+
+**Bonus Runs.** The goals were left alone. In `scripts/sim-bonus.ts` a bonus casino earned about 25% more by 45
+minutes (measured before Table 1's exception), so the medium goals are a bit easier. Tourist Prices went the
+other way: the bot buys Table 1's decks 12 to 16 before Table 2 and falls short of Grand Opening and Big Haul there.
+Nothing costs more than it did, so a player who opens tables first still gets there.
+
+## v33: Hand Upgrades are a talent (Dec 2026)
+
+Hand Upgrades used to come with the Cashed Out achievement (v20). Now they're a talent in the Talent Ledger's
+second row, beside House Edge and across from Table Upgrades: 1 chip, open from More Tables 2, for every run after it.
+Cashed Out is still earned by the first cash-out, for the first platinum chip.
+
+- Without the talent hands don't count toward tiers and pay ×1. After a talent reset the tiers rest, and carry on
+  once it's learned again.
+- Saves that had cashed out, or had any tiers, get the talent free. It isn't counted as paid, so a reset doesn't refund it.
+- The whole ledger costs 252 (was 251).
+
+`CHAIN_MIN=10 SHOP=1 VISITORS=1 TAPS=1.5,0.3`, two playthroughs each. "1 round" and "2 rounds" are how many times run 2
+finds every hand before cashing out; two rounds pay the extra chip that buys the talent for run 3.
+
+| | Before (1 round) | 1 chip, 1 round | 1 chip, 2 rounds | 3 chips, 1 round |
+|---|---:|---:|---:|---:|
+| Learned after run | 1 (free) | 3 | 2 | 4 |
+| Run 2 | 2.3 h | 2.5 to 2.6 h | 3.7 h | 2.6 h |
+| Run 3 | 2.8 to 2.9 h | 3.7 to 3.8 h | 3.0 h | 3.6 to 3.7 h |
+| Run 4 | 2.5 to 2.6 h | 2.9 h | 2.6 h | 3.4 to 3.5 h |
+| Casino Manager first hired in run | 3 | 4 | 3 | 5 |
+
+At 3 chips, like the talents beside it, the Casino Manager slipped to run 5, so it costs 1.
+
+## v34: NEXT STEP runs across cash-outs (Dec 2026)
+
+The steps used to be read from the run, so a cash-out sent the card back to the start of the floor. Now it's one path of
+67 steps over about three runs, and a step done in any run stays done (`state.guideDone`, saved). Older saves are placed by
+what their save shows: any cash-out finishes run 1's lessons, and staff met tell how many tables were open.
+
+- **Early in a new run** the next step is far off, so the card counts the tables back up to it ("Open Table 7 (1 of 7
+  tables open)") and its hint names the next thing to buy. Nothing from run 1 is asked for twice.
+- **Steps this run can't do** (no room for the table, a House Rule) are passed over. With none left the card shows the
+  run's own goal: find every hand, then cash out.
+- **Platinum to spend** on More Tables, Hand Upgrades or Table Upgrades goes first.
+- **The pane:** pressing the card opens every step, by chapter, with a button to where the current one is done
+  (`src/ui/StepsModal.ts`). Locked things are listed as ???.
+- **Every step done** pays 10 platinum, once ever, with a pop-up. The longest ones are filling a table to 52 decks and
+  upgrading it, which needs the 3-chip Table Upgrades talent.
+
+`npx tsx scripts/check-guide.ts` checks the path, older saves and the reward. The Back Room has FINISH EVERY NEXT STEP.

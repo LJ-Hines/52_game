@@ -35,6 +35,8 @@ import { PaneFront, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { Tutorial } from '../Tutorial';
 import { INTRO_IDS } from '../../game/intros';
+import { finishGuideForTest } from '../../game/guide';
+import { Purchases } from '../../game/purchase';
 
 interface Deps {
   state: GameState;
@@ -66,12 +68,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
 
   // ── The books ──────────────────────────────────────────────────────
   type Line = { label: string; get: () => string; full?: () => string };
+  /** For good, so not the bonus casino's (state.home). */
+  const real = (): GameState => state.home ?? state;
   const s = (): typeof state.stats => state.stats;
   const groups: { title: string; lines: Line[] }[] = [
     { title: 'MONEY & PLAY', lines: [
-      { label: 'Unique shuffles, all time', get: () => formatFull(state.shuffleArchive.uniqueCount) },
+      { label: 'Unique shuffles, all time', get: () => formatFull(real().shuffleArchive.uniqueCount) },
       { label: 'Run shuffles', get: () => formatFull(state.runShuffles) },
-      { label: 'Lifetime $ earned', get: () => formatMoney(s().lifetimeMoney), full: () => formatFull(s().lifetimeMoney) },
+      { label: 'Lifetime $ earned', get: () => formatMoney(real().stats.lifetimeMoney), full: () => formatFull(real().stats.lifetimeMoney) },
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
@@ -424,8 +428,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
           onClick: () => {
             // Pit Boss: hire him, skip his break, finish the live challenge.
             if (!state.staff.pit) { state.staff.pit = true; state.events.emit('toast', { message: 'TEST · Pit Boss hired', variant: 'info' }); }
-            else if (state.pit.active) { state.pit.active.progress = state.pit.active.target; state.events.emit('toast', { message: 'TEST · challenge goal reached (lands on the next shuffle)', variant: 'info' }); }
-            else { state.pit.cooldownUntil = 0; state.events.emit('toast', { message: 'TEST · Pit Boss ready for a challenge', variant: 'info' }); }
+            else if (state.pit.active) { state.pit.active.progress = state.pit.active.target; state.events.emit('toast', { message: 'TEST · job goal reached (lands on the next shuffle)', variant: 'info' }); }
+            else { state.pit.cooldownUntil = 0; state.events.emit('toast', { message: 'TEST · Pit Boss ready with a job', variant: 'info' }); }
             state.markChanged();
           },
         }, 'PIT BOSS: HIRE / READY / WIN'),
@@ -455,8 +459,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'FINISH THIS ROUND (EVERY HAND)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          // Pays the platinum and shows the message, a second later.
+          onClick: () => finishGuideForTest(state, new Purchases(state)),
+        }, 'FINISH EVERY NEXT STEP'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => {
             state.angel.cashOuts = Math.max(TWO_ROUND_CASH_OUTS, state.angel.cashOuts ?? 0);
+            state.challengesOpen = true;
             state.runStartedAt = Date.now();
             state.events.emit('toast', { message: 'TEST · House Rules open, and this run counts as just begun', variant: 'info' });
             state.markChanged();
@@ -464,7 +474,34 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'OPEN HOUSE RULES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.markChanged(); },
+          onClick: () => {
+            // Locking hides the tab again, so its introductions replay when it opens.
+            state.challengesOpen = !state.challengesOpen;
+            if (!state.challengesOpen) {
+              state.trials.active = null;
+              state.wanted = null;
+              state.introsSeen = (state.introsSeen ?? []).filter((id) => !['challenges', 'daily_wanted', 'one_table', 'bounties', 'house_rules'].includes(id));
+            }
+            state.events.emit('toast', { message: `TEST · Challenges ${state.challengesOpen ? 'open' : 'locked'}`, variant: 'info' });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'LOCK / OPEN CHALLENGES'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // In a run: win it. Locked: open them. Open: lock them, so the introduction plays again.
+            if (state.bonusRun) { state.bonusRun.done = 'won'; state.markChanged(); return; }
+            state.bonus.open = !state.bonus.open;
+            if (state.bonus.open) state.challengesOpen = true;
+            else state.introsSeen = (state.introsSeen ?? []).filter((id) => id !== 'bonus_runs');
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'LOCK / OPEN / WIN BONUS RUNS'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => { state.introsSeen = [...INTRO_IDS]; state.challengesOpen = true; state.markChanged(); },
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
@@ -526,7 +563,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, `LEAVE ${HANDS_LEFT} HANDS TO FIND`),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { leaveOneWanted(state); saveSystem.save(); },
+          onClick: () => { state.challengesOpen = true; leaveOneWanted(state); saveSystem.save(); },
         }, 'LEAVE 1 WANTED HAND'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
@@ -621,9 +658,9 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       const t = line.full?.() ?? '';
       if (el.title !== t) el.title = t;
     }
-    front.setPurse(0, formatShort(state.shuffleArchive.uniqueCount), formatFull(state.shuffleArchive.uniqueCount));
+    front.setPurse(0, formatShort(real().shuffleArchive.uniqueCount), formatFull(real().shuffleArchive.uniqueCount));
     front.setPurse(1, formatShort(state.runShuffles), formatFull(state.runShuffles));
-    front.setPurse(2, formatMoney(state.stats.lifetimeMoney));
+    front.setPurse(2, formatMoney(real().stats.lifetimeMoney));
     const ls = `Last saved: ${state.lastSaveAt ? new Date(state.lastSaveAt).toLocaleString() : 'never'}.`;
     if (lastSaved.textContent !== ls) lastSaved.textContent = ls;
     const err = state.lastSaveError;

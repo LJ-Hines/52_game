@@ -29,6 +29,7 @@ const PARTY = '.ms-party, .ms-pool';
 
 /** The big walkthrough that's due, if any. */
 export function tourDue(state: GameState): (() => void) | null {
+  if (state.bonusRun) return null; // No help pops up there.
   if (state.platinumUnlocked && !Tutorial.hasSeenKey(CASH_TOUR_FLAG_KEY)) return () => startCashOutTour(state);
   if (payTablesUnlocked(state) && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) return () => startPayTableTour(state);
   if (state.currentView !== 'game') return null;

@@ -172,20 +172,20 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
   // ============ Floor staff (Floor Manager / Pit Boss) ============
   challenge_champion: {
     id: 'challenge_champion',
-    name: 'Challenge Champion',
+    name: 'Job Master',
     emblem: '◎',
     group: 'staff',
     accent: '#3fae73',
-    metric: 'Pit Boss challenges won',
+    metric: 'Pit Boss Jobs done',
     tiers: [5, 10, 15, 20, 25],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.challenge_champion.tiers;
       if (t >= tiers.length) return 'Mastered — the Pit Boss is out of ideas.';
-      return `Win ${tiers[t]!} Pit Boss challenges`;
+      return `Finish ${tiers[t]!} Pit Boss Jobs`;
     },
     rewardHint: (t) => {
       const m = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-      return `Pit Boss break ${m(300 - 30 * t)} between challenges (was ${m(300 - 30 * (t - 1))})`;
+      return `Pit Boss break ${m(300 - 30 * t)} between jobs (was ${m(300 - 30 * (t - 1))})`;
     },
   },
   jackpot_baron: {
@@ -197,7 +197,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'Biggest jackpot meter',
     tiers: [5_000_000_000],
     describe: (t) => t >= 1 ? 'Mastered — a five-billion-dollar pot.' : 'Let the jackpot build past $5B',
-    rewardHint: () => 'Tables put 10% of every shuffle into the jackpot (was 5%)',
+    rewardHint: () => 'Tables put 30% of every shuffle into the jackpot (was 15%)',
   },
   tip_collector: {
     id: 'tip_collector',
@@ -262,7 +262,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'cash-outs',
     tiers: [1],
     describe: (t) => t >= 1 ? 'You closed one casino and opened a better one.' : 'Cash out for the first time',
-    rewardHint: () => 'Unlocks Hand Upgrades',
+    rewardHint: () => 'Your first platinum chip',
   },
   daily_grind: {
     id: 'daily_grind',
@@ -505,8 +505,8 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     accent: 'var(--accent-crimson)',
     metric: 'best manual combo',
     tiers: [SET_TUNING.comboKingChain],
-    describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain}-shuffle manual combo`,
-    rewardHint: () => 'Free Combo Insurance: a lapsed chain always gets one more chance before it resets',
+    describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain.toLocaleString('en-US')}-shuffle manual combo`,
+    rewardHint: () => 'A dropped shuffle chain slides back down at half the speed',
   },
 
   // ============ Rare Moments ============
@@ -567,7 +567,7 @@ export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: st
   { id: 'flush',   title: 'Flush Masters',    blurb: 'Per-suit flush milestones. Each tier adds more dollars to that suit\'s flushes.' },
   { id: 'set',     title: 'Set Bonuses',      blurb: 'Finish a whole set of goals for a permanent bonus that stays with you for good.' },
   { id: 'casino',  title: 'Casino Floor',  blurb: 'Table-upgrade milestones. Track resets on angel prestige.' },
-  { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss challenges, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
+  { id: 'staff',   title: 'Floor Staff',   blurb: 'Pit Boss Jobs, the jackpot, tip jars and hot tables. Each tier makes that staff perk better.' },
   { id: 'moment',  title: 'Rare Moments',     blurb: 'Share-worthy one-in-a-million events.' },
 ]);
 

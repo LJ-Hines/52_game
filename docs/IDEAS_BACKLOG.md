@@ -26,7 +26,7 @@ Currency drops from rare hands + Moments. Chip Shop includes:
 - 8 chip-priced **hand boosters** (One Pair → Straight Flush, ×2 each;
   Straight/Flush versions stack with the cash ×2 upgrades for ×4 total)
 - **Row Rebirth** (reset a Hand Upgrade row for permanent +25% per rebirth)
-- **Combo Insurance** (charges that prevent one combo break each)
+- **Combo Insurance** (levels that make a dropped chain slide back slower)
 - **Archive Expansion** (+250 archive slots per purchase)
 - **Premium Card Theme** (cosmetic — warm gloss + gold-tinted felt)
 
@@ -143,7 +143,7 @@ Zero new mechanics, satisfying meta-goals.
 | **Statistician** | 1,000 unique shuffles + 50,000 lifetime shuffles | +1 max Multi-Hand cap (first way to break the 5-tier wall) |
 | **Daily Devotee** | 7-day daily-login streak | Daily Hands give 2× cash, +1 extra objective slot |
 | **Coin Counter** | 10K chips earned lifetime | Chip drops +25% for the rest of the save |
-| **Combo King** | 250-shuffle combo achieved | Combo Insurance becomes permanent (no need to buy charges); it saves a chain once per pause |
+| **Combo King** | 2,000-shuffle combo achieved | A dropped chain slides back at half the speed |
 
 **Implementation:** new achievement category `set` in
 `src/game/achievements.ts`. Tier-based progress already exists; sets

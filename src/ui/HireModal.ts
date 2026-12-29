@@ -39,7 +39,7 @@ interface Deps {
 
 const PITCH: Record<StaffRole, string> = {
   floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
-  pit: '"Six tables and nobody keeping the players on their toes? I run challenges, boss. Beat one and you get a reward box, and inside are Lucky Charms for your tables."',
+  pit: '"Six tables and nobody keeping the players on their toes? I hand out jobs, boss. Finish one and you get a reward box, and inside are Lucky Charms for your tables."',
   casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and you\'ll set the prices at every table."',
 };
 
@@ -54,8 +54,8 @@ function duties(role: StaffRole): [string, string][] {
   }
   if (role === 'pit') {
     return [
-      ['CHALLENGES', 'Click me and I\'ll offer three challenges, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
-      ['REWARD BOXES', 'Beat the challenge in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 5% of every shuffle and shows on the top-left board.'],
+      ['PIT BOSS JOBS', 'Click me and I\'ll offer three jobs, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
+      ['REWARD BOXES', 'Finish the job in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 15% of every shuffle and shows on the top-left board.'],
       ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with the table's other bonuses.`],
     ];
   }
@@ -130,7 +130,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       h('p', {}, role === 'floor'
         ? '"Right, here\'s how I work."'
         : role === 'pit'
-          ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a challenge. Your charms live in the new MANAGE tab."'
+          ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a job. Your charms live in the new MANAGE tab."'
           : '"Good to be back, boss. Your pay tables are just how you left them."'),
     ));
     const ok = h('button', {

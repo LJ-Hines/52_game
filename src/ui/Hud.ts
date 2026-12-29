@@ -23,10 +23,18 @@ import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 import { collectionTotals } from '../game/handCollection';
+import { doubleCashOn } from '../game/bonusRun';
 import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
+/** Give a lamp room for `chars` letters, so its text can change without the
+ *  lamps beside it moving (steady.css). */
+function hold(el: HTMLElement, chars: number): void {
+  const v = String(chars);
+  if (el.style.getPropertyValue('--chars') !== v) el.style.setProperty('--chars', v);
+}
+
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
@@ -52,6 +60,7 @@ export class Hud {
   private readonly autoPill: HTMLElement;
   private readonly speedPill: HTMLElement;
   private readonly streakPill: HTMLElement;
+  private readonly doublePill: HTMLElement;
   private readonly platPending: HTMLElement;
   /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
@@ -79,16 +88,24 @@ export class Hud {
     this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
-    this.viewPill = h('span', { class: 'fx-pill' }, 'TABLE');
-    this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
+    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'TABLE');
+    this.autoPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    hold(this.viewPill, 12);
+    hold(this.autoPill, 11);
+    hold(this.speedPill, 14);
+    hold(this.doublePill, 17);
+    hold(this.streakPill, 15);
     this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
+    hold(this.rushPill, 15);
     this.trialName = h('span', { class: 'fx-pill__name' }, '');
     this.trialScore = h('span', {}, '');
     this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, this.trialName, this.trialScore);
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
-    this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
+    this.savedPill = h('span', { class: 'fx-pill fx-pill--idle', title: 'Time since the last save' }, 'SAVED —');
+    hold(this.savedPill, 13);
 
     const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
@@ -112,7 +129,7 @@ export class Hud {
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
       h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.speedPill, this.streakPill, this.savedPill,
+        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill,
       ),
       replay,
     );
@@ -135,8 +152,10 @@ export class Hud {
   refresh(): void {
     const { state } = this.deps;
     this.cashBox.refresh();
-    setText(this.lifetimeEl, formatMoney(state.stats.lifetimeMoney));
-    const unique = state.shuffleArchive.uniqueCount;
+    // These are for good, so during a bonus run they're the real casino's.
+    const real = state.home ?? state;
+    setText(this.lifetimeEl, formatMoney(real.stats.lifetimeMoney));
+    const unique = real.shuffleArchive.uniqueCount;
     const goal = ownMilestones(unique);
     setText(this.uniqueEl, formatShort(unique));
     setText(this.uniqueNext, `/ ${milestoneShort(goal.next)}`);
@@ -145,10 +164,10 @@ export class Hud {
     const tip = `${formatFull(unique)} unique shuffles found, all time. Next milestone: ${formatFull(goal.next)}.`;
     if (this.uniqueStat.title !== tip) this.uniqueStat.title = tip;
     setText(this.chipsEl, formatShort(state.chipShop.chips));
-    const pending = state.platinumPending;
+    const pending = real.platinumPending;
     this.chipsStat.hidden = !FEATURES.chips;
-    this.platStat.hidden = !state.platinumUnlocked;
-    setText(this.platEl, formatShort(state.angel.angelsBanked));
+    this.platStat.hidden = !real.platinumUnlocked;
+    setText(this.platEl, formatShort(real.angel.angelsBanked));
     this.platPending.hidden = pending <= 0;
     if (pending > 0) setText(this.platPending, `+${formatShort(pending)}`);
 
@@ -156,6 +175,7 @@ export class Hud {
     // A run under a House Rule shows the rule and how full its Hands book is.
     const rule = state.house.active;
     const book = collectionTotals(state.handCollection);
+    hold(this.viewPill, rule ? RULES[rule].name.length + 5 : 12);
     setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
       : `${RULES[rule].name.toUpperCase()} ${state.runComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
     this.viewPill.classList.toggle('is-on', onFloor && !rule);
@@ -195,14 +215,22 @@ export class Hud {
       : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.';
     if (this.rushPill.title !== rushTip) this.rushPill.title = rushTip;
 
+    const twice = doubleCashOn(state) ? Math.ceil(state.bonus.doubleMs / 1000) : 0;
+    this.doublePill.hidden = !twice;
+    if (twice) setText(this.doublePill, `DOUBLE CASH ${Math.floor(twice / 60)}:${String(twice % 60).padStart(2, '0')}`);
+
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;
+    this.trialPill.parentElement?.classList.toggle('has-trial', !!tr);
     if (tr) {
       const secs = Math.max(0, Math.ceil((tr.endsAt - now) / 1000));
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       const left = TRIALS[tr.id].hand ? ` · ${HAND_TRIAL_SHUFFLES - tr.shuffles} LEFT` : '';
       setText(this.trialName, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)}`);
-      setText(this.trialScore, `${formatShort(tr.score)}/${formatShort(trialGoal(tr.id, tr.tier))}${left} · ${clock}`);
+      const goal = formatShort(trialGoal(tr.id, tr.tier));
+      setText(this.trialScore, `${formatShort(tr.score)}/${goal}${left} · ${clock}`);
+      // Room for the longest score and count: 1.25Qa/5.00B · 100 LEFT · 3:00.
+      hold(this.trialScore, 6 + 1 + goal.length + (left ? 3 + String(HAND_TRIAL_SHUFFLES).length + 5 : 0) + 7);
     }
 
     this.refreshSaved();

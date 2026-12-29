@@ -2,7 +2,7 @@
  * Angel Prestige — meta progression (house chips). Players cash out lifetime earnings
  * for angels, which grant permanent % multipliers and let you buy prestige upgrades.
  */
-import { COMBO_CONFIG } from './combo';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
 import { TABLE_SLOT_COUNT } from './tables';
 
 export const ANGEL_CONFIG = Object.freeze({
@@ -73,15 +73,16 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
 /**
  * The talent tree, drawn in the ledger (TalentLedger.ts).
  *
- * Two talents are open from the start, 1 chip each. More Tables paces the
+ * More Tables is open from the start, and paces the
  * floor over the first runs: 6 tables, then 8, then 10 (where the Casino
- * Manager applies), then all 12, one level per cash-out at the most. Table
- * Upgrades opens upgrading full tables. Either opens House Edge. Filling House Edge opens Seed Money and
+ * Manager applies), then all 12, one level per cash-out at the most. Its second
+ * level opens the row below: Table Upgrades (upgrading full tables), House Edge
+ * and Hand Upgrades (hands that level up). Filling House Edge opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
  * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
- *   tier 0            More Tables  Table Upgrades
- *   tier 1                         House Edge
+ *   tier 0                      More Tables
+ *   tier 1            Table Upg.  House Edge  Hand Upgrades
  *   tier 2            Seed Money            Faster Deals
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
@@ -103,6 +104,12 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     desc: 'Tables with 52 decks can be upgraded. An upgraded table earns more, and you pick a poker hand or a suit that pays extra there, like a Flush Table. Decks also cost 75% less. Works in every run.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
     describe: (l) => l ? 'Upgrade full tables · decks 75% off' : 'Full tables stop at 52 decks',
+  },
+  hand_upgrades: {
+    id: 'hand_upgrades', name: 'Hand Upgrades', icon: '♠\uFE0E', at: { tier: 1, col: 3 }, after: [{ id: 'more_tables', level: 2 }],
+    desc: 'Your hands level up. The more you find of a hand, the more it pays, on every table. A cash-out takes most of the tiers, and the rest carry over. Works in every run.',
+    maxLevel: 1, baseCost: 1, costMult: 1, costs: [1],
+    describe: (l) => l ? 'Every hand levels up as you find it' : 'Hands always pay the same',
   },
   house_edge: {
     id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 1, col: 2 }, after: [{ id: 'more_tables', level: 2 }],
@@ -153,7 +160,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     icon: '✦',
     at: { tier: 3, col: 3 }, after: [{ id: 'velocity', level: 1 }],
     name: 'Combo Mastery',
-    desc: 'Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +5% per shuffle.',
+    desc: `Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +${CHAIN_STEP_TEXT} per shuffle.`,
     maxLevel: 1,
     baseCost: 1,
     costMult: 1, costs: [3],
@@ -196,9 +203,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   staff_contracts: {
     id: 'staff_contracts', name: 'Staff Contracts', icon: '✎',
     at: { tier: 3, col: 0 }, after: [{ id: 'seed_money', level: 1 }],
-    desc: 'Your staff sign on again by themselves each run: no applicants to wait for. Higher levels bring the Floor Manager and Pit Boss in at fewer tables.',
+    desc: 'Your staff turn up sooner. The Floor Manager is there from the first table of every run, and each level brings the Pit Boss in one table earlier.',
     maxLevel: 4, baseCost: 1, costMult: 1, costs: [3, 2, 2, 2],
-    describe: (l) => l ? `Rehired automatically · Floor Manager at ${l >= 2 ? 1 : 2} table${l >= 2 ? '' : 's'} · Pit Boss at ${6 - Math.max(0, l - 1)} tables` : 'Staff apply for the job each run',
+    describe: (l) => `Floor Manager at ${l ? '1 table' : '2 tables'} · Pit Boss at ${6 - l} tables`,
   },
   head_start: {
     id: 'head_start', name: 'Head Start', icon: '▶',
@@ -224,9 +231,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
     at: { tier: 5, col: 0 }, after: [{ id: 'auto_tips', level: 1 }],
-    desc: 'The Pit Boss starts a challenge as soon as his break ends, and opens your reward boxes for you.',
+    desc: 'The Pit Boss starts a job as soon as his break ends, and opens your reward boxes for you.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Challenges start and boxes open by themselves' : 'You pick challenges and open boxes',
+    describe: (l) => l ? 'Pit Boss Jobs start and boxes open by themselves' : 'You pick Pit Boss Jobs and open boxes',
   },
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',
@@ -309,6 +316,11 @@ export function tableUpgradesOpen(levels: Record<string, number>): boolean {
   return perkLevel(levels, 'table_upgrades') > 0;
 }
 
+/** Do hands level up? A talent opens it, for every run. */
+export function handUpgradesOpen(levels: Record<string, number>): boolean {
+  return perkLevel(levels, 'hand_upgrades') > 0;
+}
+
 /** Level of a platinum upgrade. */
 export function perkLevel(levels: Record<string, number>, id: string): number {
   return Math.max(0, levels[id] ?? 0);
@@ -338,6 +350,17 @@ export function angelUpgradeCost(def: AngelUpgradeDef, currentLevel: number): nu
   const fixed = def.costs?.[currentLevel];
   if (fixed !== undefined) return fixed;
   return Math.ceil(def.baseCost * Math.pow(def.costMult, currentLevel));
+}
+
+/** What a full reset of the talents costs, in platinum. */
+export const TALENT_RESET_FEE = 1;
+/** Platinum every learned level costs at today's prices. */
+export function talentsWorth(levels: Record<string, number>): number {
+  let sum = 0;
+  for (const def of Object.values(ANGEL_UPGRADES)) {
+    for (let l = 0; l < Math.min(def.maxLevel, perkLevel(levels, def.id)); l++) sum += angelUpgradeCost(def, l);
+  }
+  return sum;
 }
 
 export interface AngelEffects {

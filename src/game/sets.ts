@@ -41,7 +41,9 @@ export const SET_TUNING = Object.freeze({
   /** Coin Counter reward: chip drops are multiplied by this. */
   coinCounterDropMult: 1.25,
   /** Combo King: best manual combo needed. */
-  comboKingChain: 250,
+  comboKingChain: 2_000,
+  /** Combo King reward: a dropped chain slides back this many times as fast. */
+  comboKingSlide: 0.5,
 });
 
 export function hasSet(state: GameState, id: string): boolean {
@@ -75,9 +77,4 @@ export function chipDrop(state: GameState, base: number): number {
 /** Royal Court reserves archive slots for Royal Flush shuffles. */
 export function keepsRoyals(state: GameState): boolean {
   return hasSet(state, SET_IDS.royalCourt);
-}
-
-/** Combo King: a lapsed combo is saved (once per pause) without using a charge. */
-export function permanentComboInsurance(state: GameState): boolean {
-  return hasSet(state, SET_IDS.comboKing);
 }

@@ -54,6 +54,7 @@ function threeMinutes(st: GameState, id: TrialId | null): number {
   // Goals out of reach in the copy, so the challenge keeps running for the
   // whole sample (hitting the goal would end it).
   const goals = id ? TRIALS[id].goals : [];
+  c.challengesOpen = true; // (the goals are worth knowing before the 9th table too)
   if (id) { c.trials.active = null; c.trials.done[id] = 0; TRIALS[id].goals = [Infinity]; startTrial(c, id); }
   // Skeleton Crew: the player sits at their best table.
   if (id === 'skeleton_crew') {

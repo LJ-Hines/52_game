@@ -58,11 +58,11 @@ export const ECONOMY = Object.freeze({
   autoShuffleMinIntervalMs: 250,
 
 
-  /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
+  /** Pro Shop: unlocks the manual shuffle chain (a little more per shuffle in a row). */
   comboUnlockPrice: 50_000,
   /* Payout upgrade prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
-  /** Time away: Auto-Shuffle keeps going, but only unique shuffles and cash
+  /** Time away: Auto-Shuffle keeps going, but only unique shuffles, hands found and cash
    *  move (see catchUpOffline). Every shuffle counts, but the cash it brings in is capped per return.
    *  The Night Safe (shop) raises the cap ×10 a level, up to $1T. Each level
    *  costs half its new cap, so one trip away can't pay for the next level. */

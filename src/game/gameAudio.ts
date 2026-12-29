@@ -364,7 +364,7 @@ export const gameAudio = {
 function purchaseCue(kind: string): CueId | 'blip' | null {
   if (kind.startsWith('staff_')) return 'hired';
   if (kind.startsWith('table_upgrade_')) return 'tableUp';
-  if (kind.startsWith('angel_')) return 'unlock';
+  if (kind.startsWith('angel_') || kind === 'talent_reset') return 'unlock';
   switch (kind) {
     case 'table': return 'table';
     case 'auto_shuffle': case 'combo_unlock': case 'night_safe': case 'valet': case 'lucky_slot':

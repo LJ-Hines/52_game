@@ -1,22 +1,28 @@
 /**
- * Ends or saves the shuffle chain when its window runs out. Called by the UI
+ * Slides the shuffle chain down once its window runs out. Called by the UI
  * ticker and by each manual shuffle, so whichever comes first settles it the
  * same way.
  */
-import { COMBO_CONFIG, settleLapse } from './combo';
+import { computeAngelEffects } from './angelPrestige';
+import { INSURANCE_SLOWS } from './chipShop';
+import { COMBO_CONFIG, effectiveComboCap, slideChain } from './combo';
 import { HOT_STREAK_COMBO_WINDOW_MS, isHotStreakActive } from './consumables';
-import { permanentComboInsurance } from './sets';
+import { SET_IDS, SET_TUNING, hasSet } from './sets';
 import type { GameState } from './state';
 
+/** The chain's cap: ×2, raised by platinum talents and Combo Chainer tiers. */
+export const chainCap = (state: GameState): number => effectiveComboCap(
+  computeAngelEffects(state.angel.levels, state.angel.angelsLifetime).comboCap,
+  state.achievementTiers['combo_chainer'] ?? 0,
+);
+
+/** How fast this player's chain slides: 1, or less with Combo King and Combo Insurance. */
+export const slideRate = (state: GameState): number =>
+  (hasSet(state, SET_IDS.comboKing) ? SET_TUNING.comboKingSlide : 1) * (1 - INSURANCE_SLOWS * state.chipShop.comboInsurance);
+
 export function settleCombo(state: GameState): void {
+  if (state.combo.count === 0) return;
   const windowMs = isHotStreakActive(state.consumables) ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
-  // Combo King (set bonus) saves without using a Combo Insurance charge.
-  const free = permanentComboInsurance(state);
-  const result = settleLapse(state.combo, free || state.chipShop.comboInsurance > 0, Date.now(), windowMs);
-  if (result === 'alive') return;
-  if (result === 'saved') {
-    if (!free) state.chipShop.comboInsurance -= 1;
-    state.markChanged();
-  }
-  state.events.emit('comboChange', { count: state.combo.count, multiplier: 1 });
+  const result = slideChain(state.combo, slideRate(state), chainCap(state), Date.now(), windowMs);
+  if (result === 'started' || result === 'ended') state.events.emit('comboChange', { count: state.combo.count, multiplier: 1 });
 }

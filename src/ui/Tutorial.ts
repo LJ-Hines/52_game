@@ -174,7 +174,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     body:
       'This card walks you through the casino one step at a time, with a ' +
       'progress bar: your first decks, Auto-Shuffle, new upgrades and on to ' +
-      'the Pit Boss. Click it to jump to the Shop.',
+      'the Pit Boss. Click it to see every step, done and still to come.',
   },
   {
     id: 'rail',
@@ -206,7 +206,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     title: 'The Tabs',
     body:
       'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
-      'ACHIEVEMENTS unlock shop items and more decks. CHALLENGES can wait: we\'ll tell you when you\'re ready. HANDS is your collection, and UPGRADES opens later. ' +
+      'ACHIEVEMENTS unlock shop items and more decks. HANDS is your collection. CHALLENGES and UPGRADES open later. ' +
       'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
       'Hire staff as the casino grows and more opens up.',
   },

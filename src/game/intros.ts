@@ -13,21 +13,20 @@
  * the player to another device and lasts through cash-outs. DOM-free.
  */
 import { TWO_ROUND_CASH_OUTS, perkLevel, tableUpgradesOpen } from './angelPrestige';
+import { bountiesOpen } from './bounties';
 import { keepTableOwned } from './keptTable';
 import { houseRulesOpen } from './houseRules';
-import { payPerMinute } from './offers';
 import { AUTO_KINDS, autoBuys, autoOwned, forgeOwned } from './prestigePerks';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
 import { TABLE_DECK_COUNT } from './tables';
-import { TRIALS, TRIAL_MS } from './trials';
 import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'daily_wanted',
+  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -45,8 +44,6 @@ export interface IntroDef {
 }
 
 const cashOuts = (s: GameState): number => s.angel.cashOuts ?? 0;
-/** The first challenge's first goal, over the 3 minutes it gives you. */
-const EASIEST_TRIAL = Math.min(...Object.values(TRIALS).filter((t) => !t.hand).map((t) => t.goals[0]!));
 /** Decks a table needs to have a chance at its one-table challenge: a plain
  *  one, and one upgraded to that hand (see handTrial in trials.ts). */
 const ONE_TABLE_DECKS = { plain: 45, typed: 15 };
@@ -66,12 +63,19 @@ export const INTROS: Record<IntroId, IntroDef> = {
   },
   // Moved here from the Pit Boss in December 2026, so older saves are shown it too.
   payouts: { name: 'Payout upgrades', prompt: true, due: (s) => shopUnlockState(s, 'flush_2x').ok, met: () => false },
+  // Once the tree branches and there is a choice to regret. New in January
+  // 2027, so older saves are shown it as well.
+  talent_reset: {
+    name: 'Resetting talents', prompt: true,
+    due: (s) => !s.bonusRun && (perkLevel(s.angel.levels, 'seed_money') > 0 || perkLevel(s.angel.levels, 'velocity') > 0),
+    met: () => false,
+  },
   automation: { name: 'Automation', prompt: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },
   charm_forge: { name: 'Charm Forge', prompt: true, due: forgeOwned },
 
-  hand_upgrades: { name: 'Hand Upgrades', due: handUpgradesOn },
+  hand_upgrades: { name: 'Hand Upgrades', prompt: true, due: handUpgradesOn },
   // Line Collector's first tier: it plays as that achievement is completed.
   multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {
@@ -82,7 +86,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
   // New in December 2026, so older saves are shown these three as well.
   bounties: {
     name: 'Run Bounties',
-    due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') > 0,
+    due: (s) => bountiesOpen(s) && introSeen(s, 'challenges') && perkLevel(s.angel.levels, 'more_tables') > 0,
     met: () => false,
   },
   // Its own id: the board was something else until it went daily.
@@ -104,13 +108,10 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && cashOuts(s) < TWO_ROUND_CASH_OUTS && s.runComplete,
     met: (s) => cashOuts(s) > 1,
   },
-  challenges: {
-    name: 'Challenges',
-    // Once the easiest goal is about within reach. The tab is there from the
-    // start, but trying one with a single table is hopeless.
-    due: (s) => s.tables.length >= 3 && payPerMinute(s) * (TRIAL_MS / 60_000) >= EASIEST_TRIAL * 0.6,
-    met: (s) => s.trials.attempts > 0 || s.tables.length >= 4 || cashOuts(s) > 0,
-  },
+  // Comes with the 12th table, and the player just bought it.
+  bonus_runs: { name: 'Bonus Runs', prompt: true, due: (s) => s.bonus.open, met: () => false },
+  // Comes with the 9th table, and the player just bought it.
+  challenges: { name: 'Challenges', prompt: true, due: (s) => s.challengesOpen },
 };
 
 /** A table with all 52 decks, if there is one. */

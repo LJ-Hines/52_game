@@ -456,6 +456,57 @@ export function handsOfType(type: HandType): Int32Array {
   return res;
 }
 
+function addIndex(set: Set<number>, idx: number): void {
+  set.add(idx);
+  const b = bitmaps.get(set);
+  if (b) b[idx >>> 3]! |= 1 << (idx & 7);
+}
+/**
+ * Put `draws` random fives in the book (unseenHands.ts). Stops when the book is
+ * full and returns the draws left; `last` false leaves the last hand out.
+ */
+export function findAtRandom(c: HandCollection, draws: number, last: boolean): number {
+  const codes = allHandTypeCodes();
+  const { discovered, total } = collectionTotals(c);
+  let missing = total - discovered;
+  for (let i = 0; i < draws; i++) {
+    if (missing <= (last ? 0 : 1)) return last ? draws - i : 0;
+    const idx = Math.floor(Math.random() * ALL_HANDS);
+    const code = codes[idx]!;
+    if (!code) continue; // High Card isn't in the book
+    const set = c.found[TYPE_CODES[code]!];
+    if (set.has(idx)) continue;
+    addIndex(set, idx);
+    missing--;
+  }
+  return 0;
+}
+/** The same for any number of draws, in one pass over the hands still missing:
+ *  each turns up with the chance that many draws give it. */
+export function skimHands(c: HandCollection, draws: number, last: boolean): number {
+  const { discovered, total } = collectionTotals(c);
+  const missing = total - discovered;
+  if (missing <= 0) return draws;
+  // When the last of them turns up: the slowest of `missing` equal waits.
+  const full = -ALL_HANDS * Math.log(-Math.expm1(Math.log(Math.random()) / missing));
+  const done = last && full <= draws;
+  const chance = done ? 1 : -Math.expm1(-draws / ALL_HANDS);
+  let left = missing;
+  for (const t of TRACKED_HANDS) {
+    const set = c.found[t];
+    if (set.size >= HAND_TOTALS[t]) continue;
+    const list = handsOfType(t);
+    for (let i = 0; i < list.length; i++) {
+      const idx = list[i]!;
+      if (set.has(idx) || Math.random() >= chance) continue;
+      if (!done && left === 1) return 0;
+      addIndex(set, idx);
+      left--;
+    }
+  }
+  return done ? Math.floor(draws - full) : 0;
+}
+
 /** Aggregate counts across all tracked types. */
 export function collectionTotals(c: HandCollection): { discovered: number; total: number } {
   let discovered = 0;

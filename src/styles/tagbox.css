@@ -179,12 +179,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-paged .fx-ledger__page.fx-tagbox { padding: 15px 10px 8px; }
   .fx-paged .fx-desk__lists { gap: 6px; padding-top: 8px; }
   .fx-paged .fx-desk__lists > .fx-tagbox { padding: 12px 9px 7px; }
-  .fx-paged .fx-desk__count.fx-tagbox { padding: 11px 9px 7px; }
-  .fx-paged .fx-lucky { gap: 14px; }
-  .fx-paged .fx-lucky__cols { gap: 14px; }
-  .fx-paged .fx-lucky__inv.fx-tagbox { margin-top: 0; padding: 14px 8px 8px; }
-  .fx-paged .fx-lucky__grid { gap: 14px 6px; }
-  .fx-paged .fx-ltable.fx-tagbox { padding: 12px 7px 7px; }
   .fx-paged .fx-shelf--dev .fx-paper.fx-tagbox { padding: 16px 9px 9px; }
   /* The sound switches: as many boxes to a page as will fit. */
   .fx-paged .fx-shelf--sound .fx-shelf__free { row-gap: 14px; }

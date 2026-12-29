@@ -5,7 +5,8 @@
  * missions, tip jars, hot tables, and the random visitors below), 6 tables
  * (Pit Boss: challenges and Lucky Charms) and 10
  * tables (Casino Manager: pay tables);
- * clicking one offers to hire them.
+ * clicking one offers to hire them. That happens once per manager: in later
+ * runs, and in bonus runs, they join by themselves (signStaffOn).
  *
  * The High Roller: click him and he offers a wager —
  *   • Coin Flip: call heads or tails; win = stake back ×2.5, lose = it's gone.
@@ -26,6 +27,7 @@
  * saved), the floor draws it, and the modal calls the wager helpers here.
  */
 import type { GameState } from './state';
+import { handUpgradesOpen } from './angelPrestige';
 import { freshMissions } from './dailyHands';
 import { ruleOn } from './houseRules';
 import { HOUSE, investmentBack, payPerMinute } from './offers';
@@ -122,9 +124,9 @@ export const APPLICANT_RETRY_MS = 3 * 60_000;
 const nextApplicantAt: Record<StaffRole, number> = { floor: 0, pit: 0, casino: 0 };
 
 /** Tables a role needs: fewer for the Floor Manager and Pit Boss with
- *  Staff Contracts LV2+ (the Casino Manager always needs 10). */
+ *  Staff Contracts (the Casino Manager always needs 10). */
 export function staffTablesNeeded(state: GameState, role: StaffRole): number {
-  const extra = Math.max(0, (state.angel.levels['staff_contracts'] ?? 0) - 1);
+  const extra = Math.max(0, state.angel.levels['staff_contracts'] ?? 0);
   const base = STAFF_ROLES[role].tablesNeeded;
   if (role === 'floor') return extra > 0 ? 1 : base;
   if (role === 'pit') return Math.max(1, base - extra);
@@ -133,14 +135,19 @@ export function staffTablesNeeded(state: GameState, role: StaffRole): number {
 
 /** Is a role out of reach for the whole run, under its House Rule? */
 export function staffRuledOut(state: GameState, role: StaffRole): boolean {
+  // A bonus run is too short for the Pit Boss's boxes and the pay tables.
+  if (state.bonusRun && role !== 'floor') return true;
   return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
 }
 
-/** Do Hand Upgrades count hits and pay? The Cashed Out achievement unlocks
- *  them for good, so the first run goes without: there they made pay ×16 by
- *  the sixth table (docs v18, v20). */
+/** Do Hand Upgrades count hits and pay? Only with their talent (docs v33).
+ *  Without it, after a talent reset, the tiers rest. */
 export function handUpgradesOn(state: GameState): boolean {
-  return (state.angel.cashOuts ?? 0) > 0 || state.handUpgradesEarly;
+  return handUpgradesOpen(state.angel.levels);
+}
+/** Are there Hand Upgrades for a cash-out to take tiers from? */
+export function handTiersAtStake(state: GameState): boolean {
+  return handUpgradesOn(state) || Object.values(state.handUpgrades).some((r) => r.tier > 0);
 }
 
 /** Is a role unfilled, allowed, and the floor big enough for it? */
@@ -164,7 +171,7 @@ export function hireStaff(state: GameState, role: StaffRole): void {
   // The first Casino Manager opens pay tables, for good.
   if (role === 'casino') state.payTablesOpen = true;
   // The first Floor Manager opens Missions: fresh sets, counted from now.
-  if (role === 'floor' && !state.missionsUnlocked) {
+  if (role === 'floor' && !state.missionsUnlocked && !state.bonusRun) {
     state.missionsUnlocked = true;
     state.daily = freshMissions('daily', state);
     state.weekly = freshMissions('weekly', state);
@@ -177,6 +184,15 @@ export function hireStaff(state: GameState, role: StaffRole): void {
   // 'purchase' saves the game straight away and plays the buy sound.
   state.events.emit('purchase', { kind: `staff_${role}`, cost: 0 });
   state.markChanged();
+}
+
+/** Managers the player has hired before join as soon as there are tables
+ *  enough, with no applicant or window. Someone new still applies in person
+ *  and gets introduced, except in a bonus run, where nobody does. */
+export function signStaffOn(state: GameState): void {
+  for (const role of STAFF_ORDER) {
+    if ((state.staffMet[role] || state.bonusRun) && canHire(state, role)) hireStaff(state, role);
+  }
 }
 
 /** Visitors still to come before anyone comes twice. */
@@ -271,14 +287,7 @@ export function visitorAvailable(state: GameState): boolean {
 
 /** Advance phases and roll random arrivals. Call about once a second. */
 export function tickVisitors(state: GameState, now = Date.now(), opts: { canSpawn?: boolean } = {}): void {
-  // Staff Contracts: staff sign straight back on, no applicant needed. Someone
-  // never hired before still applies in person, and gets introduced.
-  if ((state.angel.levels['staff_contracts'] ?? 0) >= 1) {
-    for (let role = openRole(state); role && state.staffMet[role]; role = openRole(state)) {
-      hireStaff(state, role);
-      state.events.emit('toast', { message: `✎ ${STAFF_ROLES[role].title.toUpperCase()} IS BACK ON CONTRACT`, variant: 'success' });
-    }
-  }
+  signStaffOn(state);
   const v = state.visitor;
   if (v) {
     // The run ended, or a House Rule began, while they waited: the job is gone.

@@ -26,11 +26,12 @@ import type { HandType } from '../../core/types';
 import { SUIT_SYMBOL } from '../../core/types';
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import { formatMoney } from '../../utils/format';
-import { tableUpgradesOpen } from '../../game/angelPrestige';
+import { StepsModal } from '../StepsModal';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
 import { TableAutoSwitch } from '../AutoBuySwitch';
+import { goalProgress, goalText, progressText } from '../../game/bonusRun';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
@@ -45,12 +46,14 @@ import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
+import { attachTableFire } from '../TableFire';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
 import { whenHelpDone } from '../helpFirst';
 import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
+import { Reels, reducedMotion } from '../Reels';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
@@ -125,13 +128,9 @@ const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" 
   + '<rect x="6" y="8" width="2" height="6" fill="#f6ecd8"/><rect x="5" y="10" width="4" height="2" fill="#f6ecd8"/>'
   + '</svg>';
 
-/** Goal card: the button's label, and the page it opens, by link. */
-const GOAL_GO: Record<NonNullable<GuideLink>, [string, string]> = {
-  shop: ['SHOP ›', 'the Shop'],
-  achievements: ['TROPHIES ›', 'Achievements'],
-  talents: ['LEDGER ›', 'the Talent Ledger'],
-  hands: ['HANDS ›', 'the Collection'],
-  cashout: ['CASH OUT ›', 'the cash-out desk'],
+/** The steps pane's button to the current step's place, by link. */
+const GOAL_GO: Record<NonNullable<GuideLink>, string> = {
+  shop: 'GO TO SHOP', achievements: 'GO TO TROPHIES', talents: 'GO TO LEDGER', hands: 'GO TO HANDS', cashout: 'GO TO CASH OUT',
 };
 
 /** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
@@ -365,14 +364,15 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const autoBuyBtn = TableAutoSwitch(state, 'fx-tv__auto');
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
-  const tvGain = h('b', { class: 'fx-tv__gain' }, '$0');
-  // Rush Hour: a row of flames along the top of the value box and a ×N tag
-  // beside the number, so the buff shows on the table itself.
-  const rushTag = h('span', { class: 'fx-tv__rush-x', hidden: true }, '');
+  const tvReels = new Reels('fx-tv__gain', true);
+  const tvGain = tvReels.el;
+  let gainTable = -1;
+  // Rush Hour: a row of flames along the top of the value box, and its ×N and
+  // clock on the box's tag, so the buff shows on the table and nothing moves.
   const rushFire = h('span', { class: 'fx-tv__rush-fire', aria: { hidden: 'true' } },
     ...Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } })));
   const tvValue = h('div', { class: 'fx-tv__value', title: 'What this table made on its last shuffle' },
-    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), h('div', { class: 'fx-tv__gainrow' }, tvGain, rushTag));
+    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), tvGain);
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
@@ -418,6 +418,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     h('div', { class: 'fx-tv__hot-txt' }, hotTime),
     h('span', { class: 'fx-tv__hot-bar', aria: { hidden: 'true' } }, hotFill),
   );
+  // Phones: flames round the whole table instead, and the time left in a small
+  // chip on its frame, so nothing moves when a table gets hot.
+  const hotChip = h('div', { class: 'fx-hotchip', hidden: true, role: 'status' }, '');
   // Another table is hot: a one-click jump there.
   const hotCallBtn = h('button', {
     class: 'fx-tv__hotcall', type: 'button', hidden: true,
@@ -438,18 +441,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     class: 'fx-tv__chcall', type: 'button', hidden: true,
     onClick: () => { const a = state.pit.active; if (a) purchases.openTable(a.tableId); },
   }, '') as HTMLButtonElement;
-  const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue, hotBadge, chBadge);
-  let gainShownAt = 0;
+  const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue);
+  // Timers and jump buttons sit on the table's top rim, hot table on the left
+  // and the Pit Boss's job on the right, so they never push the decks down.
+  const rimHot = h('div', {}, hotBadge);
+  const rimJob = h('div', {});
+  const tvRim = h('div', { class: 'fx-tv__rim' }, rimHot, rimJob);
   const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
-  const tvHead = h('div', { class: 'fx-tv__head' },
-      h('div', { class: 'fx-tv__left' },
-        backBtn,
-        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
-      ),
-      tvMid,
-      tvActs,
-    );
+  const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther);
+  const tvHead = h('div', { class: 'fx-tv__head' }, h('div', { class: 'fx-tv__left' }, backBtn, tvTitles), tvMid, tvActs);
   const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl);
   // Bought something for the table you're at: its edge lights up and fades.
   const tvGlow = h('div', { class: 'fx-tvglow', aria: { hidden: 'true' } });
@@ -489,22 +490,27 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // ── Current goal (bottom-left) + controls (bottom-right, floor only) ──
   const goalStar = h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★');
   const goalStep = h('div', { class: 'fx-goal__step', hidden: true }, '');
-  const goalText = h('div', { class: 'fx-goal__text' }, '');
+  const goalText$ = h('div', { class: 'fx-goal__text' }, '');
   const goalFill = h('span', { class: 'fx-goal__fill' });
-  const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
+  const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'STEPS ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
     h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
     goalStar,
-    h('div', { class: 'fx-goal__body' }, goalStep, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
+    h('div', { class: 'fx-goal__body' }, goalStep, goalText$, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
   );
-  // Most steps are bought in the Shop; achievement steps open Achievements.
+  /** Where the current step is done. */
+  function goToStep(link: NonNullable<GuideLink>, talent = 'table_upgrades'): void {
+    if (link === 'achievements') onOpenView?.('achievements');
+    else if (link === 'talents') { openOfficePage('talents'); selectTalent(talent); onOpenView?.('manage'); }
+    else if (link === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
+    else if (link === 'hands') onOpenView?.('hands');
+    else onOpenShop?.();
+  }
+  // (A bonus run's goal has no steps behind it.)
   goal.addEventListener('click', () => {
-    if (goalLink === 'achievements') onOpenView?.('achievements');
-    else if (goalLink === 'talents') { openOfficePage('talents'); selectTalent(goalTalent); onOpenView?.('manage'); }
-    else if (goalLink === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
-    else if (goalLink === 'hands') onOpenView?.('hands');
-    else if (goalLink === 'shop') onOpenShop?.();
+    if (state.bonusRun || document.querySelector('.fx-steps')) return;
+    document.body.appendChild(StepsModal({ state, purchases, goLabel: (link) => GOAL_GO[link], onGo: goToStep }));
   });
   // Pinned achievement sits just above the goal card.
   const pinned = PinnedTracker({ state, onOpen: () => onOpenView?.('achievements') });
@@ -520,39 +526,32 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   );
 
   /** One clear next step, like a quest tracker: the guided path first
-   *  (src/game/guide.ts), then the endless fill-and-upgrade goal. */
-  let goalLink: GuideLink = null;
-  let goalTalent = 'table_upgrades';
-  /** Step number shown last (Infinity once the path is done). */
+   *  (src/game/guide.ts), then the run's own goal. */
+  /** Step shown last. */
   let lastStepN: number | undefined;
+  let lastStepId = '';
   let starTimer = 0;
+  /** During a bonus run its goal takes the card's place. */
+  function syncBonusGoal(run: NonNullable<GameState['bonusRun']>): void {
+    goal.classList.remove('is-link');
+    goalGo.hidden = true;
+    goal.title = '';
+    goalStep.textContent = 'BONUS RUN';
+    goalStep.hidden = false;
+    const text = `${goalText(run)} (${progressText(state)})`;
+    if (goalText$.textContent !== text) goalText$.textContent = text;
+    goalFill.style.width = `${Math.round(Math.min(1, goalProgress(state) / run.target) * 100)}%`;
+  }
   function syncGoal(): void {
+    pinned.el.classList.toggle('is-away', !!state.bonusRun);
+    if (state.bonusRun) { syncBonusGoal(state.bonusRun); return; }
     pinned.refresh();
-    const t = state.activeTable;
-    let text: string;
-    let pct: number;
-    let hint = '';
-    let step = '';
     const g = currentGuideStep(state, purchases);
-    const canUpgrade = tableUpgradesOpen(state.angel.levels);
-    if (g) {
-      text = g.text; pct = g.pct; hint = g.hint; goalLink = g.link;
-      if (g.talent) goalTalent = g.talent;
-      step = `STEP ${g.n} OF ${g.total}`;
-    } else if (t.lines.length < TABLE_DECK_COUNT || !canUpgrade) {
-      text = `Fill Table ${t.id} to 52 decks${canUpgrade ? ' to upgrade it' : ''} (${t.lines.length}/52)`;
-      pct = t.lines.length / TABLE_DECK_COUNT;
-      goalLink = 'shop';
-    } else {
-      const cost = purchases.canUpgradeTable().cost;
-      text = `Upgrade Table ${t.id} to level ${t.charms.length + 2} (${formatMoney(cost)}) and pick its type`;
-      pct = Math.min(1, state.cash / cost);
-      goalLink = 'shop';
-    }
+    const { text, pct, hint, label: step } = g;
     // A step just finished: the card flashes and shows a tick for a moment.
-    // (Only forwards: a cash-out sends the path back a few steps quietly.)
-    const n = g ? g.n : Infinity;
-    if (lastStepN !== undefined && n > lastStepN) {
+    // (Steps can also be done out of turn: then the one on the card stays.)
+    const n = g.n;
+    if (lastStepN !== undefined && n > lastStepN && g.id !== lastStepId) {
       replayClass(goal, 'is-done');
       dock.nudge('goals');
       goalStar.textContent = '✓';
@@ -560,15 +559,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       starTimer = window.setTimeout(() => { goalStar.textContent = '★'; goal.classList.remove('is-done'); }, 1600);
     }
     lastStepN = n;
-    const link = goalLink !== null;
-    goal.classList.toggle('is-link', link);
-    goalGo.hidden = !link;
-    const [go, opens] = GOAL_GO[goalLink ?? 'shop'];
-    if (goalGo.textContent !== go) goalGo.textContent = go;
-    goal.title = hint + (link ? (hint ? '\n' : '') + `Click to open ${opens}` : '');
+    lastStepId = g.id;
+    goal.classList.add('is-link');
+    goalGo.hidden = false;
+    goal.title = `${hint}\nClick to see every step`;
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
-    if (goalText.textContent !== text) goalText.textContent = text;
+    if (goalText$.textContent !== text) goalText$.textContent = text;
     goalFill.style.width = `${Math.round(pct * 100)}%`;
   }
 
@@ -620,7 +617,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   }
 
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
-    floor.el, felt, tableview, tvGlow, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
+    floor.el, felt, tableview, tvGlow, hotChip, tvRim, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
   // Phones: goals, Quick Shop and missions share one box under the stage.
   const dock = PhoneDock();
@@ -638,6 +635,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       dock.el.classList.toggle('has-auto', auto);
     },
   });
+  const fire = attachTableFire(stage);
   // Phones: AUTO + SHUFFLE + chain live in a bar at the bottom of the screen.
   const shufBar = h('div', { class: 'fx-shufbar' });
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail.el, dock.el, shufBar);
@@ -653,9 +651,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       dock.slots.missions.append(rail.missions);
       dock.el.append(offers.timed);
       shufBar.append(autoBtn, shuffleBtn, combo.el);
+      // These sit on the table's frame, so they never push the decks down.
+      stage.append(chBadge, chOther, hotCallBtn);
       return;
     }
     root.prepend(quickShop);
+    rimHot.append(hotCallBtn);
+    rimJob.append(chBadge, chOther);
     rail.el.prepend(rail.missions);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
@@ -685,6 +687,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
+    // At a table, short phones trim the header and dock to fit more decks in
+    // (phone-game.css). App.ts puts the class on when this view is mounted.
+    root.classList.toggle('at-table', !showFloor);
+    root.closest('.fx-app')?.classList.toggle('app-table', !showFloor);
     syncStrip();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
@@ -692,6 +698,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         if (floorWas === false && lastOpen !== null) floor.returnFrom(lastOpen);
         floor.show();
         glowAnim?.cancel();
+        fire.set(0);
+        hotBadge.hidden = hotChip.hidden = hotCallBtn.hidden = chBadge.hidden = chOther.hidden = true;
       } else {
         floor.hide();
         paintedAt.clear();
@@ -705,7 +713,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   function syncHead(): void {
     const t = state.activeTable;
     const hpl = state.handsPerLineLimit();
-    const tt = `TABLE ${t.id} · ${phoneMq.matches ? 'LV' : 'LEVEL '}${t.charms.length + 1}`;
+    // (Phones: Rush Hour widens the value box, so the level makes way.)
+    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : ` · LV${t.charms.length + 1}`);
     if (tvTitleText.textContent !== tt) tvTitleText.textContent = tt;
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
@@ -730,21 +739,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       }
     }
     autoBuyBtn.sync();
-    const gv = '+' + formatMoney(Math.max(0, t.lastShuffleGain));
-    if (tvGain.textContent !== gv) tvGain.textContent = gv;
+    // The digits roll to each new value, but not when another table opens.
+    tvReels.show('+' + formatMoney(Math.max(0, t.lastShuffleGain)), gainTable === t.id && !document.hidden && !reducedMotion());
+    gainTable = t.id;
     // Coloured by the hand type that earned this table the most.
     tvGain.style.setProperty('--hand', t.lastTopHand ? handColor(t.lastTopHand) : '');
-    // Pop the value on each new shuffle (rewind a running pop, no reflow).
-    if (t.lastShuffleAt && t.lastShuffleAt !== gainShownAt) {
-      gainShownAt = t.lastShuffleAt;
-      replayClass(tvValue, 'is-pop');
-    }
 
     // Tip jar (comes with the Floor Manager)
     tipBtn.hidden = !state.staff.floor;
     const tips = Math.floor(t.tips);
     const jarFull = tipsFull(t);
-    setBtn(tipBtn, jarFull ? 'TIP JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
+    setBtn(tipBtn, jarFull ? 'JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
       jarFull ? `Collect ${formatMoney(tips)} in tips`
         : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
       jarIcon(tipFill(t), jarFull));
@@ -752,7 +757,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     // Hot bonus
     const msLeft = t.boostUntil - Date.now();
     const left = Math.ceil(msLeft / 1000);
-    hotBadge.hidden = left <= 0;
+    const phoneHot = left > 0 && phoneMq.matches;
+    hotBadge.hidden = left <= 0 || phoneHot;
+    hotChip.hidden = !phoneHot;
+    // The flames die down over the last few seconds.
+    fire.set(phoneHot ? Math.min(1, 0.4 + left * 0.1) : 0);
+    if (phoneHot) {
+      const ct = `HOT ×${HOT.mult} · ${left}S`;
+      if (hotChip.textContent !== ct) hotChip.textContent = ct;
+      hotChip.classList.toggle('is-ending', left <= 5);
+    }
     tvMid.classList.toggle('is-hot', left > 0);
     if (left > 0) {
       const ht = `${left}S LEFT`;
@@ -764,14 +778,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     {
       const now = Date.now();
       const on = rushActive(state, now);
-      rushTag.hidden = !on;
       tvMid.classList.toggle('is-rush', on);
       if (on) {
         const rMs = state.rush.until - now;
         const rLeft = Math.max(0, Math.ceil(rMs / 1000));
         const x = '×' + (1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '');
-        if (rushTag.textContent !== x) rushTag.textContent = x;
-        const lbl = `RUSH HOUR · ${rLeft}S`;
+        const lbl = `RUSH ${x} · ${rLeft}S`;
         if (tvValueLabel.textContent !== lbl) tvValueLabel.textContent = lbl;
         rushFill.style.transform = `scaleX(${Math.max(0, Math.min(1, rMs / rushDurationMs(state))).toFixed(3)})`;
         tvValue.classList.toggle('is-ending', rLeft <= 5);
@@ -796,19 +808,22 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
           if (chName.textContent !== nm) chName.textContent = nm;
           const nn = `${fmtGoal(a, a.progress)} / ${fmtGoal(a)} · ${clock}`;
           if (chNum.textContent !== nn) chNum.textContent = nn;
+          // Room for the longest count toward this goal, so the badge never resizes.
+          const room = `${(fmtGoal(a).startsWith('$') ? 7 : fmtGoal(a).length) + 3 + fmtGoal(a).length + 7}ch`;
+          if (chNum.style.minWidth !== room) chNum.style.minWidth = room;
           chFill.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
           chBadge.classList.toggle('is-ending', secs <= 15);
         } else {
-          const tx = `◎ CHALLENGE AT TABLE ${a.tableId} · ${clock}`;
+          const tx = `◎ JOB AT TABLE ${a.tableId} · ${clock}`;
           if (chOther.textContent !== tx) chOther.textContent = tx;
         }
       }
     }
-    // Phones: the timers get a line of their own while they run.
-    tvHead.classList.toggle('has-timer', !hotBadge.hidden || !chBadge.hidden);
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;
+    // (Phones: it goes where the timer chip does, or below if that's up.)
+    hotCallBtn.classList.toggle('is-low', phoneHot);
     if (otherHot && call) {
       const txt = `TABLE ${call.tableId} IS HOT! ${Math.ceil((call.until - Date.now()) / 1000)}S`;
       const sp = hotCallBtn.querySelector('span:last-child')!;
@@ -1027,6 +1042,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // Phones: as many decks as fit, a page at a time. One column while the whole
   // table fits in it, else two.
   const DECK_H = 43, DECK_GAP = 5;
+  /** Six decks (three rows of two) always show if they can be this tall. */
+  const DECK_MIN_H = 34;
   let deckRows = 2;
   let deckAt = 0;
   let deckTable = -1;
@@ -1053,7 +1070,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const deckSize = new ResizeObserver(() => {
     const room = linesEl.clientHeight;
     if (!phoneMq.matches || !room) return;
-    const fit = Math.max(1, Math.floor((room + DECK_GAP) / (DECK_H + DECK_GAP)));
+    const rows = (tall: number): number => Math.floor((room + DECK_GAP) / (tall + DECK_GAP));
+    const fit = Math.max(1, rows(DECK_H), Math.min(3, rows(DECK_MIN_H)));
     linesEl.style.setProperty('--deck-rows', String(fit));
     if (fit === deckRows) return;
     // Stay on the page holding the deck that was first.
@@ -1249,6 +1267,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     window.clearInterval(visitorTimer);
     observer.disconnect();
     floor.destroy();
+    fire.destroy();
     combo.destroy();
     offers.destroy();
     clearLineVisibility();

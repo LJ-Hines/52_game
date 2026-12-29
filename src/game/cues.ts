@@ -252,16 +252,16 @@ export const CUES: Record<CueId, Cue> = {
   } },
   tips: { name: 'Tip jar emptied', rank: 1, busy: 0.15, gap: 0.1, length: 1.1, play: (k) => k.coins(0, 8, 0.34, 0.055) },
 
-  challengeStart: { name: 'Challenge starts', rank: 2, busy: 0.5, length: 1.6, play: (k) => {
+  challengeStart: { name: 'Challenge or job starts', rank: 2, busy: 0.5, length: 1.6, play: (k) => {
     k.bell(A5, 0, 0.3, 0.08);
     k.bell(A5, 0.16, 0.9, 0.08);
   } },
-  challengeWin: { name: 'Challenge beaten', rank: 3, busy: 1.2, length: 2.4, play: (k) => {
+  challengeWin: { name: 'Challenge or job done', rank: 3, busy: 1.2, length: 2.4, play: (k) => {
     k.run([G5, G5, G5, C6], 0, 0.11, 0.16, 0.06, 'square');
     k.chord([C6, E6, G6], 0.44, 0.9, 0.04);
     k.bell(C7, 0.44, 1.2, 0.04);
   } },
-  challengeFail: { name: 'Challenge lost', rank: 2, busy: 0.6, length: 1.3, play: (k) => {
+  challengeFail: { name: 'Challenge or job lost', rank: 2, busy: 0.6, length: 1.3, play: (k) => {
     k.tone(392, 0, 0.22, 0.075, 'triangle');
     k.tone(330, 0.18, 0.22, 0.075, 'triangle');
     k.tone(262, 0.36, 0.4, 0.075, 'triangle', 247);

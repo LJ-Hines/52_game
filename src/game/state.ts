@@ -27,9 +27,10 @@ import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
+import { type BonusRun, type BonusState, bonusStartDecks, bonusStartHands, emptyBonus, loadBonus, loadBonusRun, BONUS_TABLES } from './bonusRun';
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
-import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, talentsWorth, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
@@ -53,7 +54,7 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
+import { CHALLENGE_TABLES, PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
 import { movingTable, moveTable } from './keptTable';
 import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
@@ -233,6 +234,9 @@ export interface AngelState {
   angelsBanked: number;
   angelsLifetime: number;
   levels: Record<string, number>;
+  /** Platinum paid for the talents in `levels`: what a reset gives back.
+   *  Missing in saves from before resets (see loadFromJSON). */
+  talentsPaid?: number;
   /** Cash-outs done, ever (shown on the cash-out desk). */
   cashOuts?: number;
   /** Biggest jackpot of the run that was last cashed out (Jackpot Seed). */
@@ -319,6 +323,8 @@ export interface StateSnapshot {
   version: number;
   /** Saved since upgrading tables became a talent (see loadFromJSON). */
   tableUpgradeTalent?: boolean;
+  /** Saved since Hand Upgrades became a talent (see loadFromJSON). */
+  handUpgradeTalent?: boolean;
   cash: number;
   lines: { cards: { suit: Suit; rank: string }[]; lastScore: number }[];
   stats: Stats;
@@ -345,6 +351,11 @@ export interface StateSnapshot {
   trials?: unknown;
   bounties?: unknown;
   house?: unknown;
+  bonus?: unknown;
+  /** Only in the bonus casino's own snapshot: its terms and progress. */
+  bonusRun?: unknown;
+  /** The bonus casino, saved inside the real one. */
+  bonusCasino?: StateSnapshot;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   collectionLaps?: number;
@@ -359,6 +370,9 @@ export interface StateSnapshot {
   visitorIntroDone?: boolean;
   fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
+  challengesOpen?: boolean;
+  guideDone?: string[];
+  guidePaid?: boolean;
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
   /** Floor tables (v3.1+). When present, `lines` is ignored. */
@@ -460,6 +474,9 @@ export type GameEvents = {
   bounty: { id: BountyId; tier: number };
   /** A House Rule was picked for the next run (or un-picked), began, was dropped, or was beaten by cashing out. */
   houseRule: { phase: 'pick' | 'start' | 'drop' | 'beaten'; id: RuleId };
+  /** Bonus Runs: opened, one began or was over (goal met, out of time or given
+   *  up), or the player is back in the real casino. */
+  bonusRun: { phase: 'open' | 'start' | 'over' | 'home' };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -516,6 +533,14 @@ export class GameState {
   bounties: BountiesState = freshBounties();
   /** House Rules: the one this run is under, the next one, and those beaten. */
   house: HouseState = emptyHouse();
+  /** Bonus Runs: opened or not, the cards on offer, and what they have won. */
+  bonus: BonusState = emptyBonus();
+  /** Set while this IS the bonus casino: its terms and progress (bonusRun.ts). */
+  bonusRun: BonusRun | null = null;
+  /** Not saved from here: the real casino, while this is the bonus one. */
+  home: GameState | null = null;
+  /** A bonus casino read from the save, until bonusSession.ts opens it again. */
+  parkedBonus: StateSnapshot | null = null;
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
@@ -532,7 +557,7 @@ export class GameState {
   /** Pay tables, opened by the first Casino Manager. Kept for good. */
   payTablesOpen = false;
   /** Managers hired in any run: what they bring is no longer a secret, and
-   *  only they can sign on again by themselves (Staff Contracts). */
+   *  only they can sign on again by themselves (signStaffOn). */
   staffMet: StaffState = { floor: false, pit: false, casino: false };
   /** Hands mastered with lap rewards: +10% each on every table, for good. */
   handMastery: HandMastery = {};
@@ -555,6 +580,12 @@ export class GameState {
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
+  /** The Challenges tab: opens with the 9th table (CHALLENGE_TABLES) and stays open. */
+  challengesOpen = false;
+  /** NEXT STEP steps done in any run (guide.ts): kept through cash-outs. */
+  guideDone = new Set<string>();
+  /** The reward for doing every step has been paid (once ever). */
+  guidePaid = false;
   /** Manage tab: opened by the Pit Boss (Lucky Charms) or the first full collection.
    *  Saves that already earned platinum keep access after a cash-out. */
   get manageUnlocked(): boolean {
@@ -564,6 +595,12 @@ export class GameState {
   get roundsNeeded(): number {
     // A run under a House Rule is slower, so one book is enough.
     return this.house.active ? 1 : roundsNeeded(this.angel.cashOuts ?? 0);
+  }
+  /** How much of the Hands book is filled, 0 to 1. */
+  get bookShare(): number {
+    if (this.runRounds > 0) return 1;
+    const { discovered, total } = collectionTotals(this.handCollection);
+    return discovered / total;
   }
   /** Platinum the round under way adds when it's finished. */
   get nextRoundChips(): number {
@@ -675,6 +712,7 @@ export class GameState {
     angelsBanked: 0,
     angelsLifetime: 0,
     levels: {},
+    talentsPaid: 0,
   };
 
   achievementTiers: Record<string, number> = {};
@@ -688,9 +726,6 @@ export class GameState {
 
   /** Hand Upgrades — per-row { progress, target, valueMult, tier }. */
   handUpgrades: Record<string, HandUpgradeRowState> = {};
-  /** This first run began before they waited for a cash-out (Dec 2026), so it
-   *  keeps its Hand Upgrades. */
-  handUpgradesEarly = false;
 
   /** Currently pinned achievement id (HUD card), or null. */
   pinnedAchievementId: string | null = 'shuffle_master';
@@ -791,7 +826,7 @@ export class GameState {
 
   /** Extra decks a new table opens with (Head Start), within the deck cap. */
   startingDecks(): number {
-    return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
+    return Math.max(0, Math.min(Math.max(bonusStartDecks(this), HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0), this.maxLines));
   }
   /** Put a new table's Head Start decks on it. */
   fillStartingDecks(t: TableState): void {
@@ -806,7 +841,7 @@ export class GameState {
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: Math.min(this.tableCap, 1 + Math.min(4, lv('table_deeds'))) }, (_, i) => makeTable(i + 1, i));
-    for (const t of this.tables) t.multiHand = startMultiHand(this);
+    for (const t of this.tables) t.multiHand = Math.max(startMultiHand(this), bonusStartHands(this));
     // Moving Day: one table comes along and opens the run as Table 1.
     if (moving) this.tables[0] = moveTable(this, moving);
     this.keepTableId = null;
@@ -866,7 +901,6 @@ export class GameState {
 
     // Hand Upgrades lose most of their tiers (Card Memory keeps more).
     fadeRows(this.handUpgrades, handKeep(this.angel.levels));
-    this.handUpgradesEarly = false;
     // pinnedAchievementId persists.
     // Shuffle archive persists — it's a meta record of all play.
     // Profile persists.
@@ -919,10 +953,16 @@ export class GameState {
     shop.straightUpgradeBought = false;
   }
 
+  /** The whole save: the real casino, with a bonus one inside it if it's open. */
+  saveJSON(): StateSnapshot {
+    return this.home ? { ...this.home.toJSON(), bonusCasino: this.toJSON(), lastSaveAt: Date.now() } : this.toJSON();
+  }
+
   toJSON(): StateSnapshot {
     return {
       version: SAVE_VERSION,
       tableUpgradeTalent: true,
+      handUpgradeTalent: true,
       cash: this.cash,
       // Decks live under `tables` now; `lines` stays in the shape for
       // older builds (they'll start with a fresh deck).
@@ -947,6 +987,9 @@ export class GameState {
       trials: this.trials,
       bounties: this.bounties,
       house: this.house,
+      bonus: this.bonus,
+      ...(this.bonusRun ? { bonusRun: this.bonusRun } : {}),
+      ...(this.parkedBonus ? { bonusCasino: this.parkedBonus } : {}),
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
@@ -971,6 +1014,9 @@ export class GameState {
       weekly: this.weekly,
       dealPace: this.dealPace,
       wanted: this.wanted,
+      challengesOpen: this.challengesOpen,
+      guideDone: [...this.guideDone],
+      guidePaid: this.guidePaid,
       momentCounts: this.momentCounts,
       profile: this.profile,
       runStartedAt: this.runStartedAt,
@@ -1048,7 +1094,6 @@ export class GameState {
     );
     this.handUpgrades = snap.handUpgrades ?? {};
     repairRows(this.handUpgrades);
-    this.handUpgradesEarly = Object.values(this.handUpgrades).some((r) => r.tier > 0);
     this.pinnedAchievementId = snap.pinnedAchievementId ?? null;
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
@@ -1062,6 +1107,9 @@ export class GameState {
     this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
     this.house = loadHouse(snap.house);
+    this.bonus = loadBonus(snap.bonus);
+    this.bonusRun = loadBonusRun(snap.bonusRun);
+    this.parkedBonus = snap.bonusCasino ?? null;
     this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
@@ -1222,6 +1270,7 @@ export class GameState {
       }
       this.tables = [t1];
     }
+    if (this.tables.length >= BONUS_TABLES && !this.bonusRun) this.bonus.open = true;
     this.activeTableId = typeof snap.activeTableId === 'number' && this.tables.some((t) => t.id === snap.activeTableId)
       ? snap.activeTableId
       : this.tables[0]!.id;
@@ -1247,6 +1296,19 @@ export class GameState {
     if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
     delete this.angel.levels['pay_keep'];
 
+    // What the talents really cost wasn't noted before they could be reset.
+    // Some were cheaper once, or free, so it's never more than the platinum
+    // that has gone out of the bank.
+    if (typeof this.angel.talentsPaid !== 'number') {
+      this.angel.talentsPaid = Math.max(0, Math.min(talentsWorth(this.angel.levels), this.angel.angelsLifetime - this.angel.angelsBanked));
+    }
+
+    // Hand Upgrades became a talent in Dec 2026. Anyone who had them keeps
+    // them, free: after the sum above, so a reset can't pay it out.
+    if (snap.handUpgradeTalent !== true && (this.angel.cashOuts > 0 || Object.values(this.handUpgrades).some((r) => r.tier > 0))) {
+      this.angel.levels['hand_upgrades'] = 1;
+    }
+
     // Missions grew with the casino from Dec 2026: deal an older save new ones.
     if (typeof snap.dealPace !== 'number') {
       this.dealPace = guessPace(this);
@@ -1254,6 +1316,14 @@ export class GameState {
       this.weekly = freshMissions('weekly', this);
     }
     this.wanted = loadWanted(snap.wanted);
+    // Challenges were open from the start before CHALLENGE_TABLES (Dec 2026).
+    // Anyone who had been shown them, or used them, keeps them.
+    this.challengesOpen = this.tables.length >= CHALLENGE_TABLES || (snap.challengesOpen
+      ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
+        || !!this.house.active || !!this.house.next || this.house.done.length > 0));
+
+    this.guidePaid = snap.guidePaid === true;
+    this.guideDone = new Set(Array.isArray(snap.guideDone) ? snap.guideDone.filter((id) => typeof id === 'string') : []);
 
     this.lastSaveAt = snap.lastSaveAt;
   }

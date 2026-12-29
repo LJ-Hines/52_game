@@ -12,12 +12,11 @@ import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
-import { settleCombo } from './comboLapse';
-import { tickManualClick, computeMultiplier, COMBO_CONFIG, effectiveComboCap } from './combo';
+import { chainCap, settleCombo } from './comboLapse';
+import { tickManualClick, computeMultiplier } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
 import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
 import { SUIT_SYMBOL } from '../core/types';
-import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from './consumables';
 import { CHIP_DROPS, chipBoosterMult } from './chipShop';
 import { charmMult, tableLevelMult } from './tables';
 import { payMults } from './payTables';
@@ -29,24 +28,25 @@ import { WANTED, WANTED_HANDS, stampWanted, wantedIndices } from './wanted';
 import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
 import { ruleHandMods, ruleTableMult } from './houseRules';
+import { bonusPayMult, doubleCashOn, noteBonusRoyals, noteBonusShuffle, rollBonusRoyals, touchMult } from './bonusRun';
 import { boostShare } from './boosts';
+import { FLOOR_SAMPLE_DECKS, FLOOR_SAMPLE_THRESHOLD, awayRounds, bookDraws, countHands, fillBook } from './unseenHands';
 import { noteAwayCash } from './bounties';
 import type { AwayBuyer, AwayBuys } from './prestigePerks';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
 
-/** Above this many decks on the floor, tables other than the one the
- *  player is looking at shuffle a rotating sample of decks per tick and
- *  their earnings / counters are scaled up to the full table. */
-export const FLOOR_SAMPLE_THRESHOLD = 104;
-/** Decks per background table that really shuffle each tick when sampling. */
-export const FLOOR_SAMPLE_DECKS = 13;
+export { FLOOR_SAMPLE_DECKS, FLOOR_SAMPLE_THRESHOLD };
 /** Time away: deal sample decks for about this long over all tables, and at
  *  least this many a table, to see what each one pays. */
 const AWAY_SAMPLE_MS = 300;
 const AWAY_SAMPLE_DECKS = 60;
 /** How many times automation goes shopping during one trip away. */
 const AWAY_BUY_STEPS = 60;
+
+/** For the real casino during a bonus run, which is caught up every few seconds:
+ *  fewer sample decks, one round of buying, and the time left over kept. */
+export interface CatchUpOptions { sampleDecks?: number; steps?: number; carry?: { ms: number }; /** The caller counts the hands itself. */ noHands?: boolean }
 
 /** What a trip away brought in. */
 export interface AwayResult {
@@ -58,6 +58,9 @@ export interface AwayResult {
   uncapped: number;
   cashCap: number;
   wallMs: number;
+  /** New hands in the Hands book, and rounds of it finished. */
+  hands: number;
+  rounds: number;
   /** What automation bought, if any of it works while away. */
   bought: AwayBuys | null;
   /** Achievement tiers the new totals finished. */
@@ -88,6 +91,8 @@ interface TickContext {
   trial: ReturnType<typeof trialHandMods>;
   /** The run's House Rule + rewards of beaten ones. */
   rule: ReturnType<typeof ruleHandMods>;
+  /** Bonus Runs: the boost in force, and what earlier runs won. */
+  bonus: number;
 }
 
 /** Counter snapshot used to scale sampled work up to the full amount. */
@@ -153,10 +158,11 @@ export class ShuffleEngine {
       fortune: activeFortune(state),
       trial: trialHandMods(state),
       rule: ruleHandMods(state),
+      bonus: bonusPayMult(state) * (doubleCashOn(state) ? 2 : 1),
     };
   }
 
-  /** A hand's Hand Upgrade multiplier: ×1 until the first cash-out. */
+  /** A hand's Hand Upgrade multiplier: ×1 until their talent is learned. */
   private _handUpgradeMult(type: HandType, suit?: Suit): number {
     return handUpgradesOn(this.state) ? getHandUpgradeMult(this.state.handUpgrades, type, suit) : 1;
   }
@@ -193,7 +199,7 @@ export class ShuffleEngine {
       // …and Rush Hour (every table, while the crowd is in).
       // …and the all-payouts achievements (Rich Player, Unique Finder).
       globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
-        * ctx.rush * ctx.achPayout * ruleTableMult(state, table.id),
+        * ctx.rush * ctx.achPayout * ctx.bonus * ruleTableMult(state, table.id),
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
       //   2) Chip-shop ×2 hand booster (if owned)
@@ -315,16 +321,10 @@ export class ShuffleEngine {
     let comboMult = 1;
     // The chain only runs once the Shuffle Chain is bought in the Pro Shop.
     if (manual && state.shop.comboUnlocked) {
-      const windowMs = isHotStreakActive(state.consumables)
-        ? HOT_STREAK_COMBO_WINDOW_MS
-        : COMBO_CONFIG.WINDOW_MS;
-      // Cap: ×2 base, raised by platinum talents and Combo Chainer tiers.
-      const angelEff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
-      const cap = effectiveComboCap(angelEff.comboCap, state.achievementTiers['combo_chainer'] ?? 0);
-      // A click just after the window closed can still use the save.
+      // Slides first, if the player stopped for too long.
       settleCombo(state);
       const bestBefore = state.combo.bestChain;
-      comboMult = tickManualClick(state.combo, Date.now(), windowMs, cap);
+      comboMult = tickManualClick(state.combo, Date.now(), chainCap(state));
       // A new best chain goes straight onto the leaderboard.
       if (state.combo.bestChain > bestBefore) this.lbForce = true;
       state.events.emit('comboChange', {
@@ -333,7 +333,7 @@ export class ShuffleEngine {
       });
     }
     // The Shuffler's bonus: shuffles by hand only, on top of the chain.
-    if (manual) comboMult *= boostMult(state);
+    if (manual) comboMult *= boostMult(state) * touchMult(state);
 
     let totalGained = 0;
     const paidBy: PaidBy = {};
@@ -414,6 +414,7 @@ export class ShuffleEngine {
         this.hitTallies.pop();
         // Scale the sampled decks' counters up to the whole table.
         this._applyScaled(snapBefore!, this._snap(), tally, N / k - 1);
+        rollBonusRoyals(state, N - k);
         tableGain = sampleGain * (N / k);
       } else {
         tableGain = sampleGain;
@@ -442,6 +443,7 @@ export class ShuffleEngine {
     state.stats.lifetimeMoney += totalGained;
     state.stats.totalShuffles += shuffledCount;
     addTrialScore(state, totalGained, trialHands);
+    noteBonusShuffle(state, totalGained);
     noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra, paidBy, !opts.silent);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
@@ -643,6 +645,7 @@ export class ShuffleEngine {
       : 99_999_999;
     if (outcome.detected.royalFlushes.length > 0) {
       state.lastRoyalFlushAt = Date.now();
+      noteBonusRoyals(state, outcome.detected.royalFlushes.length);
     }
     const moments = detectMoments({
       cards: line.deck.cards,
@@ -728,7 +731,8 @@ export class ShuffleEngine {
       }
       // That was the last one: on to the next lap. The party and the rewards
       // follow (ui/CollectionFinish.ts).
-      if (collectionComplete(state.handCollection)) {
+      // (In a bonus run it's the goal that counts, not a round.)
+      if (!state.bonusRun && collectionComplete(state.handCollection)) {
         finishLap(state);
       }
       // One concise toast for the highest-tier discovery in this shuffle —
@@ -872,8 +876,8 @@ export class ShuffleEngine {
   private _tickDaily(): void {
     const { state } = this;
     state.ensureDailyFresh();
-    // Missions open with the first Floor Manager.
-    if (!state.missionsUnlocked) return;
+    // Missions open with the first Floor Manager. (A bonus run has its own goal.)
+    if (!state.missionsUnlocked || state.bonusRun) return;
     for (const [kind, set] of [['daily', state.daily], ['weekly', state.weekly]] as const) {
       for (const obj of set.objectives) {
         if (set.completed[obj.id]) continue;
@@ -902,6 +906,8 @@ export class ShuffleEngine {
    *  rewrites localStorage, so it runs at most once a second unless forced. */
   private _updateLeaderboards(force = false): void {
     const { state } = this;
+    // A bonus casino isn't on the boards. The real one still posts.
+    if (state.bonusRun) return;
     const nowMs = Date.now();
     if (!force && !this.lbForce && nowMs - this.lbAt < 1000) return;
     this.lbAt = nowMs;
@@ -957,40 +963,43 @@ export class ShuffleEngine {
 
   /**
    * Credit the time Auto-Shuffle ran without the player (game closed, or its
-   * tab in the background). Only two things move: unique shuffles, without
-   * limit, and cash, up to `cashCap`. Missions, the Hands book, Hand Upgrades,
-   * hand counts, challenges, tips and the jackpot all wait for the player, so
+   * tab in the background). Three things move: unique shuffles and hands found,
+   * without limit, and cash, up to `cashCap`. Hands found can finish the run
+   * (awayRounds); its party waits for the player. So do missions, Hand
+   * Upgrades, the WANTED board, challenges, tips and the jackpot, so
    * nothing here goes through `shuffleAll`: decks are dealt on the side to see
    * what each table pays on average, and that is multiplied up.
    *
    * `buyer` is the automation that works while away (prestigePerks.ts). It
    * shops at intervals through the trip, and what it buys earns from then on.
    */
-  catchUpOffline(wallMs: number, cashCap: number, buyer: AwayBuyer | null = null): AwayResult {
+  catchUpOffline(wallMs: number, cashCap: number, buyer: AwayBuyer | null = null, opts: CatchUpOptions = {}): AwayResult {
     const { state } = this;
     const out: AwayResult = {
-      simulated: 0, unique: 0, earnings: 0, uncapped: 0, cashCap, wallMs, bought: null, achievementsEarned: [],
+      simulated: 0, unique: 0, earnings: 0, uncapped: 0, cashCap, wallMs, hands: 0, rounds: 0, bought: null, achievementsEarned: [],
     };
     if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled || trialBlocksAuto(state)) return out;
     // A day that ended while away starts its new missions first.
     state.ensureDailyFresh();
     const tiersBefore = { ...state.achievementTiers };
 
-    const ctx = this._tickContext();
+    // (Double Cash is for time played.)
+    const ctx: TickContext = { ...this._tickContext(), bonus: bonusPayMult(state) };
     /** Average pay per deck by table, dealt again only once an upgrade changes it. */
     const pays = new Map<number, { key: string; pay: number }>();
     const payPerDeck = (t: TableState): number => {
       const key = [t.charms.join(), t.multiHand, t.doubler, t.doublerLevel].join('|');
       let known = pays.get(t.id);
       if (known?.key !== key) {
-        known = { key, pay: this._samplePay(t, ctx, known ? 0 : AWAY_SAMPLE_MS / state.tables.length) };
+        known = { key, pay: this._samplePay(t, ctx, known || opts.sampleDecks ? 0 : AWAY_SAMPLE_MS / state.tables.length, opts.sampleDecks) };
         pays.set(t.id, known);
       }
       return known.pay;
     };
 
-    const steps = buyer ? AWAY_BUY_STEPS : 1;
-    let time = 0;
+    const steps = opts.steps ?? (buyer ? AWAY_BUY_STEPS : 1);
+    let time = opts.carry?.ms ?? 0;
+    let draws = 0;
     for (let i = 0; i < steps; i++) {
       time += wallMs / steps;
       const interval = autoIntervalMs(state);
@@ -1004,11 +1013,18 @@ export class ShuffleEngine {
         const paid = Math.min(total, cashCap - out.earnings);
         out.uncapped += total;
         out.earnings += paid;
-        out.simulated += ticks * open.reduce((n, t) => n + t.lines.length, 0);
+        const dealt = ticks * open.reduce((n, t) => n + t.lines.length, 0);
+        out.simulated += dealt;
+        draws += bookDraws(state, dealt);
         state.cash += paid;
         if (total > 0) open.forEach((t, j) => { t.earned += made[j]! * (paid / total); });
       }
       buyer?.shop();
+    }
+    if (opts.carry) opts.carry.ms = time;
+    if (!opts.noHands) {
+      countHands(state, out.simulated);
+      ({ hands: out.hands, rounds: out.rounds } = fillBook(state, draws, awayRounds(state)));
     }
     out.unique = addShuffles(state.shuffleArchive, out.simulated);
     out.bought = buyer?.bought() ?? null;
@@ -1032,18 +1048,39 @@ export class ShuffleEngine {
 
   /** What one deck on a table pays on average, from decks dealt on the side
    *  for about `ms` (and at least AWAY_SAMPLE_DECKS). Changes nothing. */
-  private _samplePay(table: TableState, ctx: TickContext, ms: number): number {
+  private _samplePay(table: TableState, ctx: TickContext, ms: number, least = AWAY_SAMPLE_DECKS): number {
     const opts = this._detectOptions(ctx, table, 1);
     const deck = new Deck();
     const t0 = perfNow();
     let total = 0;
     let n = 0;
-    while (n < AWAY_SAMPLE_DECKS || perfNow() - t0 < ms) {
+    while (n < least || perfNow() - t0 < ms) {
       deck.shuffle();
       total += this.state.handDetector.detect(deck.cards, opts).totalScore;
       n++;
     }
     return total / n;
+  }
+
+  /** What Auto-Shuffle makes in a minute, with every table as it is now. */
+  autoPayPerMinute(): number {
+    const { state } = this;
+    const ctx: TickContext = { ...this._tickContext(), bonus: bonusPayMult(state), rush: 1 };
+    const each = state.tables.reduce((sum, t) => sum + this._samplePay(t, ctx, 0, 250) * t.lines.length, 0);
+    return (each * 60_000) / autoIntervalMs(state);
+  }
+
+  /** What one deck on the first table pays, leaving out the luckiest few. */
+  plainDeckPay(decks = 2_000): number {
+    const opts = this._detectOptions(this._tickContext(), this.state.tables[0]!, 1);
+    const deck = new Deck();
+    const pays: number[] = [];
+    for (let i = 0; i < decks; i++) {
+      deck.shuffle();
+      pays.push(this.state.handDetector.detect(deck.cards, opts).totalScore);
+    }
+    const kept = pays.sort((a, b) => a - b).slice(0, Math.ceil(decks * 0.98));
+    return kept.reduce((a, b) => a + b, 0) / kept.length;
   }
 
 }

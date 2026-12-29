@@ -9,7 +9,7 @@
    Nothing scrolls except the casino floor, inside its own box. Wider
    screens show none of this.
    ===================================================================== */
-.fx-dock, .fx-shufbar { display: none; }
+.fx-dock, .fx-shufbar, .fx-hotchip, .fx-tvfire { display: none; }
 /* Desktop: the strip's page buttons don't exist, so its text sits as before. */
 .fx-tv__strip { display: contents; }
 .fx-tv__page { display: none; }
@@ -68,14 +68,9 @@
   .fx-tableview .fx-tv__nav { width: 28px; border-width: 2px; }
   .fx-tableview .fx-tv__menu { top: 34px; right: 0; width: auto; max-height: calc(46vh / var(--ui-zoom, 1)); }
   .fx-tableview .fx-tv__mid { order: 1; flex-wrap: nowrap; gap: 6px; }
-  .fx-tableview .has-timer .fx-tv__mid { order: 3; flex: 0 0 100%; justify-content: center; padding-top: 5px; }
   .fx-tableview .fx-tv__value { min-width: 86px; padding: 11px 8px 1px; }
   .fx-tableview .fx-tv__gain { font-size: 20px; line-height: 1; }
   .fx-tableview .fx-tv__value > .fx-tagbox__tag { top: -5px; left: 3px; transform: none; max-width: none; padding: 1px 3px 0; font-family: var(--font-body); font-size: 12px; line-height: 12px; letter-spacing: 0; border-width: 1px; white-space: nowrap; }
-  .fx-tableview :is(.fx-tv__hot, .fx-tv__ch) { padding: 11px 8px 4px; }
-  .fx-tableview .fx-tv__hot > .fx-tagbox__tag { left: 4px; transform: none; max-width: none; padding: 1px 4px 0; font-family: var(--font-body); font-size: 13px; line-height: 13px; letter-spacing: 0; white-space: nowrap; }
-  .fx-tableview .fx-tv__ch-icon { display: none; }
-  .fx-tableview .fx-tv__ch-txt b { font-size: 16px; }
   .fx-tableview .fx-tv__strip { order: 4; flex: 1 1 130px; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: stretch; gap: 5px; }
   .fx-tableview .fx-tv__sub { align-self: center; margin: 0; text-align: center; font-size: 16px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .fx-tableview .fx-tv__page {
@@ -89,7 +84,40 @@
   /* The dock's Quick Shop has this switch too. */
   .fx-tableview .fx-tv__auto { display: none; }
   .fx-tableview .fx-tv__pay { min-height: 26px; margin: 0; padding: 3px 6px 2px; font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: 1; white-space: nowrap; }
-  .fx-tableview :is(.fx-tv__hotcall, .fx-tv__chcall) { order: 5; margin: 0 auto; padding-block: 3px 2px; }
+
+  /* Hot table: flames all round it (TableFire.ts) and the time left in a chip
+     on the frame. The value box burns for Rush Hour only. Neither the chip nor
+     the jump to another hot table takes up room, so the decks stay put. */
+  .fx-tvfire { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
+  .fx-tvfire[hidden] { display: none; }
+  .fx-hotchip {
+    display: block; position: absolute; z-index: 3; top: -12px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    padding: 3px 7px 1px; font-size: 16px; line-height: 14px; white-space: nowrap; font-variant-numeric: tabular-nums;
+    color: #2a0c04; background: #ffd23a; border: 2px solid #5a1406; box-shadow: inset 0 1px 0 #fff1a0;
+  }
+  .fx-hotchip[hidden] { display: none; }
+  .fx-hotchip.is-ending { animation: fx-hot-end .5s steps(2) infinite; }
+  .fx-tv__mid.is-hot:not(.is-rush) { --tag: var(--fx-brass); }
+  .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value { border-color: var(--fx-wood-edge); }
+  .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value::after { animation: none; }
+  .fx-tableview .fx-tv__rush-bar { bottom: 0; height: 2px; }
+  .fx-stage > .fx-tv__hotcall { position: absolute; z-index: 4; top: -12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 3px 8px 2px 6px; font-size: 8px; letter-spacing: 0; white-space: nowrap; border-width: 2px; }
+  .fx-stage > .fx-tv__hotcall.is-low { top: auto; bottom: -5px; }
+  .fx-stage > .fx-tv__hotcall::after { content: ''; position: absolute; inset: -8px; }
+  .fx-stage > .fx-tv__hotcall .fx-fire { height: 14px; }
+  /* A Pit Boss job, here or at another table: a strip on the bottom edge. */
+  .fx-stage > :is(.fx-tv__ch, .fx-tv__chcall) {
+    position: absolute; z-index: 3; bottom: -8px; left: 50%; transform: translateX(-50%); margin: 0; max-width: calc(100% - 24px);
+    padding: 2px 8px 3px; border-width: 2px; box-shadow: none; white-space: nowrap;
+  }
+  .fx-stage > .fx-tv__ch { min-width: 0; display: flex; gap: 8px; align-items: center; border-color: #3fae73; pointer-events: none; }
+  .fx-stage > .fx-tv__ch[hidden] { display: none; }
+  .fx-stage > .fx-tv__ch > .fx-tagbox__tag { position: static; max-width: none; padding: 0; font-family: var(--font-body); font-size: 15px; line-height: 14px; color: #8fe0b0; background: none; border: 0; box-shadow: none; }
+  .fx-stage > .fx-tv__ch .fx-tv__ch-icon { display: none; }
+  .fx-stage > .fx-tv__ch .fx-tv__ch-txt b { font-size: 16px; line-height: 14px; }
+  .fx-stage > .fx-tv__ch .fx-tv__ch-bar { left: 0; right: 0; bottom: 0; height: 2px; }
+  .fx-stage > .fx-tv__chcall { padding: 5px 8px 4px; letter-spacing: 0; }
+  .fx-stage > .fx-tv__chcall::after { content: ''; position: absolute; inset: -8px; }
   /* Buying is the Quick Shop's job here (it always lists decks, Multi-Hand and
      UPGRADE TABLE); the tip jar stays, as a one-line button. */
   .fx-tableview .fx-tv__acts { order: 4; flex: 0 0 auto; width: auto; display: flex; flex-wrap: nowrap; gap: 5px; }
@@ -197,6 +225,7 @@
   .fx-shufbar > .fx-combo.fx-tagbox { position: relative; inset: auto; transform: none; justify-self: end; max-width: 100%; padding: 15px 9px 7px; }
   .fx-shufbar > .fx-combo > .fx-tagbox__tag { top: -10px; left: 4px; transform: none; width: min-content; max-width: none; padding: 3px 4px 2px; line-height: 1.15; white-space: normal; }
   .fx-shufbar > .fx-combo .fx-combo__count { display: none; }
+  @media (max-width: 385px) { .fx-shufbar > .fx-combo .fx-combo__mult { font-size: 16px; } }
   .fx-shufbar > .fx-shuffle { position: relative; inset: auto; transform: none; margin-bottom: 6px; }
   .fx-shufbar > .fx-shuffle:active,
   .fx-shufbar > .fx-shuffle.is-press { transform: translateY(5px); }
@@ -208,7 +237,55 @@
   .fx-tableview .fx-tv__head { row-gap: 2px; }
   .fx-shufbar { padding-top: 5px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
 }
+/* At a table on all but tall phones: six decks always fit (GamePanel's
+   DECK_MIN_H). The room comes from things the table view already says: the
+   TABLE, AUTO and SAVED pills, and the Quick Shop's own table picker. */
+@media (max-width: 600px) and (max-height: 790px) {
+  .fx-app.app-table.app-game { gap: 5px; }
+  .app-table .fx-hud__pills { display: flex; flex-wrap: wrap; }
+  .app-table .fx-pill { flex: 1 1 0; }
+  .app-table .fx-pill--idle:not(.fx-pill--rule, .is-error) { display: none; }
+  /* A running challenge takes the row; the table shows Rush Hour itself. */
+  .app-table .fx-hud__pills.has-trial > .fx-pill:not(.fx-pill--trial, .is-error) { display: none; }
+  body.fx-body .fx-app.app-table > .fx-main > .fx-game { gap: 5px; }
+  .at-table .fx-tableview { padding: 11px 11px 8px; gap: 4px; }
+  .at-table .fx-tableview .fx-tv__head { row-gap: 2px; }
+  .at-table .fx-tableview .fx-ln { gap: 1px; padding: 1px 3px 2px; }
+  .at-table .fx-tableview .fx-ln__head { min-height: 14px; }
+  .at-table .fx-tableview .fx-tag { font-size: 13px; line-height: 12px; }
+  .at-table .fx-tableview .fx-c b { font-size: 19px; }
+  .at-table .fx-dock, .at-table .fx-dock.has-auto { --dock-h: 114px; }
+  .at-table .fx-dock__body { padding: 3px 5px; }
+  .at-table .fx-dock .fx-tpick, .at-table .fx-dock .fx-qs__sect { display: none; }
+  .at-table .fx-dock .fx-qs > .fx-win__body { display: flex; flex-wrap: wrap; }
+  .at-table .fx-dock .fx-qs > .fx-win__body > * { flex: 1 1 0; }
+  .at-table .fx-dock .fx-qs > .fx-win__body > .fx-qs__list { flex-basis: 100%; }
+  .at-table .fx-dock .fx-qs__list { gap: 4px; }
+  .at-table .fx-dock .fx-qs > .fx-win__body > .fx-autobuy { flex-grow: 1.4; gap: 4px; }
+  .at-table .fx-dock .fx-autobuy__btn { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 1px 5px; height: 32px; padding: 2px 5px; letter-spacing: 0; }
+  .at-table .fx-dock .fx-autobuy__btn em { order: 1; margin: 0; }
+  .at-table .fx-dock .fx-autobuy__btn em::before { content: 'AUTO '; }
+  .at-table .fx-dock .fx-autobuy__btn > span { order: 2; grid-column: 1 / -1; font-family: var(--font-body); font-size: 15px; line-height: 12px; white-space: nowrap; }
+  .at-table .fx-dock .fx-autobuy__btn > span::before { content: none; }
+  .at-table .fx-dock .fx-autobuy__btn[hidden] { display: none; }
+  .at-table .fx-dock .fx-msn > .fx-msn__body { padding-top: 7px; }
+  .at-table .fx-dock .fx-msn__set.fx-tagbox { gap: 1px; padding: 6px 4px 1px; }
+  .at-table .fx-dock .fx-msn__row { gap: 0 5px; padding: 0 4px 1px 6px; }
+  .at-table .fx-dock .fx-msn__label { line-height: 12px; }
+  .at-table .fx-dock .fx-msn__bar { height: 5px; }
+  .at-table .fx-dock .fx-qs__item, .at-table .fx-dock .fx-qs__empty { height: 32px; }
+}
+/* The shortest also leave the lifetime numbers to the floor. */
+@media (max-width: 600px) and (max-height: 690px) {
+  .app-table .fx-hud__stats { display: none; }
+  .at-table .fx-tableview .fx-tv__mid { padding-top: 0; }
+  .at-table .fx-tableview .fx-lines { row-gap: 3px; }
+}
 @media (max-width: 380px) {
+  .at-table .fx-tableview .fx-cards { gap: 2px; }
+  .at-table .fx-tableview .fx-c { gap: 1px; }
+  .at-table .fx-tableview .fx-c b { font-size: 17px; letter-spacing: -.5px; }
+  .at-table .fx-tableview .fx-c i { font-size: 14px; }
   .fx-tableview .fx-tv__titlerow .fx-tv__title { font-size: 16px; }
   .fx-tableview .fx-tv__titlerow { gap: 2px; }
   .fx-tableview .fx-tv__nav { width: 24px; }
@@ -219,4 +296,4 @@
   .fx-shufbar > .fx-auto span { white-space: nowrap; font-size: 14px; }
   .fx-shufbar > .fx-auto { padding-inline: 6px; }
 }
-@media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge, .fx-hotchip.is-ending { animation: none; } }

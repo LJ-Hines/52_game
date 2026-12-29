@@ -13,7 +13,8 @@
  * Parking levels) and reports what each was worth, in minutes of the casino's pay.
  * RULE=id plays run RULE_RUN (default 4) under that House Rule, and stops after it.
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
- * with the Shuffle Chain at its ×2 cap; without it the bot stops tapping at Auto-Shuffle.
+ * building the Shuffle Chain; without it the bot stops tapping at Auto-Shuffle.
+ * CHAIN_MIN=n stops pressing for PAUSE seconds (default 15) every n minutes, so the Shuffle Chain slides (default: never dropped).
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
@@ -21,11 +22,13 @@
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
+ * SAVE12=path stops at the first 12th table and writes that save (scripts/sim-bonus.ts plays bonus runs from it).
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
  */
 import './sim-shim';
+import { pauseChain } from './sim-pause';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { GameState, autoDoubler, type TableDoubler } from '../src/game/state';
 import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../src/game/shuffle';
@@ -65,7 +68,7 @@ const TAPS = process.env.TAPS?.split(',').map(Number);
 // PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
-  'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
+  'more_tables:2', 'hand_upgrades', 'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
   'auto_decks:1', 'keep_table', 'auto_tables:1', 'auto_shop:1', 'auto_upgrades:1', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
   // Level 2 buys while away, which this bot never is.
   'auto_decks', 'auto_tables', 'auto_shop', 'auto_upgrades',
@@ -150,6 +153,9 @@ function printLead(): void {
   led = {}; leadFrom = t;
 }
 
+const CHAIN_S = Number(process.env.CHAIN_MIN ?? Infinity) * 60;
+let chainFrom = 0;
+
 function step(dt: number): void {
   if (LEAD_S && t - leadFrom >= LEAD_S) printLead();
   const want = dt * (sps() + taps()) + carry;
@@ -168,12 +174,18 @@ function step(dt: number): void {
   eng.hitTallies.push(tally);
   const extra0 = st.offers.fortune?.extra ?? 0;
   const byHand = TAPS ? taps() / (taps() + sps()) : 0;
+  // Only a few of the step's shuffles are really played: count the rest here,
+  // half before and half after, so the chain is as long as the taps make it.
+  const chained = st.shop.comboUnlocked && ticks > real ? byHand * (ticks - real) / 2 : 0;
+  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo); chainFrom = t; }
+  st.combo.count += chained;
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;
     if (manual) st.combo.lastClickAt = Date.now(); // the bot never lets the chain lapse
     tickWeight = ticks / real;
     eng.shuffleAll({ silent: !LEAD_S, manual });
   }
+  st.combo.count += chained;
   eng.hitTallies.pop();
   if (st.offers.fortune) st.offers.fortune.extra += (st.offers.fortune.extra - extra0) * ((ticks - real) / real);
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
@@ -434,6 +446,11 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     }
     if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
+    if (process.env.SAVE12 && st.tables.length >= 12) {
+      writeFileSync(process.env.SAVE12, JSON.stringify(st.toJSON()));
+      console.log(`Table 12 in run ${run}, ${fmtT(t)} of play`);
+      process.exit(0);
+    }
     if (runLog.hands !== undefined) runLog.tables ??= st.tables.length;
     if (st.runComplete && st.tables.length >= Math.min(st.tableCap, minTables) && (Math.min(st.tableCap, minTables) < STAFF_ROLES.casino.tablesNeeded || st.staff.casino)) {
       if (st.runRounds >= PATTERN[Math.min(run, PATTERN.length) - 1]!) break;

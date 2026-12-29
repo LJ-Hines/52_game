@@ -2571,6 +2571,10 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-combo.is-hot .fx-combo__mult { color: #ffd98a; text-shadow: 0 0 12px rgba(255, 170, 60, .8), 2px 2px 0 #000; }
 .fx-combo.is-max { box-shadow: inset 0 0 0 2px #f0c674, 3px 5px 0 rgba(0, 0, 0, .5), 0 0 18px rgba(240, 198, 116, .45); }
 .fx-combo.is-max .fx-combo__mult { color: #e85d75; text-shadow: 0 0 12px rgba(232, 93, 117, .8), 2px 2px 0 #000; }
+.fx-combo.is-sliding { box-shadow: inset 0 0 0 2px #e85d75, 3px 5px 0 rgba(0, 0, 0, .5); }
+.fx-combo.is-sliding > .fx-tagbox__tag { background: #e85d75; }
+.fx-combo.is-sliding .fx-combo__mult { color: #e85d75; text-shadow: 2px 2px 0 #000; }
+.fx-combo.is-sliding .fx-combo__bar i { background: #e85d75; }
 .fx-combo.is-bump .fx-combo__mult { animation: fx-combo-bump 180ms ease-out; }
 @keyframes fx-combo-bump { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .fx-combo.is-bump .fx-combo__mult { animation: none; } }
@@ -3600,8 +3604,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   text-shadow: 0 0 8px color-mix(in srgb, var(--hand, #ffbe50) 60%, transparent), 3px 3px 0 #000;
   font-variant-numeric: tabular-nums;
 }
-.fx-tv__value.is-pop .fx-tv__gain { display: inline-block; animation: fx-tv-pop .35s ease-out; }
-@keyframes fx-tv-pop { 0% { transform: scale(1.14); } 100% { transform: none; } }
 /* Hot: the value box burns orange and its glow flickers (opacity only). */
 .fx-tv__value::after {
   content: ''; position: absolute; inset: -3px; pointer-events: none; opacity: 0;
@@ -3649,18 +3651,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 /* Rush Hour in table view: the value box catches fire (a row of flames
-   licking up its top edge), the number gets a ×N tag, and the label and a
-   bar count the rush down. Transform/opacity animations only. */
-.fx-tv__gainrow { display: flex; align-items: center; gap: 8px; }
-.fx-tv__rush-x {
-  font-family: var(--font-title); font-size: 11px; letter-spacing: 1px; line-height: 1;
-  padding: 4px 5px 3px; color: #2a0c04;
-  background: linear-gradient(180deg, #ffe066, #ff8a2a);
-  border: 2px solid #5a1406; box-shadow: 2px 2px 0 rgba(0, 0, 0, .6), 0 0 10px rgba(255, 140, 40, .8);
-  animation: fx-rush-x 1s steps(2) infinite;
-}
-.fx-tv__rush-x[hidden] { display: none; }
-@keyframes fx-rush-x { 50% { transform: scale(1.12); } }
+   licking up its top edge), and the label (with its ×N) and a bar count the
+   rush down. Transform/opacity animations only. */
 .fx-tv__rush-fire {
   position: absolute; left: 4px; right: 4px; bottom: 100%; height: 22px; margin-bottom: -2px;
   display: none; justify-content: space-between; align-items: flex-end; pointer-events: none;
@@ -3682,10 +3674,9 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tv__rush-bar { display: none; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 3px; background: rgba(255, 179, 71, .2); overflow: hidden; }
 .fx-tv__rush-bar i { display: block; height: 100%; background: #ffb347; transform-origin: left; transition: transform 1s linear; }
 .fx-tv__mid.is-rush .fx-tv__rush-bar { display: block; }
-.fx-tv__mid.is-rush .fx-tv__value { padding-bottom: 7px; }
 .fx-tv__value.is-ending .fx-tv__rush-fire { animation: fx-hot-end .5s steps(2) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .fx-tv__rush-x, .fx-tv__rush-fire i, .fx-tv__mid.is-rush .fx-tv__value::after, .fx-tv__value.is-ending .fx-tv__rush-fire { animation: none; }
+  .fx-tv__rush-fire i, .fx-tv__mid.is-rush .fx-tv__value::after, .fx-tv__value.is-ending .fx-tv__rush-fire { animation: none; }
 }
 
 /* Another table is hot: jump button */
@@ -3723,7 +3714,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-tv__hot { padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall, .fx-tv__value.is-pop .fx-tv__gain { animation: none; }
+  .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall { animation: none; }
 }
 
 /* =====================================================================
@@ -3793,7 +3784,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   background: var(--fx-brass);
   box-shadow: inset 0 -2px 0 var(--fx-brass-dk);
 }
-.fx-qs__item.is-poor .fx-qs__price { color: var(--text-dim); background: none; box-shadow: none; padding-right: 0; }
+.fx-qs__item.is-poor .fx-qs__price { color: var(--text-dim); background: none; box-shadow: none; }
 .fx-qs__item.is-locked .fx-qs__eff { color: var(--text-dim); }
 /* Not affordable yet: greyed out, with a savings bar along the bottom. */
 .fx-qs__item.is-poor,
@@ -4171,7 +4162,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 @media (prefers-reduced-motion: reduce) { .fx-wb .fx-modal__card { animation: none; } }
 .fx-wb__away { margin-left: auto; font-family: var(--font-title); font-size: 8px; color: var(--fx-bar-text); white-space: nowrap; }
 .fx-wb__body { display: grid; gap: 18px; padding: 8px 12px 0; }
-.fx-wb__pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.fx-wb__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+.fx-wb__pair > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .fx-wb__cash { font-family: var(--font-title); font-size: 24px; line-height: 1.2; color: #8fd16a; text-shadow: 2px 2px 0 #000; }
 .fx-wb__safe { display: flex; align-items: center; gap: 10px; font-size: 17px; color: var(--text-muted); }
 .fx-wb__bar { flex: 1; min-width: 40px; height: 9px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); }

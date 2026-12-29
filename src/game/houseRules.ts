@@ -22,6 +22,7 @@ import type { Card } from '../core/Card';
 import type { HandType } from '../core/types';
 import { TWO_ROUND_CASH_OUTS } from './angelPrestige';
 import { emptyCollection, collectionTotals } from './handCollection';
+import { bonusHandMods, bonusPrice, bonusTableCap, handicapOn } from './bonusRun';
 import type { GameState, TableState } from './state';
 
 export type RuleId = 'one_table' | 'spades_only' | 'no_pairs' | 'short_stack' | 'one_hand' | 'no_staff';
@@ -108,9 +109,11 @@ export function loadHouse(raw: unknown): HouseState {
 
 // ── Picking, dropping, beating ───────────────────────────────────────────
 
-/** They open when runs start needing two books: by then every run is alike. */
-export const houseRulesOpen = (s: GameState): boolean => (s.angel.cashOuts ?? 0) >= TWO_ROUND_CASH_OUTS;
-export const ruleOn = (s: GameState, id: RuleId): boolean => s.house.active === id;
+/** They open when runs start needing two books: by then every run is alike.
+ *  Their shelf is in the Challenges tab, so that has to be open too. */
+export const houseRulesOpen = (s: GameState): boolean => s.challengesOpen && (s.angel.cashOuts ?? 0) >= TWO_ROUND_CASH_OUTS;
+/** In force, as this run's House Rule or as a bonus run's handicap. */
+export const ruleOn = (s: GameState, id: RuleId): boolean => s.house.active === id || handicapOn(s, id);
 export const ruleBeaten = (s: GameState, id: RuleId): boolean => s.house.done.includes(id);
 
 /** Can a rule still be put on the run that's under way? */
@@ -173,7 +176,7 @@ export const ruleChips = (s: GameState): number => (s.house.active ? RULE_CHIPS 
 // ── What a rule forbids ──────────────────────────────────────────────────
 
 /** Tables the rule allows. */
-export const ruleTableCap = (s: GameState): number => (ruleOn(s, 'one_table') ? 1 : Infinity);
+export const ruleTableCap = (s: GameState): number => (ruleOn(s, 'one_table') ? 1 : bonusTableCap(s));
 /** Decks a table may hold. */
 export const ruleDeckCap = (s: GameState): number => (ruleOn(s, 'short_stack') ? SHORT_STACK_DECKS : Infinity);
 export const ruleBlocksMultiHand = (s: GameState): boolean => ruleOn(s, 'one_hand');
@@ -187,6 +190,7 @@ export function fitTable(s: GameState, t: TableState): void {
 
 /** Why the shop won't sell something, while a rule is on. */
 export function ruleReason(s: GameState): string {
+  if (s.bonusRun) return 'Not in this bonus run';
   return s.house.active ? `Not under this run's House Rule, ${RULES[s.house.active].name}` : '';
 }
 
@@ -205,13 +209,16 @@ export function ruleHandMods(s: GameState): {
   if (ruleOn(s, 'spades_only')) out.filter = (_t, cards) => spades(cards) > 0;
   else if (ruleOn(s, 'no_pairs')) out.filter = (t) => !SMALL.includes(t);
 
+  const bonus = bonusHandMods(s);
+  if (bonus.filter) out.filter = bonus.filter;
+
   const share = ruleOn(s, 'spades_only');
   const spadeBonus = ruleBeaten(s, 'spades_only') ? RULE_REWARD.spades : 0;
   const bigBonus = ruleBeaten(s, 'no_pairs') ? RULE_REWARD.bigHands : 0;
   const all = ruleBeaten(s, 'no_staff') ? 1 + RULE_REWARD.everyHand : 1;
-  if (share || spadeBonus || bigBonus || all !== 1) {
+  if (share || spadeBonus || bigBonus || all !== 1 || bonus.mult) {
     out.mult = (type, cards) => {
-      let m = all;
+      let m = bonus.mult ? all * bonus.mult(type) : all;
       if (bigBonus && !SMALL.includes(type)) m *= 1 + bigBonus;
       if (share) m *= spades(cards) / cards.length;
       else if (spadeBonus && spades(cards) > 0) m *= 1 + spadeBonus;
@@ -225,7 +232,7 @@ export const ruleTableMult = (s: GameState, tableId: number): number =>
   (tableId === 1 && ruleBeaten(s, 'one_table') ? 1 + RULE_REWARD.tableOne : 1);
 /** Short Stack's reward. */
 export const ruleDeckPrice = (s: GameState): number =>
-  (ruleBeaten(s, 'short_stack') ? 1 - RULE_REWARD.deckDiscount : 1);
+  (ruleBeaten(s, 'short_stack') ? 1 - RULE_REWARD.deckDiscount : 1) * bonusPrice(s);
 /** One Hand Each's reward: Multi-Hand levels a new table opens with. */
 export const startMultiHand = (s: GameState): number =>
   (ruleBeaten(s, 'one_hand') && !ruleBlocksMultiHand(s) ? RULE_REWARD.startMultiHand : 0);

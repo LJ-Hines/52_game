@@ -22,6 +22,7 @@ import {
   isSpeedRunActive,
   type ConsumableId,
 } from '../game/consumables';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
 import { FEATURES } from '../game/features';
 import { LESSONS } from '../game/floorManager';
 import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
@@ -238,8 +239,8 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const cb = purchases.canBuyCombo();
     speedItems.push({
       id: 'combo', icon: '⛓', title: 'Shuffle Chain',
-      effect: '+5% per shuffle in a row (up to ×2)',
-      desc: 'Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays 5% more; a meter above SHUFFLE shows it.',
+      effect: `+${CHAIN_STEP_TEXT} per shuffle in a row (up to ×${COMBO_CONFIG.BASE_CAP})`,
+      desc: `Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays ${CHAIN_STEP_TEXT} more, so a long chain is worth protecting: stop for longer and it slides back down until you press again.`,
       price: ECONOMY.comboUnlockPrice, currency: 'cash',
       state: state.shop.comboUnlocked ? 'owned' : stateFrom(cb.ok, true),
       buyLabel: 'UNLOCK',
@@ -251,7 +252,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const n = state.tables.length;
     speedItems.push({
       id: 'table', icon: '▦', title: 'New Table',
-      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : tb.locked ? `${n} of ${state.tableCap} tables open` : `${n} → ${n + 1} tables`,
+      effect: n >= TABLE_SLOT_COUNT ? `All ${TABLE_SLOT_COUNT} floor spots used` : tb.locked ? (n > state.tableCap ? `${n} tables open` : `${n} of ${state.tableCap} tables open`) : `${n} → ${n + 1} tables`,
       desc: 'Opens the next spot on the casino floor with 1 deck. Its decks start cheap again; it buys its own upgrades.',
       price: tb.cost, currency: 'cash',
       state: n >= TABLE_SLOT_COUNT ? 'maxed' : stateFrom(tb.ok, state.shop.autoShuffleUnlocked && !tb.locked),
