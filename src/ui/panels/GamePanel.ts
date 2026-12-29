@@ -799,7 +799,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
           chFill.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
           chBadge.classList.toggle('is-ending', secs <= 15);
         } else {
-          const tx = `◎ CHALLENGE AT TABLE ${a.tableId} · ${clock}`;
+          const tx = `◎ JOB AT TABLE ${a.tableId} · ${clock}`;
           if (chOther.textContent !== tx) chOther.textContent = tx;
         }
       }

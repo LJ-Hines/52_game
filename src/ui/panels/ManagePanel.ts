@@ -59,7 +59,7 @@ interface Deps {
 const AUTO_LABEL: Record<AutoKind, [string, string]> = {
   tips: ['TIP RUNS', 'Floor Manager empties full tip jars'],
   decks: ['DECK BUYER', 'Floor Manager buys the cheapest deck when it costs ≤ 25% of your cash'],
-  pit: ['PIT BOSS RUNS', 'Starts challenges, opens boxes, places charms'],
+  pit: ['PIT BOSS RUNS', 'Starts his jobs, opens boxes, places charms'],
   tables: ['FLOOR EXPANSION', 'Casino Manager buys the next table as soon as you can afford it'],
   shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
   upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
@@ -91,7 +91,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     title: 'THE BACK OFFICE',
     sub: plat
       ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
-      : 'Your Lucky Charms from Pit Boss challenges. Put them on tables to boost their payouts. There is more to this office once you find every poker hand.',
+      : 'Your Lucky Charms from Pit Boss Jobs. Put them on tables to boost their payouts. There is more to this office once you find every poker hand.',
     purses: plat
       ? [
         { label: 'READY TO CASH OUT', icon: '♛', tone: 'silver' },
@@ -164,7 +164,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
             h('i', { class: 'fx-boxicon is-gold', aria: { hidden: 'true' } }),
             h('span', {}, `${boxes} to open`),
             h('button', { class: 'fx-hire__yes', type: 'button', dataset: { openBoxes: '1' } }, 'OPEN'))
-          : h('div', { class: 'fx-lucky__boxes is-empty' }, h('span', {}, 'No boxes to open. Beat a Pit Boss challenge to win one.')),
+          : h('div', { class: 'fx-lucky__boxes is-empty' }, h('span', {}, 'No boxes to open. Finish a Pit Boss Job to win one.')),
         free.length && openSlots
           ? h('button', { class: 'fx-lucky__auto', type: 'button', dataset: { auto: '1' }, title: 'Fill empty slots, each charm on the table where it earns the most' }, 'AUTO-PLACE BEST')
           : null,

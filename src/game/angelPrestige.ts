@@ -224,9 +224,9 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
     at: { tier: 5, col: 0 }, after: [{ id: 'auto_tips', level: 1 }],
-    desc: 'The Pit Boss starts a challenge as soon as his break ends, and opens your reward boxes for you.',
+    desc: 'The Pit Boss starts a job as soon as his break ends, and opens your reward boxes for you.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
-    describe: (l) => l ? 'Challenges start and boxes open by themselves' : 'You pick challenges and open boxes',
+    describe: (l) => l ? 'Pit Boss Jobs start and boxes open by themselves' : 'You pick Pit Boss Jobs and open boxes',
   },
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',

@@ -424,8 +424,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
           onClick: () => {
             // Pit Boss: hire him, skip his break, finish the live challenge.
             if (!state.staff.pit) { state.staff.pit = true; state.events.emit('toast', { message: 'TEST · Pit Boss hired', variant: 'info' }); }
-            else if (state.pit.active) { state.pit.active.progress = state.pit.active.target; state.events.emit('toast', { message: 'TEST · challenge goal reached (lands on the next shuffle)', variant: 'info' }); }
-            else { state.pit.cooldownUntil = 0; state.events.emit('toast', { message: 'TEST · Pit Boss ready for a challenge', variant: 'info' }); }
+            else if (state.pit.active) { state.pit.active.progress = state.pit.active.target; state.events.emit('toast', { message: 'TEST · job goal reached (lands on the next shuffle)', variant: 'info' }); }
+            else { state.pit.cooldownUntil = 0; state.events.emit('toast', { message: 'TEST · Pit Boss ready with a job', variant: 'info' }); }
             state.markChanged();
           },
         }, 'PIT BOSS: HIRE / READY / WIN'),

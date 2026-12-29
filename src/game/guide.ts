@@ -334,8 +334,8 @@ function steps(s: GameState): StepDef[] {
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
   out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
-    text: 'Click the Pit Boss and win a challenge',
-    hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
+    text: 'Click the Pit Boss and finish one of his jobs',
+    hint: 'Pit Boss Jobs win you reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
   }) });
   /** The first payout upgrade, on Table 1 where it's cheapest. */

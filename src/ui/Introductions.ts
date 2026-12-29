@@ -249,7 +249,7 @@ const WORDS: Record<IntroId, Intro> = {
       target: '.fx-shelf--trials .fx-prod', view: 'challenges', settleMs: 200, padding: 4,
       title: 'Three Minutes, One Rule',
       body: 'Press START and play under its rule for 3 minutes. Reach the goal and the reward is yours for good. Run out of time and you lose nothing: come back with a bigger casino.'
-        + (s.staffMet.pit ? ' These are separate from the Pit Boss\'s challenges.' : ''),
+        + (s.staffMet.pit ? ' These are separate from Pit Boss Jobs.' : ''),
     }],
   },
   one_table: {

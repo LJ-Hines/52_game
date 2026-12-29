@@ -60,7 +60,7 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
   pit: {
     name: "Boss's Favourite", icon: '◎', art: 'challenge_champion', targets: [5, 15],
     desc: 'Click the Pit Boss on the casino floor to take one on.',
-    goal: (n) => `Beat ${count(n)} Pit Boss challenges in one run`,
+    goal: (n) => `Finish ${count(n)} Pit Boss Jobs in one run`,
     have: (s) => s.pit.completed - s.bounties.pitFrom, show: count,
   },
 };

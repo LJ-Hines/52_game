@@ -166,7 +166,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     if (phase === 'start' || quit) return;
     const won = phase === 'complete';
     say({
-      tag: won ? 'CHALLENGE BEATEN' : 'CHALLENGE OVER', tone: won ? 'green' : 'silver', icon: '◎', rank: won ? 3 : 2,
+      tag: won ? 'PIT BOSS JOB DONE' : 'PIT BOSS JOB OVER', tone: won ? 'green' : 'silver', icon: '◎', rank: won ? 3 : 2,
       go: won ? 'OPEN IT' : 'FLOOR',
       text: won ? 'You won a reward box' : 'Out of time',
       sub: won ? 'It is waiting in the Back Office' : 'See the Pit Boss for another go',

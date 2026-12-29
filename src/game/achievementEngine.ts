@@ -146,7 +146,7 @@ export class AchievementEngine {
         this._toast(`UNIQUE FINDER TIER ${tier} — all payouts ${bonusText('unique_finder', tier)}`);
         break;
       case 'challenge_champion':
-        this._toast(`CHALLENGE CHAMPION TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
+        this._toast(`JOB MASTER TIER ${tier} — Pit Boss break now ${(5 * 60 - 30 * tier)}s`);
         break;
       case 'jackpot_baron':
         this._toast('JACKPOT BARON — tables now put 10% of every shuffle into the jackpot');

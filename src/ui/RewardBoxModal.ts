@@ -118,7 +118,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
 
   function showEmpty(): void {
     title.textContent = 'REWARD BOXES';
-    stage.replaceChildren(h('p', { class: 'fx-case__empty' }, 'No boxes to open. Beat a Pit Boss challenge to win one.'));
+    stage.replaceChildren(h('p', { class: 'fx-case__empty' }, 'No boxes to open. Finish a Pit Boss Job to win one.'));
     result.replaceChildren();
     foot.replaceChildren(h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'CLOSE'));
   }

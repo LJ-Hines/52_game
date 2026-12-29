@@ -1986,7 +1986,7 @@ export class CasinoFloor {
       this.txtOut(title, lx, y - 32, '#f0c674', '#000');
       if (this.hoverStaff === role && !walking) {
         const sub = this.fm?.at != null && role === 'floor' ? 'TIP JAR FULL! CLICK'
-          : role === 'pit' ? (this.deps.state.pit.active ? 'CHALLENGE ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A CHALLENGE' : 'ON A BREAK')
+          : role === 'pit' ? (this.deps.state.pit.active ? 'JOB ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A JOB' : 'ON A BREAK')
           : 'CLICK TO TALK';
         const sx = Math.max(14, Math.min(W - 14 - txtW(sub), x - Math.floor(txtW(sub) / 2)));
         this.txtOut(sub, sx, y + 6, '#c8c2bc', '#000');

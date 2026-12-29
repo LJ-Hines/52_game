@@ -1,5 +1,5 @@
 /**
- * Pit Boss challenges, reward boxes, the jackpot and Lucky Charms.
+ * Pit Boss Jobs ("challenges" in the code and in saves), reward boxes, the jackpot and Lucky Charms.
  *
  *   Hire the Pit Boss (6 tables) → click him → he offers 3 challenges (all
  *   the same difficulty, each on a table) → pick one and he walks to that
@@ -111,7 +111,7 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
 export const DIFFICULTY = { factor: 0.75, time: 1.0, chain: 40 };
 
 /** Gap between challenges (after a win, a loss or giving up): 5 minutes,
- *  30 seconds shorter for each Challenge Champion tier. */
+ *  30 seconds shorter for each Job Master tier. */
 export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
 export const COOLDOWN_CUT_PER_TIER_MS = 30_000;
 export function challengeCooldownMs(s: GameState): number {
@@ -229,7 +229,7 @@ function complete(s: GameState, now: number): void {
   s.pit.completed += 1;
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
   s.pit.boxes += 1;
-  s.events.emit('toast', { message: '🎯 CHALLENGE COMPLETE · REWARD BOX EARNED', variant: 'success' });
+  s.events.emit('toast', { message: '🎯 PIT BOSS JOB DONE · REWARD BOX EARNED', variant: 'success' });
   s.events.emit('challenge', { phase: 'complete', tableId: a.tableId });
   s.events.emit('purchase', { kind: 'challenge', cost: 0 });
   s.markChanged();
