@@ -24,7 +24,7 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
   'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
 ] as const;
@@ -63,6 +63,13 @@ export const INTROS: Record<IntroId, IntroDef> = {
   },
   // Moved here from the Pit Boss in December 2026, so older saves are shown it too.
   payouts: { name: 'Payout upgrades', prompt: true, due: (s) => shopUnlockState(s, 'flush_2x').ok, met: () => false },
+  // Once the tree branches and there is a choice to regret. New in January
+  // 2027, so older saves are shown it as well.
+  talent_reset: {
+    name: 'Resetting talents', prompt: true,
+    due: (s) => !s.bonusRun && (perkLevel(s.angel.levels, 'seed_money') > 0 || perkLevel(s.angel.levels, 'velocity') > 0),
+    met: () => false,
+  },
   automation: { name: 'Automation', prompt: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },

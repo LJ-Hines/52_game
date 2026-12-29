@@ -30,7 +30,7 @@ import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trial
 import { type BonusRun, type BonusState, bonusStartDecks, bonusStartHands, emptyBonus, loadBonus, loadBonusRun, BONUS_TABLES } from './bonusRun';
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
-import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, talentsWorth, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
 import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
@@ -234,6 +234,9 @@ export interface AngelState {
   angelsBanked: number;
   angelsLifetime: number;
   levels: Record<string, number>;
+  /** Platinum paid for the talents in `levels`: what a reset gives back.
+   *  Missing in saves from before resets (see loadFromJSON). */
+  talentsPaid?: number;
   /** Cash-outs done, ever (shown on the cash-out desk). */
   cashOuts?: number;
   /** Biggest jackpot of the run that was last cashed out (Jackpot Seed). */
@@ -701,6 +704,7 @@ export class GameState {
     angelsBanked: 0,
     angelsLifetime: 0,
     levels: {},
+    talentsPaid: 0,
   };
 
   achievementTiers: Record<string, number> = {};
@@ -1285,6 +1289,13 @@ export class GameState {
     // kept now (Dec 2026), so the talent is gone and its 2 chips come back.
     if ((this.angel.levels['pay_keep'] ?? 0) > 0) this.angel.angelsBanked += PAY_KEEP_REFUND;
     delete this.angel.levels['pay_keep'];
+
+    // What the talents really cost wasn't noted before they could be reset.
+    // Some were cheaper once, or free, so it's never more than the platinum
+    // that has gone out of the bank.
+    if (typeof this.angel.talentsPaid !== 'number') {
+      this.angel.talentsPaid = Math.max(0, Math.min(talentsWorth(this.angel.levels), this.angel.angelsLifetime - this.angel.angelsBanked));
+    }
 
     // Missions grew with the casino from Dec 2026: deal an older save new ones.
     if (typeof snap.dealPace !== 'number') {

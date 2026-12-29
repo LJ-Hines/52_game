@@ -22,6 +22,7 @@ import {
 import {
   ANGEL_UPGRADES,
   talentOpen,
+  TALENT_RESET_FEE,
   talentNeeds,
   angelUpgradeCost,
   tableUpgradesOpen,
@@ -709,7 +710,34 @@ export class Purchases {
     const st = this.state;
     st.angel.angelsBanked -= c.cost;
     st.angel.levels[id] = (st.angel.levels[id] ?? 0) + 1;
+    st.angel.talentsPaid = (st.angel.talentsPaid ?? 0) + c.cost;
     st.events.emit('purchase', { kind: `angel_${id}`, cost: c.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Unlearn every talent and get back what they cost, less the fee. The fee
+   *  can come out of the refund, so an empty bank is no obstacle; a refund
+   *  that the fee would swallow whole is. `after`: platinum in the bank then. */
+  canResetTalents(): { ok: boolean; refund: number; after: number; reason?: string } {
+    const st = this.state;
+    const refund = st.angel.talentsPaid ?? 0;
+    const after = st.angel.angelsBanked + refund - TALENT_RESET_FEE;
+    if (st.bonusRun) return { ok: false, refund, after, reason: 'Not during a bonus run' };
+    if (refund <= TALENT_RESET_FEE) return { ok: false, refund, after, reason: 'Nothing to get back yet' };
+    return { ok: true, refund, after };
+  }
+  /** What the talents already did this run stays: open tables (even past the
+   *  floor's limit), table types and decks. They just stop working from here. */
+  resetTalents(): boolean {
+    const c = this.canResetTalents();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.angel.angelsBanked = c.after;
+    st.angel.levels = {};
+    st.angel.talentsPaid = 0;
+    st.events.emit('purchase', { kind: 'talent_reset', cost: TALENT_RESET_FEE });
+    st.events.emit('toast', { message: `TALENTS RESET · ♛ ${c.after} TO SPEND`, variant: 'success' });
     st.markChanged();
     return true;
   }

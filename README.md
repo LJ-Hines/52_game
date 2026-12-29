@@ -110,7 +110,8 @@ No backend required.
 
 - Data: `ANGEL_UPGRADES` in `src/game/angelPrestige.ts`. Each talent has a place on the page (`at`) and what opens it (`after`: any one of the talents listed, at that level). Only More Tables is open from the start, at 1 platinum a level. Its second level (10 tables) opens Table Upgrades and House Edge (+10% cash, 5 levels), and House Edge opens the rest. Every other talent starts at 3. `cashOuts` makes a level wait for a number of cash-outs.
 - Screen: `src/ui/TalentLedger.ts` + `src/styles/talents.css`, on the Manage tab's TALENT LEDGER page. Walkthrough: `src/ui/CashOutTour.ts`.
-- Levels are saved by talent id and never reset. Levels owned from before the tree still work, and stay upgradable even if the talents above them were skipped.
+- RESET TALENTS (`Purchases.resetTalents`) unlearns everything for `TALENT_RESET_FEE` (1) and pays back `angel.talentsPaid`, what the talents really cost. The fee can come out of the refund. Tables past the smaller floor limit stay open for that run. Not during a bonus run.
+- Levels are saved by talent id, and a cash-out never resets them. Levels owned from before the tree still work, and stay upgradable even if the talents above them were skipped.
 - `npx tsx scripts/sim-campaign.ts` plays run after run until every talent is bought.
 
 ## Deferred for post-beta

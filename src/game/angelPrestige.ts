@@ -340,6 +340,17 @@ export function angelUpgradeCost(def: AngelUpgradeDef, currentLevel: number): nu
   return Math.ceil(def.baseCost * Math.pow(def.costMult, currentLevel));
 }
 
+/** What a full reset of the talents costs, in platinum. */
+export const TALENT_RESET_FEE = 1;
+/** Platinum every learned level costs at today's prices. */
+export function talentsWorth(levels: Record<string, number>): number {
+  let sum = 0;
+  for (const def of Object.values(ANGEL_UPGRADES)) {
+    for (let l = 0; l < Math.min(def.maxLevel, perkLevel(levels, def.id)); l++) sum += angelUpgradeCost(def, l);
+  }
+  return sum;
+}
+
 export interface AngelEffects {
   /** All-line income multiplier */
   incomeMult: number;

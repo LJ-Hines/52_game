@@ -21,7 +21,7 @@ import {
 } from '../game/intros';
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
 import { FORGE_COST, autoOn } from '../game/prestigePerks';
-import { TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
+import { TALENT_RESET_FEE, TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
 import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
@@ -178,7 +178,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: null, placement: 'center', view: 'manage', office: 'talents',
       title: 'Talents Are for Good',
-      body: 'Nothing takes a talent away again, and the chip keeps its bonus to your payouts too. Come back here with every chip you earn. Now, back to the floor.',
+      body: 'A cash-out never takes a talent away, and the chip keeps its bonus to your payouts too. Come back here with every chip you earn. Now, back to the floor.',
     }],
   },
   bounties: {
@@ -316,6 +316,13 @@ const WORDS: Record<IntroId, Intro> = {
       body: 'Your staff now spend cash on your tables. Saving up for something? Switch that off here, for the table you\'ve picked or for all of them.',
     }],
   },
+  talent_reset: {
+    steps: () => [{
+      target: '.fx-tl__reset', view: 'manage', office: 'talents', settleMs: 200, padding: 6,
+      title: 'New: Reset Your Talents',
+      body: `From here the page branches, so you choose what to learn first. Changed your mind? This unlearns every talent and gives back all the platinum you paid for them, for ${TALENT_RESET_FEE} platinum.`,
+    }],
+  },
   moving_day: {
     steps: () => [{
       target: '.fx-desk__move', view: 'manage', office: 'cash', settleMs: 200, padding: 6,
@@ -440,6 +447,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     intro('first_charm'),
     intro('payouts'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
+    intro('talent_reset'),
     intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
     intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),

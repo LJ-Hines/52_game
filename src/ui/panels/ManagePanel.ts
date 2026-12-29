@@ -33,6 +33,7 @@ import {
   roundsNeeded,
   computeAngelEffects,
   handKeep,
+  ANGEL_UPGRADES, TABLE_CAP_BASE, TALENT_RESET_FEE, talentsWorth,
 } from '../../game/angelPrestige';
 import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
 import { startCashOutTour } from '../CashOutTour';
@@ -422,6 +423,23 @@ export function ManagePanel(deps: Deps): HTMLElement {
         host.querySelector(`[data-talent="${id}"]`)?.classList.add('is-flash');
         // LEARN is drawn twice (page and phone slip): focus the one showing.
         [...host.querySelectorAll<HTMLElement>('[data-learn]:not(:disabled)')].find((b) => b.offsetParent)?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const rs = t.closest<HTMLButtonElement>('[data-talent-reset]');
+    if (rs && !rs.disabled) {
+      const c = purchases.canResetTalents();
+      const again = talentsWorth(state.angel.levels);
+      if (c.ok && confirm(
+        `Reset all your talents for ${TALENT_RESET_FEE} platinum?\n\n` +
+        `Every talent is unlearned and you get back the ${c.refund} platinum you paid for them. After the ${TALENT_RESET_FEE} platinum fee you'll have ${c.after} to spend.\n` +
+        (again > c.refund ? `You got some of them cheaper: learning them all again costs ${again}.\n` : '') +
+        (state.tables.length > TABLE_CAP_BASE ? `\nYour ${state.tables.length} tables stay open for this run. Learn ${ANGEL_UPGRADES.more_tables!.name} again to have room for them in the next one.\n` : '') +
+        '\nYour bonus for platinum earned stays too.',
+      ) && purchases.resetTalents()) {
+        selectTalent('more_tables');
+        view.refresh();
+        saveSystem.save();
       }
       return;
     }
