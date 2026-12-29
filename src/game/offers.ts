@@ -230,6 +230,12 @@ let flow = 0;
 let flowAt = 0;
 const FLOW_MS = 3 * 60_000;
 
+/** Forget what pays lately: the player has moved to another casino. */
+export function resetPay(): void {
+  paySum = payCount = handTotal = handCount = flow = flowAt = 0;
+  handPay.clear();
+}
+
 /** What one shuffle pays lately, before the chain or the Shuffler's bonus
  *  (0 until there have been a few). Lets a fee be put in shuffles. */
 export const recentPay = (): number => (payCount >= 5 ? paySum / payCount : 0);

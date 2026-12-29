@@ -57,6 +57,9 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   const { events } = state;
   const offs: (() => void)[] = [onPopupChange(() => { if (!popupOn('news')) bubble.clear(); })];
 
+  // News from one casino means nothing in the other.
+  offs.push(events.on('bonusRun', ({ phase }) => { if (phase === 'start' || phase === 'home') bubble.clear(); }));
+
   offs.push(events.on('achievement', ({ id, tier }) => {
     const def = ACHIEVEMENTS[id];
     if (!def) return;
@@ -229,8 +232,17 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   let offer = onOffer();
   /** When the player was first seen short of cash for the current step. */
   let savingSince: number | null = null;
+  let away = !!state.bonusRun;
 
   function compare(): void {
+    // Two casinos aren't compared, and a bonus run has its own goal.
+    if (state.bonusRun || away) {
+      away = !!state.bonusRun;
+      step = currentGuideStep(state, purchases);
+      offer = onOffer();
+      savingSince = null;
+      return;
+    }
     const next = currentGuideStep(state, purchases);
     const was = step?.n ?? Infinity;
     // Only forwards: a cash-out sends the path back a few steps quietly.

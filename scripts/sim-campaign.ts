@@ -21,6 +21,7 @@
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
+ * SAVE12=path stops at the first 12th table and writes that save (scripts/sim-bonus.ts plays bonus runs from it).
  * LOG=1 prints what each run has done at the end of every round.
  *
  *   npx tsx scripts/sim-campaign.ts [rounds=2] [maxRuns=80] [upgradeBase=5e9 …]
@@ -434,6 +435,11 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     }
     if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
+    if (process.env.SAVE12 && st.tables.length >= 12) {
+      writeFileSync(process.env.SAVE12, JSON.stringify(st.toJSON()));
+      console.log(`Table 12 in run ${run}, ${fmtT(t)} of play`);
+      process.exit(0);
+    }
     if (runLog.hands !== undefined) runLog.tables ??= st.tables.length;
     if (st.runComplete && st.tables.length >= Math.min(st.tableCap, minTables) && (Math.min(st.tableCap, minTables) < STAFF_ROLES.casino.tablesNeeded || st.staff.casino)) {
       if (st.runRounds >= PATTERN[Math.min(run, PATTERN.length) - 1]!) break;

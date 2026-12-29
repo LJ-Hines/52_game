@@ -12,6 +12,7 @@
  * aside (helpFirst.ts). Any of them can be replayed from the ? button (HelpModal).
  */
 import { ACHIEVEMENTS } from '../game/achievements';
+import { BONUS_TABLES } from '../game/bonusRun';
 import { COMBO_CONFIG } from '../game/combo';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
@@ -252,6 +253,21 @@ const WORDS: Record<IntroId, Intro> = {
         + (s.staffMet.pit ? ' These are separate from Pit Boss Jobs.' : ''),
     }],
   },
+  bonus_runs: {
+    steps: () => [{
+      target: null, placement: 'center', view: 'game',
+      title: 'New: Bonus Runs',
+      body: `${BONUS_TABLES} tables! You've earned a night off. From now on you can visit a second casino and play a short run there with rules you pick yourself.`,
+    }, {
+      target: '.fx-bonus__shelf', view: 'challenges', settleMs: 200, padding: 4,
+      title: 'Four Picks',
+      body: 'Before each run you pick a boost, a handicap, a goal and a reward, from three cards each. Reach the goal and the reward goes to your own casino. Lose and it costs you nothing.',
+    }, {
+      target: '.fx-bonus__go', view: 'challenges', padding: 4,
+      title: 'Your Casino Keeps Dealing',
+      body: 'Nothing here is cashed out or reset. While you play a bonus run, your own casino keeps shuffling, earning and finishing achievements. Press PLAY whenever you like to see the cards.',
+    }],
+  },
   one_table: {
     steps: (s) => [{
       target: null, placement: 'center', view: 'game',
@@ -416,7 +432,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
-    intro('challenges'), intro('daily_wanted'), intro('one_table'),
+    intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('bonus_runs'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
     intro('first_charm'),

@@ -4,6 +4,7 @@
  */
 import { STAFF_ROLES, VALET, staffRuledOut, valetCost, visitorsOpen } from './visitors';
 import { ruleBlocksMultiHand, ruleDeckPrice, ruleOn, ruleReason, ruleTableCap, startMultiHand } from './houseRules';
+import { BONUS_TABLES, bonusPrice, bonusStartHands, handicapOn } from './bonusRun';
 import { submitScores } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
@@ -167,6 +168,7 @@ export class Purchases {
     const st = this.state;
     if (st.shop.autoShuffleUnlocked) return { ok: false, cost: 0, reason: 'Already unlocked' };
     const cost = ECONOMY.autoShuffleUnlockPrice;
+    if (handicapOn(st, 'no_auto')) return { ok: false, cost, reason: ruleReason(st) };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
@@ -348,9 +350,9 @@ export class Purchases {
   /** `locked`: every table the floor holds for now is open (More Tables). */
   canBuyTable(): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
-    const cost = newTableCost(st.tables.length);
+    const cost = Math.ceil(newTableCost(st.tables.length) * bonusPrice(st));
     if (st.tables.length >= ruleTableCap(st)) return { ok: false, cost, reason: ruleReason(st), locked: true };
-    if (!st.shop.autoShuffleUnlocked) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
+    if (!st.shop.autoShuffleUnlocked && !handicapOn(st, 'no_auto')) return { ok: false, cost, reason: 'Unlock Auto-Shuffle to buy more tables' };
     if (st.tables.length >= TABLE_SLOT_COUNT) return { ok: false, cost: 0, reason: 'The floor is full' };
     if (st.tables.length >= st.tableCap) return { ok: false, cost, reason: tableCapHint(st), locked: true };
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
@@ -366,12 +368,16 @@ export class Purchases {
     while (used.has(slot)) slot++;
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
-    table.multiHand = startMultiHand(st);
+    table.multiHand = Math.max(startMultiHand(st), bonusStartHands(st));
     st.fillStartingDecks(table);
     // Auto-buy off everywhere stays off: the player is saving up.
     table.autoOff = st.tables.every((t) => t.autoOff);
     st.tables.push(table);
-    if (st.tables.length >= CHALLENGE_TABLES) st.challengesOpen = true;
+    if (st.tables.length >= CHALLENGE_TABLES && !st.bonusRun) st.challengesOpen = true;
+    if (st.tables.length >= BONUS_TABLES && !st.bonusRun && !st.bonus.open) {
+      st.bonus.open = true;
+      st.events.emit('bonusRun', { phase: 'open' });
+    }
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });

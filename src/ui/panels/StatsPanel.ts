@@ -66,12 +66,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
 
   // ── The books ──────────────────────────────────────────────────────
   type Line = { label: string; get: () => string; full?: () => string };
+  /** For good, so not the bonus casino's (state.home). */
+  const real = (): GameState => state.home ?? state;
   const s = (): typeof state.stats => state.stats;
   const groups: { title: string; lines: Line[] }[] = [
     { title: 'MONEY & PLAY', lines: [
-      { label: 'Unique shuffles, all time', get: () => formatFull(state.shuffleArchive.uniqueCount) },
+      { label: 'Unique shuffles, all time', get: () => formatFull(real().shuffleArchive.uniqueCount) },
       { label: 'Run shuffles', get: () => formatFull(state.runShuffles) },
-      { label: 'Lifetime $ earned', get: () => formatMoney(s().lifetimeMoney), full: () => formatFull(s().lifetimeMoney) },
+      { label: 'Lifetime $ earned', get: () => formatMoney(real().stats.lifetimeMoney), full: () => formatFull(real().stats.lifetimeMoney) },
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
@@ -480,6 +482,18 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'LOCK / OPEN CHALLENGES'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            // In a run: win it. Locked: open them. Open: lock them, so the introduction plays again.
+            if (state.bonusRun) { state.bonusRun.done = 'won'; state.markChanged(); return; }
+            state.bonus.open = !state.bonus.open;
+            if (state.bonus.open) state.challengesOpen = true;
+            else state.introsSeen = (state.introsSeen ?? []).filter((id) => id !== 'bonus_runs');
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'LOCK / OPEN / WIN BONUS RUNS'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = [...INTRO_IDS]; state.challengesOpen = true; state.markChanged(); },
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
@@ -637,9 +651,9 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       const t = line.full?.() ?? '';
       if (el.title !== t) el.title = t;
     }
-    front.setPurse(0, formatShort(state.shuffleArchive.uniqueCount), formatFull(state.shuffleArchive.uniqueCount));
+    front.setPurse(0, formatShort(real().shuffleArchive.uniqueCount), formatFull(real().shuffleArchive.uniqueCount));
     front.setPurse(1, formatShort(state.runShuffles), formatFull(state.runShuffles));
-    front.setPurse(2, formatMoney(state.stats.lifetimeMoney));
+    front.setPurse(2, formatMoney(real().stats.lifetimeMoney));
     const ls = `Last saved: ${state.lastSaveAt ? new Date(state.lastSaveAt).toLocaleString() : 'never'}.`;
     if (lastSaved.textContent !== ls) lastSaved.textContent = ls;
     const err = state.lastSaveError;

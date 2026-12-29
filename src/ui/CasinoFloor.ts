@@ -1095,10 +1095,10 @@ export class CasinoFloor {
 
     // Scoreboards either side of the sign: lifetime $ left, unique shuffles right.
     const st = this.deps.state;
-    const money = Math.floor(st.stats.lifetimeMoney);
+    const money = Math.floor((st.home ?? st).stats.lifetimeMoney);
     this.drawScoreboard(now, 'lifetime', 'LIFETIME EARNINGS',
       money, money < 100_000_000 ? '$' + money : '$' + formatShort(money));
-    const uniq = st.shuffleArchive.uniqueCount;
+    const uniq = (st.home ?? st).shuffleArchive.uniqueCount;
     this.drawScoreboard(now, 'unique', 'UNIQUE SHUFFLES',
       uniq, uniq < 1_000_000_000 ? String(uniq) : formatShort(uniq));
     // Best line ever: one deck's whole score from one shuffle, the same record

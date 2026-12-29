@@ -23,6 +23,7 @@ import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 import { collectionTotals } from '../game/handCollection';
+import { doubleCashOn } from '../game/bonusRun';
 import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
@@ -52,6 +53,7 @@ export class Hud {
   private readonly autoPill: HTMLElement;
   private readonly speedPill: HTMLElement;
   private readonly streakPill: HTMLElement;
+  private readonly doublePill: HTMLElement;
   private readonly platPending: HTMLElement;
   /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
@@ -82,6 +84,7 @@ export class Hud {
     this.viewPill = h('span', { class: 'fx-pill' }, 'TABLE');
     this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
     this.trialName = h('span', { class: 'fx-pill__name' }, '');
@@ -112,7 +115,7 @@ export class Hud {
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
       h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.speedPill, this.streakPill, this.savedPill,
+        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill,
       ),
       replay,
     );
@@ -135,8 +138,10 @@ export class Hud {
   refresh(): void {
     const { state } = this.deps;
     this.cashBox.refresh();
-    setText(this.lifetimeEl, formatMoney(state.stats.lifetimeMoney));
-    const unique = state.shuffleArchive.uniqueCount;
+    // These are for good, so during a bonus run they're the real casino's.
+    const real = state.home ?? state;
+    setText(this.lifetimeEl, formatMoney(real.stats.lifetimeMoney));
+    const unique = real.shuffleArchive.uniqueCount;
     const goal = ownMilestones(unique);
     setText(this.uniqueEl, formatShort(unique));
     setText(this.uniqueNext, `/ ${milestoneShort(goal.next)}`);
@@ -145,10 +150,10 @@ export class Hud {
     const tip = `${formatFull(unique)} unique shuffles found, all time. Next milestone: ${formatFull(goal.next)}.`;
     if (this.uniqueStat.title !== tip) this.uniqueStat.title = tip;
     setText(this.chipsEl, formatShort(state.chipShop.chips));
-    const pending = state.platinumPending;
+    const pending = real.platinumPending;
     this.chipsStat.hidden = !FEATURES.chips;
-    this.platStat.hidden = !state.platinumUnlocked;
-    setText(this.platEl, formatShort(state.angel.angelsBanked));
+    this.platStat.hidden = !real.platinumUnlocked;
+    setText(this.platEl, formatShort(real.angel.angelsBanked));
     this.platPending.hidden = pending <= 0;
     if (pending > 0) setText(this.platPending, `+${formatShort(pending)}`);
 
@@ -194,6 +199,10 @@ export class Hud {
       ? rushRuledOut(state) ? 'Not in this run.' : `Open ${LESSONS.popularity} tables and the Floor Manager will unlock this.`
       : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.';
     if (this.rushPill.title !== rushTip) this.rushPill.title = rushTip;
+
+    const twice = doubleCashOn(state) ? Math.ceil(state.bonus.doubleMs / 1000) : 0;
+    this.doublePill.hidden = !twice;
+    if (twice) setText(this.doublePill, `DOUBLE CASH ${Math.floor(twice / 60)}:${String(twice % 60).padStart(2, '0')}`);
 
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;

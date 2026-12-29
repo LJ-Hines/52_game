@@ -1,0 +1,106 @@
+/* =====================================================================
+   Bonus Runs (ui/BonusRuns.ts): the bar under the tabs, the four picks,
+   and the page on the Challenges tab.
+   ===================================================================== */
+.fx-pinned.is-away { display: none !important; }
+
+/* ---------- The bar ---------- */
+.fx-bbar.fx-tagbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 4px 18px;
+  flex: none;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 14px 8px;
+  text-align: left;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--text);
+  cursor: pointer;
+}
+.fx-bbar.fx-tagbox[hidden] { display: none; }
+.fx-bbar__goal { display: grid; grid-template-columns: auto minmax(90px, 1fr); align-items: center; gap: 12px; min-width: 0; }
+.fx-bbar__goal b { font-size: 21px; font-weight: normal; color: #fff1c4; }
+.fx-bbar__meter { position: relative; display: block; height: 20px; overflow: hidden; background: #0c0705; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #5a4632; }
+.fx-bbar__meter i { position: absolute; inset: 0 auto 0 0; background: repeating-linear-gradient(90deg, transparent 0 8px, rgba(0, 0, 0, .2) 8px 10px), #b8740f; }
+.fx-bbar__have { position: absolute; inset: 0; text-align: center; font-size: 17px; line-height: 16px; color: #fff6e0; text-shadow: 1px 1px 0 #000; white-space: nowrap; }
+.fx-bbar__time { min-width: 4ch; font-family: var(--font-title); font-size: 13px; text-align: right; color: #ffd23a; }
+.fx-bbar__time.is-low { color: #ff8a6a; }
+.fx-bbar__terms { color: var(--text-muted); }
+.fx-bbar__own { color: #8fd16a; }
+.fx-bbar__more { font-family: var(--font-title); font-size: 8px; color: var(--fx-brass); }
+@media (max-width: 1250px) { .fx-bbar__terms { display: none; } .fx-bbar.fx-tagbox { grid-template-columns: minmax(0, 1fr) auto auto auto; } }
+@media (max-width: 860px) {
+  .fx-bbar__own, .fx-bbar__more { display: none; }
+  .fx-bbar.fx-tagbox { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+}
+@media (max-width: 600px) {
+  .fx-bbar.fx-tagbox { margin-top: 5px; padding: 8px 8px 5px; border-width: 2px; }
+  .fx-bbar > .fx-tagbox__tag { top: -7px; padding: 2px 4px 1px; border-width: 1px; font-size: 7px; }
+  .fx-bbar__goal { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .fx-bbar__goal b { overflow: hidden; font-size: 17px; line-height: .95; text-overflow: ellipsis; white-space: nowrap; }
+  .fx-bbar__meter { height: 15px; border-width: 1px; }
+  .fx-bbar__have { font-size: 15px; line-height: 13px; }
+  .fx-bbar__time { font-size: 11px; }
+}
+
+/* ---------- Windows ---------- */
+.fx-bonus > .fx-modal__card { max-width: 640px; max-height: 100%; overflow-y: auto; padding-bottom: 14px; }
+.fx-bonus--pick > .fx-modal__card { max-width: 780px; }
+.fx-bonus__body { display: grid; gap: 14px; padding-inline: 12px; }
+.fx-bonus__step { display: grid; gap: 12px; }
+.fx-bonus__ask { margin: 0; font-family: var(--font-title); font-size: 14px; font-weight: normal; color: var(--fx-brass); text-shadow: 2px 2px 0 #000; }
+.fx-bonus__say { margin: 0; font-size: 19px; line-height: 1.1; color: var(--text-muted); }
+.fx-bonus__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 10px; }
+.fx-bonus__card.fx-tagbox {
+  display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 8px;
+  min-height: 176px; padding: 22px 10px 12px;
+  font: inherit; font-size: 20px; line-height: 1.05; text-align: center; color: var(--text); cursor: pointer;
+}
+.fx-bonus__card:focus-visible { outline: 3px solid #fff1c4; outline-offset: 2px; }
+.fx-bonus__icon {
+  display: grid; place-items: center; width: 56px; height: 56px;
+  font-size: 34px; line-height: 1; color: var(--tag);
+  background: color-mix(in srgb, var(--tag) 18%, #0c0705);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tag) 65%, #000);
+}
+.fx-bonus__card small { font-size: 17px; color: var(--tag); }
+.fx-bonus__chosen { display: flex; flex-wrap: wrap; gap: 6px; }
+.fx-bonus__chip { padding: 3px 8px; font-size: 18px; line-height: 1.1; color: var(--fx-ink); background: var(--fx-brass); border: 2px solid var(--fx-wood-edge); }
+.fx-bonus__chip.is-green { background: #8fd16a; }
+.fx-bonus__chip.is-red { background: #f0909c; }
+.fx-bonus__chip.is-gold { background: #ffd23a; }
+.fx-bonus__sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding-top: 10px; }
+.fx-bonus__sum > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+:is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox b { font-size: 24px; font-weight: normal; line-height: 1; color: var(--tag); }
+:is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox span { font-size: 18px; line-height: 1.1; color: var(--text); }
+.fx-bonus .fx-hire__yes[hidden] { display: none; }
+
+/* ---------- Challenges tab ---------- */
+.fx-bonus__shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 12px; padding: 12px 0 4px; }
+.fx-bonus__go { grid-column: 1 / -1; display: grid; justify-items: center; gap: 8px; }
+.fx-bonus__go :is(.fx-prod__buy, .fx-prod__lock) { width: min(100%, 340px); }
+.fx-bonus__go p { margin: 0; font-size: 19px; color: #d8c4a8; text-shadow: 2px 2px 0 rgba(0, 0, 0, .5); }
+@media (max-width: 860px) { .fx-bonus__shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 600px) {
+  .fx-bonus { padding: 10px; }
+  .fx-bonus__body { gap: 10px; padding-inline: 6px; }
+  .fx-bonus__step { gap: 9px; }
+  .fx-bonus__ask { font-size: 12px; }
+  .fx-bonus__say { font-size: 17px; line-height: 1; }
+  .fx-bonus__cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .fx-bonus__card.fx-tagbox {
+    grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto; align-items: center; justify-items: start; gap: 2px 10px;
+    min-height: 76px; padding: 16px 10px 9px; font-size: 19px; text-align: left;
+  }
+  .fx-bonus__icon { grid-row: span 2; width: 44px; height: 44px; font-size: 27px; }
+  .fx-bonus__text:last-child { grid-row: span 2; }
+  .fx-bonus__chip { padding: 2px 6px; font-size: 16px; }
+  .fx-bonus__sum { gap: 15px 8px; }
+  :is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox b { font-size: 20px; }
+  :is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox span { font-size: 17px; line-height: 1; }
+  .fx-bonus .fx-hire__foot { flex-direction: row; padding-inline: 6px; }
+}

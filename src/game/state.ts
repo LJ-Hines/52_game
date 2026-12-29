@@ -27,6 +27,7 @@ import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
 import { type BountiesState, type BountyId, freshBounties, loadBounties } from './bounties';
 import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trials';
+import { type BonusRun, type BonusState, bonusStartDecks, bonusStartHands, emptyBonus, loadBonus, loadBonusRun, BONUS_TABLES } from './bonusRun';
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
@@ -345,6 +346,11 @@ export interface StateSnapshot {
   trials?: unknown;
   bounties?: unknown;
   house?: unknown;
+  bonus?: unknown;
+  /** Only in the bonus casino's own snapshot: its terms and progress. */
+  bonusRun?: unknown;
+  /** The bonus casino, saved inside the real one. */
+  bonusCasino?: StateSnapshot;
   autoDesk?: Partial<AutoDesk>;
   payTables?: PayTables;
   collectionLaps?: number;
@@ -461,6 +467,9 @@ export type GameEvents = {
   bounty: { id: BountyId; tier: number };
   /** A House Rule was picked for the next run (or un-picked), began, was dropped, or was beaten by cashing out. */
   houseRule: { phase: 'pick' | 'start' | 'drop' | 'beaten'; id: RuleId };
+  /** Bonus Runs: opened, one began or was over (goal met, out of time or given
+   *  up), or the player is back in the real casino. */
+  bonusRun: { phase: 'open' | 'start' | 'over' | 'home' };
   /** Manual combo updated — emitted whenever count changes. */
   comboChange: { count: number; multiplier: number };
   /** A new hand variant was added to the collection. */
@@ -517,6 +526,14 @@ export class GameState {
   bounties: BountiesState = freshBounties();
   /** House Rules: the one this run is under, the next one, and those beaten. */
   house: HouseState = emptyHouse();
+  /** Bonus Runs: opened or not, the cards on offer, and what they have won. */
+  bonus: BonusState = emptyBonus();
+  /** Set while this IS the bonus casino: its terms and progress (bonusRun.ts). */
+  bonusRun: BonusRun | null = null;
+  /** Not saved from here: the real casino, while this is the bonus one. */
+  home: GameState | null = null;
+  /** A bonus casino read from the save, until bonusSession.ts opens it again. */
+  parkedBonus: StateSnapshot | null = null;
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
@@ -567,6 +584,12 @@ export class GameState {
   get roundsNeeded(): number {
     // A run under a House Rule is slower, so one book is enough.
     return this.house.active ? 1 : roundsNeeded(this.angel.cashOuts ?? 0);
+  }
+  /** How much of the Hands book is filled, 0 to 1. */
+  get bookShare(): number {
+    if (this.runRounds > 0) return 1;
+    const { discovered, total } = collectionTotals(this.handCollection);
+    return discovered / total;
   }
   /** Platinum the round under way adds when it's finished. */
   get nextRoundChips(): number {
@@ -794,7 +817,7 @@ export class GameState {
 
   /** Extra decks a new table opens with (Head Start), within the deck cap. */
   startingDecks(): number {
-    return Math.max(0, Math.min(HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0, this.maxLines));
+    return Math.max(0, Math.min(Math.max(bonusStartDecks(this), HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0), this.maxLines));
   }
   /** Put a new table's Head Start decks on it. */
   fillStartingDecks(t: TableState): void {
@@ -809,7 +832,7 @@ export class GameState {
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: Math.min(this.tableCap, 1 + Math.min(4, lv('table_deeds'))) }, (_, i) => makeTable(i + 1, i));
-    for (const t of this.tables) t.multiHand = startMultiHand(this);
+    for (const t of this.tables) t.multiHand = Math.max(startMultiHand(this), bonusStartHands(this));
     // Moving Day: one table comes along and opens the run as Table 1.
     if (moving) this.tables[0] = moveTable(this, moving);
     this.keepTableId = null;
@@ -922,6 +945,11 @@ export class GameState {
     shop.straightUpgradeBought = false;
   }
 
+  /** The whole save: the real casino, with a bonus one inside it if it's open. */
+  saveJSON(): StateSnapshot {
+    return this.home ? { ...this.home.toJSON(), bonusCasino: this.toJSON(), lastSaveAt: Date.now() } : this.toJSON();
+  }
+
   toJSON(): StateSnapshot {
     return {
       version: SAVE_VERSION,
@@ -950,6 +978,9 @@ export class GameState {
       trials: this.trials,
       bounties: this.bounties,
       house: this.house,
+      bonus: this.bonus,
+      ...(this.bonusRun ? { bonusRun: this.bonusRun } : {}),
+      ...(this.parkedBonus ? { bonusCasino: this.parkedBonus } : {}),
       autoDesk: { ...this.autoDesk },
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
@@ -1066,6 +1097,9 @@ export class GameState {
     this.offers = loadOffers(snap.offers);
     this.trials = loadTrials(snap.trials);
     this.house = loadHouse(snap.house);
+    this.bonus = loadBonus(snap.bonus);
+    this.bonusRun = loadBonusRun(snap.bonusRun);
+    this.parkedBonus = snap.bonusCasino ?? null;
     this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
@@ -1226,6 +1260,7 @@ export class GameState {
       }
       this.tables = [t1];
     }
+    if (this.tables.length >= BONUS_TABLES && !this.bonusRun) this.bonus.open = true;
     this.activeTableId = typeof snap.activeTableId === 'number' && this.tables.some((t) => t.id === snap.activeTableId)
       ? snap.activeTableId
       : this.tables[0]!.id;

@@ -31,6 +31,7 @@ import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
 import { TableAutoSwitch } from '../AutoBuySwitch';
+import { goalProgress, goalText, progressText } from '../../game/bonusRun';
 import { currentGuideStep, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
@@ -489,13 +490,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // ── Current goal (bottom-left) + controls (bottom-right, floor only) ──
   const goalStar = h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★');
   const goalStep = h('div', { class: 'fx-goal__step', hidden: true }, '');
-  const goalText = h('div', { class: 'fx-goal__text' }, '');
+  const goalText$ = h('div', { class: 'fx-goal__text' }, '');
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'SHOP ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
     h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
     goalStar,
-    h('div', { class: 'fx-goal__body' }, goalStep, goalText, h('span', { class: 'fx-goal__bar' }, goalFill)),
+    h('div', { class: 'fx-goal__body' }, goalStep, goalText$, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
   );
   // Most steps are bought in the Shop; achievement steps open Achievements.
@@ -526,7 +527,21 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   /** Step number shown last (Infinity once the path is done). */
   let lastStepN: number | undefined;
   let starTimer = 0;
+  /** During a bonus run its goal takes the card's place. */
+  function syncBonusGoal(run: NonNullable<GameState['bonusRun']>): void {
+    goalLink = null;
+    goal.classList.remove('is-link');
+    goalGo.hidden = true;
+    goal.title = '';
+    goalStep.textContent = 'BONUS RUN';
+    goalStep.hidden = false;
+    const text = `${goalText(run)} (${progressText(state)})`;
+    if (goalText$.textContent !== text) goalText$.textContent = text;
+    goalFill.style.width = `${Math.round(Math.min(1, goalProgress(state) / run.target) * 100)}%`;
+  }
   function syncGoal(): void {
+    pinned.el.classList.toggle('is-away', !!state.bonusRun);
+    if (state.bonusRun) { syncBonusGoal(state.bonusRun); return; }
     pinned.refresh();
     const t = state.activeTable;
     let text: string;
@@ -568,7 +583,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     goal.title = hint + (link ? (hint ? '\n' : '') + `Click to open ${opens}` : '');
     if (goalStep.textContent !== step) goalStep.textContent = step;
     goalStep.hidden = !step;
-    if (goalText.textContent !== text) goalText.textContent = text;
+    if (goalText$.textContent !== text) goalText$.textContent = text;
     goalFill.style.width = `${Math.round(pct * 100)}%`;
   }
 

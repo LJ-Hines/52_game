@@ -133,6 +133,8 @@ export function staffTablesNeeded(state: GameState, role: StaffRole): number {
 
 /** Is a role out of reach for the whole run, under its House Rule? */
 export function staffRuledOut(state: GameState, role: StaffRole): boolean {
+  // A bonus run is too short for the Pit Boss's boxes and the pay tables.
+  if (state.bonusRun && role !== 'floor') return true;
   return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
 }
 
@@ -164,7 +166,7 @@ export function hireStaff(state: GameState, role: StaffRole): void {
   // The first Casino Manager opens pay tables, for good.
   if (role === 'casino') state.payTablesOpen = true;
   // The first Floor Manager opens Missions: fresh sets, counted from now.
-  if (role === 'floor' && !state.missionsUnlocked) {
+  if (role === 'floor' && !state.missionsUnlocked && !state.bonusRun) {
     state.missionsUnlocked = true;
     state.daily = freshMissions('daily', state);
     state.weekly = freshMissions('weekly', state);

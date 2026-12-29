@@ -24,7 +24,7 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
   'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
 ] as const;
@@ -101,6 +101,8 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && cashOuts(s) < TWO_ROUND_CASH_OUTS && s.runComplete,
     met: (s) => cashOuts(s) > 1,
   },
+  // Comes with the 12th table, and the player just bought it.
+  bonus_runs: { name: 'Bonus Runs', prompt: true, due: (s) => s.bonus.open, met: () => false },
   // Comes with the 9th table, and the player just bought it.
   challenges: { name: 'Challenges', prompt: true, due: (s) => s.challengesOpen },
 };

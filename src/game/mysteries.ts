@@ -12,6 +12,7 @@
  */
 import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
+import { BONUS_TABLES } from './bonusRun';
 import { introSeen } from './intros';
 import { LESSONS, type Lesson } from './floorManager';
 import { ruleOn, ruleReason, ruleTableCap } from './houseRules';
@@ -99,6 +100,12 @@ export function cashOutHint(): string {
 /** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
 export function handUpgradesHint(s: GameState): string {
   return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
+}
+/** How to unlock Bonus Runs. */
+export function bonusRunsHint(s: GameState): string {
+  if (ruleTableCap(s) < BONUS_TABLES) return `${ruleReason(s)}.`;
+  const room = s.tableCap >= BONUS_TABLES ? '' : ` ${tableCapHint(s)}.`;
+  return `Open ${BONUS_TABLES} tables ${FIND_OUT}.${room}`;
 }
 /** How to open the Challenges tab. */
 export function challengesHint(s: GameState): string {

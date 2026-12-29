@@ -53,10 +53,10 @@ export class SaveSystem {
   save(opts: SaveOptions = { backup: true }): boolean {
     if (this.suspended) return false;
     this.state.lastSaveAttemptAt = Date.now();
-    let snap: ReturnType<GameState['toJSON']>;
+    let snap: StateSnapshot;
     let json: string;
     try {
-      snap = this.state.toJSON();
+      snap = this.state.saveJSON();
       json = JSON.stringify(snap);
     } catch (err) {
       this.state.lastSaveError = 'Serialize failed';
@@ -184,7 +184,7 @@ export class SaveSystem {
 
   /** Export to clipboard-friendly string (base64 of JSON). */
   exportSave(): string {
-    const json = JSON.stringify(this.state.toJSON());
+    const json = JSON.stringify(this.state.saveJSON());
     return btoa(unescape(encodeURIComponent(json)));
   }
 
@@ -194,6 +194,7 @@ export class SaveSystem {
       const json = decodeURIComponent(escape(atob(encoded.trim())));
       const parsed = JSON.parse(json) as StateSnapshot;
       if (parsed.version !== SAVE_VERSION) return false;
+      this.state.home = null;
       this.state.loadFromJSON(parsed);
       this.save();
       return true;

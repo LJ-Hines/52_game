@@ -33,6 +33,7 @@ import './styles/hand-popups.css';
 import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';
+import './styles/bonus.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';
@@ -58,6 +59,7 @@ import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
 import { tickBounties } from './game/bounties';
 import { notePace } from './game/dailyHands';
+import { homeParts, homeWaited, resumeBonusRun, tickBonusRun } from './game/bonusSession';
 import { installExitFlush } from './game/onlineLeaderboard';
 import { initUiScale } from './ui/uiScale';
 
@@ -96,8 +98,8 @@ installExitFlush(state);
 // reveal, not the actual transfer.
 let offlineSummary: AwayResult | null = null;
 /** Trips long enough for the Welcome Back pop-up are held to the Night Safe's cap. */
-const awayCap = (ms: number): number =>
-  ms >= ECONOMY.awayMinMs ? awayCashCap(state.shop.nightSafeTier) : Infinity;
+const awayCap = (ms: number, casino = state): number =>
+  ms >= ECONOMY.awayMinMs ? awayCashCap(casino.shop.nightSafeTier) : Infinity;
 if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
   const delta = Date.now() - state.lastSaveAt;
   if (delta > 10_000) {
@@ -132,6 +134,10 @@ if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
   }
 }
 
+// The save holds the real casino, which has just been credited. If a bonus run
+// was under way (game/bonusSession.ts), step back into it.
+resumeBonusRun(state);
+
 // ============ Title screen → App ============
 function startApp(): void {
   new App({ state, engine, purchases, saveSystem }, mount!);
@@ -145,7 +151,7 @@ function startApp(): void {
     offlineSummary = null;
     queueMicrotask(() => {
       document.body.appendChild(
-        WelcomeBackModal({ state, summary }),
+        WelcomeBackModal({ state: state.home ?? state, summary }),
       );
     });
   }
@@ -222,6 +228,7 @@ state.events.on('trial',           saveNow);
 state.events.on('wanted',          saveSoon);
 state.events.on('bounty',          saveNow);
 state.events.on('houseRule',       saveNow);
+state.events.on('bonusRun',        saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
@@ -236,25 +243,29 @@ document.addEventListener('visibilitychange', () => {
   const since = hiddenAt;
   hiddenAt = 0;
   lastTickMs = performance.now();
-  if (!since || !state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled) return;
+  // A bonus run waits for the player; the real casino is what kept dealing.
+  const home = homeParts();
+  const casino = home ?? { state, engine, purchases, achievements };
+  if (!since || !casino.state.shop.autoShuffleUnlocked || !casino.state.shop.autoShuffleEnabled) return;
   const away = Date.now() - since;
   if (away <= 10_000) {
-    engine.tickAutoShuffle(away, autoIntervalMs(state));
+    if (home) homeWaited(away);
+    else engine.tickAutoShuffle(away, autoIntervalMs(state));
     return;
   }
-  achievements.silent = true;
+  casino.achievements.silent = true;
   setCatchingUp(true);
   let result;
   try {
-    result = engine.catchUpOffline(away, awayCap(away), awayBuyer(state, purchases));
+    result = casino.engine.catchUpOffline(away, awayCap(away, casino.state), awayBuyer(casino.state, casino.purchases));
   } finally {
-    achievements.silent = false;
+    casino.achievements.silent = false;
     setCatchingUp(false);
   }
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     const summary = result;
-    whenHelpDone(() => document.body.appendChild(WelcomeBackModal({ state, summary })));
+    whenHelpDone(() => document.body.appendChild(WelcomeBackModal({ state: casino.state, summary })));
   }
   saveNow();
 });
@@ -298,9 +309,10 @@ setInterval(() => {
   tickRush(state, Date.now(), !document.hidden);
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
-  tickBounties(state);
+  if (!state.bonusRun) tickBounties(state);
+  if (!document.hidden) tickBonusRun(state, 1000);
   // Missions are sized for how fast the casino deals.
-  if (!document.hidden) notePace(state, 1000);
+  if (!document.hidden && !state.bonusRun) notePace(state, 1000);
   // Automation Desk (platinum): tip runs, deck buyer, Pit Boss runs.
   // While hidden it waits: catchUpOffline does the buying that works then.
   if (document.hidden) return;

@@ -23,6 +23,8 @@ export class AchievementEngine {
 
   /** Call after any action that could change achievement progress. */
   checkAll(): void {
+    // A bonus casino has a copy of the trophies: only the real one adds to them.
+    if (this.state.bonusRun) return;
     const inputs = this._inputs();
     for (const def of Object.values(ACHIEVEMENTS)) {
       const prog = progressFor(def, inputs);

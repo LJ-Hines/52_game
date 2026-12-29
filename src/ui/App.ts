@@ -25,12 +25,15 @@ import { attachCollectionFinish } from './CollectionFinish';
 import { attachIntroductions } from './Introductions';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
+import { attachBonusRuns } from './BonusRuns';
 import { settleCombo } from '../game/comboLapse';
 import { attachNews } from './news';
 import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
+
+const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'manage', 'leaderboard', 'archive']);
 
 interface AppDeps {
   state: GameState;
@@ -47,6 +50,7 @@ export class App {
   private readonly saveSystem: SaveSystem;
   private readonly root: HTMLElement;
 
+  private readonly bonusBar: HTMLElement;
   private hud: Hud | null = null;
   private tabsEl!: HTMLElement;
   private viewHost!: HTMLElement;
@@ -64,6 +68,7 @@ export class App {
     attachCollectionFinish(this.state);
     attachIntroductions(this.state);
     attachMilestones(this.state);
+    this.bonusBar = attachBonusRuns(this.state, () => this._casinoChanged());
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();
     this.render();
@@ -204,7 +209,7 @@ export class App {
     // Phones: the HUD + menu stay pinned to the top (.fx-top is sticky
     // there; on desktop it is display: contents), and the ? help button
     // moves to the Game tab's dock.
-    const top = h('div', { class: 'fx-top' }, this.hud.el, this.tabsEl);
+    const top = h('div', { class: 'fx-top' }, this.hud.el, this.tabsEl, this.bonusBar);
     const foot = h('footer', { class: 'fx-foot' });
     const shell = h('div', { class: 'fx-app' }, top, this.viewHost, foot);
     this.root.appendChild(shell);
@@ -235,7 +240,7 @@ export class App {
       aria: { label: dir > 0 ? 'Next section' : 'Previous section' },
       onClick: () => {
         this._setMenuOpen(false);
-        const open = TABS.filter((t) => t.id !== 'game' && (t.id !== 'manage' || this.state.manageUnlocked));
+        const open = TABS.filter((t) => t.id !== 'game' && this._tabOpen(t.id));
         const at = open.findIndex((t) => t.id === this.state.currentView);
         // From Game (not in the list): forward to the first, back to the last.
         const to = at < 0 ? (dir > 0 ? 0 : open.length - 1) : (at + dir + open.length) % open.length;
@@ -294,7 +299,12 @@ export class App {
     const st = this.state;
     const btn = this.tabsEl?.querySelector<HTMLElement>('.fx-tab[data-tab="manage"]');
     if (!btn) return;
-    const open = st.manageUnlocked;
+    for (const tab of this.tabsEl.querySelectorAll<HTMLElement>('.fx-tab')) {
+      const id = tab.dataset.tab as ViewId;
+      const shut = !this._tabOpen(id);
+      if (id !== 'manage' && tab.hidden !== shut) tab.hidden = shut;
+    }
+    const open = this._tabOpen('manage');
     if (btn.hidden === open) btn.hidden = !open;
     btn.classList.toggle('is-new', open && (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)));
     // Carry the NEW badge onto the collapsed phone button.
@@ -308,9 +318,25 @@ export class App {
     }
   }
 
+  /** A bonus run began or ended: another casino is on the floor. */
+  private _casinoChanged(): void {
+    this._setMenuOpen(false);
+    this.state.currentView = 'game';
+    this.renderView();
+    this._updateTabActive();
+    this.hud?.refresh();
+    window.scrollTo(0, 0);
+  }
+
+  /** Tabs about the real casino are closed during a bonus run. */
+  private _tabOpen(id: ViewId): boolean {
+    if (this.state.bonusRun && AT_HOME.has(id)) return false;
+    return id !== 'manage' || this.state.manageUnlocked;
+  }
+
   private setView(id: ViewId): void {
+    if (!this._tabOpen(id)) return;
     if (id === 'manage') {
-      if (!this.state.manageUnlocked) return;
       const st = this.state;
       if (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)) {
         st.manageSeen = true;

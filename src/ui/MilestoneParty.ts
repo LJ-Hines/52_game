@@ -48,7 +48,8 @@ export function attachMilestones(state: GameState): void {
   let askedWeekAt = askedAt;
   let askedStartsAt = openedAt - STARTS_EVERY_MS + 8_000;
   window.setInterval(() => {
-    if (document.hidden) return;
+    // (Not in a bonus casino, which starts from nothing.)
+    if (document.hidden || state.bonusRun) return;
     const now = Date.now();
     const joined = state.shuffleArchive.uniqueCount >= POOL_MIN_OWN;
     if (joined && now - askedAt >= POOL_EVERY_MS) {
