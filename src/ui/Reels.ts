@@ -4,8 +4,10 @@
  *   cash window            digits always roll upwards, later ones settle last
  *   nearest (last shuffle, every digit takes the short way round, quickly:
  *   a table's value)       these change on every shuffle, so long spins would
- *                          never be readable. The number is centred, and
- *                          slides over when it gets longer or shorter.
+ *                          never be readable.
+ *
+ * The number starts at the left of a slot wide enough for the longest amount
+ * (width in ch, set in CSS), so nothing moves when it gets longer or shorter.
  *
  * Rolls are added on top of each other, so a new value mid-roll carries on
  * from where the digits are instead of jumping.
@@ -38,7 +40,6 @@ export class Reels {
 
   show(text: string, roll: boolean): void {
     if (text === this.text) return;
-    const grew = this.text ? text.length - this.text.length : 0;
     this.text = text;
     this.el.setAttribute('aria-label', text.includes('$') ? text : '$' + text);
     // Lined up from the left: 99.5K → 100K keeps its reels and adds one.
@@ -60,13 +61,6 @@ export class Reels {
       else if (this.nearest) this.turn(cell.strip, 0, ((to - from + 15) % 10) - 5);
       else this.turn(cell.strip, i, to > from ? to - from : to - from + 10);
     });
-    // Centred: start from where the old number stood (every character is 1ch).
-    if (roll && this.nearest && grew) {
-      this.el.animate(
-        [{ transform: `translateX(${grew / 2}ch)` }, { transform: 'translateX(0)' }],
-        { duration: NEAREST_MS, easing: EASE, composite: 'add' },
-      );
-    }
   }
 
   /** One full turn of every digit, landing back where it is. */

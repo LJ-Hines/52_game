@@ -34,6 +34,7 @@ import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';
 import './styles/bonus.css';
+import './styles/steady.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';

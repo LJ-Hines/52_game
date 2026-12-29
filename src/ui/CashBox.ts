@@ -17,7 +17,7 @@
  *
  * LAST SHUFFLE flashes in the colour of the hand type that earned the most
  * in that shuffle, and keeps the colour until the next one. Its digits turn
- * the short way round to the new amount (Reels.ts), centred under the cash.
+ * the short way round to the new amount (Reels.ts), in a fixed spot on the right.
  *
  * Nothing here changes the size of the top bar, and all motion is
  * transform / opacity.

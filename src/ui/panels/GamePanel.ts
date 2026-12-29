@@ -367,13 +367,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const tvReels = new Reels('fx-tv__gain', true);
   const tvGain = tvReels.el;
   let gainTable = -1;
-  // Rush Hour: a row of flames along the top of the value box and a ×N tag
-  // beside the number, so the buff shows on the table itself.
-  const rushTag = h('span', { class: 'fx-tv__rush-x', hidden: true }, '');
+  // Rush Hour: a row of flames along the top of the value box, and its ×N and
+  // clock on the box's tag, so the buff shows on the table and nothing moves.
   const rushFire = h('span', { class: 'fx-tv__rush-fire', aria: { hidden: 'true' } },
     ...Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } })));
   const tvValue = h('div', { class: 'fx-tv__value', title: 'What this table made on its last shuffle' },
-    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), h('div', { class: 'fx-tv__gainrow' }, tvGain, rushTag));
+    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), tvGain);
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
@@ -442,7 +441,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     class: 'fx-tv__chcall', type: 'button', hidden: true,
     onClick: () => { const a = state.pit.active; if (a) purchases.openTable(a.tableId); },
   }, '') as HTMLButtonElement;
-  const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue, hotBadge, chBadge);
+  const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue);
+  // Timers and jump buttons sit on the table's top rim, hot table on the left
+  // and the Pit Boss's job on the right, so they never push the decks down.
+  const rimHot = h('div', {}, hotBadge);
+  const rimJob = h('div', {});
+  const tvRim = h('div', { class: 'fx-tv__rim' }, rimHot, rimJob);
   const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
   const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther);
@@ -613,7 +617,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   }
 
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
-    floor.el, felt, tableview, tvGlow, hotChip, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
+    floor.el, felt, tableview, tvGlow, hotChip, tvRim, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
   // Phones: goals, Quick Shop and missions share one box under the stage.
   const dock = PhoneDock();
@@ -652,8 +656,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       return;
     }
     root.prepend(quickShop);
-    tvTitles.append(hotCallBtn, chOther);
-    tvMid.append(chBadge);
+    rimHot.append(hotCallBtn);
+    rimJob.append(chBadge, chOther);
     rail.el.prepend(rail.missions);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
@@ -695,7 +699,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         floor.show();
         glowAnim?.cancel();
         fire.set(0);
-        hotChip.hidden = hotCallBtn.hidden = chBadge.hidden = chOther.hidden = true;
+        hotBadge.hidden = hotChip.hidden = hotCallBtn.hidden = chBadge.hidden = chOther.hidden = true;
       } else {
         floor.hide();
         paintedAt.clear();
@@ -710,7 +714,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const t = state.activeTable;
     const hpl = state.handsPerLineLimit();
     // (Phones: Rush Hour widens the value box, so the level makes way.)
-    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : rushActive(state) ? '' : ` · LV${t.charms.length + 1}`);
+    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : ` · LV${t.charms.length + 1}`);
     if (tvTitleText.textContent !== tt) tvTitleText.textContent = tt;
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
@@ -745,7 +749,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     tipBtn.hidden = !state.staff.floor;
     const tips = Math.floor(t.tips);
     const jarFull = tipsFull(t);
-    setBtn(tipBtn, jarFull ? 'TIP JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
+    setBtn(tipBtn, jarFull ? 'JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
       jarFull ? `Collect ${formatMoney(tips)} in tips`
         : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
       jarIcon(tipFill(t), jarFull));
@@ -774,14 +778,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     {
       const now = Date.now();
       const on = rushActive(state, now);
-      rushTag.hidden = !on;
       tvMid.classList.toggle('is-rush', on);
       if (on) {
         const rMs = state.rush.until - now;
         const rLeft = Math.max(0, Math.ceil(rMs / 1000));
         const x = '×' + (1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '');
-        if (rushTag.textContent !== x) rushTag.textContent = x;
-        const lbl = `RUSH HOUR · ${rLeft}S`;
+        const lbl = `RUSH ${x} · ${rLeft}S`;
         if (tvValueLabel.textContent !== lbl) tvValueLabel.textContent = lbl;
         rushFill.style.transform = `scaleX(${Math.max(0, Math.min(1, rMs / rushDurationMs(state))).toFixed(3)})`;
         tvValue.classList.toggle('is-ending', rLeft <= 5);
@@ -806,6 +808,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
           if (chName.textContent !== nm) chName.textContent = nm;
           const nn = `${fmtGoal(a, a.progress)} / ${fmtGoal(a)} · ${clock}`;
           if (chNum.textContent !== nn) chNum.textContent = nn;
+          // Room for the longest count toward this goal, so the badge never resizes.
+          const room = `${(fmtGoal(a).startsWith('$') ? 7 : fmtGoal(a).length) + 3 + fmtGoal(a).length + 7}ch`;
+          if (chNum.style.minWidth !== room) chNum.style.minWidth = room;
           chFill.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
           chBadge.classList.toggle('is-ending', secs <= 15);
         } else {
@@ -814,8 +819,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         }
       }
     }
-    // A narrow stage gives the timers beside the value box more room.
-    tvHead.classList.toggle('has-timer', !phoneMq.matches && (!hotBadge.hidden || !chBadge.hidden));
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;

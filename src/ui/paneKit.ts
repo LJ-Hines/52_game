@@ -69,7 +69,12 @@ export function PaneFront(o: {
     setPurse(i, value, t, fill) {
       const v = values[i];
       if (!v) return;
-      if (v.textContent !== value) v.textContent = value;
+      if (v.textContent !== value) {
+        v.textContent = value;
+        // Never narrower than it has been, so a count going down moves nothing.
+        const ch = Math.max(value.length, Number(v.style.getPropertyValue('--chars')) || 0);
+        v.style.setProperty('--chars', String(ch));
+      }
       if (t !== undefined && v.title !== t) v.title = t;
       if (fill === undefined) return;
       const box = v.closest<HTMLElement>('.fx-front__purse')!;

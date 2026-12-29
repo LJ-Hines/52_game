@@ -28,6 +28,13 @@ import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
 /** Write text only when it changed (a same-text write still invalidates layout). */
+/** Give a lamp room for `chars` letters, so its text can change without the
+ *  lamps beside it moving (steady.css). */
+function hold(el: HTMLElement, chars: number): void {
+  const v = String(chars);
+  if (el.style.getPropertyValue('--chars') !== v) el.style.setProperty('--chars', v);
+}
+
 function setText(el: HTMLElement, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
@@ -86,12 +93,19 @@ export class Hud {
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    hold(this.viewPill, 12);
+    hold(this.autoPill, 11);
+    hold(this.speedPill, 14);
+    hold(this.doublePill, 17);
+    hold(this.streakPill, 15);
     this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
+    hold(this.rushPill, 15);
     this.trialName = h('span', { class: 'fx-pill__name' }, '');
     this.trialScore = h('span', {}, '');
     this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, this.trialName, this.trialScore);
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
     this.savedPill = h('span', { class: 'fx-pill fx-pill--idle', title: 'Time since the last save' }, 'SAVED —');
+    hold(this.savedPill, 13);
 
     const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
@@ -161,6 +175,7 @@ export class Hud {
     // A run under a House Rule shows the rule and how full its Hands book is.
     const rule = state.house.active;
     const book = collectionTotals(state.handCollection);
+    hold(this.viewPill, rule ? RULES[rule].name.length + 5 : 12);
     setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
       : `${RULES[rule].name.toUpperCase()} ${state.runComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
     this.viewPill.classList.toggle('is-on', onFloor && !rule);
@@ -212,7 +227,10 @@ export class Hud {
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
       const left = TRIALS[tr.id].hand ? ` · ${HAND_TRIAL_SHUFFLES - tr.shuffles} LEFT` : '';
       setText(this.trialName, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)}`);
-      setText(this.trialScore, `${formatShort(tr.score)}/${formatShort(trialGoal(tr.id, tr.tier))}${left} · ${clock}`);
+      const goal = formatShort(trialGoal(tr.id, tr.tier));
+      setText(this.trialScore, `${formatShort(tr.score)}/${goal}${left} · ${clock}`);
+      // Room for the longest score and count: 1.25Qa/5.00B · 100 LEFT · 3:00.
+      hold(this.trialScore, 6 + 1 + goal.length + (left ? 3 + String(HAND_TRIAL_SHUFFLES).length + 5 : 0) + 7);
     }
 
     this.refreshSaved();

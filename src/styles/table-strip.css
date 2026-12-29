@@ -66,10 +66,10 @@
   /* ---------- Laptops: room for a whole deck ----------
      The value sits beside the title, and a deck is two rows of 26. */
   @container fx-stage (min-width: 600px) and (max-width: 940px) {
-    .fx-tableview .fx-tv__head:not(.has-timer) { grid-template-columns: minmax(0, 1fr) auto; }
-    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__left { grid-column: 1; }
-    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__mid { justify-self: end; }
-    .fx-tableview .fx-tv__head:not(.has-timer) .fx-tv__acts { grid-column: 1 / -1; justify-self: start; justify-content: flex-start; }
+    .fx-tableview .fx-tv__head { grid-template-columns: minmax(0, 1fr) auto; }
+    .fx-tableview .fx-tv__head .fx-tv__left { grid-column: 1; }
+    .fx-tableview .fx-tv__head .fx-tv__mid { justify-self: end; }
+    .fx-tableview .fx-tv__head .fx-tv__acts { grid-column: 1 / -1; justify-self: start; justify-content: flex-start; }
     .fx-tableview .fx-cards { display: grid; grid-template-columns: repeat(26, minmax(0, 28px)); }
     .fx-tableview .fx-c { width: auto; }
   }

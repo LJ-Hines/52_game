@@ -100,9 +100,6 @@
   .fx-tv__mid.is-hot:not(.is-rush) { --tag: var(--fx-brass); }
   .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value { border-color: var(--fx-wood-edge); }
   .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value::after { animation: none; }
-  /* Rush Hour keeps the value box the same height too. */
-  .fx-tv__mid.is-rush .fx-tv__value { padding-bottom: 1px; }
-  .fx-tableview .fx-tv__rush-x { padding: 3px 3px 1px; font-size: 8px; letter-spacing: 0; }
   .fx-tableview .fx-tv__rush-bar { bottom: 0; height: 2px; }
   .fx-stage > .fx-tv__hotcall { position: absolute; z-index: 4; top: -12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 3px 8px 2px 6px; font-size: 8px; letter-spacing: 0; white-space: nowrap; border-width: 2px; }
   .fx-stage > .fx-tv__hotcall.is-low { top: auto; bottom: -5px; }

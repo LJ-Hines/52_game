@@ -5,9 +5,11 @@
    ===================================================================== */
 
 /* ---------- Rolling digits ---------- */
-.fx-reels { display: inline-flex; line-height: 1; }
-/* The coin and number sit in the middle, so LAST SHUFFLE lines up below. */
-.fx-hud__cash { justify-content: center; }
+/* Each number has a slot as wide as the longest amount (1.23Qa, +$1.23Qa) and
+   starts at its left, so $91 and $1.25M begin in exactly the same place. */
+.fx-reels { display: inline-flex; flex: none; justify-content: flex-start; line-height: 1; }
+.fx-cash { width: 6ch; }
+.fx-last, .fx-tv__gain { width: 8ch; }
 .fx-reel {
   display: block;
   height: 1em;
@@ -35,8 +37,10 @@
   --tag: var(--hand, #8fe0b0);
   position: relative;
   display: grid;
-  place-items: center;
+  align-items: center;
+  justify-items: end;
   height: 42px;
+  padding-right: 10px;
   /* Leaves the number just clear of the heading tag above it. */
   padding-top: 5px;
   background: #0b0705;
@@ -94,10 +98,10 @@
 
 @media (max-width: 600px) {
   .fx-hud__money { gap: 7px; }
-  /* A smaller tag, so the number fits in the middle below it. */
-  .fx-hud__last { height: 29px; padding-top: 0; border-width: 2px; }
-  .fx-hud__last > .fx-tagbox__tag { top: -9px; padding: 2px 4px 1px; font-size: 7px; }
-  .fx-hud__last > b { top: -1px; font-size: 24px; }
+  /* Too short to sit under the heading tag: the number has the room beside it. */
+  .fx-hud__last { height: 29px; padding-top: 0; padding-right: 8px; border-width: 2px; }
+  .fx-hud__last > .fx-tagbox__tag { padding: 2px 4px 1px; }
+  .fx-hud__last > b { font-size: 24px; }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(290px / var(--len, 8))); }
   .fx-hud__win > small { font-size: 8px; }
 }
