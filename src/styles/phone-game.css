@@ -9,7 +9,7 @@
    Nothing scrolls except the casino floor, inside its own box. Wider
    screens show none of this.
    ===================================================================== */
-.fx-dock, .fx-shufbar { display: none; }
+.fx-dock, .fx-shufbar, .fx-hotchip, .fx-tvfire { display: none; }
 /* Desktop: the strip's page buttons don't exist, so its text sits as before. */
 .fx-tv__strip { display: contents; }
 .fx-tv__page { display: none; }
@@ -72,8 +72,7 @@
   .fx-tableview .fx-tv__value { min-width: 86px; padding: 11px 8px 1px; }
   .fx-tableview .fx-tv__gain { font-size: 20px; line-height: 1; }
   .fx-tableview .fx-tv__value > .fx-tagbox__tag { top: -5px; left: 3px; transform: none; max-width: none; padding: 1px 3px 0; font-family: var(--font-body); font-size: 12px; line-height: 12px; letter-spacing: 0; border-width: 1px; white-space: nowrap; }
-  .fx-tableview :is(.fx-tv__hot, .fx-tv__ch) { padding: 11px 8px 4px; }
-  .fx-tableview .fx-tv__hot > .fx-tagbox__tag { left: 4px; transform: none; max-width: none; padding: 1px 4px 0; font-family: var(--font-body); font-size: 13px; line-height: 13px; letter-spacing: 0; white-space: nowrap; }
+  .fx-tableview .fx-tv__ch { padding: 11px 8px 4px; }
   .fx-tableview .fx-tv__ch-icon { display: none; }
   .fx-tableview .fx-tv__ch-txt b { font-size: 16px; }
   .fx-tableview .fx-tv__strip { order: 4; flex: 1 1 130px; min-width: 0; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; align-items: stretch; gap: 5px; }
@@ -89,7 +88,31 @@
   /* The dock's Quick Shop has this switch too. */
   .fx-tableview .fx-tv__auto { display: none; }
   .fx-tableview .fx-tv__pay { min-height: 26px; margin: 0; padding: 3px 6px 2px; font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: 1; white-space: nowrap; }
-  .fx-tableview :is(.fx-tv__hotcall, .fx-tv__chcall) { order: 5; margin: 0 auto; padding-block: 3px 2px; }
+  .fx-tableview .fx-tv__chcall { order: 5; margin: 0 auto; padding-block: 3px 2px; }
+
+  /* Hot table: flames all round it (TableFire.ts) and the time left in a chip
+     on the frame. The value box burns for Rush Hour only. Neither the chip nor
+     the jump to another hot table takes up room, so the decks stay put. */
+  .fx-tvfire { display: block; position: absolute; pointer-events: none; image-rendering: pixelated; }
+  .fx-tvfire[hidden] { display: none; }
+  .fx-hotchip {
+    display: block; position: absolute; z-index: 3; top: -12px; left: 50%; transform: translateX(-50%); pointer-events: none;
+    padding: 3px 7px 1px; font-size: 16px; line-height: 14px; white-space: nowrap; font-variant-numeric: tabular-nums;
+    color: #2a0c04; background: #ffd23a; border: 2px solid #5a1406; box-shadow: inset 0 1px 0 #fff1a0;
+  }
+  .fx-hotchip[hidden] { display: none; }
+  .fx-hotchip.is-ending { animation: fx-hot-end .5s steps(2) infinite; }
+  .fx-tv__mid.is-hot:not(.is-rush) { --tag: var(--fx-brass); }
+  .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value { border-color: var(--fx-wood-edge); }
+  .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value::after { animation: none; }
+  /* Rush Hour keeps the value box the same height too. */
+  .fx-tv__mid.is-rush .fx-tv__value { padding-bottom: 1px; }
+  .fx-tableview .fx-tv__rush-x { padding: 3px 3px 1px; font-size: 8px; letter-spacing: 0; }
+  .fx-tableview .fx-tv__rush-bar { bottom: 0; height: 2px; }
+  .fx-stage > .fx-tv__hotcall { position: absolute; z-index: 3; top: -12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 3px 8px 2px 6px; font-size: 8px; letter-spacing: 0; white-space: nowrap; border-width: 2px; }
+  .fx-stage > .fx-tv__hotcall.is-low { top: auto; bottom: -5px; }
+  .fx-stage > .fx-tv__hotcall::after { content: ''; position: absolute; inset: -8px; }
+  .fx-stage > .fx-tv__hotcall .fx-fire { height: 14px; }
   /* Buying is the Quick Shop's job here (it always lists decks, Multi-Hand and
      UPGRADE TABLE); the tip jar stays, as a one-line button. */
   .fx-tableview .fx-tv__acts { order: 4; flex: 0 0 auto; width: auto; display: flex; flex-wrap: nowrap; gap: 5px; }
@@ -220,4 +243,4 @@
   .fx-shufbar > .fx-auto span { white-space: nowrap; font-size: 14px; }
   .fx-shufbar > .fx-auto { padding-inline: 6px; }
 }
-@media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge, .fx-hotchip.is-ending { animation: none; } }
