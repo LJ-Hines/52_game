@@ -1098,3 +1098,6 @@ so only the player's own pause drops it.
 | Table 2 | 47 to 48 min | 56 to 62 min | 51 min |
 | Run 1 | 3.1 h | 3.4 to 3.5 h | 3.2 h |
 | Run 2 | 2.0 to 2.1 h | 2.3 to 2.4 h | 2.1 h |
+
+**Combo King** (one free extra window after every pause) now needs a best chain of **2,000**, was
+250, so it arrives about when ×2 does. Anyone who already has it keeps it.
