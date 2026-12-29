@@ -4,7 +4,8 @@
  * Left page: talents (ANGEL_UPGRADES) inked as circles joined by lines, from
  * More Tables and Table Upgrades at the top down through the tiers. Right page: the entry for the
  * talent you picked, where you LEARN it with platinum chips. Same green-ruled
- * paper as the Stats page. Talents are kept through every cash-out.
+ * paper as the Stats page. Talents are kept through every cash-out; RESET
+ * TALENTS, under the account, unlearns them all and pays back what they cost.
  *
  *   ring + line colours   green = full · blue = open · grey dashes = locked
  *   yellow highlighter    you can afford the next level now
@@ -14,9 +15,10 @@
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import {
-  ANGEL_UPGRADES, TALENT_COLS, TALENT_TIERS, angelUpgradeCost, computeAngelEffects, perkLevel,
+  ANGEL_UPGRADES, TALENT_COLS, TALENT_RESET_FEE, TALENT_TIERS, angelUpgradeCost, computeAngelEffects, perkLevel,
   type AngelUpgradeDef,
 } from '../game/angelPrestige';
+import { introSeen } from '../game/intros';
 import { formatShort } from '../utils/format';
 import { h } from '../utils/dom';
 
@@ -57,7 +59,7 @@ export function selectTalent(id: string): void {
 
 /** Everything in the ledger that can change, for ManagePanel's rebuild check. */
 export function talentLedgerKey(state: GameState): unknown {
-  return [selected, expanded, state.angel.angelsBanked, state.angel.levels, state.staffMet];
+  return [selected, expanded, state.angel.angelsBanked, state.angel.levels, state.staffMet, introSeen(state, 'talent_reset')];
 }
 
 export function TalentLedger({ state, purchases }: { state: GameState; purchases: Purchases }): HTMLElement {
@@ -142,6 +144,7 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
           learn),
   );
 
+  const reset = purchases.canResetTalents();
   const got = DEFS.reduce((n, d) => n + Math.min(d.maxLevel, perkLevel(levels, d.id)), 0);
   const all = DEFS.reduce((n, d) => n + d.maxLevel, 0);
   return h('div', { class: 'fx-tl' },
@@ -157,7 +160,13 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
         h('div', { class: 'fx-tl__account' },
           h('h3', { class: 'fx-tl__title' }, 'PLATINUM ACCOUNT'),
           row('Chips to spend', `♛ ${formatShort(state.angel.angelsBanked)}`),
-          row('Levels learned', `${got} of ${all}`)),
+          row('Levels learned', `${got} of ${all}`),
+          reset.ok || introSeen(state, 'talent_reset')
+            ? h('button', {
+              class: 'fx-tl__reset', type: 'button', disabled: !reset.ok, dataset: { talentReset: '1' },
+              title: reset.reason ?? `Unlearn every talent and get back the ${reset.refund} platinum you paid`,
+            }, `RESET TALENTS · ${TALENT_RESET_FEE} CHIP${TALENT_RESET_FEE === 1 ? '' : 'S'}`)
+            : null),
         entry),
     ),
   );
