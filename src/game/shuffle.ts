@@ -162,7 +162,7 @@ export class ShuffleEngine {
     };
   }
 
-  /** A hand's Hand Upgrade multiplier: ×1 until the first cash-out. */
+  /** A hand's Hand Upgrade multiplier: ×1 until their talent is learned. */
   private _handUpgradeMult(type: HandType, suit?: Suit): number {
     return handUpgradesOn(this.state) ? getHandUpgradeMult(this.state.handUpgrades, type, suit) : 1;
   }

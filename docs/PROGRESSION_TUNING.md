@@ -1174,3 +1174,27 @@ boxes, so the times above don't include jackpot wins.
 minutes (measured before Table 1's exception), so the medium goals are a bit easier. Tourist Prices went the
 other way: the bot buys Table 1's decks 12 to 16 before Table 2 and falls short of Grand Opening and Big Haul there.
 Nothing costs more than it did, so a player who opens tables first still gets there.
+
+## v33: Hand Upgrades are a talent (Dec 2026)
+
+Hand Upgrades used to come with the Cashed Out achievement (v20). Now they're a talent in the Talent Ledger's
+second row, beside House Edge and across from Table Upgrades: 1 chip, open from More Tables 2, for every run after it.
+Cashed Out is still earned by the first cash-out, for the first platinum chip.
+
+- Without the talent hands don't count toward tiers and pay ×1. After a talent reset the tiers rest, and carry on
+  once it's learned again.
+- Saves that had cashed out, or had any tiers, get the talent free. It isn't counted as paid, so a reset doesn't refund it.
+- The whole ledger costs 252 (was 251).
+
+`CHAIN_MIN=10 SHOP=1 VISITORS=1 TAPS=1.5,0.3`, two playthroughs each. "1 round" and "2 rounds" are how many times run 2
+finds every hand before cashing out; two rounds pay the extra chip that buys the talent for run 3.
+
+| | Before (1 round) | 1 chip, 1 round | 1 chip, 2 rounds | 3 chips, 1 round |
+|---|---:|---:|---:|---:|
+| Learned after run | 1 (free) | 3 | 2 | 4 |
+| Run 2 | 2.3 h | 2.5 to 2.6 h | 3.7 h | 2.6 h |
+| Run 3 | 2.8 to 2.9 h | 3.7 to 3.8 h | 3.0 h | 3.6 to 3.7 h |
+| Run 4 | 2.5 to 2.6 h | 2.9 h | 2.6 h | 3.4 to 3.5 h |
+| Casino Manager first hired in run | 3 | 4 | 3 | 5 |
+
+At 3 chips, like the talents beside it, the Casino Manager slipped to run 5, so it costs 1.

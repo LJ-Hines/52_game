@@ -27,6 +27,7 @@
  * saved), the floor draws it, and the modal calls the wager helpers here.
  */
 import type { GameState } from './state';
+import { handUpgradesOpen } from './angelPrestige';
 import { freshMissions } from './dailyHands';
 import { ruleOn } from './houseRules';
 import { HOUSE, investmentBack, payPerMinute } from './offers';
@@ -139,11 +140,14 @@ export function staffRuledOut(state: GameState, role: StaffRole): boolean {
   return ruleOn(state, 'no_staff') || (ruleOn(state, 'one_table') && staffTablesNeeded(state, role) > 1);
 }
 
-/** Do Hand Upgrades count hits and pay? The Cashed Out achievement unlocks
- *  them for good, so the first run goes without: there they made pay ×16 by
- *  the sixth table (docs v18, v20). */
+/** Do Hand Upgrades count hits and pay? Only with their talent (docs v33).
+ *  Without it, after a talent reset, the tiers rest. */
 export function handUpgradesOn(state: GameState): boolean {
-  return (state.angel.cashOuts ?? 0) > 0 || state.handUpgradesEarly;
+  return handUpgradesOpen(state.angel.levels);
+}
+/** Are there Hand Upgrades for a cash-out to take tiers from? */
+export function handTiersAtStake(state: GameState): boolean {
+  return handUpgradesOn(state) || Object.values(state.handUpgrades).some((r) => r.tier > 0);
 }
 
 /** Is a role unfilled, allowed, and the floor big enough for it? */

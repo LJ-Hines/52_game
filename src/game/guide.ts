@@ -30,7 +30,7 @@ import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from '
 import { collectionTotals } from './handCollection';
 import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
-import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
+import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded } from './visitors';
 import { timesText } from './casinos';
 import { payoutsKnown } from './mysteries';
 import { formatMoney } from '../utils/format';
@@ -166,6 +166,15 @@ function steps(s: GameState): StepDef[] {
         };
       },
     });
+    const hands = ANGEL_UPGRADES.hand_upgrades!;
+    out.push({ id: 'hand_talent', done: (st, p) => handUpgradesOn(st) || !p.canBuyAngelUpgrade(hands.id).ok, view: () => {
+      const cost = angelUpgradeCost(hands, 0);
+      return {
+        text: `Learn ${hands.name} in the Talent Ledger (${cost} platinum chip${cost === 1 ? '' : 's'})`,
+        hint: 'The more you find of a hand, the more it pays, in every run.',
+        pct: 1, link: 'talents', talent: hands.id,
+      };
+    } });
     const def = ANGEL_UPGRADES.table_upgrades!;
     out.push({ id: 'table_talent', done: (st, p) => tableUpgradesOpen(st.angel.levels) || !p.canBuyAngelUpgrade(def.id).ok, view: () => ({
       text: `Learn ${def.name} in the Talent Ledger (${angelUpgradeCost(def, 0)} platinum chips)`,

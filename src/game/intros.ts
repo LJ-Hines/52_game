@@ -24,9 +24,9 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
+  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -75,7 +75,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },
   charm_forge: { name: 'Charm Forge', prompt: true, due: forgeOwned },
 
-  hand_upgrades: { name: 'Hand Upgrades', due: handUpgradesOn },
+  hand_upgrades: { name: 'Hand Upgrades', prompt: true, due: handUpgradesOn },
   // Line Collector's first tier: it plays as that achievement is completed.
   multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {

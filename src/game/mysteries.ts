@@ -52,9 +52,9 @@ export function payoutsKnown(s: GameState): boolean {
 export function staffKnown(s: GameState, role: StaffRole): boolean {
   return s.staffMet[role];
 }
-/** Hand Upgrades: come with the first cash-out (Cashed Out). */
+/** Hand Upgrades: a talent, so named once the ledger is open. */
 export function handUpgradesKnown(s: GameState): boolean {
-  return handUpgradesOn(s);
+  return veteran(s) || handUpgradesOn(s);
 }
 export function hotTablesKnown(s: GameState): boolean {
   return veteran(s) || s.fmLessons.hot || s.hotSprees > 0;
@@ -99,6 +99,7 @@ export function cashOutHint(): string {
 }
 /** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
 export function handUpgradesHint(s: GameState): string {
+  if (handUpgradesKnown(s)) return `Learn ${ANGEL_UPGRADES.hand_upgrades!.name} in the Talent Ledger`;
   return s.platinumUnlocked ? `Cash out once ${FIND_OUT}.` : cashOutHint();
 }
 /** How to unlock Bonus Runs. */

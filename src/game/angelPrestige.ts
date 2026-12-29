@@ -73,15 +73,16 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
 /**
  * The talent tree, drawn in the ledger (TalentLedger.ts).
  *
- * Two talents are open from the start, 1 chip each. More Tables paces the
+ * More Tables is open from the start, and paces the
  * floor over the first runs: 6 tables, then 8, then 10 (where the Casino
- * Manager applies), then all 12, one level per cash-out at the most. Table
- * Upgrades opens upgrading full tables. Either opens House Edge. Filling House Edge opens Seed Money and
+ * Manager applies), then all 12, one level per cash-out at the most. Its second
+ * level opens the row below: Table Upgrades (upgrading full tables), House Edge
+ * and Hand Upgrades (hands that level up). Filling House Edge opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
  * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
- *   tier 0            More Tables  Table Upgrades
- *   tier 1                         House Edge
+ *   tier 0                      More Tables
+ *   tier 1            Table Upg.  House Edge  Hand Upgrades
  *   tier 2            Seed Money            Faster Deals
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
  *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
@@ -103,6 +104,12 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     desc: 'Tables with 52 decks can be upgraded. An upgraded table earns more, and you pick a poker hand or a suit that pays extra there, like a Flush Table. Decks also cost 75% less. Works in every run.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
     describe: (l) => l ? 'Upgrade full tables · decks 75% off' : 'Full tables stop at 52 decks',
+  },
+  hand_upgrades: {
+    id: 'hand_upgrades', name: 'Hand Upgrades', icon: '♠\uFE0E', at: { tier: 1, col: 3 }, after: [{ id: 'more_tables', level: 2 }],
+    desc: 'Your hands level up. The more you find of a hand, the more it pays, on every table. A cash-out takes most of the tiers, and the rest carry over. Works in every run.',
+    maxLevel: 1, baseCost: 1, costMult: 1, costs: [1],
+    describe: (l) => l ? 'Every hand levels up as you find it' : 'Hands always pay the same',
   },
   house_edge: {
     id: 'house_edge', name: 'House Edge', icon: '%', at: { tier: 1, col: 2 }, after: [{ id: 'more_tables', level: 2 }],
@@ -307,6 +314,11 @@ export function talentNeeds(def: AngelUpgradeDef): string {
 /** Can full tables be upgraded? The first talent opens it, for every run. */
 export function tableUpgradesOpen(levels: Record<string, number>): boolean {
   return perkLevel(levels, 'table_upgrades') > 0;
+}
+
+/** Do hands level up? A talent opens it, for every run. */
+export function handUpgradesOpen(levels: Record<string, number>): boolean {
+  return perkLevel(levels, 'hand_upgrades') > 0;
 }
 
 /** Level of a platinum upgrade. */

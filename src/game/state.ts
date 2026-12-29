@@ -323,6 +323,8 @@ export interface StateSnapshot {
   version: number;
   /** Saved since upgrading tables became a talent (see loadFromJSON). */
   tableUpgradeTalent?: boolean;
+  /** Saved since Hand Upgrades became a talent (see loadFromJSON). */
+  handUpgradeTalent?: boolean;
   cash: number;
   lines: { cards: { suit: Suit; rank: string }[]; lastScore: number }[];
   stats: Stats;
@@ -718,9 +720,6 @@ export class GameState {
 
   /** Hand Upgrades — per-row { progress, target, valueMult, tier }. */
   handUpgrades: Record<string, HandUpgradeRowState> = {};
-  /** This first run began before they waited for a cash-out (Dec 2026), so it
-   *  keeps its Hand Upgrades. */
-  handUpgradesEarly = false;
 
   /** Currently pinned achievement id (HUD card), or null. */
   pinnedAchievementId: string | null = 'shuffle_master';
@@ -896,7 +895,6 @@ export class GameState {
 
     // Hand Upgrades lose most of their tiers (Card Memory keeps more).
     fadeRows(this.handUpgrades, handKeep(this.angel.levels));
-    this.handUpgradesEarly = false;
     // pinnedAchievementId persists.
     // Shuffle archive persists — it's a meta record of all play.
     // Profile persists.
@@ -958,6 +956,7 @@ export class GameState {
     return {
       version: SAVE_VERSION,
       tableUpgradeTalent: true,
+      handUpgradeTalent: true,
       cash: this.cash,
       // Decks live under `tables` now; `lines` stays in the shape for
       // older builds (they'll start with a fresh deck).
@@ -1087,7 +1086,6 @@ export class GameState {
     );
     this.handUpgrades = snap.handUpgrades ?? {};
     repairRows(this.handUpgrades);
-    this.handUpgradesEarly = Object.values(this.handUpgrades).some((r) => r.tier > 0);
     this.pinnedAchievementId = snap.pinnedAchievementId ?? null;
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
@@ -1295,6 +1293,12 @@ export class GameState {
     // that has gone out of the bank.
     if (typeof this.angel.talentsPaid !== 'number') {
       this.angel.talentsPaid = Math.max(0, Math.min(talentsWorth(this.angel.levels), this.angel.angelsLifetime - this.angel.angelsBanked));
+    }
+
+    // Hand Upgrades became a talent in Dec 2026. Anyone who had them keeps
+    // them, free: after the sum above, so a reset can't pay it out.
+    if (snap.handUpgradeTalent !== true && (this.angel.cashOuts > 0 || Object.values(this.handUpgrades).some((r) => r.tier > 0))) {
+      this.angel.levels['hand_upgrades'] = 1;
     }
 
     // Missions grew with the casino from Dec 2026: deal an older save new ones.

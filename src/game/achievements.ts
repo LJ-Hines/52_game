@@ -262,7 +262,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     metric: 'cash-outs',
     tiers: [1],
     describe: (t) => t >= 1 ? 'You closed one casino and opened a better one.' : 'Cash out for the first time',
-    rewardHint: () => 'Unlocks Hand Upgrades',
+    rewardHint: () => 'Your first platinum chip',
   },
   daily_grind: {
     id: 'daily_grind',

@@ -12,6 +12,7 @@ import { offeredGoals, offeredHandicaps, offeredRewards } from '../src/game/bonu
 import { Purchases } from '../src/game/purchase';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { GameState } from '../src/game/state';
+import { handUpgradesOn } from '../src/game/visitors';
 
 const raw = readFileSync(process.argv[2]!, 'utf8');
 let bad = 0;
@@ -27,12 +28,12 @@ const learn = (p: Purchases): void => { while (Object.keys(ANGEL_UPGRADES).some(
 const bank = (snap: any, n: number): void => { snap.angel = { angelsBanked: n, angelsLifetime: n, levels: {}, talentsPaid: 0, cashOuts: 9 }; };
 
 { // Everything learned, reset with an empty bank, learned again.
-  const { s, p } = load((x) => bank(x, 251)); learn(p);
-  ok('whole ledger costs 251 and empties the bank', s.angel.angelsBanked === 0 && s.angel.talentsPaid === 251 && talentsWorth(s.angel.levels) === 251, s.angel);
+  const { s, p } = load((x) => bank(x, 252)); learn(p);
+  ok('whole ledger costs 252 and empties the bank', s.angel.angelsBanked === 0 && s.angel.talentsPaid === 252 && talentsWorth(s.angel.levels) === 252, s.angel);
   const floor = JSON.stringify(s.tables.map((t) => [t.id, t.lines.length, t.charms]));
   const saved = again(s);
-  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === 250 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
-  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === 251);
+  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === 251 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
+  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === 252);
   ok('all 12 tables stay as they are', JSON.stringify(saved.s.tables.map((t) => [t.id, t.lines.length, t.charms])) === floor && saved.s.tables.length === 12);
   ok('and after another load', again(saved.s).s.tables.length === 12);
   ok('no more tables can be bought meanwhile', !saved.p.canBuyTable().ok);
@@ -60,6 +61,30 @@ for (const [what, angel, refund] of [
 { // One chip spent: the fee would eat it.
   const { s, p } = load((x) => bank(x, 1)); learn(p);
   ok('not offered for a single chip', !p.canResetTalents().ok && !p.resetTalents() && s.angel.levels.more_tables === 1);
+}
+{ // Hand Upgrades: a talent. Without it the tiers rest; learned again, they carry on.
+  const { s, p } = load((x) => bank(x, 60));
+  const row = (g: GameState): string => JSON.stringify(g.handUpgrades['one_pair']);
+  const shuffles = (g: GameState): void => { const e = new ShuffleEngine(g); for (let i = 0; i < 20; i++) e.shuffleAll(); };
+  s.handUpgrades['one_pair']!.tier = 3;
+  let was = row(s); shuffles(s);
+  ok('hands do not level up without the talent', !handUpgradesOn(s) && row(s) === was);
+  ok('nor after a load, even with tiers', !handUpgradesOn(again(s).s));
+  ok('not open before More Tables 2', !p.canBuyAngelUpgrade('hand_upgrades').ok && p.buyAngelUpgrade('more_tables') && !p.canBuyAngelUpgrade('hand_upgrades').ok);
+  p.buyAngelUpgrade('more_tables');
+  ok('then 1 chip', p.canBuyAngelUpgrade('hand_upgrades').cost === 1 && p.buyAngelUpgrade('hand_upgrades') && handUpgradesOn(s) && s.angel.talentsPaid === 3, s.angel);
+  shuffles(s);
+  ok('and hands level up', row(s) !== was);
+  was = row(s); p.resetTalents(); shuffles(s);
+  ok('a reset rests them and keeps the tiers', !handUpgradesOn(s) && row(s) === was);
+}
+for (const [what, cashOuts, tier, on] of [['cashed out before', 2, 0, true], ['first run with tiers', 0, 2, true], ['first run without', 0, 0, false]] as const) {
+  const { s, p } = load((x) => {
+    x.angel = { angelsBanked: 1, angelsLifetime: 3, levels: { more_tables: 2 }, cashOuts };
+    delete x.handUpgradeTalent;
+    for (const r of Object.values(x.handUpgrades) as any[]) r.tier = tier;
+  });
+  ok(`older save, ${what}: Hand Upgrades ${on ? 'free' : 'off'}, refund 2`, handUpgradesOn(s) === on && p.canResetTalents().refund === 2, s.angel);
 }
 { // Bonus run.
   const { s, p } = load((x) => bank(x, 60)); learn(p); s.bonus.open = true; s.trials.active = null;

@@ -8,7 +8,7 @@ import type { GameState } from '../game/state';
 import { ANGEL_CONFIG, ANGEL_UPGRADES, TABLE_CAP_STEP, angelUpgradeCost, handKeep } from '../game/angelPrestige';
 import { LAP_HANDS } from '../game/laps';
 import { payTablesUnlocked } from '../game/payTables';
-import { handUpgradesOn } from '../game/visitors';
+import { handTiersAtStake } from '../game/visitors';
 import { Tutorial, CASH_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
 import { selectTalent } from './TalentLedger';
 
@@ -56,7 +56,7 @@ function steps(state: GameState): TutorialStep[] {
       body:
         'Cashing out starts the casino again: cash, tables, decks and shop ' +
         'upgrades all go, and so do your staff. They come back by themselves once you have the tables. ' +
-        (handUpgradesOn(state) ? `Hand Upgrades drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. ` : '') +
+        (handTiersAtStake(state) ? `Hand Upgrades drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. ` : '') +
         `Platinum, talents, Lucky Charms, ` +
         `achievements${payTablesUnlocked(state) ? ', pay tables' : ''} and mastered hands stay with you. ` +
         'The Hands book starts again from empty: fill it and you can cash out again.',
@@ -109,7 +109,7 @@ function steps(state: GameState): TutorialStep[] {
       padding: 10,
       title: 'Then Stay for More',
       body:
-        `Two levels of ${ANGEL_UPGRADES.more_tables!.name} open the rest of the page. Talents there start at ${angelUpgradeCost(ANGEL_UPGRADES.table_upgrades!, 0)} chips, ` +
+        `Two levels of ${ANGEL_UPGRADES.more_tables!.name} open the rest of the page. The ${ANGEL_UPGRADES.hand_upgrades!.name} talent costs ${angelUpgradeCost(ANGEL_UPGRADES.hand_upgrades!, 0)} chip and the two beside it ${angelUpgradeCost(ANGEL_UPGRADES.table_upgrades!, 0)}, ` +
         'so it pays to keep a good run going and find every hand a few times before you cash out. Click a circle to read its entry.',
     },
     {
@@ -122,7 +122,7 @@ function steps(state: GameState): TutorialStep[] {
       body:
         (ready ? `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` : 'The desk shows how far along this run is. ') +
         (!ready ? '' : (state.angel.cashOuts ?? 0) === 0
-          ? 'You can play on first, but this run won\'t pay more. Your first cash-out also earns the Cashed Out achievement, which unlocks Hand Upgrades.'
+          ? 'You can play on first, but this run won\'t pay more.'
           : `Or keep this run going: round ${state.runRounds + 1} has already started.`),
     },
   ];

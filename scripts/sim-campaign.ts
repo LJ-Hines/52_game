@@ -68,7 +68,7 @@ const TAPS = process.env.TAPS?.split(',').map(Number);
 // PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
-  'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
+  'more_tables:2', 'hand_upgrades', 'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
   'auto_decks:1', 'keep_table', 'auto_tables:1', 'auto_shop:1', 'auto_upgrades:1', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
   // Level 2 buys while away, which this bot never is.
   'auto_decks', 'auto_tables', 'auto_shop', 'auto_upgrades',
