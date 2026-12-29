@@ -1,7 +1,7 @@
 /**
  * Buy All: the decks and Multi-Hand one table can buy with the cash in hand,
  * in one go. New decks come first, as many as the cash covers, then Multi-Hand,
- * then the rounds of decks that cost more than a new table (see tables.ts).
+ * then the dearer rounds of decks that go with a newer table (see tables.ts).
  *
  * The rest is left for the player to buy: payout and table upgrades are
  * choices (one hand or type over another), and Lucky Slots are a luxury.

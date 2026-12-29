@@ -73,7 +73,7 @@ const pastEarly = (s: GameState): boolean => s.shop.autoShuffleUnlocked || s.tab
 const t1 = (s: GameState) => s.tables[0]!;
 const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.multiHand));
 
-/** Decks a new table gets straight away, before its rounds cost more than a table. */
+/** Decks a new table gets straight away, before the price jumps to go with a newer table. */
 const FIRST_DECKS = 1 + DECKS_PER_ROUND * ROTATION_ROUND;
 /** Decks a new table gets before its first Multi-Hand. */
 const HALF_DECKS = 1 + DECKS_PER_ROUND;
@@ -300,7 +300,7 @@ function steps(s: GameState): StepDef[] {
     const goal = 1 + DECKS_PER_ROUND * (n + 1);
     out.push({ id: `round_${n}`, done: (st) => st.tables.length !== n || t1(st).lines.length >= goal,
       view: (st, p) => deckView(st, p, 0, goal, n === 2
-        ? 'Decks come in rounds of 5. This round costs more than Table 2 did, and the next one will cost more than Table 3. '
+        ? 'Decks come in rounds of 5. The price jumps with each new round, so one round goes with each new table. '
         : `Back to your first table: this round of 5 goes with Table ${n}. `) });
   };
   /** One more tier with every table, as their prices climb together. */

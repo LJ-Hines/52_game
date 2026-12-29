@@ -55,7 +55,7 @@ function duties(role: StaffRole): [string, string][] {
   if (role === 'pit') {
     return [
       ['PIT BOSS JOBS', 'Click me and I\'ll offer three jobs, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
-      ['REWARD BOXES', 'Finish the job in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 5% of every shuffle and shows on the top-left board.'],
+      ['REWARD BOXES', 'Finish the job in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 15% of every shuffle and shows on the top-left board.'],
       ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with the table's other bonuses.`],
     ];
   }
