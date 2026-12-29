@@ -81,8 +81,8 @@ export class Hud {
     this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
-    this.viewPill = h('span', { class: 'fx-pill' }, 'TABLE');
-    this.autoPill = h('span', { class: 'fx-pill' }, 'AUTO LOCKED');
+    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'TABLE');
+    this.autoPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
@@ -91,7 +91,7 @@ export class Hud {
     this.trialScore = h('span', {}, '');
     this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, this.trialName, this.trialScore);
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
-    this.savedPill = h('span', { class: 'fx-pill', title: 'Time since the last save' }, 'SAVED —');
+    this.savedPill = h('span', { class: 'fx-pill fx-pill--idle', title: 'Time since the last save' }, 'SAVED —');
 
     const replay = this.helpBtn = h('button', {
       class: 'fx-hud__help',
@@ -206,6 +206,7 @@ export class Hud {
 
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;
+    this.trialPill.parentElement?.classList.toggle('has-trial', !!tr);
     if (tr) {
       const secs = Math.max(0, Math.ceil((tr.endsAt - now) / 1000));
       const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;

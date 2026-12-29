@@ -413,6 +413,7 @@ export class App {
     // changes, which is every shuffle.
     const app = this.viewHost.closest('.fx-app');
     app?.classList.toggle('app-game', this.state.currentView === 'game');
+    app?.classList.toggle('app-table', view.classList.contains('at-table'));
     app?.classList.toggle('app-paged', view.classList.contains('fx-paged'));
     app?.classList.toggle('app-pager', view.classList.contains('has-pager'));
     app?.classList.remove('app-pop');

@@ -447,14 +447,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let gainShownAt = 0;
   const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
-  const tvHead = h('div', { class: 'fx-tv__head' },
-      h('div', { class: 'fx-tv__left' },
-        backBtn,
-        h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther),
-      ),
-      tvMid,
-      tvActs,
-    );
+  const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther);
+  const tvHead = h('div', { class: 'fx-tv__head' }, h('div', { class: 'fx-tv__left' }, backBtn, tvTitles), tvMid, tvActs);
   const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl);
   // Bought something for the table you're at: its edge lights up and fades.
   const tvGlow = h('div', { class: 'fx-tvglow', aria: { hidden: 'true' } });
@@ -673,11 +667,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       dock.slots.missions.append(rail.missions);
       dock.el.append(offers.timed);
       shufBar.append(autoBtn, shuffleBtn, combo.el);
-      stage.append(hotCallBtn);
+      // These sit on the table's frame, so they never push the decks down.
+      stage.append(chBadge, chOther, hotCallBtn);
       return;
     }
     root.prepend(quickShop);
-    chOther.before(hotCallBtn);
+    tvTitles.append(hotCallBtn, chOther);
+    tvMid.append(chBadge);
     rail.el.prepend(rail.missions);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
@@ -707,6 +703,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     backBtn.hidden = !state.floorMode;
     controls.hidden = !showFloor;
     stage.classList.toggle('is-floor', showFloor);
+    // At a table, short phones trim the header and dock to fit more decks in
+    // (phone-game.css). App.ts puts the class on when this view is mounted.
+    root.classList.toggle('at-table', !showFloor);
+    root.closest('.fx-app')?.classList.toggle('app-table', !showFloor);
     syncStrip();
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
@@ -715,7 +715,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         floor.show();
         glowAnim?.cancel();
         fire.set(0);
-        hotChip.hidden = hotCallBtn.hidden = true;
+        hotChip.hidden = hotCallBtn.hidden = chBadge.hidden = chOther.hidden = true;
       } else {
         floor.hide();
         paintedAt.clear();
@@ -729,7 +729,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   function syncHead(): void {
     const t = state.activeTable;
     const hpl = state.handsPerLineLimit();
-    const tt = `TABLE ${t.id} · ${phoneMq.matches ? 'LV' : 'LEVEL '}${t.charms.length + 1}`;
+    // (Phones: Rush Hour widens the value box, so the level makes way.)
+    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : rushActive(state) ? '' : ` · LV${t.charms.length + 1}`);
     if (tvTitleText.textContent !== tt) tvTitleText.textContent = tt;
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
@@ -837,8 +838,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         }
       }
     }
-    // Phones: the timers get a line of their own while they run.
-    tvHead.classList.toggle('has-timer', !hotBadge.hidden || !chBadge.hidden);
+    // A narrow stage gives the timers beside the value box more room.
+    tvHead.classList.toggle('has-timer', !phoneMq.matches && (!hotBadge.hidden || !chBadge.hidden));
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;
@@ -1062,6 +1063,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   // Phones: as many decks as fit, a page at a time. One column while the whole
   // table fits in it, else two.
   const DECK_H = 43, DECK_GAP = 5;
+  /** Six decks (three rows of two) always show if they can be this tall. */
+  const DECK_MIN_H = 34;
   let deckRows = 2;
   let deckAt = 0;
   let deckTable = -1;
@@ -1088,7 +1091,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const deckSize = new ResizeObserver(() => {
     const room = linesEl.clientHeight;
     if (!phoneMq.matches || !room) return;
-    const fit = Math.max(1, Math.floor((room + DECK_GAP) / (DECK_H + DECK_GAP)));
+    const rows = (tall: number): number => Math.floor((room + DECK_GAP) / (tall + DECK_GAP));
+    const fit = Math.max(1, rows(DECK_H), Math.min(3, rows(DECK_MIN_H)));
     linesEl.style.setProperty('--deck-rows', String(fit));
     if (fit === deckRows) return;
     // Stay on the page holding the deck that was first.
