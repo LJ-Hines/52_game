@@ -16,16 +16,18 @@
  * 100 is big (1 in 30 with only a few decks).
  *
  * LAST SHUFFLE flashes in the colour of the hand type that earned the most
- * in that shuffle, and keeps the colour until the next one.
+ * in that shuffle, and keeps the colour until the next one. Its digits turn
+ * the short way round to the new amount (Reels.ts), centred under the cash.
  *
  * Nothing here changes the size of the top bar, and all motion is
- * transform / opacity (plus one short text-colour blink).
+ * transform / opacity.
  */
 import type { HandType } from '../core/types';
 import type { GameState } from '../game/state';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney, formatShort } from '../utils/format';
 import { handColor } from './handColors';
+import { Reels, reducedMotion } from './Reels';
 import { replayClass } from './replayClass';
 import { WinMeter, type WinSize } from './winMeter';
 
@@ -42,73 +44,16 @@ const BIG_GAP_MS = 2000;
 const HOP_GAP_MS = 4000;
 
 /** Fast shuffling recolours the box every time but flashes it no quicker. */
-const FLASH_GAP_MS = 400;
-
-const ROLL_MS = 420;
-/** Every digit is a strip of 0-9 four times over, resting on the last set, so
- *  rolls that overlap (fast shuffling) still have digits to show. */
-const STRIP = '0123456789'.repeat(4).split('').join('\n');
-const REST = 30;
-
-const reducedMotion = (): boolean =>
-  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-
-const isDigit = (c: string): boolean => c >= '0' && c <= '9';
-
-/** A number whose digits roll upwards to their new value. */
-class Reels {
-  readonly el = h('b', { class: 'fx-cash', role: 'img' });
-  private text = '';
-  private cells: { ch: string; el: HTMLElement; strip: HTMLElement | null }[] = [];
-
-  show(text: string, roll: boolean): void {
-    if (text === this.text) return;
-    this.text = text;
-    this.el.setAttribute('aria-label', '$' + text);
-    // Lined up from the left: 99.5K → 100K keeps its reels and adds one.
-    while (this.cells.length > text.length) this.cells.pop()!.el.remove();
-    [...text].forEach((ch, i) => {
-      let cell = this.cells[i];
-      if (cell?.ch === ch) return;
-      if (!cell || !cell.strip || !isDigit(ch)) {
-        const strip = isDigit(ch) ? h('i', {}, STRIP) : null;
-        const el = h('span', { class: strip ? 'fx-reel' : 'fx-reel fx-reel--mark' }, strip ?? ch);
-        if (cell) cell.el.replaceWith(el); else this.el.appendChild(el);
-        cell = this.cells[i] = { ch: strip ? '0' : ch, el, strip };
-      }
-      if (!cell.strip) return;
-      const from = Number(cell.ch), to = Number(ch);
-      cell.ch = ch;
-      cell.strip.style.transform = `translateY(${-(REST + to)}em)`;
-      if (roll) this.turn(cell.strip, i, to > from ? to - from : to - from + 10);
-      else cell.strip.getAnimations?.().forEach((a) => a.cancel());
-    });
-  }
-
-  /** One full turn of every digit, landing back where it is. */
-  spin(): void {
-    this.cells.forEach((c, i) => { if (c.strip) this.turn(c.strip, i, 10); });
-  }
-
-  /** Roll upwards into place from `by` digits back. Added on top of any roll
-   *  still going, so a new gain mid-roll carries on smoothly. */
-  private turn(strip: HTMLElement, i: number, by: number): void {
-    strip.animate(
-      [{ transform: `translateY(${by}em)` }, { transform: 'translateY(0)' }],
-      // Later digits take a little longer to settle.
-      { duration: ROLL_MS + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)', composite: 'add' },
-    );
-  }
-}
+const FLASH_GAP_MS = 600;
 
 export class CashBox {
   readonly el: HTMLElement;
-  private readonly reels = new Reels();
+  private readonly reels = new Reels('fx-cash');
   private readonly coin = h('span', { class: 'fx-coin', aria: { hidden: 'true' } }, '$');
   private readonly winAmount = h('b', {});
   private readonly win = h('span', { class: 'fx-hud__win', aria: { hidden: 'true' } },
     this.winAmount, h('small', {}, 'BIG WIN'));
-  private readonly lastEl = h('b', {}, '+$0');
+  private readonly lastReels = new Reels('fx-last', true);
   private readonly last: HTMLElement;
   private readonly cash: HTMLElement;
   private lastFlash = -Infinity;
@@ -139,12 +84,12 @@ export class CashBox {
     this.el = h('div', { class: 'fx-hud__money' },
       this.cash,
       (this.last = h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
-        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastEl)),
+        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastReels.el)),
     );
     // Classes come off as each animation ends, so the next one always plays
     // (replayClass can't restart one that is still on the element).
     this.el.addEventListener('animationend', (e) => {
-      (e.target as HTMLElement).classList.remove('is-hop', 'is-slam', 'is-flip', 'is-tick', 'is-flash');
+      (e.target as HTMLElement).classList.remove('is-hop', 'is-slam', 'is-flip', 'is-flash');
       if (e.target !== this.win) return;
       this.win.classList.remove('is-on');
       if (!reducedMotion()) this.reels.spin();
@@ -170,6 +115,7 @@ export class CashBox {
     document.addEventListener(CASH_DEMO_EVENT, demo);
     this.offs.push(() => document.removeEventListener(CASH_DEMO_EVENT, demo));
     this.reels.show(formatShort(state.cash), false);
+    this.lastReels.show('+$0', false);
   }
 
   destroy(): void {
@@ -204,14 +150,9 @@ export class CashBox {
   }
 
   private showLast(amount: number, topHand: HandType | null): void {
-    const text = '+' + formatMoney(amount);
-    if (this.lastEl.textContent !== text) {
-      this.lastEl.textContent = text;
-      this.last.style.setProperty('--len', String(text.length));
-    }
+    this.lastReels.show('+' + formatMoney(amount), !document.hidden && !reducedMotion());
     this.last.style.setProperty('--hand', topHand ? handColor(topHand) : '');
     if (!(amount > 0) || document.hidden) return;
-    replayClass(this.lastEl, 'is-tick');
     const now = performance.now();
     if (now - this.lastFlash < FLASH_GAP_MS) return;
     this.lastFlash = now;

@@ -1,11 +1,13 @@
 /* =====================================================================
-   cash-box.css — the CASH window's rolling digits, the LAST SHUFFLE box and
+   cash-box.css — the CASH window's rolling digits (ui/Reels.ts), the LAST SHUFFLE box and
    the gold window for a big win (ui/CashBox.ts).
    Flat colours and hard edges.
    ===================================================================== */
 
 /* ---------- Rolling digits ---------- */
-.fx-hud__cash .fx-cash { display: inline-flex; line-height: 1; }
+.fx-reels { display: inline-flex; line-height: 1; }
+/* The coin and number sit in the middle, so LAST SHUFFLE lines up below. */
+.fx-hud__cash { justify-content: center; }
 .fx-reel {
   display: block;
   height: 1em;
@@ -43,22 +45,17 @@
 }
 /* The flash: a plain block of the hand's colour that fades. */
 .fx-hud__last::before { content: ''; position: absolute; inset: 0; background: var(--tag); opacity: 0; }
-.fx-hud__last.is-flash::before { animation: fx-last-flash .38s ease-out; }
-@keyframes fx-last-flash { 0% { opacity: .65; } 100% { opacity: 0; } }
+.fx-hud__last.is-flash::before { animation: fx-last-flash .55s ease-out; }
+@keyframes fx-last-flash { 0% { opacity: .4; } 100% { opacity: 0; } }
 .fx-hud__last > .fx-tagbox__tag { top: -8px; left: 6px; padding: 3px 5px 2px; }
 .fx-hud__last > b {
   position: relative;
-  /* Long amounts shrink to fit. */
-  font-size: min(32px, calc(460px / var(--len, 6)));
+  font-size: 32px;
   font-weight: normal;
-  line-height: 1;
   color: color-mix(in srgb, var(--tag) 80%, #fff);
   /* The same lettering as the cash number, in the hand's colour. */
   text-shadow: 0 0 6px color-mix(in srgb, var(--tag) 70%, transparent), 0 0 16px color-mix(in srgb, var(--tag) 35%, transparent), 2px 2px 0 #000;
-  font-variant-numeric: tabular-nums;
 }
-.fx-hud__last > b.is-tick { animation: fx-last-tick .3s ease-out; }
-@keyframes fx-last-tick { 0% { transform: translateY(-3px); } }
 
 /* ---------- Big win: the whole window turns gold ---------- */
 .fx-hud__win {
@@ -97,18 +94,15 @@
 
 @media (max-width: 600px) {
   .fx-hud__money { gap: 7px; }
-  /* Too short here to sit under the heading tag: centred in the room
-     between the tag and the right edge instead. */
-  .fx-hud__last { height: 29px; padding: 0 4px 0 108px; border-width: 2px; }
-  .fx-hud__last > b { font-size: min(24px, calc(190px / var(--len, 6))); }
+  /* A smaller tag, so the number fits in the middle below it. */
+  .fx-hud__last { height: 29px; padding-top: 0; border-width: 2px; }
+  .fx-hud__last > .fx-tagbox__tag { top: -9px; padding: 2px 4px 1px; font-size: 7px; }
+  .fx-hud__last > b { top: -1px; font-size: 24px; }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(290px / var(--len, 8))); }
   .fx-hud__win > small { font-size: 8px; }
 }
-@media (max-width: 380px) {
-  .fx-hud__last > b { font-size: min(23px, calc(166px / var(--len, 6))); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .fx-hud__last.is-flash::before, .fx-hud__last > b.is-tick, .fx-hud__win.is-on > small { animation: none; }
+  .fx-hud__last.is-flash::before, .fx-hud__win.is-on > small { animation: none; }
   .fx-hud__win.is-on { animation-name: fx-cash-still; }
   @keyframes fx-cash-still { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
 }

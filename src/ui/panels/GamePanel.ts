@@ -53,6 +53,7 @@ import { whenHelpDone } from '../helpFirst';
 import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { replayClass } from '../replayClass';
+import { Reels, reducedMotion } from '../Reels';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
@@ -363,7 +364,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const autoBuyBtn = TableAutoSwitch(state, 'fx-tv__auto');
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
-  const tvGain = h('b', { class: 'fx-tv__gain' }, '$0');
+  const tvReels = new Reels('fx-tv__gain', true);
+  const tvGain = tvReels.el;
+  let gainTable = -1;
   // Rush Hour: a row of flames along the top of the value box and a ×N tag
   // beside the number, so the buff shows on the table itself.
   const rushTag = h('span', { class: 'fx-tv__rush-x', hidden: true }, '');
@@ -440,7 +443,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     onClick: () => { const a = state.pit.active; if (a) purchases.openTable(a.tableId); },
   }, '') as HTMLButtonElement;
   const tvMid = h('div', { class: 'fx-tv__mid' }, tvValue, hotBadge, chBadge);
-  let gainShownAt = 0;
   const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
   const linesEl = h('div', { class: 'fx-lines' });
   const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther);
@@ -733,15 +735,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       }
     }
     autoBuyBtn.sync();
-    const gv = '+' + formatMoney(Math.max(0, t.lastShuffleGain));
-    if (tvGain.textContent !== gv) tvGain.textContent = gv;
+    // The digits roll to each new value, but not when another table opens.
+    tvReels.show('+' + formatMoney(Math.max(0, t.lastShuffleGain)), gainTable === t.id && !document.hidden && !reducedMotion());
+    gainTable = t.id;
     // Coloured by the hand type that earned this table the most.
     tvGain.style.setProperty('--hand', t.lastTopHand ? handColor(t.lastTopHand) : '');
-    // Pop the value on each new shuffle (rewind a running pop, no reflow).
-    if (t.lastShuffleAt && t.lastShuffleAt !== gainShownAt) {
-      gainShownAt = t.lastShuffleAt;
-      replayClass(tvValue, 'is-pop');
-    }
 
     // Tip jar (comes with the Floor Manager)
     tipBtn.hidden = !state.staff.floor;

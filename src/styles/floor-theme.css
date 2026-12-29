@@ -3604,8 +3604,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   text-shadow: 0 0 8px color-mix(in srgb, var(--hand, #ffbe50) 60%, transparent), 3px 3px 0 #000;
   font-variant-numeric: tabular-nums;
 }
-.fx-tv__value.is-pop .fx-tv__gain { display: inline-block; animation: fx-tv-pop .35s ease-out; }
-@keyframes fx-tv-pop { 0% { transform: scale(1.14); } 100% { transform: none; } }
 /* Hot: the value box burns orange and its glow flickers (opacity only). */
 .fx-tv__value::after {
   content: ''; position: absolute; inset: -3px; pointer-events: none; opacity: 0;
@@ -3727,7 +3725,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-tv__hot { padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall, .fx-tv__value.is-pop .fx-tv__gain { animation: none; }
+  .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall { animation: none; }
 }
 
 /* =====================================================================
