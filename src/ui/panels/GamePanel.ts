@@ -46,6 +46,7 @@ import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
+import { attachTableFire } from '../TableFire';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
 import { whenHelpDone } from '../helpFirst';
@@ -419,6 +420,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     h('div', { class: 'fx-tv__hot-txt' }, hotTime),
     h('span', { class: 'fx-tv__hot-bar', aria: { hidden: 'true' } }, hotFill),
   );
+  // Phones: flames round the whole table instead, and the time left in a small
+  // chip on its frame, so nothing moves when a table gets hot.
+  const hotChip = h('div', { class: 'fx-hotchip', hidden: true, role: 'status' }, '');
   // Another table is hot: a one-click jump there.
   const hotCallBtn = h('button', {
     class: 'fx-tv__hotcall', type: 'button', hidden: true,
@@ -635,7 +639,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   }
 
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
-    floor.el, felt, tableview, tvGlow, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
+    floor.el, felt, tableview, tvGlow, hotChip, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
   // Phones: goals, Quick Shop and missions share one box under the stage.
   const dock = PhoneDock();
@@ -653,6 +657,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       dock.el.classList.toggle('has-auto', auto);
     },
   });
+  const fire = attachTableFire(stage);
   // Phones: AUTO + SHUFFLE + chain live in a bar at the bottom of the screen.
   const shufBar = h('div', { class: 'fx-shufbar' });
   const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail.el, dock.el, shufBar);
@@ -668,9 +673,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       dock.slots.missions.append(rail.missions);
       dock.el.append(offers.timed);
       shufBar.append(autoBtn, shuffleBtn, combo.el);
+      stage.append(hotCallBtn);
       return;
     }
     root.prepend(quickShop);
+    chOther.before(hotCallBtn);
     rail.el.prepend(rail.missions);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
@@ -707,6 +714,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         if (floorWas === false && lastOpen !== null) floor.returnFrom(lastOpen);
         floor.show();
         glowAnim?.cancel();
+        fire.set(0);
+        hotChip.hidden = hotCallBtn.hidden = true;
       } else {
         floor.hide();
         paintedAt.clear();
@@ -767,7 +776,16 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     // Hot bonus
     const msLeft = t.boostUntil - Date.now();
     const left = Math.ceil(msLeft / 1000);
-    hotBadge.hidden = left <= 0;
+    const phoneHot = left > 0 && phoneMq.matches;
+    hotBadge.hidden = left <= 0 || phoneHot;
+    hotChip.hidden = !phoneHot;
+    // The flames die down over the last few seconds.
+    fire.set(phoneHot ? Math.min(1, 0.4 + left * 0.1) : 0);
+    if (phoneHot) {
+      const ct = `HOT ×${HOT.mult} · ${left}S`;
+      if (hotChip.textContent !== ct) hotChip.textContent = ct;
+      hotChip.classList.toggle('is-ending', left <= 5);
+    }
     tvMid.classList.toggle('is-hot', left > 0);
     if (left > 0) {
       const ht = `${left}S LEFT`;
@@ -824,6 +842,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;
+    // (Phones: it goes where the timer chip does, or below if that's up.)
+    hotCallBtn.classList.toggle('is-low', phoneHot);
     if (otherHot && call) {
       const txt = `TABLE ${call.tableId} IS HOT! ${Math.ceil((call.until - Date.now()) / 1000)}S`;
       const sp = hotCallBtn.querySelector('span:last-child')!;
@@ -1264,6 +1284,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     window.clearInterval(visitorTimer);
     observer.disconnect();
     floor.destroy();
+    fire.destroy();
     combo.destroy();
     offers.destroy();
     clearLineVisibility();
