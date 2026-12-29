@@ -7,6 +7,7 @@
  *   npx tsx scripts/sim-bonus.ts /tmp/s12.json [minutes=60] [term …]
  *
  * TAPS=n taps a second (default 1.5; a third of that once Auto-Shuffle runs).
+ * CHAIN_MIN=n drops the Shuffle Chain every n minutes (default 10).
  * PERKS=house_edge:5,velocity:2 plays a player with more talents.
  */
 import './sim-shim';
@@ -26,6 +27,8 @@ import { bonusPower, openBonusCasino } from '../src/game/bonusSession';
 const [file, mins = '60', ...only] = process.argv.slice(2);
 const MINUTES = Number(mins);
 const TAPS = Number(process.env.TAPS ?? 1.5);
+/** The player drops the Shuffle Chain this often. */
+const CHAIN_S = Number(process.env.CHAIN_MIN ?? 10) * 60;
 const save = JSON.parse(readFileSync(file!, 'utf8')) as StateSnapshot;
 for (const p of (process.env.PERKS ?? '').split(',').filter(Boolean)) {
   const [id, n] = p.split(':') as [string, string];
@@ -82,6 +85,10 @@ function play(boost: string, handicap: string): string {
       const real = Math.min(ticks, 2);
       const before = eng._snap(), tally = {};
       eng.hitTallies.push(tally);
+      // The shuffles that aren't really played count for the chain too.
+      const chained = s.shop.comboUnlocked && ticks > real ? (taps / (taps + auto)) * (ticks - real) : 0;
+      if (t % CHAIN_S < DT) s.combo.count = 0;
+      s.combo.count += chained;
       for (let i = 0; i < real; i++) {
         const manual = Math.random() < taps / (taps + auto);
         if (manual) s.combo.lastClickAt = Date.now();

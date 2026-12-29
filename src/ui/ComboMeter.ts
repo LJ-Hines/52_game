@@ -1,15 +1,15 @@
 /**
  * ComboMeter — the shuffle-chain readout beside the SHUFFLE button.
  *
- *   ×1.25        this shuffle's payout multiplier (+5% per shuffle in a row)
- *   6 IN A ROW   the current chain
+ *   ×1.2500      this shuffle's payout multiplier (+0.05% per shuffle in a row)
+ *   501 IN A ROW   the current chain
  *   ▬▬▬▬▬▬▭▭▭    time left (3s, 6s during Hot Streak) before the chain resets
  *
  * Driven by `comboChange`; the timer bar animates with rAF only while a
  * chain is alive.
  */
 import type { GameState } from '../game/state';
-import { computeMultiplier, effectiveComboCap, windowProgress, COMBO_CONFIG } from '../game/combo';
+import { computeMultiplier, effectiveComboCap, windowProgress, chainMultText, CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
 import { computeAngelEffects } from '../game/angelPrestige';
 import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 import { h } from '../utils/dom';
@@ -17,13 +17,13 @@ import { replayClass } from './replayClass';
 
 export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => void } {
   const tag = h('b', { class: 'fx-tagbox__tag' }, 'SHUFFLE CHAIN');
-  const mult = h('span', { class: 'fx-combo__mult' }, '×1.00');
+  const mult = h('span', { class: 'fx-combo__mult' }, chainMultText(1));
   const count = h('span', { class: 'fx-combo__count' }, '');
   const fill = h('i', {});
   const el = h('div', {
     class: 'fx-combo fx-tagbox is-idle',
     role: 'status',
-    title: 'Shuffle chain: every SHUFFLE within 3 seconds of the last adds +5% to the payout.',
+    title: `Shuffle chain: every SHUFFLE within 3 seconds of the last adds +${CHAIN_STEP_TEXT} to the payout.`,
   },
     tag,
     mult,
@@ -50,9 +50,9 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     const c = cap();
     const m = computeMultiplier(n, c);
     const atCap = n >= COMBO_CONFIG.MIN_ACTIVE && m >= c - 1e-9;
-    const mt = `×${m.toFixed(2)}`;
+    const mt = chainMultText(m);
     if (mult.textContent !== mt) mult.textContent = mt;
-    const ct = n > 0 ? `${n} IN A ROW${atCap ? ' · MAX' : ''}` : `+5% PER SHUFFLE · BEST ${state.combo.bestChain}`;
+    const ct = n > 0 ? `${n.toLocaleString('en-US')} IN A ROW${atCap ? ' · MAX' : ''}` : `+${CHAIN_STEP_TEXT} PER SHUFFLE · BEST ${state.combo.bestChain.toLocaleString('en-US')}`;
     if (count.textContent !== ct) count.textContent = ct;
     el.classList.toggle('is-idle', n === 0);
     el.classList.toggle('is-hot', m >= 1.5);

@@ -58,7 +58,7 @@ export const ECONOMY = Object.freeze({
   autoShuffleMinIntervalMs: 250,
 
 
-  /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
+  /** Pro Shop: unlocks the manual shuffle chain (a little more per shuffle in a row). */
   comboUnlockPrice: 50_000,
   /* Payout upgrade prices live in TABLE_TUNING.doublerBase (tables.ts). */
 

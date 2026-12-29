@@ -2,7 +2,7 @@
  * Angel Prestige — meta progression (house chips). Players cash out lifetime earnings
  * for angels, which grant permanent % multipliers and let you buy prestige upgrades.
  */
-import { COMBO_CONFIG } from './combo';
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
 import { TABLE_SLOT_COUNT } from './tables';
 
 export const ANGEL_CONFIG = Object.freeze({
@@ -153,7 +153,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     icon: '✦',
     at: { tier: 3, col: 3 }, after: [{ id: 'velocity', level: 1 }],
     name: 'Combo Mastery',
-    desc: 'Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +5% per shuffle.',
+    desc: `Raises the manual shuffle-chain cap from ×2 to ×3, so longer chains keep paying +${CHAIN_STEP_TEXT} per shuffle.`,
     maxLevel: 1,
     baseCost: 1,
     costMult: 1, costs: [3],

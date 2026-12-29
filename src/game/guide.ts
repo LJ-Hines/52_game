@@ -19,6 +19,7 @@
  *
  * Cashing out is the last step and ends the run, so the path never runs out.
  */
+import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
@@ -216,7 +217,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.comboUnlockPrice;
     return {
       text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
-      hint: 'Shuffle again within 3 seconds and each shuffle in a row pays 5% more, up to ×2.',
+      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}.`,
       pct: cashPct(st, cost), link: 'shop',
     };
   });

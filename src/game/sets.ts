@@ -41,7 +41,7 @@ export const SET_TUNING = Object.freeze({
   /** Coin Counter reward: chip drops are multiplied by this. */
   coinCounterDropMult: 1.25,
   /** Combo King: best manual combo needed. */
-  comboKingChain: 250,
+  comboKingChain: 2_000,
 });
 
 export function hasSet(state: GameState, id: string): boolean {

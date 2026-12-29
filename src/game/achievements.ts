@@ -505,7 +505,7 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     accent: 'var(--accent-crimson)',
     metric: 'best manual combo',
     tiers: [SET_TUNING.comboKingChain],
-    describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain}-shuffle manual combo`,
+    describe: (t) => t >= 1 ? 'Set complete — long live the chain.' : `Reach a ${SET_TUNING.comboKingChain.toLocaleString('en-US')}-shuffle manual combo`,
     rewardHint: () => 'Free Combo Insurance: a lapsed chain always gets one more chance before it resets',
   },
 

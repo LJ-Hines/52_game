@@ -87,27 +87,28 @@ export type Size = 1 | 2 | 3;
 export const SIZE_NAME: Record<Size, string> = { 1: 'SHORT', 2: 'MEDIUM', 3: 'LONG' };
 
 /** What a goal can ask for, against a casino paying POWER a deck with no
- *  handicap: money, the best shuffle, and hands or decks counted. */
-interface Grow { money: number; best: number; count: number }
+ *  handicap: money in the first 15 minutes and by 45, the best shuffle, and
+ *  hands or decks counted. */
+interface Grow { early: number; money: number; best: number; count: number }
 /** What the simulated casino's first deck paid, when the sizes below were set. */
 const POWER = 550;
 /** How much of that each handicap leaves (scripts/sim-bonus.ts), so that every
  *  goal can be reached under every one of them. */
 const LEFT: Record<HandicapId, Grow> = {
-  no_spades: { money: 0.075, best: 0.11, count: 0.3 },
-  no_auto: { money: 0.8, best: 0.8, count: 0.8 },
-  no_pairs: { money: 0.28, best: 0.38, count: 0.5 },
-  one_hand: { money: 0.24, best: 0.34, count: 0.5 },
-  short_stack: { money: 0.65, best: 0.41, count: 0.75 },
-  no_staff: { money: 0.13, best: 0.33, count: 0.45 },
-  small_room: { money: 0.35, best: 0.36, count: 0.7 },
-  dear: { money: 0.42, best: 0.52, count: 0.5 },
+  no_spades: { early: 0.06, money: 0.035, best: 0.07, count: 0.22 },
+  no_auto: { early: 0.8, money: 0.8, best: 0.8, count: 0.8 },
+  no_pairs: { early: 0.1, money: 0.25, best: 0.3, count: 0.36 },
+  one_hand: { early: 0.1, money: 0.29, best: 0.31, count: 0.43 },
+  short_stack: { early: 0.85, money: 0.62, best: 0.55, count: 0.8 },
+  no_staff: { early: 0.28, money: 0.1, best: 0.35, count: 0.48 },
+  small_room: { early: 0.7, money: 0.36, best: 0.42, count: 0.68 },
+  dear: { early: 0.18, money: 0.47, best: 0.5, count: 0.45 },
 };
 /** A casino that pays more also grows faster: what it earns goes up with the
  *  square of its pay, what it deals a good deal less. */
 export function goalTarget(goal: GoalId, handicap: HandicapId, power: number): number {
   const by = Math.max(0.5, power / POWER), left = LEFT[handicap];
-  return GOALS[goal].target({ money: by * by * left.money, best: by * by * left.best, count: Math.pow(by, 0.6) * left.count });
+  return GOALS[goal].target({ early: by * by * left.early, money: by * by * left.money, best: by * by * left.best, count: Math.pow(by, 0.6) * left.count });
 }
 
 interface GoalDef {
@@ -141,13 +142,13 @@ export const ROYALS = { count: 3, windowMs: 10 * 60_000 } as const;
 const ROYALS_PER_MILLION_DECKS = (48 * 4 * 1e6) / 2_598_960;
 
 export const GOALS: Record<GoalId, GoalDef> = {
-  cash_dash: { name: 'Cash Dash', icon: '$', size: 1, minutes: 15, money: true, target: (g) => tidy(6.6e7 * g.money), text: (n) => `Earn ${cash(n)}` },
-  tables: { name: 'Grand Opening', icon: '⊞', size: 1, minutes: 25, target: (g) => Math.min(10, Math.round(2 + 5 * g.count)), text: (n) => `Have ${n} tables open`, clash: ['small_room'] },
-  quads: { name: 'Four Play', icon: '4', size: 1, minutes: 20, target: (g) => tidy(500 * g.count), text: (n) => `Find ${whole(n)} four of a kinds`, clash: ['no_spades'] },
-  decks: { name: 'Dealer\'s Shift', icon: '▤', size: 1, minutes: 20, target: (g) => tidy(45_000 * g.count), text: (n) => `Shuffle ${whole(n)} decks` },
-  big_one: { name: 'The Big One', icon: '★', size: 2, minutes: 40, money: true, target: (g) => tidy(6.6e5 * g.best), text: (n) => `Earn ${cash(n)} in one shuffle` },
-  cash_haul: { name: 'Big Haul', icon: '⛁', size: 2, minutes: 45, money: true, target: (g) => tidy(2.2e9 * g.money), text: (n) => `Earn ${cash(n)}` },
-  straight_flush: { name: 'Straight and Narrow', icon: '⇒', size: 2, minutes: 40, target: (g) => tidy(180 * g.count), text: (n) => `Find ${whole(n)} straight flushes` },
+  cash_dash: { name: 'Cash Dash', icon: '$', size: 1, minutes: 15, money: true, target: (g) => tidy(2.4e7 * g.early), text: (n) => `Earn ${cash(n)}` },
+  tables: { name: 'Grand Opening', icon: '⊞', size: 1, minutes: 25, target: (g) => Math.min(10, Math.round(2 + 4 * g.count)), text: (n) => `Have ${n} tables open`, clash: ['small_room', 'no_spades'] },
+  quads: { name: 'Four Play', icon: '4', size: 1, minutes: 20, target: (g) => tidy(290 * g.count), text: (n) => `Find ${whole(n)} four of a kinds`, clash: ['no_spades'] },
+  decks: { name: 'Dealer\'s Shift', icon: '▤', size: 1, minutes: 20, target: (g) => tidy(25_000 * g.count), text: (n) => `Shuffle ${whole(n)} decks` },
+  big_one: { name: 'The Big One', icon: '★', size: 2, minutes: 40, money: true, target: (g) => tidy(2.2e5 * g.best), text: (n) => `Earn ${cash(n)} in one shuffle` },
+  cash_haul: { name: 'Big Haul', icon: '⛁', size: 2, minutes: 45, money: true, target: (g) => tidy(1e9 * g.money), text: (n) => `Earn ${cash(n)}` },
+  straight_flush: { name: 'Straight and Narrow', icon: '⇒', size: 2, minutes: 40, target: (g) => tidy(105 * g.count), text: (n) => `Find ${whole(n)} straight flushes` },
   royals: { name: 'Royal Family', icon: '♛', size: 1, minutes: null, target: () => ROYALS.count, text: (n) => `Find ${n} Royal Flushes within ${ROYALS.windowMs / 60_000} minutes of each other` },
   every_hand: { name: 'By the Book', icon: '▦', size: 3, minutes: null, target: () => 1, text: () => 'Find every poker hand' },
 };
