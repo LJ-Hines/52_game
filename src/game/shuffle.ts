@@ -31,17 +31,13 @@ import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIn
 import { ruleHandMods, ruleTableMult } from './houseRules';
 import { bonusPayMult, doubleCashOn, noteBonusRoyals, noteBonusShuffle, rollBonusRoyals, touchMult } from './bonusRun';
 import { boostShare } from './boosts';
+import { FLOOR_SAMPLE_DECKS, FLOOR_SAMPLE_THRESHOLD, awayRounds, bookDraws, countHands, fillBook } from './unseenHands';
 import { noteAwayCash } from './bounties';
 import type { AwayBuyer, AwayBuys } from './prestigePerks';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
 
-/** Above this many decks on the floor, tables other than the one the
- *  player is looking at shuffle a rotating sample of decks per tick and
- *  their earnings / counters are scaled up to the full table. */
-export const FLOOR_SAMPLE_THRESHOLD = 104;
-/** Decks per background table that really shuffle each tick when sampling. */
-export const FLOOR_SAMPLE_DECKS = 13;
+export { FLOOR_SAMPLE_DECKS, FLOOR_SAMPLE_THRESHOLD };
 /** Time away: deal sample decks for about this long over all tables, and at
  *  least this many a table, to see what each one pays. */
 const AWAY_SAMPLE_MS = 300;
@@ -51,7 +47,7 @@ const AWAY_BUY_STEPS = 60;
 
 /** For the real casino during a bonus run, which is caught up every few seconds:
  *  fewer sample decks, one round of buying, and the time left over kept. */
-export interface CatchUpOptions { sampleDecks?: number; steps?: number; carry?: { ms: number } }
+export interface CatchUpOptions { sampleDecks?: number; steps?: number; carry?: { ms: number }; /** The caller counts the hands itself. */ noHands?: boolean }
 
 /** What a trip away brought in. */
 export interface AwayResult {
@@ -63,6 +59,9 @@ export interface AwayResult {
   uncapped: number;
   cashCap: number;
   wallMs: number;
+  /** New hands in the Hands book, and rounds of it finished. */
+  hands: number;
+  rounds: number;
   /** What automation bought, if any of it works while away. */
   bought: AwayBuys | null;
   /** Achievement tiers the new totals finished. */
@@ -971,9 +970,10 @@ export class ShuffleEngine {
 
   /**
    * Credit the time Auto-Shuffle ran without the player (game closed, or its
-   * tab in the background). Only two things move: unique shuffles, without
-   * limit, and cash, up to `cashCap`. Missions, the Hands book, Hand Upgrades,
-   * hand counts, challenges, tips and the jackpot all wait for the player, so
+   * tab in the background). Three things move: unique shuffles and hands found,
+   * without limit, and cash, up to `cashCap`. Hands found can finish the run
+   * (awayRounds); its party waits for the player. So do missions, Hand
+   * Upgrades, the WANTED board, challenges, tips and the jackpot, so
    * nothing here goes through `shuffleAll`: decks are dealt on the side to see
    * what each table pays on average, and that is multiplied up.
    *
@@ -983,7 +983,7 @@ export class ShuffleEngine {
   catchUpOffline(wallMs: number, cashCap: number, buyer: AwayBuyer | null = null, opts: CatchUpOptions = {}): AwayResult {
     const { state } = this;
     const out: AwayResult = {
-      simulated: 0, unique: 0, earnings: 0, uncapped: 0, cashCap, wallMs, bought: null, achievementsEarned: [],
+      simulated: 0, unique: 0, earnings: 0, uncapped: 0, cashCap, wallMs, hands: 0, rounds: 0, bought: null, achievementsEarned: [],
     };
     if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled || trialBlocksAuto(state)) return out;
     // A day that ended while away starts its new missions first.
@@ -1006,6 +1006,7 @@ export class ShuffleEngine {
 
     const steps = opts.steps ?? (buyer ? AWAY_BUY_STEPS : 1);
     let time = opts.carry?.ms ?? 0;
+    let draws = 0;
     for (let i = 0; i < steps; i++) {
       time += wallMs / steps;
       const interval = autoIntervalMs(state);
@@ -1019,13 +1020,19 @@ export class ShuffleEngine {
         const paid = Math.min(total, cashCap - out.earnings);
         out.uncapped += total;
         out.earnings += paid;
-        out.simulated += ticks * open.reduce((n, t) => n + t.lines.length, 0);
+        const dealt = ticks * open.reduce((n, t) => n + t.lines.length, 0);
+        out.simulated += dealt;
+        draws += bookDraws(state, dealt);
         state.cash += paid;
         if (total > 0) open.forEach((t, j) => { t.earned += made[j]! * (paid / total); });
       }
       buyer?.shop();
     }
     if (opts.carry) opts.carry.ms = time;
+    if (!opts.noHands) {
+      countHands(state, out.simulated);
+      ({ hands: out.hands, rounds: out.rounds } = fillBook(state, draws, awayRounds(state)));
+    }
     out.unique = addShuffles(state.shuffleArchive, out.simulated);
     out.bought = buyer?.bought() ?? null;
 

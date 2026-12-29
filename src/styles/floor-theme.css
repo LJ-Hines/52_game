@@ -4171,7 +4171,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 @media (prefers-reduced-motion: reduce) { .fx-wb .fx-modal__card { animation: none; } }
 .fx-wb__away { margin-left: auto; font-family: var(--font-title); font-size: 8px; color: var(--fx-bar-text); white-space: nowrap; }
 .fx-wb__body { display: grid; gap: 18px; padding: 8px 12px 0; }
-.fx-wb__pair { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.fx-wb__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+.fx-wb__pair > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .fx-wb__cash { font-family: var(--font-title); font-size: 24px; line-height: 1.2; color: #8fd16a; text-shadow: 2px 2px 0 #000; }
 .fx-wb__safe { display: flex; align-items: center; gap: 10px; font-size: 17px; color: var(--text-muted); }
 .fx-wb__bar { flex: 1; min-width: 40px; height: 9px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); }

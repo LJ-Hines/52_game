@@ -44,7 +44,7 @@ import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal } from './ui/WelcomeBackModal';
 import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
-import { whenHelpDone } from './ui/helpFirst';
+import { helpOpen, whenHelpDone } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
@@ -92,7 +92,7 @@ installExitFlush(state);
 
 // ============ Offline catch-up ============
 // Away = the game is closed, or its tab is in the background, for more than
-// 10 seconds. Only unique shuffles and cash move then (engine.catchUpOffline).
+// 10 seconds. Only unique shuffles, hands found and cash move then (engine.catchUpOffline).
 // We credit them eagerly, before the player starts interacting.
 // The cash is also already added — the WelcomeBackModal is a celebratory
 // reveal, not the actual transfer.
@@ -265,7 +265,9 @@ document.addEventListener('visibilitychange', () => {
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     const summary = result;
-    whenHelpDone(() => document.body.appendChild(WelcomeBackModal({ state: casino.state, summary })));
+    const show = (): void => { document.body.appendChild(WelcomeBackModal({ state: casino.state, summary })); };
+    // A run finished meanwhile: say so before its party and walkthrough start.
+    if (summary.rounds && !helpOpen()) show(); else whenHelpDone(show);
   }
   saveNow();
 });

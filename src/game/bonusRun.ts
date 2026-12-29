@@ -216,7 +216,7 @@ export interface BonusRun extends BonusPicks {
   /** The bonus casino's counts when it opened. */
   from: BonusCounts;
   /** What the real casino had when the run began. */
-  home: { cash: number; earned: number; shuffles: number; tiers: number };
+  home: { cash: number; earned: number; shuffles: number; tiers: number; hands: number };
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -259,7 +259,7 @@ export function loadBonusRun(raw: unknown): BonusRun | null {
     limitMs: r.limitMs ? num(r.limitMs) : null, playedMs: num(r.playedMs), best: num(r.best),
     royals: Array.isArray(r.royals) ? r.royals.map(num).slice(-ROYALS.count) : [],
     done: r.done === 'won' || r.done === 'lost' || r.done === 'quit' ? r.done : null, from,
-    home: { cash: num(r.home?.cash), earned: num(r.home?.earned), shuffles: num(r.home?.shuffles), tiers: num(r.home?.tiers) },
+    home: { cash: num(r.home?.cash), earned: num(r.home?.earned), shuffles: num(r.home?.shuffles), tiers: num(r.home?.tiers), hands: num(r.home?.hands) },
   };
 }
 

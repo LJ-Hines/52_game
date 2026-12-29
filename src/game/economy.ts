@@ -62,7 +62,7 @@ export const ECONOMY = Object.freeze({
   comboUnlockPrice: 50_000,
   /* Payout upgrade prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
-  /** Time away: Auto-Shuffle keeps going, but only unique shuffles and cash
+  /** Time away: Auto-Shuffle keeps going, but only unique shuffles, hands found and cash
    *  move (see catchUpOffline). Every shuffle counts, but the cash it brings in is capped per return.
    *  The Night Safe (shop) raises the cap ×10 a level, up to $1T. Each level
    *  costs half its new cap, so one trip away can't pay for the next level. */

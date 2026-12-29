@@ -128,7 +128,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: '.fx-prod[data-id="night_safe"]', view: 'shop', settleMs: 200, padding: 4,
       title: 'It Works While You\'re Away',
-      body: `Close the game and unique shuffles and cash keep coming. The Night Safe holds the cash, ${formatMoney(awayCashCap(0)).replace(/\.0+(?=\D|$)/, '')} a trip to begin with. Upgrade it here to hold more.`,
+      body: `Close the game and it keeps shuffling, finding hands and earning cash. The Night Safe holds the cash, ${formatMoney(awayCashCap(0)).replace(/\.0+(?=\D|$)/, '')} a trip to begin with. Upgrade it here to hold more.`,
     }, {
       target: '.fx-prod[data-id="table"]', view: 'shop', settleMs: 200, padding: 4,
       title: 'New: More Tables',
@@ -265,7 +265,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: '.fx-bonus__go', view: 'challenges', padding: 4,
       title: 'Your Casino Keeps Dealing',
-      body: 'Nothing here is cashed out or reset. While you play a bonus run, your own casino keeps shuffling, earning and finishing achievements. Press PLAY whenever you like to see the cards.',
+      body: 'Nothing here is cashed out or reset. While you play a bonus run, your own casino keeps shuffling, earning, finding hands and finishing achievements. Press PLAY whenever you like to see the cards.',
     }],
   },
   one_table: {

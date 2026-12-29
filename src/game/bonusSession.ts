@@ -7,8 +7,9 @@
  * with an engine and achievements of its own, and is caught up every few
  * seconds by the same rules as time away: shuffles, cash and automation that
  * works while away. On top of that its hands found keep counting, so every
- * achievement can still finish. Its Hands book, missions, Hand Upgrades and
- * tips wait for the player.
+ * achievement can still finish, and its Hands book keeps filling. A round that
+ * ends meanwhile counts, but its party and the cash-out wait until the player
+ * is home. Missions, the WANTED board, Hand Upgrades and tips wait too.
  *
  * Saves hold the real casino, with the bonus one inside (GameState.saveJSON),
  * so nothing that goes wrong in a bonus run can reach it.
@@ -18,8 +19,8 @@ import {
   GOALS, HEAD_STARTS, BOOST, OFFER_KEEP_MS, REWARD, bonusStartHands, boostOn, dealOffer, goalProgress, validPicks,
   type BonusCounts, type BonusPicks, type BonusRun,
 } from './bonusRun';
-import { HAND_TOTALS } from './handCollection';
-import { ALL_HANDS, WINDOWS_PER_DECK } from './handUpgrades';
+import { collectionSize } from './dailyHands';
+import { allHandTypeCodes } from './handCollection';
 import { INTRO_IDS } from './intros';
 import { rollTarget, type LuckyCharm } from './luckyCharms';
 import { resetPay } from './offers';
@@ -29,8 +30,9 @@ import { ShuffleEngine } from './shuffle';
 import { GameState, makeTable, type StateSnapshot, type Stats } from './state';
 import { activeTrial } from './trials';
 import { addShuffles, emptyArchive } from './uniqueShuffle';
+import { bookDraws, countHands, fillBook } from './unseenHands';
 import { noteAwayCash } from './bounties';
-import type { HandType, Suit } from '../core/types';
+import type { Suit } from '../core/types';
 
 /** How often the real casino is caught up during a run. */
 const HOME_STEP_MS = 5_000;
@@ -104,6 +106,8 @@ interface Home {
   carry: { ms: number };
   hands: Record<string, number>;
   waitMs: number;
+  /** Fives dealt but not in the Hands book yet: a few are put in each second. */
+  draws: number;
 }
 let home: Home | null = null;
 
@@ -122,48 +126,28 @@ function openHome(state: GameState, snap: StateSnapshot): void {
   const achievements = new AchievementEngine(real);
   real.events.on('change', () => achievements.checkAll());
   home = {
-    state: real, engine: new ShuffleEngine(real), purchases: new Purchases(real), achievements, carry: { ms: 0 }, hands: {}, waitMs: 0,
+    state: real, engine: new ShuffleEngine(real), purchases: new Purchases(real), achievements, carry: { ms: 0 }, hands: {}, waitMs: 0, draws: 0,
   };
   state.home = real;
+  allHandTypeCodes(); // built once, here rather than in the middle of play
 }
 
-/** The hands in `decks` more decks, on average. Missions don't count them, as with time away. */
-function countHands(h: Home, decks: number): void {
-  const { state } = h;
-  const add = (key: string, type: HandType, share: number, put: (n: number) => void): void => {
-    const v = (decks * WINDOWS_PER_DECK * HAND_TOTALS[type] * share) / ALL_HANDS + (h.hands[key] ?? 0);
-    const n = Math.floor(v);
-    h.hands[key] = v - n;
-    if (n) put(n);
-  };
-  const st = state.stats;
-  const bases = [state.daily.baseline, state.weekly.baseline];
-  const plain: [typeof COUNTS[number], HandType][] = [
-    ['totalPairs', 'One Pair'], ['twoPairsFound', 'Two Pair'], ['threeOfAKindsFound', 'Three of a Kind'], ['straightsFound', 'Straight'],
-    ['fullHousesFound', 'Full House'], ['fourOfAKindsFound', 'Four of a Kind'], ['straightFlushesFound', 'Straight Flush'], ['royalFlushesFound', 'Royal Flush'],
-  ];
-  for (const [key, type] of plain) {
-    add(key, type, 1, (n) => {
-      st[key] += n;
-      for (const b of bases) if (key in b) (b as unknown as Record<string, number>)[key]! += n;
-      // Bounties are for hands found in play.
-      if (key === 'royalFlushesFound') state.bounties.royalsFrom += n;
-    });
-  }
-  for (const x of SUITS) {
-    add(`flush_${x}`, 'Flush', 0.25, (n) => {
-      st.flushesBySuit[x] += n;
-      for (const b of bases) b.flushesBySuit[x] += n;
-    });
-  }
+/** Least a second's share of the book, so what's waiting never piles up. */
+const BOOK_STEP = 20_000;
+
+function drawSome(h: Home, most: number): void {
+  const n = Math.min(Math.floor(h.draws), Math.ceil(most));
+  h.draws -= n;
+  fillBook(h.state, n);
 }
 
 /** Let the real casino deal for `ms`. */
 function runHome(h: Home, ms: number): void {
   const { state, engine, purchases } = h;
-  const out = engine.catchUpOffline(ms, Infinity, awayBuyer(state, purchases), { sampleDecks: HOME_SAMPLE_DECKS, steps: 1, carry: h.carry });
+  const out = engine.catchUpOffline(ms, Infinity, awayBuyer(state, purchases), { sampleDecks: HOME_SAMPLE_DECKS, steps: 1, carry: h.carry, noHands: true });
   if (!out.simulated) return;
-  countHands(h, out.simulated);
+  countHands(state, out.simulated, h.hands);
+  h.draws += bookDraws(state, out.simulated);
   state.markChanged();
 }
 
@@ -175,7 +159,7 @@ export function openBonusCasino(state: GameState, picks: BonusPicks, target: num
   const run: BonusRun = {
     ...picks, target, size, limitMs: minutes === null ? null : minutes * 60_000,
     playedMs: 0, best: 0, royals: [], done: null, from: {},
-    home: { cash: state.cash, earned: state.stats.lifetimeMoney, shuffles: state.stats.totalShuffles, tiers: tiersOf(state) },
+    home: { cash: state.cash, earned: state.stats.lifetimeMoney, shuffles: state.stats.totalShuffles, tiers: tiersOf(state), hands: collectionSize(state) },
   };
   state.bonusRun = run;
   makeFresh(state);
@@ -247,6 +231,7 @@ export function tickBonusRun(state: GameState, ms: number): void {
     runHome(home, home.waitMs);
     home.waitMs = 0;
   }
+  drawSome(home, Math.max(BOOK_STEP, home.draws / 4));
   if (r.done) return;
   r.playedMs += ms;
   const have = goalProgress(state);
@@ -272,18 +257,21 @@ export interface HomeComing {
   earned: number;
   shuffles: number;
   tiers: number;
+  /** New hands in its Hands book. */
+  hands: number;
   charm: LuckyCharm | null;
   cash: number;
 }
 
 /** What the real casino has done since the run began. */
-export function homeNews(state: GameState): { earned: number; shuffles: number; tiers: number } {
+export function homeNews(state: GameState): { earned: number; shuffles: number; tiers: number; hands: number } {
   const real = state.home, r = state.bonusRun;
-  if (!real || !r) return { earned: 0, shuffles: 0, tiers: 0 };
+  if (!real || !r) return { earned: 0, shuffles: 0, tiers: 0, hands: 0 };
   return {
     earned: Math.max(0, real.stats.lifetimeMoney - r.home.earned),
     shuffles: Math.max(0, real.stats.totalShuffles - r.home.shuffles),
     tiers: Math.max(0, tiersOf(real) - r.home.tiers),
+    hands: Math.max(0, collectionSize(real) - r.home.hands),
   };
 }
 
@@ -306,6 +294,7 @@ export function goHome(state: GameState): HomeComing | null {
   const r = state.bonusRun;
   if (!r || !home) return null;
   if (home.waitMs > 0) runHome(home, home.waitMs);
+  drawSome(home, home.draws);
   const news = homeNews(state);
   const real = home.state;
 

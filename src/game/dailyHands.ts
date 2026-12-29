@@ -255,7 +255,8 @@ export function snapshotBaseline(state: GameState | null): DailyProgress['baseli
   };
 }
 
-function collectionSize(state: GameState): number {
+/** Every new hand ever put in the Hands book, over all rounds and runs. */
+export function collectionSize(state: GameState): number {
   // Finished laps and books cleared by a cash-out count too, so a mission
   // keeps its progress when one ends.
   let n = state.collectionLaps * LAP_HANDS + state.handsBanked;

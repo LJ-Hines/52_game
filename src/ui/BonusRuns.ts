@@ -16,6 +16,7 @@ import { bonusBlocked, bonusPower, currentOffer, goHome, homeNews, quitBonusRun,
 import { cueNow } from '../game/gameAudio';
 import { RARITIES, charmColor, charmName, charmText } from '../game/luckyCharms';
 import { MYSTERY_ICON, MYSTERY_NAME, bonusRunsHint } from '../game/mysteries';
+import { collectionTotals } from '../game/handCollection';
 import type { GameState } from '../game/state';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
@@ -195,10 +196,12 @@ function newsText(state: GameState): string {
   return `+${formatMoney(n.earned)}`;
 }
 
-function newsBox(n: { earned: number; shuffles: number; tiers: number }): HTMLElement {
+function newsBox(real: GameState, n: { earned: number; shuffles: number; tiers: number; hands: number }): HTMLElement {
+  const book = collectionTotals(real.handCollection);
   return tagBox('YOUR OWN CASINO', 'mint',
     h('b', {}, `+${formatMoney(n.earned)}`),
-    h('span', {}, `${n.shuffles.toLocaleString('en-US')} shuffles${n.tiers ? ` · ${n.tiers} achievement tier${n.tiers === 1 ? '' : 's'}` : ''} while you were here`));
+    h('span', {}, `${n.shuffles.toLocaleString('en-US')} shuffles${n.tiers ? ` · ${n.tiers} achievement tier${n.tiers === 1 ? '' : 's'}` : ''} while you were here`),
+    h('span', {}, `${n.hands.toLocaleString('en-US')} new hands · Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full${real.runComplete ? ' · ready to cash out' : ''}`));
 }
 
 function openDetails(state: GameState): void {
@@ -217,12 +220,12 @@ function openDetails(state: GameState): void {
       tagBox('REWARD', 'plum', h('b', {}, `${w.icon} ${w.name}`), h('span', {}, w.text(r.size))),
       tagBox('BOOST', 'green', h('b', {}, `${b.icon} ${b.name}`), h('span', {}, b.text)),
       tagBox('HANDICAP', 'red', h('b', {}, `${x.icon} ${x.name}`), h('span', {}, x.text)),
-      newsBox(homeNews(state)))],
+      newsBox(state.home ?? state, homeNews(state)))],
     foot: [quit, yes('KEEP PLAYING', () => win.close())],
   });
 }
 
-function openResult(run: BonusRun, got: HomeComing): void {
+function openResult(state: GameState, run: BonusRun, got: HomeComing): void {
   const w = REWARDS[run.reward];
   const c = got.charm;
   const prize = c
@@ -235,7 +238,7 @@ function openResult(run: BonusRun, got: HomeComing): void {
       h('p', { class: 'fx-bonus__say' }, got.won
         ? `${goalText(run)}: done in ${clock(run.playedMs)}. Welcome back to your own casino.`
         : 'No reward this time, but nothing is lost. Welcome back to your own casino.'),
-      h('div', { class: 'fx-bonus__sum' }, got.won ? tagBox('YOUR REWARD', 'gold', ...prize) : null, newsBox(got)),
+      h('div', { class: 'fx-bonus__sum' }, got.won ? tagBox('YOUR REWARD', 'gold', ...prize) : null, newsBox(state, got)),
     ],
     foot: [yes(got.won ? 'COLLECT' : 'CARRY ON', () => win.close())],
   });
@@ -281,7 +284,7 @@ export function attachBonusRuns(state: GameState, onSwap: () => void): HTMLEleme
     const r = state.bonusRun;
     if (!r?.done || document.querySelector(OPEN)) return;
     const got = goHome(state);
-    if (got) openResult(r, got);
+    if (got) openResult(state, r, got);
   };
   state.events.on('change', paint);
   state.events.on('bonusRun', ({ phase }) => {
