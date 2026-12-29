@@ -3,7 +3,7 @@
  *
  * Job applicants walk in once the player owns 2 tables (Floor Manager:
  * missions, tip jars, hot tables, and the random visitors below), 6 tables
- * (Pit Boss: challenges, Lucky Charms and the table ×2 payouts) and 10
+ * (Pit Boss: challenges and Lucky Charms) and 10
  * tables (Casino Manager: pay tables);
  * clicking one offers to hire them.
  *
@@ -74,7 +74,8 @@ export interface Visitor {
 
 export const VISITOR_TUNING = {
   /** Random arrivals (RANDOM_VISITORS). They start once
-   *  the Floor Manager teaches them at 4 tables (he walks the first one in). */
+   *  the Floor Manager teaches them at 4 tables, after the first Rush Hour
+   *  (he walks the first one in). */
   randomEnabled: true,
   /** Time between arrivals (the first comes this long after a reload). */
   gapMs: 5 * 60_000,
@@ -102,9 +103,9 @@ export const VISITOR_NAMES: Record<VisitorKind, string> = {
 export const VALET = {
   max: 4,
   cutMs: 30_000,
-  /** Level n+1 costs base × growth^n: each comes in reach a table or two
-   *  after the last, for about half the price of the table after it. */
-  base: 30_000_000,
+  /** Level n+1 costs base × growth^n: the first comes in reach soon after
+   *  visitors do (4 tables), each later one two tables or so after the last. */
+  base: 5_000_000,                 // was $30M
   growth: 8,
 };
 export const valetCost = (level: number): number => VALET.base * Math.pow(VALET.growth, level);

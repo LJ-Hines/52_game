@@ -11,8 +11,9 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
+import { TIPS } from './floorManager';
 import { loadIntrosSeen, type IntroId } from './intros';
-import { fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
+import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
 
 /** Which managers are on the payroll. */
@@ -29,7 +30,7 @@ import { type TrialsState, type TrialId, emptyTrials, loadTrials } from './trial
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
-import { type WantedHand, loadWanted, openWanted } from './wanted';
+import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
 import {
@@ -40,6 +41,7 @@ import {
   loadCollection,
   collectionComplete,
   collectionTotals,
+  HAND_TOTALS,
 } from './handCollection';
 import {
   type ConsumablesState,
@@ -51,9 +53,9 @@ import {
   emptyChipShop,
   loadChipShop,
 } from './chipShop';
-import { TABLE_DECK_COUNT } from './tables';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
 import { movingTable, moveTable } from './keptTable';
-import { isTableType, type CasinoBonusType, type CasinoSnapshot } from './casinos';
+import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
 
 export interface LineState {
@@ -92,12 +94,16 @@ export interface TableState {
   lastShuffleAt: number;
   /** Tip jar: extra cash waiting to be collected at the table (persisted). */
   tips: number;
+  /** Dealing time the jar has been filling for (persisted). */
+  tipMs: number;
   /** Date.now() until which a claimed hot-table bonus is active (transient). */
   boostUntil: number;
   /** Multi-Hand tiers bought for this table (each = +1 hand per deck). */
   multiHand: number;
-  /** This table's one ×2 payout upgrade (Flush, Straight or Full House). */
+  /** The hand this table's payout upgrade is for (Flush, Straight or Full House). */
   doubler: TableDoubler | null;
+  /** Levels of it bought: each adds to that hand's pay, up to ×2 (payoutMult). */
+  doublerLevel: number;
   /** Lucky Slots bought for this table (each holds one more Lucky Charm). */
   luckySlots: number;
   /** Came from the run before (Moving Day). */
@@ -106,12 +112,22 @@ export interface TableState {
   autoOff?: boolean;
 }
 
-/** Hands a table's ×2 payout upgrade can double (one per table). */
+/** Hands a table's payout upgrade can raise to ×2 (one per table). */
 export const TABLE_DOUBLERS = ['Flush', 'Straight', 'Full House'] as const;
 export type TableDoubler = typeof TABLE_DOUBLERS[number];
-/** Best-paying first (Full House is most of a table's income mid-game):
- *  the order the Automation Desk and the sims pick a ×2 in. */
-export const DOUBLER_PREFERENCE: readonly TableDoubler[] = ['Full House', 'Flush', 'Straight'];
+/** The hand the Automation Desk and the sims first raise on a table. The three are
+ *  worth about the same, so tables take turns and the floor keeps a mix of hands. */
+export function autoDoubler(tableId: number): TableDoubler {
+  return (['Full House', 'Flush', 'Straight'] as const)[(tableId - 1) % 3]!;
+}
+/** What `t` pays for `hand` from its payout upgrade (1 = nothing extra). */
+export function payoutMult(t: Pick<TableState, 'doubler' | 'doublerLevel'>, hand: string): number {
+  return t.doubler === hand ? PAYOUT_STEPS[t.doublerLevel] ?? 1 : 1;
+}
+/** "Flush ×1.4", or '' for a table without a payout upgrade. */
+export function payoutText(t: Pick<TableState, 'doubler' | 'doublerLevel'>): string {
+  return t.doubler ? `${t.doubler} ${timesText(payoutMult(t, t.doubler))}` : '';
+}
 export function isTableDoubler(v: unknown): v is TableDoubler {
   return typeof v === 'string' && (TABLE_DOUBLERS as readonly string[]).includes(v);
 }
@@ -132,9 +148,12 @@ export interface TableSnapshot {
   bestShuffleGain?: number;
   earned?: number;
   tips?: number;
+  tipMs?: number;
   /** Per-table Multi-Hand tiers (Dec 2026; older saves had one global tier). */
   multiHand?: number;
   doubler?: TableDoubler | null;
+  /** Missing in saves from when one purchase gave the whole ×2: those keep it. */
+  doublerLevel?: number;
   luckySlots?: number;
   kept?: boolean;
   autoOff?: boolean;
@@ -174,9 +193,11 @@ export function makeTable(id: number, slot: number): TableState {
     lastBestCards: [],
     lastShuffleAt: 0,
     tips: 0,
+    tipMs: 0,
     boostUntil: 0,
     multiHand: 0,
     doubler: null,
+    doublerLevel: 0,
     luckySlots: 0,
   };
 }
@@ -226,7 +247,9 @@ export interface Stats {
   totalLinesBought: number;
   lifetimeMoney: number;
   runMoney: number;
+  /** One Pair hands found (all of them, not only the ones that scored). */
   totalPairs: number;
+  twoPairsFound: number;
   straightsFound: number;
   flushesBySuit: Record<Suit, number>;
   royalFlushesFound: number;
@@ -334,7 +357,7 @@ export interface StateSnapshot {
   collectionPartyDue?: boolean;
   missionsUnlocked?: boolean;
   visitorIntroDone?: boolean;
-  fmLessons?: { hot?: boolean; visitors?: boolean };
+  fmLessons?: { hot?: boolean; popularity?: boolean; visitors?: boolean };
   introsSeen?: IntroId[];
   /** Shop-tab sub-tab (Cash shop vs Chip shop) persisted across sessions. */
   shopSubTab?: ShopSubTab;
@@ -363,8 +386,8 @@ export interface StateSnapshot {
   weekly?: DailyProgress;
   /** How fast this casino deals lately (sizes the missions). */
   dealPace?: number;
-  /** The posters on the WANTED board. */
-  wanted?: WantedHand[] | null;
+  /** Today's WANTED board. (Before Dec 2026: a list of hands.) */
+  wanted?: unknown;
   /** Counts of each moment ever triggered (lifetime). */
   momentCounts?: Record<string, number>;
   /** Player profile for leaderboard attribution + portability. */
@@ -424,8 +447,8 @@ export type GameEvents = {
   moment: { id: string; lineId: number };
   /** Daily objective completed. */
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
-  /** The WANTED board went up, or a hand on it was found. */
-  wanted: { phase: 'open'; left: number } | { phase: 'found'; type: HandType; index: number; reward: number; left: number };
+  /** A hand on today's WANTED board was found; `reward` came with the last one. */
+  wanted: { type: HandType; index: number; left: number; reward: number };
   tipsCollected: { tableId: number; amount: number };
   /** Rush Hour started or ended, or its popularity meter passed a warm-up mark. */
   rushHour: { phase: 'start' | 'end' | 'warm' };
@@ -528,7 +551,7 @@ export class GameState {
   visitorIntroDone = false;
   /** Floor Manager lessons heard (kept for good): hot tables at 3 tables,
    *  visitors at 4. Each feature runs once its lesson is heard. */
-  fmLessons = { hot: false, visitors: false };
+  fmLessons = { hot: false, popularity: false, visitors: false };
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
@@ -625,6 +648,7 @@ export class GameState {
     lifetimeMoney: 0,
     runMoney: 0,
     totalPairs: 0,
+    twoPairsFound: 0,
     straightsFound: 0,
     flushesBySuit: { Spades: 0, Hearts: 0, Diamonds: 0, Clubs: 0 },
     royalFlushesFound: 0,
@@ -695,8 +719,8 @@ export class GameState {
   weekly: DailyProgress = freshMissions('weekly', null);
   /** Decks a minute this casino has been dealing over the last hours of play. */
   dealPace = 0;
-  /** The last hands of the book, once it's nearly full (wanted.ts). */
-  wanted: WantedHand[] | null = null;
+  /** Today's 52 hands to find (wanted.ts). Null until it opens; lasts through cash-outs. */
+  wanted: WantedBoard | null = null;
   /** Per-moment lifetime trigger counts. */
   momentCounts: Record<string, number> = {};
 
@@ -791,7 +815,6 @@ export class GameState {
     // Every run fills its own book: finding them all is what ends a run.
     this.handsBanked += collectionTotals(this.handCollection).discovered;
     this.handCollection = emptyCollection();
-    this.wanted = null;
     this.runRounds = 0;
     this.runBonusChips = 0;
     // Lucky Charms are kept, but come off the tables that are gone.
@@ -853,14 +876,14 @@ export class GameState {
     this.speedrunSubmitted = false;
   }
 
-  /** Roll the daily set at midnight and the weekly set on Monday.
+  /** Roll the daily set and the WANTED board at midnight and the weekly set on Monday.
    *  Call on tick / load. Missions run from the start of the game.
-   *  Returns true if either set rolled over. */
+   *  Returns true if any of them rolled over. */
   ensureDailyFresh(): boolean {
     let rolled = false;
     if (dailyExpired(this.daily)) { this.daily = freshMissions('daily', this); rolled = true; }
     if (weeklyExpired(this.weekly)) { this.weekly = freshMissions('weekly', this); rolled = true; }
-    return rolled;
+    return freshWanted(this) || rolled;
   }
 
   /** Hands each deck on a table scores: 1 + that table's Multi-Hand tiers
@@ -888,7 +911,7 @@ export class GameState {
     if (!tier && !dbl) return;
     for (const t of this.tables) {
       t.multiHand = Math.max(t.multiHand, tier);
-      if (dbl && !t.doubler) t.doubler = dbl;
+      if (dbl && !t.doubler) { t.doubler = dbl; t.doublerLevel = PAYOUT_LEVELS; }
     }
     if (shop.flushUpgradeBought && shop.straightUpgradeBought) this.cash += 140_000 /* the old global Straight ×2 price */;
     shop.handsPerLineTier = 0;
@@ -979,8 +1002,10 @@ export class GameState {
         bestShuffleGain: t.bestShuffleGain,
         earned: t.earned,
         tips: Math.floor(t.tips),
+        tipMs: Math.floor(t.tipMs),
         multiHand: t.multiHand,
         doubler: t.doubler,
+        doublerLevel: t.doublerLevel,
         luckySlots: t.luckySlots,
         ...(t.kept ? { kept: true } : {}),
         ...(t.autoOff ? { autoOff: true } : {}),
@@ -998,6 +1023,15 @@ export class GameState {
     }
     this.cash = snap.cash;
     this.stats = snap.stats;
+    if (typeof this.stats.twoPairsFound !== 'number') {
+      // Pairs and threes used to count only when they scored, and two pairs
+      // not at all. Work out what that many decks hold on average.
+      const found = (type: HandType): number =>
+        Math.round((this.stats.totalShuffles * WINDOWS_PER_DECK * HAND_TOTALS[type]) / ALL_HANDS);
+      this.stats.totalPairs = found('One Pair');
+      this.stats.twoPairsFound = found('Two Pair');
+      this.stats.threeOfAKindsFound = found('Three of a Kind');
+    }
     this.shop = {
       ...snap.shop,
       comboUnlocked: snap.shop.comboUnlocked === true,
@@ -1034,7 +1068,12 @@ export class GameState {
     this.payTables = loadPayTables(snap.payTables);
     this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
     this.visitorIntroDone = snap.visitorIntroDone === true;
-    this.fmLessons = { hot: snap.fmLessons?.hot === true, visitors: snap.fmLessons?.visitors === true };
+    this.fmLessons = {
+      hot: snap.fmLessons?.hot === true,
+      // Until Dec 2026 popularity came with the Floor Manager, before the visitors.
+      popularity: snap.fmLessons?.popularity ?? snap.fmLessons?.visitors === true,
+      visitors: snap.fmLessons?.visitors === true,
+    };
     this.introsSeen = loadIntrosSeen(snap.introsSeen);
     this.shopSubTab = snap.shopSubTab ?? 'cash';
 
@@ -1161,8 +1200,12 @@ export class GameState {
         bestShuffleGain: typeof t.bestShuffleGain === 'number' ? t.bestShuffleGain : 0,
         earned: typeof t.earned === 'number' && Number.isFinite(t.earned) ? t.earned : 0,
         tips: typeof t.tips === 'number' && Number.isFinite(t.tips) && t.tips > 0 ? t.tips : 0,
+        // Saves from before jars filled by time: what's in one is ready to collect.
+        tipMs: typeof t.tipMs === 'number' && t.tipMs >= 0 ? t.tipMs : (t.tips ?? 0) > 0 ? TIPS.fillMs : 0,
         multiHand: typeof t.multiHand === 'number' && t.multiHand > 0 ? Math.floor(t.multiHand) : 0,
         doubler: isTableDoubler(t.doubler) ? t.doubler : null,
+        doublerLevel: !isTableDoubler(t.doubler) ? 0
+          : typeof t.doublerLevel === 'number' ? Math.max(1, Math.min(PAYOUT_LEVELS, Math.floor(t.doublerLevel) || 1)) : PAYOUT_LEVELS,
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
         kept: t.kept === true,
         autoOff: t.autoOff === true,
@@ -1211,7 +1254,6 @@ export class GameState {
       this.weekly = freshMissions('weekly', this);
     }
     this.wanted = loadWanted(snap.wanted);
-    openWanted(this);
 
     this.lastSaveAt = snap.lastSaveAt;
   }

@@ -4,8 +4,8 @@
  * ui/Introductions.ts has the words and waits for a good moment.
  *
  * The big moments have walkthroughs of their own and aren't listed here: the
- * opening tour, the three managers (StaffTours, PayTableTour), hot tables and
- * visitors (FMLessonModal), and cashing out with the talent tree (CashOutTour).
+ * opening tour, the three managers (StaffTours, PayTableTour), hot tables,
+ * popularity and visitors (playLesson in StaffTours), and cashing out with the talent tree (CashOutTour).
  *
  * ADDING A MECHANIC? Add it here and give it steps in ui/Introductions.ts.
  *
@@ -25,9 +25,9 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'wanted',
+  'hand_upgrades', 'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'challenges', 'one_table', 'daily_wanted',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -35,13 +35,10 @@ export interface IntroDef {
   /** Its name in the ? button's list. */
   name: string;
   due: (s: GameState) => boolean;
-  /** Shown straight away, with no quiet spell after the last one. */
+  /** The player just bought or unlocked it: plays the moment it's due, on any
+   *  tab, ahead of everything else. The others opened by themselves, often
+   *  several together, so they wait their turn on the Game tab. */
   prompt?: boolean;
-  /** Can also start in the Back Office, where it was just unlocked. */
-  office?: boolean;
-  /** Plays the moment it's due: can also start in the Shop, where it was just
-   *  unlocked, and doesn't wait for a shuffle chain to end. */
-  atOnce?: boolean;
   /** For a save from before introductions existed: has the player met this
    *  already? Default: yes if it's due. */
   met?: (s: GameState) => boolean;
@@ -56,27 +53,29 @@ const ONE_TABLE_DECKS = { plain: 45, typed: 15 };
 
 export const INTROS: Record<IntroId, IntroDef> = {
   first_chip: {
-    name: 'Learning talents', prompt: true, office: true,
+    name: 'Learning talents', prompt: true,
     due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') === 0 && s.angel.angelsBanked >= 1,
     met: (s) => cashOuts(s) > 0,
   },
   auto_shuffle: { name: 'Auto-Shuffle', prompt: true, due: (s) => s.shop.autoShuffleUnlocked },
   chain: { name: 'Shuffle Chain', prompt: true, due: (s) => s.shop.comboUnlocked },
   first_charm: {
-    name: 'Placing Lucky Charms', prompt: true, office: true,
+    name: 'Placing Lucky Charms', prompt: true,
     due: (s) => s.pit.charms.length > 0 && s.pit.charms.every((c) => c.tableId === null),
     met: (s) => s.pit.charms.length > 0,
   },
-  automation: { name: 'Automation', prompt: true, office: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
+  // Moved here from the Pit Boss in December 2026, so older saves are shown it too.
+  payouts: { name: 'Payout upgrades', prompt: true, due: (s) => shopUnlockState(s, 'flush_2x').ok, met: () => false },
+  automation: { name: 'Automation', prompt: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
-  moving_day: { name: 'Moving Day', prompt: true, office: true, due: keepTableOwned },
-  charm_forge: { name: 'Charm Forge', prompt: true, office: true, due: forgeOwned },
+  moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },
+  charm_forge: { name: 'Charm Forge', prompt: true, due: forgeOwned },
 
   hand_upgrades: { name: 'Hand Upgrades', due: handUpgradesOn },
   // Line Collector's first tier: it plays as that achievement is completed.
-  multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, atOnce: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
+  multi_hand: { name: 'Multi-Hand and Buy All', prompt: true, due: (s) => shopUnlockState(s, 'multi_hand').ok },
   table_types: {
-    name: 'Table upgrades and types',
+    name: 'Table upgrades and types', prompt: true,
     due: (s) => tableUpgradesOpen(s.angel.levels) && (s.achievementTiers['casino_owner'] ?? 0) === 0 && fullTable(s) !== null,
     met: (s) => tableUpgradesOpen(s.angel.levels) || (s.achievementTiers['casino_owner'] ?? 0) > 0,
   },
@@ -86,7 +85,8 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') > 0,
     met: () => false,
   },
-  wanted: { name: 'The WANTED board', prompt: true, due: (s) => s.wanted !== null, met: () => false },
+  // Its own id: the board was something else until it went daily.
+  daily_wanted: { name: 'The WANTED board', due: (s) => s.wanted !== null, met: () => false },
   two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
   house_rules: {
     name: 'House Rules',
@@ -100,7 +100,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
     met: () => false,
   },
   stay_or_go: {
-    name: 'Cash out or stay',
+    name: 'Cash out or stay', prompt: true,
     due: (s) => cashOuts(s) > 0 && cashOuts(s) < TWO_ROUND_CASH_OUTS && s.runComplete,
     met: (s) => cashOuts(s) > 1,
   },

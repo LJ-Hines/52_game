@@ -23,10 +23,12 @@ import {
   type ConsumableId,
 } from '../game/consumables';
 import { FEATURES } from '../game/features';
+import { LESSONS } from '../game/floorManager';
 import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
-import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
-import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, shopMystery } from '../game/mysteries';
+import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
+import { timesText } from '../game/casinos';
+import { MYSTERY_ICON, MYSTERY_NAME, rushKnown, rushRuledOut, shopMystery } from '../game/mysteries';
 import { CasinoBonusPicker } from './CasinoBonusPicker';
 
 /** buy = can buy now · poor = unlocked, saving up · locked · owned (one-off) · maxed (all tiers) */
@@ -152,14 +154,17 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
   ] as const) {
     const c = purchases.canBuyDoubler(hand);
     const gate = shopUnlockState(state, DOUBLER_GATE[hand]);
-    const mine = t.doubler === hand;
+    const lvl = t.doubler === hand ? t.doublerLevel : 0;
+    const other = t.doubler !== null && t.doubler !== hand;
+    const now = timesText(PAYOUT_STEPS[lvl]!);
     tableItems.push({
-      id, icon, title: `${hand} ×2`,
-      effect: `${hand} pays ×1 → ×2`,
-      desc: `Every ${hand} on Table ${t.id} pays double for the run. One ×2 per table: Flush, Straight or Full House.`,
+      id, icon, title: `${hand} Payout`,
+      effect: lvl >= PAYOUT_LEVELS ? `${hand} pays ${now} (max)` : `${hand} pays ${now} → ${timesText(PAYOUT_STEPS[lvl + 1]!)}`,
+      desc: `Every ${hand} on Table ${t.id} pays more, up to ${timesText(PAYOUT_STEPS[PAYOUT_LEVELS]!)}. Each table picks one hand for the run: Flush, Straight or Full House.`,
       price: c.cost || purchases.doublerCostFor(hand, t.id), currency: 'cash',
-      state: mine ? 'owned' : t.doubler ? 'locked' : stateFrom(c.ok, gate.ok),
-      lockReason: t.doubler && !mine ? `Table ${t.id} has ${t.doubler} ×2` : gate.badge || undefined,
+      state: lvl >= PAYOUT_LEVELS ? 'maxed' : other ? 'locked' : stateFrom(c.ok, gate.ok),
+      lockReason: other ? `Table ${t.id} picked ${t.doubler}` : gate.badge || undefined,
+      pips: { current: lvl, max: PAYOUT_LEVELS },
     });
     actions.set(id, () => { purchases.buyDoubler(hand); });
   }
@@ -289,7 +294,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       effect, desc: def.desc,
       price: c.cost, currency: 'cash',
       state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
-      lockReason: staffRuledOut(state, 'floor') ? ruleReason(state) : 'Hire the Floor Manager',
+      lockReason: rushRuledOut(state) ? ruleReason(state) : state.tables.length < LESSONS.popularity ? `Opens at ${LESSONS.popularity} tables` : 'Hire the Floor Manager',
       pips: { current: lvl, max: def.max },
     });
     actions.set(`rush_${id}`, () => { purchases.buyRush(id); });
@@ -318,7 +323,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
   }
 
   const shelves: Shelf[] = [
-    { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and one ×2 payout for Table ${t.id}. Every table buys its own.`, items: tableItems },
+    { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and more for Table ${t.id}. Every table buys its own.`, items: tableItems },
     { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain, new tables and visitors.', items: speedItems },
     { slug: 'rush', title: rushKnown(state) ? 'Rush Hour' : MYSTERY_NAME, blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
   ];

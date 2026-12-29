@@ -117,7 +117,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     desc: '+25% shuffle payouts per level, on top of House Edge.',
     maxLevel: 8,
     baseCost: 1,
-    costMult: 1, costs: [3, 3, 4, 7, 12],
+    costMult: 1, costs: [3, 3, 4, 7, 12, 16, 20, 25],
     incomeMultPerLevel: 0.25,
   },
   operations: {
@@ -238,14 +238,14 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_shop: {
     id: 'auto_shop', name: 'Automation: Shop Steward', icon: '✚',
     at: { tier: 5, col: 2 }, after: [{ id: 'operations', level: 1 }],
-    desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, Flush and Straight ×2, Lucky Slots) when one costs half your cash or less. LV2 keeps it going while you are away.',
+    desc: 'Buys Pro Shop upgrades (Auto-Shuffle, speed, Multi-Hand, payout upgrades, Lucky Slots) when one costs half your cash or less. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Shop upgrades buy themselves${awayNote(l)}` : 'You buy shop upgrades',
   },
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
     at: { tier: 6, col: 2 }, after: [{ id: 'auto_shop', level: 1 }],
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its ×2 payout the first time. The table restarts at 1 deck, as usual. LV2 keeps it going while you are away.',
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, as usual. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Full tables upgrade themselves${awayNote(l)}` : 'You upgrade full tables',
   },
@@ -260,7 +260,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   keep_table: {
     id: 'keep_table', name: 'Moving Day', icon: '⇥',
     at: { tier: 6, col: 0 }, after: [{ id: 'table_deeds', level: 1 }],
-    desc: 'Bring one table with you when a cash-out pays 3 platinum or more. It keeps its decks, level, types, ×2, Multi-Hand and Lucky Charms, and opens the next run as Table 1. Pick the table at the cash-out desk.',
+    desc: 'Bring one table with you when a cash-out pays 3 platinum or more. It keeps its decks, level, types, payout upgrade, Multi-Hand and Lucky Charms, and opens the next run as Table 1. Pick the table at the cash-out desk.',
     // Saves the most (~40 min of a run) around the 4th run, before seed money
     // fills tables by itself.
     maxLevel: 1, baseCost: 5, costMult: 1, costs: [5],

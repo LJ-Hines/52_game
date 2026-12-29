@@ -1,14 +1,14 @@
-import { GameState, LineState, TableState, RARE_HANDS, RARE_HANDS_KEEP } from './state';
+import { GameState, LineState, TableState, RARE_HANDS, RARE_HANDS_KEEP, payoutMult } from './state';
 import type { DetectOptions } from '../core/HandDetector';
 import { HAND_VALUES } from '../core/HandDetector';
 import type { Suit, HandType, HighlightedCard, ScoredHand } from '../core/types';
 import type { Card } from '../core/Card';
 import { Deck } from '../core/Deck';
 import { computeAngelEffects } from './angelPrestige';
-import { achievementHandMults, achievementPayoutMult, pairMasterDollars } from './achievementBonuses';
+import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from './achievementBonuses';
 import { getMultiplier as getHandUpgradeMult, recordHits, rowIdFor, getRowDef } from './handUpgrades';
 import { addShuffles, hashDeck, ingestRecord, type ShuffleRecord } from './uniqueShuffle';
-import { addTips, fillJar, tableBoost, trackHotSpree } from './floorManager';
+import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
@@ -25,7 +25,7 @@ import { finishLap, masteryMult } from './laps';
 import { setHandMults, chipDrop, keepsRoyals } from './sets';
 import { noteRushShuffle, rushMult } from './rushHour';
 import { handUpgradesOn } from './visitors';
-import { handsLeft, openWanted, wantedPay } from './wanted';
+import { WANTED, WANTED_HANDS, stampWanted, wantedIndices } from './wanted';
 import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
 import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
 import { ruleHandMods, ruleTableMult } from './houseRules';
@@ -71,7 +71,6 @@ const perfNow = (): number => (typeof performance !== 'undefined' ? performance.
  *  shuffleAll instead of once per deck. */
 interface TickContext {
   angelEff: ReturnType<typeof computeAngelEffects>;
-  pairMasterBonus: number;
   flushBonusBySuit: Partial<Record<Suit, number>>;
   casinoOwnerTier: number;
   /** Line Collector's bonus hands (each table adds its own Multi-Hand). */
@@ -108,7 +107,7 @@ import { noteDeal } from './shuffleMatch';
 type PaidBy = Partial<Record<HandType, number>>;
 
 /** `times`: how many decks this one stands for (big floors shuffle a sample). */
-function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
+export function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
   for (const hd of hands) {
     if (hd.score > 0) paid[hd.type] = (paid[hd.type] ?? 0) + hd.score * times;
   }
@@ -116,7 +115,7 @@ function addPaid(paid: PaidBy, hands: ScoredHand[], times = 1): PaidBy {
 }
 
 /** The hand type that paid the most in total, or null if nothing paid. */
-function topPaid(paid: PaidBy): HandType | null {
+export function topPaid(paid: PaidBy): HandType | null {
   let top: HandType | null = null;
   for (const type of Object.keys(paid) as HandType[]) {
     if (!top || paid[type]! > paid[top]!) top = type;
@@ -144,8 +143,7 @@ export class ShuffleEngine {
     const { state } = this;
     return {
       angelEff: computeAngelEffects(state.angel.levels, state.angel.angelsLifetime),
-      pairMasterBonus: this._pairMasterBonus(),
-      flushBonusBySuit: this._flushBonusBySuit(),
+      flushBonusBySuit: flushMasterBonuses(state),
       casinoOwnerTier: state.achievementTiers['casino_owner'] ?? 0,
       bonusHands: state.lineCollectorBonusHands(),
       setMults: setHandMults(state),
@@ -183,15 +181,12 @@ export class ShuffleEngine {
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
-    const fullHouse2x = table.doubler === 'Full House';
+    const fullHousePay = payoutMult(table, 'Full House');
     return {
-      // Pair Master pays flat dollars, so take out the row multiplier the
-      // detector is about to apply (or a pair would outpay Two Pair).
-      pairMasterBonus: ctx.pairMasterBonus / this._handUpgradeMult('One Pair'),
       flushBonusBySuit: ctx.flushBonusBySuit,
-      // This table's ×2 upgrade (Flush / Straight here, Full House below).
-      flushMultiplier: table.doubler === 'Flush' ? 2 : 1,
-      straightMultiplier: table.doubler === 'Straight' ? 2 : 1,
+      // This table's payout upgrade (Flush / Straight here, Full House below).
+      flushMultiplier: payoutMult(table, 'Flush'),
+      straightMultiplier: payoutMult(table, 'Straight'),
       handsPerLineLimit: 1 + table.multiHand + ctx.bonusHands,
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
@@ -217,7 +212,7 @@ export class ShuffleEngine {
           * (mastered ? masteryMult(state, handType) : 1)
           * (setMults[handType] ?? 1)
           * (achMults[handType] ?? 1)
-          * (fullHouse2x && handType === 'Full House' ? 2 : 1)
+          * (handType === 'Full House' ? fullHousePay : 1)
           // 5) The Fortune Teller's card.
           * (fortune?.hand === handType ? fortune.mult : 1)
           // 6) Challenges: the running handicap and beaten-tier rewards.
@@ -238,6 +233,7 @@ export class ShuffleEngine {
       '$life': st.lifetimeMoney - this.bonusPaid,
       totalShuffles: st.totalShuffles,
       totalPairs: st.totalPairs,
+      twoPairsFound: st.twoPairsFound,
       threeOfAKindsFound: st.threeOfAKindsFound,
       royalFlushesFound: st.royalFlushesFound,
       straightFlushesFound: st.straightFlushesFound,
@@ -249,8 +245,8 @@ export class ShuffleEngine {
       chipsLifetime: state.chipShop.chipsLifetime,
     };
     for (const suit of SUITS) out['flush_' + suit] = st.flushesBySuit[suit];
-    // Per-table earnings and tips, so estimated offline time credits each table too.
-    for (const t of state.tables) { out['$t' + t.id] = t.earned; out['$tip' + t.id] = t.tips; }
+    // Per-table earnings, so estimated offline time credits each table too.
+    for (const t of state.tables) out['$t' + t.id] = t.earned;
     out['$jp'] = state.pit.jackpot;
     for (const [id, n] of Object.entries(state.momentCounts)) out['moment_' + id] = n ?? 0;
     return out;
@@ -274,10 +270,7 @@ export class ShuffleEngine {
     st.runMoney += money('$run');
     st.lifetimeMoney += money('$life');
     state.pit.jackpot += money('$jp');
-    for (const t of state.tables) {
-      t.earned += money('$t' + t.id);
-      fillJar(t, money('$tip' + t.id), state);
-    }
+    for (const t of state.tables) t.earned += money('$t' + t.id);
     for (const [key, a] of Object.entries(after)) {
       if (key.startsWith('$')) continue;
       const n = whole(key, a - (before[key] ?? 0));
@@ -431,12 +424,17 @@ export class ShuffleEngine {
       table.lastTopHand = topPaid(tablePaid);
       table.earned += tableGain;
       if (tableGain > table.bestShuffleGain) table.bestShuffleGain = tableGain;
-      if (state.staff.floor) addTips(table, tableGain, state);
       feedJackpot(state, tableGain);
       challengeAfter(state, table.id, chBefore, tableGain, manual);
       table.lastBestHand = bestHand;
       table.lastBestCards = bestCards.length === 5 ? bestCards : table.lines[0]!.deck.cards.slice(0, 5);
       table.lastShuffleAt = now;
+    }
+
+    // Every table that played puts its share of the whole casino's pay in its jar.
+    const dealMs = tipClock();
+    if (state.staff.floor) {
+      for (const t of state.tables) if (!trialTableClosed(state, t.id)) addTips(t, totalGained, dealMs, state);
     }
 
     state.cash += totalGained;
@@ -596,8 +594,10 @@ export class ShuffleEngine {
     }
 
     // Update detected stats
-    state.stats.totalPairs += outcome.pairsFound;
-    state.stats.threeOfAKindsFound += outcome.threeOfAKindsFound;
+    // (every hand found in the deck, whether or not it scored)
+    state.stats.totalPairs += outcome.detected.onePairs.length;
+    state.stats.twoPairsFound += outcome.detected.twoPairs.length;
+    state.stats.threeOfAKindsFound += outcome.detected.threeOfAKinds.length;
     state.stats.royalFlushesFound += outcome.detected.royalFlushes.length;
     state.stats.straightFlushesFound += outcome.detected.straightFlushes.length;
     state.stats.fourOfAKindsFound += outcome.detected.fourOfAKinds.length;
@@ -720,20 +720,11 @@ export class ShuffleEngine {
     // tracks every 5-card poker hand present in the deal, including ones
     // that didn't score (overlap with a higher hand or were past the
     // handsPerLineLimit cap).
-    const ingest = ingestHandCollection(state.handCollection, outcome.detected, line.deck.cards);
+    const ingest = ingestHandCollection(state.handCollection, outcome.detected, line.deck.cards, wantedIndices(state));
+    if (ingest.watched.length > 0) this._foundWanted(ingest.watched);
     if (ingest.newKeys.length > 0) {
       for (const nk of ingest.newKeys) {
         state.events.emit('handDiscovered', nk);
-      }
-      if (state.wanted) {
-        let left = handsLeft(state) + ingest.newKeys.length;
-        for (const nk of ingest.newKeys) {
-          const reward = wantedPay(state, --left);
-          this._payBonus(reward);
-          state.events.emit('wanted', { phase: 'found', ...nk, reward, left });
-        }
-      } else if (openWanted(state)) {
-        state.events.emit('wanted', { phase: 'open', left: handsLeft(state) });
       }
       // That was the last one: on to the next lap. The party and the rewards
       // follow (ui/CollectionFinish.ts).
@@ -780,8 +771,7 @@ export class ShuffleEngine {
     // Use the first line as the "primary" line for the moment record; we only
     // care about cross-line patterns (mirror, rainbow).
     const primary = batch[0]!;
-    const fakeOutcome = { totalScore: primary.score, highlighted: {}, pairsFound: 0,
-      threeOfAKindsFound: 0,
+    const fakeOutcome = { totalScore: primary.score, highlighted: {},
       detected: { royalFlushes: [], straightFlushes: [], fourOfAKinds: [], fullHouses: [],
                   straights: [], flushesBySuit: { Spades: [], Hearts: [], Diamonds: [], Clubs: [] },
                   threeOfAKinds: [], onePairs: [], twoPairs: [] },
@@ -858,6 +848,23 @@ export class ShuffleEngine {
     this.bonusPaid += amount;
     state.stats.runMoney += amount;
     state.stats.lifetimeMoney += amount;
+  }
+
+  /** Hands on today's WANTED board turned up. The last one pays for them all. */
+  private _foundWanted(hands: readonly { type: HandType; index: number }[]): void {
+    const { state } = this;
+    for (const hand of hands) {
+      if (!stampWanted(state, hand.index)) continue;
+      const board = state.wanted!;
+      const left = WANTED_HANDS - board.found.length;
+      let reward = 0;
+      if (left === 0) {
+        board.paid = true;
+        reward = WANTED.reward;
+        this._payBonus(reward);
+      }
+      state.events.emit('wanted', { ...hand, left, reward });
+    }
   }
 
   /** Update Daily Hands and Weekly Missions progress and pay out
@@ -973,7 +980,7 @@ export class ShuffleEngine {
     /** Average pay per deck by table, dealt again only once an upgrade changes it. */
     const pays = new Map<number, { key: string; pay: number }>();
     const payPerDeck = (t: TableState): number => {
-      const key = [t.charms.join(), t.multiHand, t.doubler].join('|');
+      const key = [t.charms.join(), t.multiHand, t.doubler, t.doublerLevel].join('|');
       let known = pays.get(t.id);
       if (known?.key !== key) {
         known = { key, pay: this._samplePay(t, ctx, known ? 0 : AWAY_SAMPLE_MS / state.tables.length) };
@@ -1039,18 +1046,6 @@ export class ShuffleEngine {
     return total / n;
   }
 
-  private _pairMasterBonus(): number {
-    return pairMasterDollars(this.state.achievementTiers['pair_master'] ?? 0);
-  }
-
-  private _flushBonusBySuit(): Partial<Record<Suit, number>> {
-    const out: Partial<Record<Suit, number>> = {};
-    if (this.state.flushMaster.Spades.completed)   out.Spades = 100;
-    if (this.state.flushMaster.Hearts.completed)   out.Hearts = 100;
-    if (this.state.flushMaster.Diamonds.completed) out.Diamonds = 100;
-    if (this.state.flushMaster.Clubs.completed)    out.Clubs = 100;
-    return out;
-  }
 }
 
 function pickBestHighlight(

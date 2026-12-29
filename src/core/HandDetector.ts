@@ -22,7 +22,7 @@ export const HAND_VALUES: Readonly<Record<HandType, number>> = Object.freeze({
   Straight: 36,
   'Three of a Kind': 15,
   'Two Pair': 12,
-  'One Pair': 6,
+  'One Pair': 5,
   'High Card': 0,
   'Invalid Hand': 0,
 });
@@ -30,11 +30,9 @@ export const HAND_VALUES: Readonly<Record<HandType, number>> = Object.freeze({
 /** Score for a trailing "runs" sweep (3-of-a-kind and pairs outside the 5-card windows). */
 const RUN_THREE_OF_KIND_BASE = 15;
 const RUN_FOUR_OF_KIND_BASE = 150;
-const RUN_PAIR_BASE = 5;
+const RUN_PAIR_BASE = 4;
 
 export interface DetectOptions {
-  /** Pair Master tier bonus ($ per pair). */
-  pairMasterBonus?: number;
   /** Per-suit flush flat bonus (from Flush Master). */
   flushBonusBySuit?: Partial<Record<Suit, number>>;
   /** Global flush multiplier (e.g., 2× flush upgrade). */
@@ -126,7 +124,6 @@ export class HandDetector {
    */
   detect(cards: readonly Card[], opts: DetectOptions = {}): ShuffleOutcome {
     const {
-      pairMasterBonus = 0,
       flushBonusBySuit = {},
       flushMultiplier = 1,
       straightMultiplier = 1,
@@ -178,9 +175,7 @@ export class HandDetector {
 
       let score = HAND_VALUES[type];
 
-      if (type === 'One Pair' && pairMasterBonus > 0) {
-        score += pairMasterBonus;
-      } else if (type === 'Flush') {
+      if (type === 'Flush') {
         const suit = slice[0]!.suit;
         const bonus = flushBonusBySuit[suit] ?? 0;
         score = (score + bonus) * flushMultiplier;
@@ -203,8 +198,6 @@ export class HandDetector {
     const highlighted: Record<number, HighlightedCard> = {};
     const hands: ScoredHand[] = [];
     let totalScore = 0;
-    let pairsFound = 0;
-    let threeOfAKindsFound = 0;
     let handsScored = 0;
 
     for (const hand of allHands) {
@@ -240,20 +233,6 @@ export class HandDetector {
       });
 
       handsScored++;
-      if (hand.type === 'Three of a Kind') threeOfAKindsFound++;
-
-      // Count pairs in any hand containing pairs
-      if (
-        hand.type === 'One Pair' || hand.type === 'Two Pair' ||
-        hand.type === 'Three of a Kind' || hand.type === 'Four of a Kind' ||
-        hand.type === 'Full House'
-      ) {
-        const rc: Record<string, number> = {};
-        for (const c of hand.cards) rc[c.rank] = (rc[c.rank] ?? 0) + 1;
-        for (const v of Object.values(rc)) {
-          if (v >= 2) pairsFound += Math.floor(v / 2);
-        }
-      }
     }
 
     // Sweep for small runs in unused cards (consecutive matching ranks).
@@ -280,7 +259,6 @@ export class HandDetector {
           highlighted[i + 2] = { score: per, handType: 'Four of a Kind', isFirst: false, cardCount: 4 };
           highlighted[i + 3] = { score: per, handType: 'Four of a Kind', isFirst: false, cardCount: 4 };
           hands.push({ start: i, cardCount: 4, type: 'Four of a Kind', score: v, leadSuit: c0.suit });
-          pairsFound += 2;
         }
       }
 
@@ -302,8 +280,6 @@ export class HandDetector {
           highlighted[i + 1] = { score: per, handType: 'Three of a Kind', isFirst: false, cardCount: 3 };
           highlighted[i + 2] = { score: per, handType: 'Three of a Kind', isFirst: false, cardCount: 3 };
           hands.push({ start: i, cardCount: 3, type: 'Three of a Kind', score: v, leadSuit: c0.suit });
-          pairsFound += 1;
-          threeOfAKindsFound += 1;
         }
       }
 
@@ -312,7 +288,7 @@ export class HandDetector {
         if (used.has(i) || used.has(i + 1)) continue;
         const c0 = cards[i]!; const c1 = cards[i + 1]!;
         if (c0.rank === c1.rank && (!handFilter || handFilter('One Pair', [c0, c1]))) {
-          let v = RUN_PAIR_BASE + (pairMasterBonus > 0 ? pairMasterBonus : 0);
+          let v = RUN_PAIR_BASE;
           if (improvementMult) {
             const m = improvementMult('One Pair', [c0, c1]);
             if (Number.isFinite(m) && m > 0) v *= m;
@@ -323,7 +299,6 @@ export class HandDetector {
           highlighted[i]     = { score: per, handType: 'One Pair', isFirst: true,  cardCount: 2 };
           highlighted[i + 1] = { score: per, handType: 'One Pair', isFirst: false, cardCount: 2 };
           hands.push({ start: i, cardCount: 2, type: 'One Pair', score: v, leadSuit: c0.suit });
-          pairsFound++;
         }
       }
     }
@@ -334,6 +309,6 @@ export class HandDetector {
       for (const h of hands) h.score *= globalMultiplier;
     }
 
-    return { totalScore, highlighted, pairsFound, threeOfAKindsFound, detected, hands };
+    return { totalScore, highlighted, detected, hands };
   }
 }

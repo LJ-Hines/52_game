@@ -1,7 +1,7 @@
 /**
  * Moving Day: a late talent that brings one table into the next run.
  *
- * The table comes as it stands: decks, level and types, ×2, Multi-Hand, Lucky
+ * The table comes as it stands: decks, level and types, payout upgrade, Multi-Hand, Lucky
  * Slots and the Lucky Charms on it, plus its pay table. It opens the new run
  * as Table 1. The cash-out has to be worth KEEP_TABLE_CHIPS, so quick
  * cash-outs don't move anything.
@@ -46,7 +46,7 @@ export function moveTable(s: GameState, t: TableState): TableState {
     if (first) s.payTables[t.id] = first;
   }
   return {
-    ...t, id: 1, slot: 0, kept: true, autoOff: false, tips: 0, earned: 0, boostUntil: 0,
+    ...t, id: 1, slot: 0, kept: true, autoOff: false, tips: 0, tipMs: 0, earned: 0, boostUntil: 0,
     lastShuffleGain: 0, bestShuffleGain: 0, lastTopHand: null, lastBestHand: null, lastBestCards: [], lastShuffleAt: 0,
   };
 }

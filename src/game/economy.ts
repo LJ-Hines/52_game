@@ -37,7 +37,7 @@ export const ECONOMY = Object.freeze({
   /** Multi-Hand: allow more than one scored 5-card hand per line.
    *  Gated by Line Collector T1 (5 lines) — see Purchases.canBuyMultiHand. */
   handsPerLineUpgradeBasePrice: 18_000,   // was 5_500  (Multi-Hand is a real mid-game gate now)
-  handsPerLineUpgradeGrowth: 1.95,        // was 1.72
+  handsPerLineUpgradeGrowth: 2.4,         // was 1.95: levels came seconds apart (docs v29)
   /** Max Multi-Hand tier (0..N). Each tier = +1 hand per line. */
   handsPerLineUpgradeMaxTier: 5,
 
@@ -48,8 +48,8 @@ export const ECONOMY = Object.freeze({
    *  buys it early — about 1 run in 10. */
   autoShuffleUnlockPrice: 1_000_000,       // was 120_000 (~17 min)
   autoShuffleBaseIntervalMs: 5_000,
-  autoShuffleSpeedUpgradeBasePrice: 450_000, // was 280_000
-  autoShuffleSpeedUpgradeGrowth: 1.62,     // was 1.58
+  autoShuffleSpeedUpgradeBasePrice: 100_000, // was 450_000: makes up for the decks that now wait for Table 2 (docs v22)
+  autoShuffleSpeedUpgradeGrowth: 2.4,      // was 1.62: one tier for every table (docs v23)
   /** Per-tier interval multiplier (interval *= this each tier). */
   autoShuffleSpeedCutPerTier: 0.72,
   /** Max speed tiers */
@@ -60,7 +60,7 @@ export const ECONOMY = Object.freeze({
 
   /** Pro Shop: unlocks the manual shuffle chain (+5% per shuffle in a row). */
   comboUnlockPrice: 50_000,
-  /* Table ×2 payout prices live in TABLE_TUNING.doublerBase (tables.ts). */
+  /* Payout upgrade prices live in TABLE_TUNING.doublerBase (tables.ts). */
 
   /** Time away: Auto-Shuffle keeps going, but only unique shuffles and cash
    *  move (see catchUpOffline). Every shuffle counts, but the cash it brings in is capped per return.
@@ -69,7 +69,7 @@ export const ECONOMY = Object.freeze({
   awayCashCapBase: 1_000_000,
   awayCashCapGrowth: 10,
   nightSafeMaxTier: 6,
-  nightSafePriceShare: 0.5,
+  nightSafePriceShare: 0.2,         // was 0.5: the first level now costs $2M, between tables 2 and 3
   /** Trips shorter than this (a quick tab switch) aren't "away": no pop-up, no cap. */
   awayMinMs: 2 * 60 * 1000,
 
@@ -100,7 +100,7 @@ export function multiHandCost(currentTier: number): number {
 }
 
 export function speedUpgradeCost(currentTier: number): number {
-  return Math.ceil(
+  return Math.round(
     ECONOMY.autoShuffleSpeedUpgradeBasePrice *
     Math.pow(ECONOMY.autoShuffleSpeedUpgradeGrowth, currentTier),
   );

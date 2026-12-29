@@ -6,7 +6,7 @@
  *   ◀  TABLE 2 · LV1 · 9/52  ▶     pick the table you're buying for
  *   BUY ALL                        its decks and Multi-Hand, as cash allows
  *   AUTO-BUY  TABLE 2 ON · ALL TABLES ON  switches, once automation is learned
- *   New Deck · Multi-Hand · ×2…    that table's upgrades
+ *   New Deck · Multi-Hand · payouts… that table's upgrades
  *   ── ALL TABLES ──
  *   Auto-Shuffle · Chain · Rush…   global upgrades (don't change)
  *

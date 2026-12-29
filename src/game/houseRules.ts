@@ -149,7 +149,6 @@ export function startRuleNow(s: GameState, id: RuleId, now = Date.now()): boolea
   s.trials.active = null;
   s.handsBanked += collectionTotals(s.handCollection).discovered;
   s.handCollection = emptyCollection();
-  s.wanted = null;
   s.events.emit('houseRule', { phase: 'start', id });
   s.markChanged();
   return true;
@@ -183,7 +182,7 @@ export const ruleBlocksMultiHand = (s: GameState): boolean => ruleOn(s, 'one_han
 export function fitTable(s: GameState, t: TableState): void {
   if (t.lines.length > ruleDeckCap(s)) t.lines = t.lines.slice(0, ruleDeckCap(s));
   if (ruleBlocksMultiHand(s)) t.multiHand = 0;
-  if (ruleOn(s, 'no_staff')) { t.doubler = null; t.luckySlots = 0; t.tips = 0; }
+  if (ruleOn(s, 'no_staff')) { t.luckySlots = 0; t.tips = 0; t.tipMs = 0; }
 }
 
 /** Why the shop won't sell something, while a rule is on. */

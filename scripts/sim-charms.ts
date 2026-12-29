@@ -15,6 +15,7 @@ import { BOX } from '../src/game/challenges';
 import { CHARMS, CHARM_TARGETS, RARITIES, RARITY_ORDER, charmFit, charmPct, type CharmTarget, type Rarity } from '../src/game/luckyCharms';
 import { isSuitTarget } from '../src/game/boosts';
 import { simulate } from './sim-economy';
+import { PAYOUT_LEVELS } from '../src/game/tables';
 import type { TableDoubler } from '../src/game/state';
 import type { DetectOptions } from '../src/core/HandDetector';
 
@@ -29,7 +30,7 @@ const table = state.tables[0]!;
 
 /** Income by hand and by suit share on `table` with this ×2, no charms. */
 function shares(doubler: TableDoubler | null): (t: CharmTarget) => number {
-  table.doubler = doubler;
+  table.doubler = doubler; table.doublerLevel = doubler ? PAYOUT_LEVELS : 0;
   const opts = eng._detectOptions(eng._tickContext(), table, 1);
   const deck = table.lines[0]!.deck;
   const by: Record<string, number> = {};
@@ -59,7 +60,7 @@ console.log('\nCHARM                    Common .. Legendary   lifts a plain tabl
 for (const t of CHARM_TARGETS) {
   const lo = { rarity: 'common' as const, target: t }, hi = { rarity: 'legendary' as const, target: t };
   const lift = (share: number): string => `${pct(share * CHARMS[t]!.step)} .. ${pct(share * CHARMS[t]!.step * 5)}`;
-  table.doubler = null;
+  table.doubler = null; table.doublerLevel = 0;
   console.log(`${CHARMS[t]!.name.padEnd(24)} ${charmPct(lo).padStart(6)} .. ${charmPct(hi).padEnd(8)}  ${lift(plain(t))}   ${(onX2[t] ? lift(onX2[t]!(t)) : '').padEnd(20)}   ${pct(charmFit(state, lo, table))}`);
 }
 console.log(`${'OLD: every hand'.padEnd(24)} ${'+2%'.padStart(6)} .. ${'+10%'.padEnd(8)}  ${pct(0.02)} .. ${pct(0.10)}`);

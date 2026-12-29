@@ -1,19 +1,21 @@
-import { tipCap, forceHotCall } from '../../game/floorManager';
+import { addTips, TIPS, forceHotCall } from '../../game/floorManager';
+import { payPerMinute } from '../../game/offers';
 import { startRush, rushActive } from '../../game/rushHour';
 import { showOwnMilestone, showPoolMilestone } from '../MilestoneParty';
 import { showShuffleMatch } from '../ShuffleMatch';
 import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
-import { devToolsOn, isDevCode, setDevTools } from '../../game/devTools';
+import { devToolsOn, isDevCode, leaveHands, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
-import { WANTED, leaveWanted } from '../../game/wanted';
+import { leaveOneWanted } from '../../game/wanted';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
 import { ROYAL_CELEBRATE_EVENT } from '../RoyalFlushCelebration';
 import { TWO_ROUND_CASH_OUTS } from '../../game/angelPrestige';
 import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
-import { CASH_DEMO_EVENT, type CashDemo, type WinSize } from '../CashBox';
+import { CASH_DEMO_EVENT, type CashDemo } from '../CashBox';
+import type { WinSize } from '../winMeter';
 import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
@@ -38,6 +40,9 @@ interface Deps {
   state: GameState;
   saveSystem: SaveSystem;
 }
+
+/** Back Room: how many hands LEAVE … HANDS TO FIND leaves. */
+const HANDS_LEFT = 52;
 
 /**
  * StatsPanel — "The Ledger": the lifetime numbers as an accounts book,
@@ -70,9 +75,10 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
-    { title: 'HANDS FOUND & SCORED', lines: [
-      { label: 'Pairs scored', get: () => formatFull(s().totalPairs) },
-      { label: 'Three of a kinds scored', get: () => formatFull(s().threeOfAKindsFound) },
+    { title: 'HANDS FOUND', lines: [
+      { label: 'Pairs found', get: () => formatFull(s().totalPairs) },
+      { label: 'Two pairs found', get: () => formatFull(s().twoPairsFound) },
+      { label: 'Three of a kinds found', get: () => formatFull(s().threeOfAKindsFound) },
       { label: 'Straights found', get: () => formatFull(s().straightsFound) },
       { label: 'Full houses found', get: () => formatFull(s().fullHousesFound) },
       { label: 'Four of a kinds found', get: () => formatFull(s().fourOfAKindsFound) },
@@ -363,7 +369,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            for (const t of state.tables) t.tips = tipCap(t, state);
+            for (const t of state.tables) addTips(t, payPerMinute(state) * (TIPS.fillMs / 60_000), TIPS.fillMs, state);
             state.events.emit('toast', { message: 'TEST · every tip jar filled', variant: 'info' });
             state.markChanged();
           },
@@ -462,7 +468,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         }, 'UNLOCK EVERY HELP (? BUTTON)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
-          onClick: () => { state.introsSeen = []; state.markChanged(); },
+          onClick: () => {
+            state.introsSeen = [];
+            state.fmLessons = { hot: false, popularity: false, visitors: false };
+            state.markChanged();
+          },
         }, 'SHOW INTRODUCTIONS AGAIN'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
@@ -509,11 +519,15 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
-            leaveWanted(state);
-            state.events.emit('toast', { message: `TEST · ${WANTED.hands} hands left to find`, variant: 'info' });
+            leaveHands(state, HANDS_LEFT);
+            state.events.emit('toast', { message: `TEST · ${HANDS_LEFT} hands left to find`, variant: 'info' });
             saveSystem.save();
           },
-        }, `LEAVE ${WANTED.hands} HANDS TO FIND`),
+        }, `LEAVE ${HANDS_LEFT} HANDS TO FIND`),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => { leaveOneWanted(state); saveSystem.save(); },
+        }, 'LEAVE 1 WANTED HAND'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {

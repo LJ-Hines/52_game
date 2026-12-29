@@ -3,7 +3,7 @@
  * deck buyer, Pit Boss runs) and the Charm Forge. DOM-free; main.ts ticks
  * the desk once a second.
  */
-import { DOUBLER_PREFERENCE, type GameState, type TableDoubler } from './state';
+import { autoDoubler, type GameState, type TableDoubler } from './state';
 import type { CasinoBonusType } from './casinos';
 import type { Purchases } from './purchase';
 import { collectTips, tipsFull } from './floorManager';
@@ -38,11 +38,11 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
 export function autoBuys(s: GameState): boolean {
   return autoOn(s, 'decks') || autoOn(s, 'shop') || autoOn(s, 'upgrades');
 }
-/** What it buys, for labels: "decks, Multi-Hand, ×2". */
+/** What it buys, for labels: "decks, Multi-Hand, payouts". */
 export function autoBuyText(s: GameState): string {
   const parts = [
     autoOn(s, 'decks') ? 'decks' : null,
-    autoOn(s, 'shop') ? 'Multi-Hand, ×2' : null,
+    autoOn(s, 'shop') ? 'Multi-Hand, payouts' : null,
     autoOn(s, 'upgrades') ? 'upgrades' : null,
   ].filter((x) => x !== null);
   return parts.join(', ');
@@ -57,7 +57,7 @@ export const AUTO_DECK_CASH_SHARE = 0.25;
 /** Shop Steward and Renovations spend up to this share on one purchase. */
 export const AUTO_BIG_CASH_SHARE = 0.5;
 /** The type Renovations gives a table: the same as last time, or the one that
- *  goes with its ×2 payout, or Pairs. */
+ *  goes with its payout upgrade, or Pairs. */
 const DOUBLER_TYPE: Record<TableDoubler, CasinoBonusType> = { Flush: 'flush_10', Straight: 'straight_10', 'Full House': 'full_house' };
 function renovationType(t: GameState['tables'][number]): CasinoBonusType {
   return t.charms.at(-1) ?? (t.doubler ? DOUBLER_TYPE[t.doubler] : 'one_pair');
@@ -72,7 +72,7 @@ export function tickAutomation(s: GameState, purchases: Purchases, now = Date.no
   // Tip runs: the Floor Manager empties full jars into your cash.
   if (autoOn(s, 'tips') && s.staff.floor) {
     for (const t of s.tables) {
-      if (!tipsFull(t, s)) continue;
+      if (!tipsFull(t)) continue;
       const amt = collectTips(s, t.id);
       if (amt > 0) { tipTally.n++; tipTally.amt += amt; changed = true; }
     }
@@ -134,16 +134,12 @@ function autoBuyPass(s: GameState, purchases: Purchases, runs: (kind: AutoKind) 
       [() => purchases.canBuyAutoShuffle(), () => purchases.buyAutoShuffle()],
       [() => purchases.canBuySpeed(), () => purchases.buySpeed()],
     ];
-    // Per-table upgrades: Multi-Hand, Lucky Slot, and a ×2 (the first one unlocked of
-    // Full House, Flush, Straight) for every table.
+    // Per-table upgrades: Multi-Hand, Lucky Slot, and the payout upgrade.
     for (const t of buying) {
       items.push([() => purchases.canBuyMultiHand(t.id), () => purchases.buyMultiHand(t.id)]);
       items.push([() => purchases.canBuyLuckySlot(t.id), () => purchases.buyLuckySlot(t.id)]);
-      const pick = (): TableDoubler | null => DOUBLER_PREFERENCE.find((d) => !purchases.canBuyDoubler(d, t.id).locked) ?? null;
-      items.push([
-        () => { const d = pick(); return d ? purchases.canBuyDoubler(d, t.id) : { ok: false, cost: 0 }; },
-        () => { const d = pick(); return !!d && purchases.buyDoubler(d, t.id); },
-      ]);
+      const d = t.doubler ?? autoDoubler(t.id);
+      items.push([() => purchases.canBuyDoubler(d, t.id), () => purchases.buyDoubler(d, t.id)]);
     }
     for (let i = 0; i < 20; i++) {
       // Cheapest affordable item that fits the budget.
@@ -212,7 +208,7 @@ export function awayBuyer(s: GameState, purchases: Purchases): AwayBuyer | null 
     decks: s.stats.totalLinesBought,
     tableUpgrades: s.totalCharms(),
     shopUpgrades: s.shop.autoShuffleSpeedTier
-      + s.tables.reduce((n, t) => n + t.multiHand + t.luckySlots + (t.doubler ? 1 : 0), 0),
+      + s.tables.reduce((n, t) => n + t.multiHand + t.luckySlots + t.doublerLevel, 0),
   });
   const from = count();
   let spent = 0;

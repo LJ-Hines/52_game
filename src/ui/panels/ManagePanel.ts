@@ -21,7 +21,7 @@ import { handUpgradesOn } from '../../game/visitors';
 import { payTablesUnlocked } from '../../game/payTables';
 import { BOUNTY_CHIPS, bountiesPaid } from '../../game/bounties';
 import { RULES, RULE_CHIPS, houseRulesOpen, ruleChips } from '../../game/houseRules';
-import { GameState } from '../../game/state';
+import { GameState, payoutText } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
@@ -131,7 +131,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   /** What a table already does best, so you can match charms to it. */
   const tableStyle = (t: TableState): string =>
-    [t.doubler ? `${t.doubler} ×2` : '', charmSummary(t.charms)].filter(Boolean).join(' · ');
+    [payoutText(t), charmSummary(t.charms)].filter(Boolean).join(' · ');
 
   function charmsBoard(): HTMLElement {
     const boxes = state.pit.boxes;
@@ -141,7 +141,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       const on = charmsOn(state, t.id).sort(sortCharms);
       return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : '') },
         boxTag(`TABLE ${t.id}`),
-        h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'no ×2 yet')),
+        h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'nothing extra yet')),
         h('div', { class: 'fx-ltable__slots' },
           ...on.map((c) => charmChip(c, true)),
           ...Array.from({ length: Math.max(0, luckySlots(state, t.id) - on.length) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
@@ -299,7 +299,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     state, root, host,
     key: () => JSON.stringify([
       plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
-      state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
+      state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.doublerLevel, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
       state.angel.cashOuts ?? 0, state.autoDesk, state.house,
     ]),
     render: () => {
@@ -322,7 +322,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
   function charmsShelf(): HTMLElement {
     return shelf({
       slug: 'lucky', title: 'Lucky Charms',
-      blurb: `Won from Pit Boss reward boxes. Each makes one hand or one suit pay more on its table. Match them to a table's ×2 and they multiply. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one).`,
+      blurb: `Won from Pit Boss reward boxes. Each makes one hand or one suit pay more on its table. Match them to what a table does best and they multiply. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one).`,
       badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
       body: charmsBoard(), layout: 'free',
     });

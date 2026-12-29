@@ -15,8 +15,8 @@
  *   doesn't fill during a rush. It's kept in the save, so a reload carries
  *   on where it left off.
  *
- *   It all arrives with the Floor Manager (2 tables): until he's hired the
- *   meter is locked and its upgrades can't be bought (see rushUnlocked).
+ *   The Floor Manager opens it at RUSH.tables tables: until then the meter
+ *   is locked and its upgrades can't be bought (see rushUnlocked).
  *
  *   Three Shop upgrades tune it (bought with cash, reset on cash-out like
  *   the rest of the shop): a bigger bonus, a longer rush, and a faster meter.
@@ -27,6 +27,8 @@
 import type { GameState } from './state';
 
 export const RUSH = {
+  /** Tables open before the Floor Manager starts it. */
+  tables: 4,
   /** Open time to fill the popularity meter. */
   buildMs: 5 * 60_000,
   /** How long a rush lasts. */
@@ -54,17 +56,20 @@ export interface RushUpgradeDef {
   growth: number;
 }
 
+/** Prices (docs v23): the first levels cost about a minute or two of pay when
+ *  popularity starts (at 4 tables), the second and third come in reach at tables
+ *  5 to 7, the last two in later runs. */
 export const RUSH_UPGRADES: Record<RushUpgradeId, RushUpgradeDef> = {
   boost: {
-    id: 'boost', name: 'Crowd Pleaser', icon: '♪', max: 5, base: 25_000, growth: 12,
+    id: 'boost', name: 'Crowd Pleaser', icon: '♪', max: 5, base: 1_000_000, growth: 5,
     desc: 'Free drinks for the crowd. Every table pays more during Rush Hour.',
   },
   length: {
-    id: 'length', name: 'Late License', icon: '◷', max: 5, base: 15_000, growth: 12,
+    id: 'length', name: 'Late License', icon: '◷', max: 5, base: 750_000, growth: 5,
     desc: 'Stay open later. Rush Hour lasts longer.',
   },
   buzz: {
-    id: 'buzz', name: 'Word of Mouth', icon: '✉', max: 5, base: 40_000, growth: 12,
+    id: 'buzz', name: 'Word of Mouth', icon: '✉', max: 5, base: 1_500_000, growth: 5,
     desc: 'People talk. The popularity meter fills faster.',
   },
 };
@@ -119,11 +124,11 @@ export function rushBuildMs(s: GameState): number {
   return RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz;
 }
 
-/** Popularity comes with the Floor Manager, like the tip jars, so a cash-out
- *  locks it until he's hired again. Saves from before that rule that already
- *  paid for an upgrade keep it running. */
+/** Popularity starts once the Floor Manager has taught it, at RUSH.tables
+ *  tables, so a cash-out locks it until the floor is that big again. Saves
+ *  from before that rule that already paid for an upgrade keep it running. */
 export function rushUnlocked(s: GameState): boolean {
-  return s.staff.floor || RUSH_UPGRADE_IDS.some((id) => s.rush.levels[id] > 0);
+  return (s.staff.floor && s.fmLessons.popularity && s.tables.length >= RUSH.tables) || RUSH_UPGRADE_IDS.some((id) => s.rush.levels[id] > 0);
 }
 
 export function rushActive(s: GameState, now = Date.now()): boolean {

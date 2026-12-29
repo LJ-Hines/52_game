@@ -13,7 +13,6 @@ import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from
 import { GameState } from './state';
 import {
   ECONOMY,
-  lineCost,
   multiHandCost,
   speedUpgradeCost,
   nightSafeCost,
@@ -46,19 +45,20 @@ import {
   shopUnlockState,
   type ShopUnlockId,
 } from './shopUnlocks';
-import { CASINO_BONUSES, tableTypeName, tableTypeText, type CasinoBonusType } from './casinos';
+import { CASINO_BONUSES, tableTypeName, tableTypeText, timesText, type CasinoBonusType } from './casinos';
 import {
   TABLE_DECK_COUNT,
   TABLE_SLOT_COUNT,
   tableUpgradeCost,
   newTableCost,
+  tableDeckPrice,
   tableDeckPriceMult,
-  TABLE_TUNING,
+  PAYOUT_LEVELS, TABLE_TUNING,
 } from './tables';
 import { Deck } from '../core/Deck';
-import { makeTable, type TableDoubler } from './state';
+import { makeTable, payoutMult, type TableDoubler } from './state';
 
-/** Which shop unlock gates each ×2 upgrade. */
+/** Which shop unlock gates each payout upgrade. */
 export const DOUBLER_GATE: Record<TableDoubler, 'flush_2x' | 'straight_2x' | 'full_house_2x'> = {
   Flush: 'flush_2x',
   Straight: 'straight_2x',
@@ -89,7 +89,7 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(lineCost((decks ?? t.lines.length) - 1) * tableDeckPriceMult(ordinal, t.charms.length)
+    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length) * tableDeckPriceMult(0, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 
@@ -106,7 +106,7 @@ export class Purchases {
   }
 
   /** Rush Hour shop upgrades (Crowd Pleaser / Late License / Word of Mouth).
-   *  Locked until the Floor Manager is hired. */
+   *  Locked until the Floor Manager opens popularity. */
   canBuyRush(id: RushUpgradeId): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
     const st = this.state;
     const lvl = st.rush.levels[id];
@@ -250,15 +250,19 @@ export class Purchases {
     return true;
   }
 
-  /** ×2 payout upgrade: one per table — Flush, Straight OR Full House. */
+  /** Payout upgrade: one hand per table (Flush, Straight OR Full House), raised
+   *  level by level to ×2. The price of its next level. */
   doublerCostFor(hand: TableDoubler, tableId: number = this.state.activeTableId): number {
-    void hand; // every ×2 costs the same (they differ only in which hand pays)
-    return Math.ceil(TABLE_TUNING.doublerBase * tableDeckPriceMult(this.ordinal(tableId), 0));
+    // The three hands cost the same (they differ only in which one pays).
+    const t = this.state.tableById(tableId);
+    const level = t?.doubler === hand ? Math.min(t.doublerLevel, PAYOUT_LEVELS - 1) : 0;
+    return Math.ceil(TABLE_TUNING.doublerBase * Math.pow(TABLE_TUNING.doublerStep, level) * tableDeckPriceMult(this.ordinal(tableId), 0));
   }
   canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const t = st.tableById(tableId) ?? st.activeTable;
-    if (t.doubler) return { ok: false, cost: 0, reason: t.doubler === hand ? 'Already owned' : `Table ${t.id} has ${t.doubler} ×2` };
+    if (t.doubler && t.doubler !== hand) return { ok: false, cost: 0, reason: `Table ${t.id} raises its ${t.doubler} payout` };
+    if (t.doublerLevel >= PAYOUT_LEVELS) return { ok: false, cost: 0, reason: 'Max level' };
     const cost = this.doublerCostFor(hand, t.id);
     const unlock = shopUnlockState(st, DOUBLER_GATE[hand]);
     if (!unlock.ok) return { ok: false, cost, reason: unlock.reason, locked: true };
@@ -272,8 +276,9 @@ export class Purchases {
     const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
     t.doubler = hand;
+    t.doublerLevel += 1;
     st.events.emit('purchase', { kind: DOUBLER_GATE[hand], cost: c.cost, tableId: t.id });
-    st.events.emit('toast', { message: `TABLE ${t.id} · ${hand.toUpperCase()} PAYS ×2`, variant: 'success' });
+    st.events.emit('toast', { message: `TABLE ${t.id} · ${hand.toUpperCase()} PAYS ${timesText(payoutMult(t, hand))}`, variant: 'success' });
     st.markChanged();
     return true;
   }

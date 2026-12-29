@@ -1,6 +1,6 @@
 /**
  * TablePicker — "◀ TABLE 2 · LV1 ▶": picks which table the shop's table
- * upgrades (New Deck, Multi-Hand, ×2…) are bought for. Used by the Quick
+ * upgrades (New Deck, Multi-Hand, payouts…) are bought for. Used by the Quick
  * Shop and the Shop tab.
  *
  * The box is a fixed width set by its container, never by its text, so the
@@ -10,7 +10,7 @@
  * has always bought for. While you're sitting at a table it switches the
  * table you're sitting at, like the table header's own arrows.
  */
-import type { GameState } from '../game/state';
+import { payoutText, type GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
 
@@ -41,7 +41,7 @@ export function TablePicker(state: GameState, purchases: Purchases): { el: HTMLE
     const lvl = `LV${t.charms.length + 1}`;
     if (lv.textContent !== lvl) lv.textContent = lvl;
     const bits = [`${t.lines.length}/52`];
-    if (t.doubler) bits.push(`${t.doubler} ×2`);
+    if (t.doubler) bits.push(payoutText(t));
     const sb = bits.join(' · ');
     if (sub.textContent !== sb) sub.textContent = sb;
     const pos = state.tables.findIndex((x) => x.id === t.id) + 1;

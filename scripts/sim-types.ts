@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { CASINO_BONUSES, CASINO_BONUS_IDS } from '../src/game/casinos';
 import { BOOST_HANDS } from '../src/game/boosts';
 import { ShuffleEngine } from '../src/game/shuffle';
+import { PAYOUT_LEVELS } from '../src/game/tables';
 import { GameState, type TableDoubler } from '../src/game/state';
 
 const DECKS = Number(process.argv[2] ?? 60_000) || 60_000;
@@ -28,7 +29,7 @@ const SETUPS: [string, number, TableDoubler | null][] = [
 ];
 const rows: Record<string, string[]> = {};
 for (const [, multiHand, doubler] of SETUPS) {
-  t.multiHand = multiHand; t.doubler = doubler;
+  t.multiHand = multiHand; t.doubler = doubler; t.doublerLevel = doubler ? PAYOUT_LEVELS : 0;
   const ctx = eng._tickContext();
   const opts = (charms: typeof t.charms): object => { t.charms = charms; return eng._detectOptions(ctx, t, 1); };
   // A level comes with every upgrade; compare against the level alone.

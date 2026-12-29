@@ -28,22 +28,22 @@ export interface CasinoBonusDef {
 }
 
 /**
- * In the picker's order: hands from common to rare, then suits. Common hands
- * give a small, steady bonus and rare ones a big, streaky one; the values are
- * set so every type is worth a similar amount over time (scripts/sim-types.ts).
+ * In the picker's order: hands from common to rare, then suits. Pairs to Full
+ * Houses earn about the same (docs v21) so they get the same bonus, and the
+ * rare hands get a big, streaky one; the values are set so every type is worth a similar amount over time (scripts/sim-types.ts).
  */
 export const CASINO_BONUSES: Readonly<Record<CasinoBonusType, CasinoBonusDef>> = Object.freeze({
-  one_pair:       { id: 'one_pair',       target: 'One Pair',        value: 0.5, felt: ['#5a5148', '#453e37', '#302b26'],
+  one_pair:       { id: 'one_pair',       target: 'One Pair',        value: 1.5, felt: ['#5a5148', '#453e37', '#302b26'],
     often: 'Several on every deck' },
   two_pair:       { id: 'two_pair',       target: 'Two Pair',        value: 1.5, felt: ['#41566b', '#324354', '#222f3c'],
     often: 'About one on every deck' },
-  three_kind_25:  { id: 'three_kind_25',  target: 'Three of a Kind', value: 2.5, felt: ['#4d2e6b', '#3b2353', '#28173a'],
+  three_kind_25:  { id: 'three_kind_25',  target: 'Three of a Kind', value: 1.5, felt: ['#4d2e6b', '#3b2353', '#28173a'],
     often: 'Every other deck' },
-  straight_10:    { id: 'straight_10',    target: 'Straight',        value: 2, felt: ['#6e2535', '#561c29', '#3c121c'],
+  straight_10:    { id: 'straight_10',    target: 'Straight',        value: 1.5, felt: ['#6e2535', '#561c29', '#3c121c'],
     often: 'About 9 a shuffle with 52 decks' },
-  flush_10:       { id: 'flush_10',       target: 'Flush',           value: 1, felt: ['#1f4c70', '#173a57', '#0f2a40'],
+  flush_10:       { id: 'flush_10',       target: 'Flush',           value: 1.5, felt: ['#1f4c70', '#173a57', '#0f2a40'],
     often: 'About 4 a shuffle with 52 decks' },
-  full_house:     { id: 'full_house',     target: 'Full House',      value: 2, felt: ['#7a2a68', '#5e2050', '#421638'],
+  full_house:     { id: 'full_house',     target: 'Full House',      value: 1.5, felt: ['#7a2a68', '#5e2050', '#421638'],
     often: 'About 3 a shuffle with 52 decks' },
   four_kind:      { id: 'four_kind',      target: 'Four of a Kind',  value: 9, felt: ['#5f6420', '#494d18', '#333610'],
     often: 'About 1 every 2 shuffles with 52 decks' },

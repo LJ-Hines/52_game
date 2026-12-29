@@ -15,10 +15,10 @@
  */
 
 import { ACHIEVEMENTS } from './achievements';
-import { ruleReason } from './houseRules';
+import { ruleReason, ruleTableCap } from './houseRules';
 import { SET_TUNING } from './sets';
 import type { GameState } from './state';
-import { staffRuledOut } from './visitors';
+import { PAYOUT_TABLES } from './tables';
 
 export type ShopUnlockId =
   | 'multi_hand'
@@ -58,8 +58,8 @@ function gateLabel(ach: string, tier: number, unit: string): string {
 const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number; label: string }>> = {
   multi_hand:            { ach: 'line_collector',         tier: 1, label: gateLabel('line_collector', 1, 'LINES') },
   booster_one_pair:      { ach: 'pair_master',            tier: 1, label: gateLabel('pair_master', 1, 'PAIRS') },
-  booster_two_pair:      { ach: 'pair_master',            tier: 2, label: gateLabel('pair_master', 2, 'PAIRS') },
-  booster_three_kind:    { ach: 'pair_master',            tier: 3, label: gateLabel('pair_master', 3, 'PAIRS') },
+  booster_two_pair:      { ach: 'two_pair_hunter',        tier: 1, label: gateLabel('two_pair_hunter', 1, 'TWO PAIRS') },
+  booster_three_kind:    { ach: 'three_kind_hunter',      tier: 1, label: gateLabel('three_kind_hunter', 1, '3-OF-KIND') },
   booster_straight:      { ach: 'straight_shooter',       tier: 1, label: gateLabel('straight_shooter', 1, 'STRAIGHTS') },
   booster_full_house:    { ach: 'full_house_hunter',      tier: 1, label: gateLabel('full_house_hunter', 1, 'FH') },
   booster_four_kind:     { ach: 'four_kind_hunter',       tier: 1, label: gateLabel('four_kind_hunter', 1, '4-OF-KIND') },
@@ -68,15 +68,15 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 
 /** Compute the unlock state for a given shop item against the current save. */
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
-  // ---- The table ×2 payouts come with the Pit Boss (Dec 2026) ----
+  // ---- The table payout upgrades open with the 7th table (Dec 2026) ----
   if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
-    if (!state.staff.pit && staffRuledOut(state, 'pit')) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
-    return state.staff.pit
+    if (ruleTableCap(state) < PAYOUT_TABLES) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
+    return state.tables.length >= PAYOUT_TABLES
       ? { ok: true, badge: '', reason: '' }
       : {
           ok: false,
-          badge: 'HIRE THE PIT BOSS',
-          reason: 'Hire the Pit Boss (he applies at 6 tables) to unlock the ×2 payouts.',
+          badge: `OPEN ${PAYOUT_TABLES} TABLES`,
+          reason: `Open ${PAYOUT_TABLES} tables to unlock payout upgrades.`,
         };
   }
 

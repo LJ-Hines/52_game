@@ -3,9 +3,12 @@
  *
  * One ordered list of steps, from the first SHUFFLE presses through Multi-Hand
  * and Auto-Shuffle, then table by table up to the Pit Boss (6 tables, all a
- * first run holds), finding every hand and cashing out. Later runs have room
- * for more tables, up to the Casino Manager (10 tables). The goal
- * card shows the first step that isn't done yet, with a progress bar.
+ * first run holds), finding every hand and cashing out. In the first run every
+ * table goes the same way round, as the prices do (see roundMarkup in tables.ts):
+ * open it, fill its first decks and buy its Multi-Hand in turns, add a round of
+ * decks to Table 1, open the next. Later runs have room for more tables, up to the
+ * Casino Manager (10 tables). The goal card shows the first step that isn't
+ * done yet, with a progress bar.
  *
  * Every step is read straight from the save (nothing extra is stored), so
  * old saves land on the right step and a player who skips ahead (a lucky
@@ -18,14 +21,17 @@
  */
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
+import { LESSONS, LESSON_IDS } from './floorManager';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
-import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
 import { STAFF_ROLES, staffRuledOut, staffTablesNeeded } from './visitors';
+import { timesText } from './casinos';
+import { payoutsKnown } from './mysteries';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
@@ -66,6 +72,36 @@ const pastEarly = (s: GameState): boolean => s.shop.autoShuffleUnlocked || s.tab
 const t1 = (s: GameState) => s.tables[0]!;
 const maxMH = (s: GameState): number => Math.max(0, ...s.tables.map((t) => t.multiHand));
 
+/** Decks a new table gets straight away, before its rounds cost more than a table. */
+const FIRST_DECKS = 1 + DECKS_PER_ROUND * ROTATION_ROUND;
+/** Decks a new table gets before its first Multi-Hand. */
+const HALF_DECKS = 1 + DECKS_PER_ROUND;
+/** Decks Table 1 gets between its second and third Multi-Hand (it takes 6 to unlock Multi-Hand). */
+const EARLY_DECKS = 8;
+/** Multi-Hand levels a new table gets before the next one, never two in a row. */
+const FIRST_MULTI_HAND = 3;
+
+/** What a step that fills a table shows: the next deck, or the shuffles that
+ *  raise the deck cap when the table is at it. */
+function deckView(s: GameState, p: Purchases, index: number, goal: number, hint: string): Omit<GuideStep, 'id'> {
+  const t = s.tables[index]!;
+  const have = t.lines.length;
+  if (have > s.maxLines) {
+    const tier = s.achievementTiers['shuffle_master'] ?? 0;
+    const need = ACHIEVEMENTS.shuffle_master!.tiers[tier] ?? 0;
+    return {
+      text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
+      hint: `Table ${t.id} is at its deck cap (${have} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
+      pct: need ? s.stats.totalShuffles / need : 1, link: 'achievements',
+    };
+  }
+  return {
+    text: `Grow Table ${t.id} to ${goal} decks (${have}/${goal})`,
+    hint: `${hint}Next deck: ${formatMoney(p.deckCost(t.id))}.`,
+    pct: have / goal, link: 'shop',
+  };
+}
+
 /** The first table upgrade joins the path just before this table. */
 const FIRST_UPGRADE_BEFORE = 9;
 /** Once the talent is learned: fill a table and upgrade it. Shown until the
@@ -99,9 +135,10 @@ function firstUpgrade(s: GameState): StepDef[] {
 function ruledOut(s: GameState, id: string): boolean {
   if (!s.house.active) return false;
   if (id === 'floor_mgr') return staffRuledOut(s, 'floor');
-  if (['pit_boss', 'doubler', 'pit_win'].includes(id)) return staffRuledOut(s, 'pit');
+  if (['pit_boss', 'pit_win'].includes(id)) return staffRuledOut(s, 'pit');
   if (id === 'casino_mgr') return staffRuledOut(s, 'casino');
   if (id.startsWith('mh_')) return ruleBlocksMultiHand(s);
+  if (id.startsWith('decks_') || id.startsWith('round_')) return ruleOn(s, 'short_stack');
   if (id.startsWith('table_') && id !== 'table_talent') return Number(id.slice('table_'.length)) > s.tableCap;
   return ruleOn(s, 'short_stack') && ['fill_52', 'upgrade_1'].includes(id);
 }
@@ -183,32 +220,21 @@ function steps(s: GameState): StepDef[] {
       pct: cashPct(st, cost), link: 'shop',
     };
   });
-  early('mh_3', (st) => maxMH(st) >= 3, (st, p) => {
+  /** Table 1's Multi-Hand up to `goal`. */
+  const earlyMultiHand = (goal: number): void => early(`mh_${goal}`, (st) => maxMH(st) >= goal, (st, p) => {
     const cost = p.multiHandCostFor(t1(st).id);
     return {
-      text: `Multi-Hand ${roman(t1(st).multiHand + 1)} for Table 1 (${t1(st).multiHand}/3)`,
-      hint: `Keep stacking hands per deck. Next tier: ${formatMoney(cost)}.`,
+      text: `Multi-Hand ${roman(t1(st).multiHand + 1)} for Table 1 (${formatMoney(cost)})`,
+      hint: 'Each level scores one more hand per deck, every shuffle.',
       pct: cashPct(st, cost), link: 'shop',
     };
   });
-  early('decks_10', (st) => st.tables.some((t) => t.lines.length >= 10), (st, p) => {
-    const L = t1(st).lines.length;
-    const capped = L > st.maxLines;
-    if (capped) {
-      const tier = st.achievementTiers['shuffle_master'] ?? 0;
-      const need = ACHIEVEMENTS.shuffle_master!.tiers[tier] ?? 0;
-      return {
-        text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
-        hint: `Table 1 is at its deck cap (${L} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
-        pct: need ? st.stats.totalShuffles / need : 1, link: 'achievements',
-      };
-    }
-    return {
-      text: `Grow Table 1 to 10 decks (${L}/10)`,
-      hint: `Next deck: ${formatMoney(p.deckCost(t1(st).id))}.`,
-      pct: L / 10, link: 'shop',
-    };
-  });
+  earlyMultiHand(2);
+  early(`decks_${EARLY_DECKS}`, (st) => st.tables.some((t) => t.lines.length >= EARLY_DECKS),
+    (st, p) => deckView(st, p, 0, EARLY_DECKS, ''));
+  earlyMultiHand(3);
+  early('decks_11', (st) => st.tables.some((t) => t.lines.length >= FIRST_DECKS),
+    (st, p) => deckView(st, p, 0, FIRST_DECKS, ''));
   early('mh_5', (st) => maxMH(st) >= Math.min(5, maxMultiHandTier(st)), (st, p) => {
     const cost = p.multiHandCostFor(t1(st).id);
     return {
@@ -235,6 +261,9 @@ function steps(s: GameState): StepDef[] {
   };
   const pitAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'pit'));
   const floorAt = Math.max(2, staffTablesNeeded(s, 'floor'));
+  /** The Floor Manager opens something at table `n`. */
+  const news = (n: number): string => s.staff.floor && LESSON_IDS.some((l) => LESSONS[l] === n && !s.fmLessons[l])
+    ? ' The Floor Manager has something new to show you there.' : '';
 
   out.push({ id: 'speed_1', done: (st) => st.shop.autoShuffleSpeedTier >= 1, view: (st, p) => {
     const cost = p.canBuySpeed().cost;
@@ -246,53 +275,89 @@ function steps(s: GameState): StepDef[] {
     hint: 'A job applicant walks onto the floor once you have 2 tables. Hire them to see what they bring.',
     pct: st.visitor?.kind === 'applicant_floor' ? 1 : 0.5, link: null,
   }) });
-  out.push({ id: 'mh_t2', done: (st) => st.tables.length < 2 || (st.tables[1]?.multiHand ?? 0) >= 1, view: (st, p) => {
-    const t = st.tables[1]!;
-    const cost = p.multiHandCostFor(t.id);
-    return { text: `Buy Multi-Hand for Table ${t.id} (${formatMoney(cost)})`, hint: 'Every table buys its own Multi-Hand. Pick the table with ◀ TABLE ▶ in the Quick Shop.', pct: cashPct(st, cost), link: 'shop' };
-  } });
-  openTable(3, 'Each new table costs more, but its decks start cheap again.');
-  out.push({ id: 'speed_3', done: (st) => st.shop.autoShuffleSpeedTier >= 3, view: (st, p) => {
-    const cost = p.canBuySpeed().cost;
-    return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/3)`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
-  } });
+  /** Between table `n` and the next one. Each step is over once the next table
+   *  is open, so a player who goes their own way is never sent back. */
+  const deckStep = (n: number, goal: number): void => {
+    out.push({ id: `decks_t${n}_${goal}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.lines.length ?? 0) >= goal,
+      view: (st, p) => deckView(st, p, n - 1, goal, 'A new table starts with cheap decks. Pick the table with ◀ TABLE ▶ in the Quick Shop. ') });
+  };
+  const multiHandStep = (n: number, level: number): void => {
+    out.push({ id: `mh_t${n}_${level}`, done: (st) => st.tables.length !== n || (st.tables[n - 1]?.multiHand ?? 0) >= level, view: (st, p) => {
+      const t = st.tables[n - 1]!;
+      const cost = p.multiHandCostFor(t.id);
+      return {
+        text: `Multi-Hand ${roman(t.multiHand + 1)} for Table ${t.id} (${formatMoney(cost)})`,
+        hint: `Every table buys its own Multi-Hand. Table ${t.id} has ${t.multiHand} of the ${FIRST_MULTI_HAND} levels it needs before the next table.`,
+        pct: cashPct(st, cost), link: 'shop',
+      };
+    } });
+  };
+  /** Table 1's round of decks that comes with table `n`: first run only. Later
+   *  runs know the way round, and get to their tables faster without it. */
+  const growOldTable = (n: number): void => {
+    if ((s.angel.cashOuts ?? 0) > 0) return;
+    const goal = 1 + DECKS_PER_ROUND * (n + 1);
+    out.push({ id: `round_${n}`, done: (st) => st.tables.length !== n || t1(st).lines.length >= goal,
+      view: (st, p) => deckView(st, p, 0, goal, n === 2
+        ? 'Decks come in rounds of 5. This round costs more than Table 2 did, and the next one will cost more than Table 3. '
+        : `Back to your first table: this round of 5 goes with Table ${n}. `) });
+  };
+  /** One more tier with every table, as their prices climb together. */
+  const autoSpeed = (tier: number): void => {
+    out.push({ id: `speed_${tier}`, done: (st) => st.shop.autoShuffleSpeedTier >= tier, view: (st, p) => {
+      const cost = p.canBuySpeed().cost;
+      return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
+    } });
+  };
+  /** Everything that comes with table `n`, before the next one: its Multi-Hand
+   *  levels take turns with the decks and Auto Speed. */
+  const growTable = (n: number): void => {
+    deckStep(n, HALF_DECKS);
+    multiHandStep(n, 1);
+    deckStep(n, FIRST_DECKS);
+    autoSpeed(n + 1);
+    multiHandStep(n, 2);
+    growOldTable(n);
+    multiHandStep(n, FIRST_MULTI_HAND);
+  };
+  growTable(2);
+  openTable(3, `Each new table costs more, but its decks start cheap again.${news(3)}`);
   for (let n = 4; n <= pitAt; n++) {
+    growTable(n - 1);
     openTable(n, n === pitAt && !staffRuledOut(s, 'pit')
       ? `At ${pitAt} tables a Pit Boss applies for the job. Hire them to unlock some of the mystery upgrades in the Shop.`
-      : 'Give each new table Multi-Hand too: it pays for itself fast.');
-    if (n === 5) {
-      out.push({ id: 'speed_max', done: (st) => st.shop.autoShuffleSpeedTier >= ECONOMY.autoShuffleSpeedMaxTier, view: (st, p) => {
-        const max = ECONOMY.autoShuffleSpeedMaxTier;
-        const cost = p.canBuySpeed().cost;
-        return { text: `Max out Auto Speed (${st.shop.autoShuffleSpeedTier}/${max})`, hint: `Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
-      } });
-    }
+      : `Then the same again: its first decks, its Multi-Hand, and more decks for Table 1.${news(n)}`);
   }
   out.push({ id: 'pit_boss', done: (st) => st.staff.pit, view: (st) => ({
     text: 'Hire the Pit Boss: click the job applicant',
     hint: 'A job applicant walks onto the floor and waits there until you hire them.',
     pct: st.visitor?.kind === 'applicant_pit' ? 1 : 0.5, link: null,
   }) });
-  out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
-    const cost = p.doublerCostFor('Full House', t1(st).id);
-    return {
-      text: `Buy a ×2 payout for Table 1 (${formatMoney(cost)})`,
-      hint: 'The Pit Boss unlocked these. One per table: Flush, Straight or Full House ×2, all the same price. Full House usually pays best.',
-      pct: cashPct(st, cost), link: 'shop',
-    };
-  } });
   out.push({ id: 'pit_win', done: (st) => st.pit.completed >= 1, view: () => ({
     text: 'Click the Pit Boss and win a challenge',
     hint: 'Wins give reward boxes with Lucky Charms. Lucky Slots in the Shop hold more charms per table.',
     pct: 0, link: null,
   }) });
+  /** The first payout upgrade, on Table 1 where it's cheapest. */
+  const firstPayout = (): void => {
+    out.push({ id: 'doubler', done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+      const cost = p.doublerCostFor('Full House', t1(st).id);
+      return {
+        text: `Buy a payout upgrade for Table 1 (${formatMoney(cost)})`,
+        hint: `Pick a hand: Flush, Straight or Full House. Each level makes it pay more at that table, from ${timesText(PAYOUT_STEPS[1]!)} up to ${timesText(PAYOUT_STEPS[PAYOUT_LEVELS]!)}.`,
+        pct: cashPct(st, cost), link: 'shop',
+      };
+    } });
+  };
   // ── Later runs: as far as the floor goes, or to the Casino Manager ──
   const casinoAt = Math.min(TABLE_SLOT_COUNT, staffTablesNeeded(s, 'casino'));
   for (let n = Math.max(pitAt + 1, 4); n <= Math.min(casinoAt, s.tableCap); n++) {
     if (n === FIRST_UPGRADE_BEFORE) out.push(...firstUpgrade(s));
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
-      : 'Every table you add earns on every shuffle. Give it Multi-Hand and a ×2.');
+      : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
+        : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
+    if (n === PAYOUT_TABLES) firstPayout();
   }
   if (s.tableCap >= casinoAt) out.push({ id: 'casino_mgr', done: (st) => st.staff.casino, view: (st) => ({
     text: 'Hire the Casino Manager: click the job applicant',
@@ -309,9 +374,7 @@ function steps(s: GameState): StepDef[] {
     const progress = pct < 0.99 ? `${(Math.floor(pct * 1000) / 10).toFixed(1)}%` : `${left.toLocaleString('en-US')} left`;
     return {
       text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
-      hint: st.wanted
-        ? 'The last ones are on the WANTED board. Each one you find pays a bonus.'
-        : st.house.active
+      hint: st.house.active
         ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
         : st.platinumUnlocked
         ? st.roundsNeeded > 1

@@ -12,7 +12,6 @@
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { cue, hushed } from '../game/gameAudio';
-import { introSeen } from '../game/intros';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
@@ -26,6 +25,7 @@ import { TABLE_DECK_COUNT } from '../game/tables';
 import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
 import { RULES } from '../game/houseRules';
 import { TRIALS, roman } from '../game/trials';
+import { WANTED_HANDS } from '../game/wanted';
 import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
 import { formatMoney } from '../utils/format';
@@ -48,6 +48,8 @@ const stepDestination = (step: GuideView | null): Destination => (step?.link ===
 const SAVING_MS = 5000;
 /** Hand Upgrades level up all the time later on; don't mention each one. */
 const HAND_UP_GAP_MS = 45_000;
+/** A new board's first hands turn up quickly; don't mention each one. */
+const WANTED_GAP_MS = 30_000;
 
 export function attachNews(state: GameState, purchases: Purchases, onGo: (to: Destination) => void): () => void {
   const bubble = new NewsBubble(onGo);
@@ -77,25 +79,22 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     });
   }));
 
-  offs.push(events.on('wanted', (ev) => {
-    // The last one has the end-of-book party.
-    if (ev.left === 0) return;
-    if (ev.phase === 'open') {
-      // The first time, a walkthrough shows it (Introductions.ts).
-      if (introSeen(state, 'wanted')) {
-        say({
-          tag: 'WANTED', tone: 'gold', icon: '!', rank: 3, go: 'HANDS',
-          text: `Only ${ev.left} hands left to find`, sub: 'Each one pays a bonus',
-          to: { view: 'hands', find: '.fx-shelf--album-wanted' },
-        });
-      }
+  let wantedAt = -Infinity;
+  offs.push(events.on('wanted', ({ type, index, left, reward }) => {
+    const to: Destination = { view: 'challenges', find: '.fx-wanted__top' };
+    if (left === 0) {
+      say({
+        tag: 'WANTED BOARD CLEARED', tone: 'gold', icon: '!', rank: 4, go: 'WANTED',
+        text: `All ${WANTED_HANDS} hands found`, sub: `+${formatMoney(reward)}`, to,
+      });
       return;
     }
+    if (performance.now() - wantedAt < WANTED_GAP_MS) return;
+    wantedAt = performance.now();
     say({
-      tag: 'WANTED HAND FOUND', tone: 'gold', icon: '!', rank: 3, go: 'HANDS',
-      text: handCards(ev.index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
-      sub: `${ev.type} · +${formatMoney(ev.reward)} · ${ev.left} left`,
-      to: { view: 'hands', find: '.fx-shelf--album-wanted' },
+      tag: 'WANTED HAND FOUND', tone: 'gold', icon: '!', rank: 2, go: 'WANTED',
+      text: handCards(index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
+      sub: `${type} · ${left} left today`, to,
     });
   }));
 
@@ -115,7 +114,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   // The very first Royal Flush throws a party too; this waits until it's closed.
   offs.push(events.on('handDiscovered', ({ type, index }) => {
     const royal = type === 'Royal Flush';
-    if ((!royal && type !== 'Straight Flush') || state.wanted) return;
+    if (!royal && type !== 'Straight Flush') return;
     const cards = decodeHand(index);
     if (royal) cards.push(cards.shift()!); // the ace counts low; here it goes on top
     say({

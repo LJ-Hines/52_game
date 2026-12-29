@@ -59,8 +59,6 @@ export interface ShuffleOutcome {
   totalScore: number;
   /** Map of card index (0..51) → highlight info */
   highlighted: Record<number, HighlightedCard>;
-  pairsFound: number;
-  threeOfAKindsFound: number;
   detected: DetectedDetails;
   /** Ordered list of every scored hand on the line (for animations). */
   hands: ScoredHand[];

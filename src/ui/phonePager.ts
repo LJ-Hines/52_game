@@ -19,11 +19,11 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 /** Things a page can be cut between, and the block (with its heading) each sits in. */
 const ITEMS = [
   '.fx-shelf__items > :not([data-more])', '.fx-hrow', '.fx-urow', '.fx-ranks__row',
-  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-lucky__row', '.fx-ltable',
+  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-lucky__row', '.fx-ltable', '.fx-wanted__poster',
 ].join(', ');
-const BLOCKS = '.fx-lucky__inv, .fx-lucky__tables, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
+const BLOCKS = '.fx-wanted, .fx-lucky__inv, .fx-lucky__tables, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
 /** Shown on a shelf's first part only, so later parts hold more. */
-const FIRST_PART_ONLY = '.fx-podium, .fx-lucky__top, .fx-forge';
+const FIRST_PART_ONLY = '.fx-podium, .fx-wanted__top, .fx-lucky__top, .fx-forge';
 /** Space kept clear under the last tile: frame, padding and a little air. */
 const BOTTOM_GAP = 16;
 
