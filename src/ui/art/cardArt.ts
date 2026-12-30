@@ -386,6 +386,17 @@ const SCENES: Record<string, Scene> = {
     p.bolt(86, 4, 1.65);
     twinkles(p, [72, 20], [132, 44]);
   },
+  chain_keeper: (p) => {
+    p.rays('#7a2430', '#8f2e3b', 100, 32);
+    p.rail();
+    p.chain(42, 26, 10);
+    p.sprite((q) => { // the stopwatch
+      q.rect(97, 4, 7, 6, C.goldDk); q.disc(100, 32, 22, C.gold); q.disc(100, 32, 18, C.cream);
+      for (let i = 0; i < 12; i++) q.arc(100, 32, 15, i / 12, i / 12, C.black, 2);
+      q.line(100, 32, 100, 20, C.black, 2); q.line(100, 32, 109, 37, C.red, 2); q.disc(100, 32, 2, C.black);
+    });
+    twinkles(p, [66, 16], [134, 44]);
+  },
   daily_grind: (p) => {
     p.rays('#e8823a', '#f29a4a', 100, 33, 12);
     p.sprite((q) => { q.disc(100, 33, 29, '#ffd84a'); q.disc(100, 33, 24, C.goldHi); }, '#c25a1c');

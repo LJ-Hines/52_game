@@ -310,11 +310,13 @@ export function goHome(state: GameState): HomeComing | null {
   const snap = copy(real.toJSON());
   thaw(snap, r.playedMs);
   const bestChain = Math.max(real.combo.bestChain, state.combo.bestChain);
+  const bestHold = Math.max(real.combo.bestHold, state.combo.bestHold);
   home = null;
   state.home = null;
   state.bonusRun = null;
   state.loadFromJSON(snap);
   state.combo.bestChain = bestChain;
+  state.combo.bestHold = bestHold;
   settleScreen(state);
 
   const won = r.done === 'won';

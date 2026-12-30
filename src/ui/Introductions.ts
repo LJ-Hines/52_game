@@ -13,7 +13,8 @@
  */
 import { ACHIEVEMENTS } from '../game/achievements';
 import { BONUS_TABLES } from '../game/bonusRun';
-import { CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
+import { COMBO_CONFIG } from '../game/combo';
+import { chainStepOf } from '../game/comboLapse';
 import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
 import { LUCKY_SLOTS } from '../game/challenges';
 import {
@@ -109,10 +110,10 @@ const WORDS: Record<IntroId, Intro> = {
     },
   },
   chain: {
-    steps: () => [{
+    steps: (s) => [{
       target: '.fx-combo', placement: 'top', view: 'game', padding: 6,
       title: 'New: Shuffle Chain',
-      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly. Stop for longer and it slides back down fast, until you press SHUFFLE and catch it. This meter shows the bonus and how long you have left.`,
+      body: `Press SHUFFLE again within ${COMBO_CONFIG.WINDOW_MS / 1000} seconds and you start a chain. Each shuffle in a row pays ${chainStepOf(s)} more, up to ×${COMBO_CONFIG.BASE_CAP}. It builds slowly. Stop for longer and it slides back down fast, until you press SHUFFLE and catch it. This meter shows the bonus and how long you have left.`,
     }],
   },
   auto_shuffle: {

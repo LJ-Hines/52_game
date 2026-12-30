@@ -22,7 +22,8 @@
  * one that can. With nothing left to do, the card shows the run's own goal, finding
  * every hand and cashing out, so the path never runs out.
  */
-import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
+import { COMBO_CONFIG } from './combo';
+import { chainStepOf } from './comboLapse';
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
@@ -258,7 +259,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.comboUnlockPrice;
     return {
       text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
-      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
+      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${chainStepOf(st)} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
       pct: cashPct(st, cost), link: 'shop',
     };
   });

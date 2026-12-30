@@ -59,6 +59,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       lifetimeMoney: state.stats.lifetimeMoney,
       uniqueShuffles: state.shuffleArchive.uniqueCount,
       bestCombo: state.combo.bestChain,
+      bestHold: state.combo.bestHold,
       momentCounts: state.momentCounts,
       autoShuffleUnlocked: state.shop.autoShuffleUnlocked,
       casinosOwned: state.totalCharms(),

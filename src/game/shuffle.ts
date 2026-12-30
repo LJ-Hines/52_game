@@ -12,7 +12,7 @@ import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
-import { chainCap, settleCombo } from './comboLapse';
+import { chainCap, chainSpeedOf, settleCombo } from './comboLapse';
 import { tickManualClick, computeMultiplier } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
 import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
@@ -324,7 +324,7 @@ export class ShuffleEngine {
       // Slides first, if the player stopped for too long.
       settleCombo(state);
       const bestBefore = state.combo.bestChain;
-      comboMult = tickManualClick(state.combo, Date.now(), chainCap(state));
+      comboMult = tickManualClick(state.combo, Date.now(), chainCap(state), chainSpeedOf(state));
       // A new best chain goes straight onto the leaderboard.
       if (state.combo.bestChain > bestBefore) this.lbForce = true;
       state.events.emit('comboChange', {

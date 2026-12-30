@@ -11,6 +11,8 @@
  */
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
+import { chainAt } from '../game/combo';
+import { chainCap, chainSpeedOf } from '../game/comboLapse';
 import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
@@ -68,6 +70,18 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       text: def.tiers.length > 1 ? `${def.name} ${roman(tier)}` : def.name,
       sub: rewardText(state, def, tier),
       to: { view: 'achievements', find: card(id) },
+    });
+  }));
+
+  // The first time the shuffle chain reaches its cap: there's a trophy in staying there.
+  offs.push(events.on('comboChange', ({ count }) => {
+    const c = state.combo;
+    if (c.bestHold > 0 || c.slidAt || count !== chainAt(chainCap(state), chainSpeedOf(state))) return;
+    say({
+      tag: 'MAX SHUFFLE CHAIN', tone: 'red', icon: '⛓', rank: 2, go: 'TROPHIES',
+      text: 'Now hold it there!',
+      sub: 'Keep shuffling for 1 minute to earn Chain Keeper',
+      to: { view: 'achievements', find: card('chain_keeper') },
     });
   }));
 
