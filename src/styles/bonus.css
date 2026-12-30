@@ -47,7 +47,7 @@
 }
 
 /* ---------- Windows ---------- */
-.fx-bonus > .fx-modal__card { max-width: 640px; max-height: 100%; overflow-y: auto; padding-bottom: 14px; }
+.fx-bonus > .fx-modal__card { max-width: 640px; max-height: 100%; overflow-y: auto; padding-bottom: 7px; }
 .fx-bonus--pick > .fx-modal__card { max-width: 780px; }
 .fx-bonus__body { display: grid; gap: 14px; padding-inline: 12px; }
 .fx-bonus__step { display: grid; gap: 12px; }
@@ -100,7 +100,19 @@
   .fx-bonus__text:last-child { grid-row: span 2; }
   .fx-bonus__chip { padding: 2px 6px; font-size: 16px; }
   .fx-bonus__sum { gap: 15px 8px; }
+  /* PLAY first: under the boxes it sat half behind the bar at the bottom. */
+  .fx-bonus__shelf { gap: 14px 8px; }
+  .fx-bonus__go { order: -1; margin-bottom: 4px; }
   :is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox b { font-size: 20px; }
   :is(.fx-bonus__sum, .fx-bonus__shelf) .fx-tagbox span { font-size: 17px; line-height: 1; }
   .fx-bonus .fx-hire__foot { flex-direction: row; padding-inline: 6px; }
+}
+/* Shorter phones: the boxes drop their "Pick 1 of 3" line, so they all show. */
+@media (max-width: 600px) and (max-height: 760px) { .fx-bonus__shelf .fx-tagbox b { display: none; } }
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-paged .fx-shelf--bonus > .fx-shelf__sign { display: none; } /* the bar below already says BONUS */
+  .fx-bonus__shelf { gap: 12px 8px; padding: 0; }
+  .fx-bonus__go { gap: 4px; margin: 0; }
+  .fx-bonus__shelf .fx-tagbox { padding: 12px 8px 6px; }
+  .fx-bonus__shelf .fx-tagbox span { font-size: 15px; }
 }

@@ -110,7 +110,7 @@ export const INTROS: Record<IntroId, IntroDef> = {
   },
   // Comes with the 12th table, and the player just bought it.
   bonus_runs: { name: 'Bonus Runs', prompt: true, due: (s) => s.bonus.open, met: () => false },
-  // Comes with the 9th table, and the player just bought it.
+  // Comes with the 8th table, and the player just bought it.
   challenges: { name: 'Challenges', prompt: true, due: (s) => s.challengesOpen },
 };
 

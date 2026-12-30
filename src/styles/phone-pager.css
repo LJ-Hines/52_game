@@ -48,7 +48,9 @@
   .fx-paged .fx-front__purses { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
   .fx-paged .fx-front__purse { gap: 5px; padding: 4px 2px 3px 4px; border-width: 2px; box-shadow: none; min-width: 0; }
   .fx-paged .fx-front__purse > span:last-child { min-width: 0; }
-  .fx-paged .fx-front__purse b { font-size: 19px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A long value (a trophy's name) shrinks to fit: a letter is .4em wide. */
+  .fx-paged .fx-front__purse > span:last-child { flex: 1; width: 100%; container-type: inline-size; }
+  .fx-paged .fx-front__purse b { font-size: min(19px, calc(100cqi / (var(--chars, 4) * .405))); line-height: 1; white-space: nowrap; }
   .fx-paged .fx-front__coin { flex: none; width: 18px; height: 18px; font-size: 7px; border-width: 2px; box-shadow: none; }
   /* The pinned header already shows the cash. */
   .fx-paged .fx-shop__wallet:not(:has(.fx-shop__purse--chips:not([hidden]))) { display: none; }
@@ -80,15 +82,15 @@
   .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { grid-area: 1 / 1; }
   .fx-paged .fx-shelf__sign:has(.fx-tpick)[data-part]::after { grid-area: 1 / 3; justify-self: end; }
   /* BUY ALL gets one slim line of its own under the picker. */
-  .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 2 / 1 / auto / -1; width: 100%; margin: 0; grid-template-columns: auto auto minmax(0, 1fr); padding: 4px 8px 6px; }
-  .fx-paged .fx-shelf__sign .fx-buyall__what { grid-column: auto; text-align: right; }
+  .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 2 / 1 / auto / -1; width: 100%; margin: 0; grid-template-columns: auto auto auto minmax(0, 1fr); padding: 5px 8px 8px; }
+  .fx-paged .fx-shelf__sign .fx-buyall__what { grid-column: auto; justify-self: end; }
   /* Short screens have no line to spare: it takes READY's place instead (each
      tile's price already shows what's ready). */
   @media (max-height: 690px) and (min-width: 390px) {
     .fx-paged .fx-shelf__sign:has(.fx-tpick) .fx-shelf__count { display: none; }
     .fx-paged .fx-shelf__sign .fx-buyall { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 6px 2px 7px; }
     .fx-paged .fx-shelf__sign .fx-buyall b { font-size: 8px; letter-spacing: 0; white-space: nowrap; }
-    .fx-paged .fx-shelf__sign .fx-buyall__what { display: none; }
+    .fx-paged .fx-shelf__sign .fx-buyall :is(.fx-buyall__what, .fx-buyall__cards) { display: none; }
   }
 
   /* Three tiles to a row, names in the readable face */
@@ -106,13 +108,16 @@
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window:has(.fx-prod__stamp) .fx-prod__badge,
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window:has(.fx-prod__badge, .fx-prod__stamp) .fx-prod__pips { display: none; }
   .fx-paged.fx-compact .fx-prod.is-buy:not(.fx-pop) .fx-prod__tag { color: #08301c; background: #5cf09a; }
-  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__stack { inset: 2px 4px auto auto; transform: none; font-size: 13px; }
-  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips { left: 5px; bottom: 2px; gap: 1px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__stack { inset: 50% auto auto 27px; padding: 0 2px; border-width: 1px; font-size: 13px; }
+  .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips { left: 27px; bottom: 3px; flex-wrap: wrap; max-width: 34px; gap: 1px; padding: 0; background: none; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips span { width: 4px; height: 4px; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title,
   .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) h3 { font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: .9; overflow-wrap: break-word; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { display: grid; align-content: center; min-height: 20px; padding: 0 2px; }
   .fx-paged .fx-archive__more { display: none; }
+  /* A finished set gets a tick in the corner: COMPLETE covered its name. */
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp { top: 3px; right: 3px; width: 15px; height: 15px; padding: 0; border-width: 1px; font-size: 0; }
+  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp::after { content: '✓'; display: block; font-family: var(--font-body); font-size: 15px; line-height: 13px; letter-spacing: 0; text-align: center; }
 
   /* Archive: hand switches shrink to their short names; a deck is four rows of 13 cards */
   .fx-vault__hand > span { display: none; }
@@ -287,20 +292,21 @@
   .fx-pager button { cursor: pointer; border: 2px solid var(--fx-wood-edge); touch-action: manipulation; }
   .fx-pager__arrow {
     min-height: 50px; font-size: 16px; color: var(--fx-bar-text); background: var(--fx-bar);
-    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk), var(--fx-drop);
   }
   .fx-pager__arrow:active { transform: translateY(2px); }
-  .fx-pager__tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+  /* Longer names get more of the row, so none runs into its frame. */
+  .fx-pager__tabs { display: flex; gap: 4px; }
   .fx-pager__tab {
     position: relative; display: grid; align-content: center; justify-items: center; gap: 3px;
-    min-width: 0; padding: 2px 0; color: #d8c4a8; background: #3a2216;
+    flex: 1 1 auto; min-width: 0; padding: 2px 1px; color: #d8c4a8; background: #3a2216; box-shadow: inset 0 2px 0 #55351f, inset 0 -3px 0 #24140c, var(--fx-drop);
     font-family: var(--font-body); font-size: 13px; line-height: 1; letter-spacing: -.3px; white-space: nowrap;
   }
   .fx-pager__tab.is-named { font-size: 15px; white-space: normal; line-height: .95; }
   .fx-pager__tab i { font-style: normal; font-size: 17px; line-height: 1; }
-  .fx-pager__tab.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  .fx-pager__tab.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk), var(--fx-drop); }
   /* More than one page in this section: a segment each, the current one lit. */
-  .fx-pager__tab.is-split { background: #8b9486; box-shadow: none; }
+  .fx-pager__tab.is-split { background: #8b9486; box-shadow: var(--fx-drop); }
   .fx-pager__tab.is-split > * { position: relative; z-index: 1; }
   .fx-pager__tab.is-split::before {
     content: ''; position: absolute; top: 0; bottom: 0; z-index: 0;
@@ -309,7 +315,7 @@
     transition: left .15s ease-out;
   }
   .fx-pager__tab.is-ready::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; background: #5cf09a; border: 1px solid #000; }
-  .fx-pager__count { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; color: var(--fx-brass-hi); }
+  .fx-pager__count { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; color: var(--fx-brass-hi); }
   .fx-pager__count small { font-family: var(--font-title); font-size: 9px; color: var(--text-dim); }
 }
 
@@ -322,7 +328,7 @@
     display: grid; place-items: center; padding: 0; cursor: pointer; touch-action: manipulation;
     font-size: 14px; color: var(--fx-bar-text); background: var(--fx-bar);
     border: 2px solid var(--fx-wood-edge);
-    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop);
   }
   .fx-tabs__home {
     display: flex; align-items: center; justify-content: center; gap: 7px; padding: 4px 6px 3px;
@@ -334,14 +340,14 @@
   .fx-tabs__home, .fx-tabs__toggle:not(.is-current, .is-new) {
     color: #f3dcc0 !important; background: var(--fx-wood); text-shadow: 2px 2px 0 var(--fx-wood-dk);
   }
-  .fx-tabs__home, .fx-tabs .fx-tabs__toggle:not(.is-current, .is-new) { box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk); }
+  .fx-tabs__home, .fx-tabs .fx-tabs__toggle:not(.is-current, .is-new) { box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk), var(--fx-drop); }
   .fx-tabs__home[aria-current="page"] {
     color: var(--fx-bar-text) !important; background: var(--fx-bar); text-shadow: 2px 2px 0 var(--fx-bar-dk);
-    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop);
   }
   .fx-tabs__menu > .fx-tab[data-tab="game"] { display: none; }
   .fx-tabs__home:active, .fx-tabs__step:active { transform: translateY(2px); }
-  .fx-tabs .fx-tabs__toggle { min-height: 36px; gap: 4px; padding: 4px 6px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk); }
+  .fx-tabs .fx-tabs__toggle { min-height: 36px; gap: 4px; padding: 4px 6px 3px; border-width: 2px; font-size: 10px !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop); }
   .fx-tabs .fx-tabs__toggle.is-new { text-shadow: none; }
   .fx-tabs .fx-tabs__label { text-align: center; }
   .fx-tabs :is(.fx-tabs__burger, .fx-tabs__caret) { font-size: 18px; }
@@ -370,7 +376,7 @@
   /* The boards repeat numbers shown right above, and tiers on the next page. */
   .fx-paged :is(.fx-cprog__count, .fx-uprog__count, .fx-uprog__sets) { display: none; }
   .fx-paged .fx-front__purse { padding-block: 2px 1px; }
-  .fx-paged .fx-front__purse b { font-size: 18px; line-height: 16px; }
+  .fx-paged .fx-front__purse b { font-size: min(18px, calc(100cqi / (var(--chars, 4) * .405))); line-height: 16px; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 2px; padding: 3px 5px 4px 7px; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__id { min-height: 24px; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__emblem { width: 21px; height: 21px; font-size: 13px; }
@@ -427,6 +433,16 @@
   .fx-paged .fx-cprog__stone { padding-inline: 2px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 15px; line-height: 13px; letter-spacing: -.3px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 2px; padding: 0 2px; }
+}
+
+/* The narrowest phones: labels keep clear of their frames. */
+@media (max-width: 380px) {
+  .fx-pager__tabs { gap: 3px; }
+  .fx-pager__tab:not(.is-named) { letter-spacing: -.6px; }
+  .fx-paged.archive-view .fx-front__filter { font-size: 14px; letter-spacing: -.3px; }
+  .fx-wanted__poster > small { letter-spacing: -.4px; }
+  .fx-wanted__top .fx-tagbox__tag { letter-spacing: 0; }
+  .fx-paged .fx-front__purse > .fx-tagbox__tag { letter-spacing: -.5px; }
 }
 
 @media (max-width: 385px) {

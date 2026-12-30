@@ -1216,3 +1216,25 @@ what their save shows: any cash-out finishes run 1's lessons, and staff met tell
   upgrading it, which needs the 3-chip Table Upgrades talent.
 
 `npx tsx scripts/check-guide.ts` checks the path, older saves and the reward. The Back Room has FINISH EVERY NEXT STEP.
+
+## v35: Challenges open with the 8th table (Dec 2026)
+
+Was the 9th (v30). The second run's floor holds 8 tables, so the tab can now open there instead of in the third run. A save
+with 8 tables open gets it as it loads.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`, eight playthroughs, half with
+one book in run 2 (`PATTERN=1,1,2,2`) and half with two (`1,2,2,2`). Total play time:
+
+| | Playthroughs | Table 8 (now) | Table 9 (before) |
+|---|---:|---:|---:|
+| Table 8 bought in run 2 | 3 | 5.6 to 5.8 h | 8.9 to 10.9 h |
+| Table 8 not until run 3 | 5 | 8.4 to 9.4 h | 8.6 to 11.1 h |
+
+The bot cashes out as soon as it can, which often comes just before it can afford table 8 in run 2. Run lengths are the same
+as before.
+
+## v36: Faster Deals does what it says (Dec 2026)
+
+The talent's text and the Talent Ledger said -8% Auto-Shuffle wait a level, but the game took off 3.5%. All four levels now
+cut the wait by 28% (was 13%), which is about a fifth more shuffles a minute. Both read `FASTER_DEALS_CUT` (economy.ts), and
+`scripts/check-talents.ts` checks it.

@@ -25,14 +25,15 @@ import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { previewCue, sampleSfx } from '../../game/gameAudio';
 import { MYSTERY_NAME, sfxMystery } from '../../game/mysteries';
-import { SFX_GROUPS, SFX_IDS, getSfxVolume, isSfxEnabled, isSfxOn, isSfxTicked, onSfxChange, setAllSfx, setSfxEnabled, setSfxTicked, setSfxVolume, sfxInGroup, sfxName, type SfxId } from '../../game/sfxSettings';
+import { SFX_GROUPS, SFX_IDS, isSfxEnabled, isSfxTicked, onSfxChange, setAllSfx, setSfxEnabled, setSfxTicked, sfxInGroup, sfxName, type SfxId } from '../../game/sfxSettings';
 import { CUES, CUE_IDS } from '../../game/cues';
-import { TRACKS, getMusicVolume, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setMusicVolume, setTrackOn } from '../../game/music';
+import { TRACKS, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, setTrackOn } from '../../game/music';
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { RANDOM_VISITORS, VISITOR_NAMES } from '../../game/visitors';
 import { PaneFront, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
+import { VolumeSliders } from '../VolumeSliders';
 import { Tutorial } from '../Tutorial';
 import { INTRO_IDS } from '../../game/intros';
 import { finishGuideForTest } from '../../game/guide';
@@ -132,24 +133,17 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     h('p', { class: 'fx-paper__fine' }, `Player id ${state.profile.clientId.slice(0, 8)}…`),
   );
 
-  // ── Sound: a main box, the music, then a box of switches per group ──
+  // ── Sound: both volumes, the effects, the music, then a box of switches per group ──
+  const sliders = VolumeSliders();
+  const volume = paper('VOLUME', sliders.el);
   const sfx = h('input', {
     type: 'checkbox',
     onChange: (e) => setSfxEnabled((e.target as HTMLInputElement).checked),
   }) as HTMLInputElement;
-  const sfxVolume = h('input', {
-    type: 'range', min: '0', max: '100', step: '5', value: String(getSfxVolume()),
-    class: 'fx-paper__range',
-    aria: { label: 'Sound effects volume' },
-    onInput: (e) => setSfxVolume(Number((e.target as HTMLInputElement).value)),
-    // Let go: play one, to hear how loud that is.
-    onChange: () => { const id = SFX_IDS.find(isSfxOn); if (id) void sampleSfx(id); },
-  });
   const sfxCount = h('p', { class: 'fx-paper__fine' }, '');
   const audio = paper('SOUND EFFECTS',
     h('p', { class: 'fx-paper__tip' }, 'Every sound has its own switch in the lists. Ticking one plays it.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
-    h('label', { class: 'fx-paper__volume' }, h('span', {}, 'VOLUME'), sfxVolume),
     h('div', { class: 'fx-paper__btns' },
       h('button', { class: 'fx-paper__btn', type: 'button', onClick: () => setAllSfx(true) }, 'TICK ALL'),
       h('button', { class: 'fx-paper__btn', type: 'button', onClick: () => setAllSfx(false) }, 'UNTICK ALL')),
@@ -212,18 +206,11 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     const note = h('i', { class: 'fx-paper__playing', aria: { label: 'playing now' } }, '♪');
     return { t, box, note, el: h('label', { class: 'fx-paper__toggle' }, box, h('span', {}, t.name), note) };
   });
-  const musicVolume = h('input', {
-    type: 'range', min: '0', max: '100', step: '5', value: String(getMusicVolume()),
-    class: 'fx-paper__range',
-    aria: { label: 'Music volume' },
-    onInput: (e) => setMusicVolume(Number((e.target as HTMLInputElement).value)),
-  });
   const trackList = h('div', { class: 'fx-paper__tracks', role: 'group', aria: { label: 'Tracks' } }, ...trackRows.map((r) => r.el));
   const music = paper('MUSIC',
     h('p', { class: 'fx-paper__tip' }, 'Tick one track to loop it, or a few to have them take turns.'),
     h('label', { class: 'fx-paper__toggle' }, musicSwitch, h('span', {}, 'Music')),
     trackList,
-    h('label', { class: 'fx-paper__volume' }, h('span', {}, 'VOLUME'), musicVolume),
   );
   const syncMusic = (): void => {
     musicSwitch.checked = isMusicOn();
@@ -635,7 +622,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const code = paper('ENTER CODE', codeForm, codeNote);
 
   const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, code, popups, display, save], layout: 'free' });
-  const sounds = shelf({ slug: 'sound', title: 'Sound', body: [audio, music, ...sfxBoxes], layout: 'free' });
+  const sounds = shelf({ slug: 'sound', title: 'Sound', body: [volume, audio, music, ...sfxBoxes], layout: 'free' });
   const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
   /** Put the Back Room on the page, or take it off (the phone pager follows). */
   const syncDev = (): void => {
@@ -680,6 +667,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     id: 'stats',
     shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], sound: ['♪', 'SOUND'], dev: ['⚙', 'BACK ROOM'] },
   });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); offSfx(); pager.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); offSfx(); sliders.off(); pager.off(); };
   return root;
 }

@@ -50,6 +50,20 @@ export function planBuyAll(state: GameState, purchases: Purchases, tableId = sta
   return plan;
 }
 
+/** The cheapest thing BUY ALL is waiting for on this table, whether or not the
+ *  cash is there yet. Null: nothing left for it to buy here for now. */
+export function nextBuyAll(state: GameState, purchases: Purchases, tableId = state.activeTableId): { what: string; cost: number } | null {
+  const t = state.tableById(tableId) ?? state.activeTable;
+  const next: { what: string; cost: number }[] = [];
+  if (t.lines.length < Math.min(TABLE_DECK_COUNT, state.maxLines + 1)) {
+    next.push({ what: 'deck', cost: purchases.deckCost(t.id, t.lines.length) });
+  }
+  if (shopUnlockState(state, 'multi_hand').ok && t.multiHand < maxMultiHandTier(state)) {
+    next.push({ what: 'Multi-Hand', cost: purchases.multiHandCostFor(t.id, t.multiHand) });
+  }
+  return next.sort((a, b) => a.cost - b.cost)[0] ?? null;
+}
+
 /** "12 decks · 2 Multi-Hand" */
 export function buyAllText(p: BuyAllPlan): string {
   return [

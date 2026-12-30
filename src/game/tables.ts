@@ -33,9 +33,9 @@ export const PAYOUT_STEPS = [1, 1.2, 1.4, 1.6, 1.8, 2] as const;
 export const PAYOUT_LEVELS = PAYOUT_STEPS.length - 1;
 /** Tables it takes for payout upgrades to go on sale, each run. */
 export const PAYOUT_TABLES = 7;
-/** Tables open when the Challenges tab unlocks, for good. The first two runs
- *  can't get there (their floors hold 6 and 8), so it's the third at the earliest. */
-export const CHALLENGE_TABLES = 9;
+/** Tables open when the Challenges tab unlocks, for good. The first run
+ *  can't get there (its floor holds 6), so it's the second at the earliest. */
+export const CHALLENGE_TABLES = 8;
 
 /** Number of table spots on the casino floor. */
 export const TABLE_SLOT_COUNT = 12;

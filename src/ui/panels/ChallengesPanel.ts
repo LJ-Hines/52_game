@@ -1,7 +1,7 @@
 /**
  * ChallengesPanel — "The Back Room": opt-in, three-minute handicap runs.
  *
- * Locked until the 9th table (state.challengesOpen): the whole tab shows one
+ * Locked until the 8th table (state.challengesOpen): the whole tab shows one
  * "???" box that says how to open it, like the Upgrades tab.
  *
  * One card per challenge: the rule, the goal for the next tier, the

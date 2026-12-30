@@ -405,9 +405,9 @@ body.theme-8bit .header-controls__popover {
 }
 
 /* ------------------- The ? button's list (HelpModal.ts) ------------------- */
-.fx-helps .fx-modal__card { max-width: 560px; gap: 12px; padding-bottom: 14px; }
+.fx-helps .fx-modal__card { max-width: 560px; max-height: 100%; gap: 12px; padding-bottom: 7px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
 .fx-helps .fx-modal__card > p { padding-inline: 12px; }
-.fx-helps__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-inline: 12px; }
+.fx-helps__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 12px 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .fx-helps__btn {
   display: flex;
   align-items: center;
@@ -431,6 +431,6 @@ body.theme-8bit .header-controls__popover {
 @media (max-width: 600px) {
   .fx-helps .fx-modal__card { max-width: 340px; gap: 10px; }
   /* A long list scrolls, so it never fills a phone. The last row showing is cut in half to say so. */
-  .fx-helps__list { gap: 6px; max-height: 262px; overflow-y: auto; overscroll-behavior: contain; }
+  .fx-helps__list { gap: 6px; max-height: 268px; }
   .fx-helps__btn { min-height: 40px; padding: 4px 8px; font-size: 17px; }
 }

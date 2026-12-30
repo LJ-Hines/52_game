@@ -35,6 +35,12 @@ export interface MissionsDeps {
   onCount?: (count: { done: number; total: number } | null) => void;
 }
 
+/** Missions dealt before labels were cut to fit a phone keep their old words. */
+const shortLabel = (s: string): string => s
+  .replace(/^Discover (.+) for the collection$/, 'Collect $1')
+  .replace(/^Find (.+ flushes in every suit)$/, '$1')
+  .replace(' (any suit)', '');
+
 export function MissionsCard({ state, onCount }: MissionsDeps): HTMLElement {
   const phone = window.matchMedia('(max-width: 600px)');
   const count = h('span', { class: 'fx-msn__count' }, '');
@@ -56,7 +62,7 @@ export function MissionsCard({ state, onCount }: MissionsDeps): HTMLElement {
       boxTag(k === 'daily' ? 'DAILY HANDS' : 'WEEKLY MISSIONS', 'h4'),
       h('span', { class: 'fx-msn__left' }, ''),
       ...set.objectives.map((obj) => h('div', { class: 'fx-msn__row', dataset: { id: obj.id } },
-        h('span', { class: 'fx-msn__label' }, obj.label),
+        h('span', { class: 'fx-msn__label' }, shortLabel(obj.label)),
         h('span', { class: 'fx-msn__bar' }, h('span', { class: 'fx-msn__fill' })),
         h('span', { class: 'fx-msn__meta' }, ''),
         h('span', { class: 'fx-msn__stamp', aria: { hidden: 'true' } }, 'COMPLETE!'),

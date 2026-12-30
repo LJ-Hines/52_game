@@ -127,8 +127,8 @@ const hand = (id: string, type: HandType, perDeck: number, plural: string): Obje
 const TEMPLATES: ObjectiveTemplate[] = [
   { id: 'shuffles', perDeck: 1, label: DECKS, metric: (count) => ({ kind: 'shuffles', count }) },
   hand('straights', 'Straight', 0.188, 'straights'),
-  { id: 'flush_any', perDeck: 0.094, label: (n) => `Find ${n} flushes (any suit)`, metric: (count) => ({ kind: 'flush_any_suit', count }) },
-  { id: 'flush_rainbow', perDeck: 0.023, label: (n) => `Find ${n} flushes in every suit`, metric: (count) => ({ kind: 'flush_all_suits', count }) },
+  { id: 'flush_any', perDeck: 0.094, label: (n) => `Find ${n} flushes`, metric: (count) => ({ kind: 'flush_any_suit', count }) },
+  { id: 'flush_rainbow', perDeck: 0.023, label: (n) => `${n} flushes in every suit`, metric: (count) => ({ kind: 'flush_all_suits', count }) },
   hand('full_house', 'Full House', 0.07, 'full houses'),
   hand('quads', 'Four of a Kind', 0.0117, 'four-of-a-kinds'),
   hand('straight_flush', 'Straight Flush', 0.00071, 'straight flushes'),
@@ -142,7 +142,7 @@ const WEEKLY_TEMPLATES: ObjectiveTemplate[] = [
   hand('w_full_house', 'Full House', 0.07, 'full houses'),
   { id: 'w_flushes', perDeck: 0.094, label: (n) => `Find ${n} flushes`, metric: (count) => ({ kind: 'flush_any_suit', count }) },
   { id: 'w_shuffles', perDeck: 1, label: DECKS, metric: (count) => ({ kind: 'shuffles', count }) },
-  { id: 'w_collection', perDeck: 0, label: (n) => `Discover ${n} new hands for the collection`, metric: (count) => ({ kind: 'collection_new', count }) },
+  { id: 'w_collection', perDeck: 0, label: (n) => `Collect ${n} new hands`, metric: (count) => ({ kind: 'collection_new', count }) },
 ];
 
 /** New hands in `minutes`. A full book takes about 800,000 decks looked

@@ -107,6 +107,7 @@ export function setMusicVolume(next: number): void {
   volume = clampVolume(next);
   write(VOLUME_KEY, String(volume));
   if (ctx && master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.03);
+  changed();
 }
 
 /** Squared, so the slider feels even to the ear. */
