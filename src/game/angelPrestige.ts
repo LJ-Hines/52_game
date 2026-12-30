@@ -253,7 +253,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
     at: { tier: 6, col: 2 }, after: [{ id: 'auto_shop', level: 1 }],
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, as usual. LV2 keeps it going while you are away.',
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, plus any extra decks from Head Start. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Full tables upgrade themselves${awayNote(l)}` : 'You upgrade full tables',
   },
