@@ -584,7 +584,7 @@ export class GameState {
   /** Introductions shown so far (intros.ts). Null: a save from before they
    *  existed, settled when the game opens. */
   introsSeen: IntroId[] | null = [];
-  /** The Challenges tab: opens with the 9th table (CHALLENGE_TABLES) and stays open. */
+  /** The Challenges tab: opens with the 8th table (CHALLENGE_TABLES) and stays open. */
   challengesOpen = false;
   /** NEXT STEP steps done in any run (guide.ts): kept through cash-outs. */
   guideDone = new Set<string>();
@@ -1341,7 +1341,7 @@ export class GameState {
     this.wanted = loadWanted(snap.wanted);
     // Challenges were open from the start before CHALLENGE_TABLES (Dec 2026).
     // Anyone who had been shown them, or used them, keeps them.
-    this.challengesOpen = this.tables.length >= CHALLENGE_TABLES || (snap.challengesOpen
+    this.challengesOpen = (this.tables.length >= CHALLENGE_TABLES && !this.bonusRun) || (snap.challengesOpen
       ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
         || !!this.house.active || !!this.house.next || this.house.done.length > 0));
 
