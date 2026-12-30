@@ -44,15 +44,16 @@ const SUITS = ['♠', '♥', '♣', '♦'] as const;
 
 export function attachMilestones(state: GameState): void {
   const openedAt = Date.now();
-  let askedAt = openedAt - POOL_EVERY_MS + 5_000; // first look 5 s in
-  let askedWeekAt = askedAt;
+  let askedAt = openedAt - POOL_EVERY_MS + 1_000; // first look 1 s in
+  let askedWeekAt = openedAt - POOL_EVERY_MS + 5_000;
   let askedStartsAt = openedAt - STARTS_EVERY_MS + 8_000;
   window.setInterval(() => {
     // (Not in a bonus casino, which starts from nothing.)
     if (document.hidden || state.bonusRun) return;
     const now = Date.now();
     const joined = state.shuffleArchive.uniqueCount >= POOL_MIN_OWN;
-    if (joined && now - askedAt >= POOL_EVERY_MS) {
+    // Everyone reads the board, new players too: the top bar shows the shared goal.
+    if (now - askedAt >= POOL_EVERY_MS) {
       askedAt = now;
       fetchBoard().catch(() => { /* offline: ask again later */ });
     }

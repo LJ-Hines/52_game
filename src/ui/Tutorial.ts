@@ -35,6 +35,8 @@ export interface TutorialStep {
   target: string | null;
   title: string;
   body: string;
+  /** Things to know at a glance, listed under the body: [name, what it's for]. */
+  list?: readonly (readonly [string, string])[];
   /** Where to place the popup relative to the target. Defaults to 'auto'. */
   placement?: 'auto' | 'top' | 'bottom' | 'left' | 'right' | 'center';
   /** Open this tab for this step (Manage: on one of its pages). */
@@ -57,6 +59,8 @@ export interface TutorialStep {
   /** The player can use the highlighted thing during this step. The tour
    *  moves on by itself when this turns true (Next works too). */
   tryIt?: () => boolean;
+  /** Hold everyone's goal, 52!, up in the top bar (GoalTurns.ts). */
+  goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
   /** Phones: what's different about this step there. */
@@ -72,6 +76,7 @@ export interface TourEventDetail {
   view?: ViewId;
   office?: OfficePage;
   payTable?: boolean;
+  goal?: boolean;
 }
 export const TOUR_EVENT = 'fx:tour';
 /** Presses this soon after a tour opens were meant for something else. */
@@ -85,9 +90,9 @@ function tourEvent(detail: TourEventDetail): void {
 }
 
 /**
- * The opening tour. Starts on the casino floor, walks the screen, then zooms into Table 1
- * to show a deck, a real shuffle and how scoring works. Body text is
- * plain text (no HTML).
+ * The opening tour: everyone's goal first, then one shuffle, then the
+ * player's own goals and every tab that's open from the start. Keep it short:
+ * a sentence or two a step, and nothing here that is still locked.
  */
 export const TUTORIAL_STEPS: TutorialStep[] = [
   {
@@ -97,11 +102,21 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     scene: 'floor',
     action: 'fit',
     settleMs: 900,
-    title: 'Welcome to 52 Factorial',
+    title: 'One Goal, Every Player',
     body:
-      'This is your casino floor. Quick tour of the screen first, then we\'ll ' +
-      'sit down at your first table and deal a hand. Use Next / Back or the ' +
-      'arrow keys; Esc skips at any time.',
+      'A deck of cards has 52! possible orders: an 8 with 67 digits after it. ' +
+      'Together, we\'re finding them all. Every deck you shuffle counts.',
+  },
+  {
+    id: 'together',
+    target: '.fx-hud__turns',
+    placement: 'bottom',
+    scene: 'floor',
+    goal: true,
+    settleMs: 400,
+    padding: 6,
+    title: 'Our Goal: 52!',
+    body: 'This is what all of us have found so far. Press it any time to see how far there is to go.',
   },
   {
     id: 'floor',
@@ -111,91 +126,60 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     action: 'fit',
     settleMs: 600,
     padding: 4,
-    title: 'The Casino Floor',
-    body:
-      'Every table you own lives here, showing its best hand from the last ' +
-      'shuffle and the cash it just paid. Drag or click the floor to look ' +
-      'around, scroll to zoom, click a table to sit at it. You start with ' +
-      'Table 1; the dashed spots are where new tables go.',
-    phone: {
-      body:
-        'Every table you own lives here, showing its best hand from the last ' +
-        'shuffle and the cash it just paid. Tap a table to sit at it. You start ' +
-        'with Table 1; the dashed spots are where new tables go, and with more ' +
-        'of them you swipe up and down the floor.',
-    },
+    title: 'Your Casino',
+    body: 'Your part starts here, with one table. Click a table to sit down at it.',
+    phone: { body: 'Your part starts here, with one table. Tap a table to sit down at it.' },
   },
   {
-    id: 'scoreboards',
-    target: '.fx-stage',
+    id: 'shuffle',
+    target: '.fx-shuffle',
+    placement: 'top',
+    scene: 'table',
+    action: 'shuffle',
+    settleMs: 900,
+    padding: 8,
+    title: 'Shuffle!',
+    body: 'We pressed it for you. Every deck you own is shuffled and pays out. SPACE works too.',
+    phone: { body: 'We pressed it for you. Every deck you own is shuffled and pays out.' },
+  },
+  {
+    id: 'scoring',
+    target: '.fx-ln',
     placement: 'bottom',
+    scene: 'table',
+    padding: 6,
+    title: 'Hands Pay Cash',
+    body: 'The outlined cards are this deck\'s best poker hand. The rarer the hand, the more it pays.',
+    phone: { body: 'These cards are this deck\'s best poker hand. The rarer the hand, the more it pays.' },
+  },
+  {
+    id: 'quick-shop',
+    target: '.fx-qs',
+    placement: 'right',
     scene: 'floor',
-    action: 'wall',
     settleMs: 900,
     padding: 4,
-    title: 'The Scoreboards',
-    body:
-      'The boards on the back wall track your LIFETIME EARNINGS, every ' +
-      'UNIQUE SHUFFLE you have ever made and your BEST SCORING SHUFFLE. A deck ' +
-      'can be ordered about 8×10^67 ways, so nearly every shuffle is one nobody ' +
-      'has ever seen. Click a board to open its tab.',
-  },
-  {
-    id: 'hud',
-    target: '.fx-hud',
-    placement: 'bottom',
-    scene: 'floor',
-    action: 'fit',
-    padding: 6,
-    title: 'The Top Bar',
-    body:
-      'The gold coin is your CASH. Below it: what the last shuffle paid, ' +
-      'lifetime earnings and unique shuffles. The tags on the right show ' +
-      'where you are, auto-shuffle speed and when the game last saved.',
-  },
-  {
-    id: 'pinned',
-    target: '.fx-pinned',
-    placement: 'top',
-    scene: 'floor',
-    padding: 4,
-    title: 'Pinned Achievement',
-    body:
-      'One achievement is pinned here so you can watch its progress while you ' +
-      'play. Click it to open Achievements; press ☆ on any card to pin another.',
+    title: 'Quick Shop',
+    body: 'Spend your cash here. More decks mean more hands, and more shuffles towards 52!.',
   },
   {
     id: 'goal',
     target: '.fx-goal',
     placement: 'top',
     scene: 'floor',
-    padding: 4,
+    settleMs: 900,
+    padding: 9,
     title: 'Your Next Step',
-    body:
-      'This card walks you through the casino one step at a time, with a ' +
-      'progress bar: your first decks, Auto-Shuffle, new upgrades and on to ' +
-      'the Pit Boss. Click it to see every step, done and still to come.',
+    body: 'Not sure what to do? This always tells you. Press it to see every step.',
   },
   {
-    id: 'rail',
-    target: '.fx-rail',
-    placement: 'left',
+    id: 'pinned',
+    target: '.fx-pinned',
+    placement: 'top',
     scene: 'floor',
-    padding: 4,
-    title: 'The Side Panel',
-    body:
-      'Your latest rare hands (Four of a Kind and up) show here. Hire a Floor ' +
-      'Manager later on and something new appears here too. Decks are bought ' +
-      'at each table.',
-    phone: {
-      target: '.fx-dock',
-      placement: 'top',
-      title: 'Goals and Quick Shop',
-      body:
-        'These tabs switch what this box shows: your goals, or the Quick Shop ' +
-        'with the next upgrades to buy. The number on QUICK SHOP is how many ' +
-        'you can afford right now.',
-    },
+    padding: 9,
+    title: 'Your Achievement',
+    body: 'Finish achievements for rewards. Pick a different one to follow in ACHIEVEMENTS.',
   },
   {
     id: 'tabs',
@@ -204,91 +188,24 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     scene: 'floor',
     padding: 4,
     title: 'The Tabs',
-    body:
-      'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
-      'ACHIEVEMENTS unlock shop items and more decks. HANDS is your collection. CHALLENGES and UPGRADES open later. ' +
-      'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
-      'Hire staff as the casino grows and more opens up.',
-  },
-  {
-    id: 'sit',
-    target: '.fx-stage',
-    placement: 'top',
-    scene: 'table',
-    settleMs: 900,
-    padding: 4,
-    title: 'Take a Seat at Table 1',
-    body:
-      'Clicking a table zooms in to its card view. Up close you see every deck ' +
-      'on the table, the hands each one scored and what they paid.',
-  },
-  {
-    id: 'deck',
-    target: '.fx-ln',
-    placement: 'bottom',
-    scene: 'table',
-    settleMs: 300,
-    padding: 6,
-    title: 'One Deck',
-    body:
-      'Each row is a full 52-card deck. After every shuffle the game slides a ' +
-      '5-card window along it and picks out the best poker hands. You start ' +
-      'scoring one hand per deck.',
-  },
-  {
-    id: 'shuffle',
-    target: '.fx-shuffle',
-    placement: 'top',
-    scene: 'table',
-    action: 'shuffle',
-    settleMs: 400,
-    padding: 8,
-    title: 'Shuffle!',
-    body:
-      'We just pressed SHUFFLE for you. Every deck on every table reshuffles ' +
-      'at once and pays out. Press it yourself or hit SPACE. The AUTO button ' +
-      'beside it is bought once and then shuffles for you.',
-  },
-  {
-    id: 'scoring',
-    target: '.fx-ln',
-    placement: 'bottom',
-    scene: 'table',
-    padding: 6,
-    title: 'How Scoring Works',
-    body:
-      'Outlined cards are the hands that scored, coloured by hand type. The ' +
-      'tags name each hand and what it paid, and the deck total is on the ' +
-      'right. A Pair pays a little, Straights and Flushes more, a Royal Flush ' +
-      'a fortune.',
-  },
-  {
-    id: 'table-head',
-    target: '.fx-tv__head',
-    placement: 'bottom',
-    scene: 'table',
-    padding: 6,
-    title: 'Grow the Table',
-    body:
-      'The title shows the table and its level. BUY DECK adds decks here. ' +
-      'A table holds up to 52 of them. ◀ FLOOR takes you back to the casino floor.',
-    phone: {
-      body:
-        'The title shows the table and its level. Buy decks for it from QUICK ' +
-        'SHOP below; a table holds up to 52, and ▶ flicks through them. ' +
-        '◀ FLOOR takes you back to the casino floor.',
-    },
+    body: 'The other tabs open up later. A ? is something still locked.',
+    list: [
+      ['SHOP', 'Everything for sale'],
+      ['ACHIEVEMENTS', 'Goals with rewards'],
+      ['HANDS', 'Every hand you find'],
+      ['LEADERBOARD', 'Our road to 52!'],
+      ['ARCHIVE', 'Your best shuffles'],
+      ['STATS', 'Numbers, settings'],
+    ],
+    phone: { title: 'The Menu' },
   },
   {
     id: 'done',
     target: null,
     placement: 'center',
-    scene: 'table',
-    title: "You're Ready",
-    body:
-      'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
-      'for you and opens up more of the casino. The ? ' +
-      'button shows you this again any time, along with everything you unlock later. Good luck!',
+    scene: 'floor',
+    title: 'Your Turn',
+    body: 'Shuffle, earn, buy more decks, and help us get to 52!. The ? button shows you this again.',
   },
 ];
 
@@ -450,8 +367,8 @@ export class Tutorial {
 
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
-    if (step.scene || step.action || step.view || step.payTable) {
-      tourEvent({ ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    if (step.scene || step.action || step.view || step.payTable || step.goal) {
+      tourEvent({ ...(step.goal ? { goal: true } : {}), ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
@@ -525,6 +442,15 @@ export class Tutorial {
     this.popup.appendChild(counter);
     this.popup.appendChild(title);
     this.popup.appendChild(body);
+    if (step.list) {
+      const list = document.createElement('dl');
+      list.className = 'tut-popup__list';
+      for (const [name, what] of step.list) {
+        list.appendChild(document.createElement('dt')).textContent = name;
+        list.appendChild(document.createElement('dd')).textContent = what;
+      }
+      this.popup.insertBefore(list, body);
+    }
     this.popup.appendChild(actions);
 
     // Focus the Next button so Enter/Space work immediately

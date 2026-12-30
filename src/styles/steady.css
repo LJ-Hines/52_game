@@ -70,3 +70,40 @@
   .fx-compact .fx-prod:not(.fx-pop) .fx-prod__save { min-height: 0; }
   .fx-compact .fx-shop__shelves .fx-prod.is-buy:not(.fx-pop)::after { content: ''; display: block; height: 7px; }
 }
+
+/* ---------- Top bar: the lamps and everyone's goal take turns (GoalTurns.ts) ----------
+   The goal lies over the lamps' box and never changes its size. Only a
+   change of turn is animated, once. */
+.fx-hud__turns { position: relative; margin-left: auto; min-width: 0; overflow: hidden; overflow: clip; overflow-clip-margin: 3px; }
+.fx-hud__turns > .fx-hud__pills { margin: 0; }
+.fx-hud__turns > * { transition: transform .35s steps(7), visibility .35s; }
+.fx-hud__turns:not(.is-goal) > .fx-ours { transform: translateY(115%); visibility: hidden; }
+.fx-hud__turns.is-goal > .fx-hud__pills { transform: translateY(-115%); visibility: hidden; }
+.fx-ours {
+  position: absolute; inset: 0; box-sizing: border-box;
+  display: grid; grid-template: "name bar count" minmax(0, 1fr) / auto minmax(0, 1fr) auto; align-items: center; gap: 0 10px;
+  padding: 0 9px; cursor: pointer;
+  font-family: var(--font-title); font-size: 9px; letter-spacing: 1px; white-space: nowrap;
+  color: var(--fx-brass-hi); background: #140c08;
+  border: 3px solid var(--fx-wood-edge); border-radius: 0; box-shadow: inset 0 0 0 1px var(--fx-brass-dk);
+}
+.fx-ours:focus-visible { outline: 2px solid var(--fx-brass); outline-offset: -3px; }
+.fx-ours__name { grid-area: name; text-align: left; font-weight: normal; color: var(--fx-brass); }
+.fx-ours__count { grid-area: count; text-align: right; }
+.fx-ours__bar { grid-area: bar; position: relative; height: 10px; background: #2c2018; }
+.fx-ours__bar > i { display: block; height: 100%; background: var(--fx-brass); }
+/* A gap after each of the 68 squares. */
+.fx-ours__bar::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 68 - 1px), #140c08 calc(100% / 68 - 1px) calc(100% / 68)); }
+@media (min-width: 1101px) {
+  .fx-hud > .fx-hud__turns { flex: 1 1 0; }
+  .fx-hud__turns { display: grid; align-items: center; min-height: 58px; }
+  .fx-ours { left: auto; width: min(430px, 100%); grid-template: "name count" auto "bar bar" auto / 1fr auto; align-content: center; gap: 9px 10px; }
+}
+@media (max-width: 860px) { .fx-hud__turns { margin-left: 0; } }
+@media (max-width: 600px) {
+  .fx-hud__turns { grid-column: 1 / -1; }
+  .app-table .fx-ours__bar { display: none; }
+  .fx-ours { padding: 0 7px; font-size: 8px; letter-spacing: .5px; border-width: 2px; }
+  .fx-app:not(.app-table) .fx-ours { grid-template: "name count" auto "bar bar" auto / 1fr auto; align-content: center; gap: 5px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-hud__turns > * { transition: none; } }

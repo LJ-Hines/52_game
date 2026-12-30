@@ -118,6 +118,10 @@
   line-height: 1.45;
 }
 
+.tut-popup__list { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: baseline; margin: 0; font-family: var(--font-body); font-size: 19px; line-height: 1.15; }
+.tut-popup__list dt { font-family: var(--font-title); font-size: 9px; color: var(--fx-brass, #f0c674); }
+.tut-popup__list dd { margin: 0; color: var(--text); }
+
 .tut-popup__actions {
   display: flex;
   align-items: center;

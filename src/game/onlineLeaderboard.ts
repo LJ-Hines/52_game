@@ -219,6 +219,18 @@ export function cachedBoard(): OnlineSnapshot | null {
   return cache;
 }
 
+/**
+ * Everyone's unique shuffles added up, with this player's finds since the
+ * board was last read on top, so it grows as they play. Null until it's read.
+ */
+export function sharedTotal(played: GameState): number | null {
+  if (!cache) return null;
+  const real = played.home ?? played;
+  const id = myPublicId(real.profile.clientId);
+  const counted = (id && cache.players.find((p) => p.id === id)?.unique) || 0;
+  return cache.totals.unique + Math.max(0, real.shuffleArchive.uniqueCount - counted);
+}
+
 export async function fetchBoard(): Promise<OnlineSnapshot> {
   // A 10-second bucket keeps the CDN cache useful and steps around any
   // old service worker that still caches GETs.
