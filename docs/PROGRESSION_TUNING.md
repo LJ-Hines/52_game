@@ -1265,3 +1265,31 @@ SHOP=1 ROTATE=1 TAPS=1.5,0.3`, two playthroughs each):
 | 4 | 2.9 h | 2.6 to 2.8 h |
 
 `npx tsx scripts/check-chain.ts` checks the timing and the speeds.
+
+## v38: Cheaper decks and Multi-Hand on every table after the first (Dec 2026)
+
+With 6 tables open and nearly 300K shuffles (Shuffle Master's step from 27 to 32 decks a table), only Table 1 was near its
+cap: the others sat at 11 decks, where the dear rounds start. The aim is most tables close to 27 at that point.
+
+- **Tables 2 and up pay 30%** for decks and Multi-Hand (`newerTableShare`). Opening a table costs the same as before.
+- **Their decks 12 to 27 drop further**, by half on Table 2 and by another 40% for each table after it up to the 6th
+  (`newerRoundShare`, `newerRoundStep`). That wears off from deck 27 and is gone at deck 52.
+- Table 1's prices, payout upgrades and table upgrades are unchanged. Multi-Hand levels still cost x2.4 each.
+- **Bonus casinos keep the old prices.** With the new ones they earned about twice as much by 45 minutes, and the goals
+  are sized for the old ones.
+
+Decks 12 to 27 together: Table 2 $53M to $8M, Table 3 $101M to $9M, Table 4 $201M to $11M, Table 5 $421M to $14M,
+Table 6 $809M to $23M.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 ROUNDS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 1`, typical of four or
+more playthroughs each:
+
+| Decks on tables 1 to 6 | At 300K shuffles | At 600K shuffles | At the first cash-out |
+|---|---|---|---|
+| Before | 28/11/11/11/11/11 | 32/26/21/15/11/11 | 36/29/25/19/14/14 |
+| 30% on everything, nothing further | 27/22/17/12/11/11 | 32/31/27/22/17/17 | 36/34/31/28/26/21 |
+| Now | 27/26/25/22/21/14 | 32/32/31/31/29/28 | 36/37/36/34/32/31 |
+
+Run 1 takes 3.0 to 3.4 h (was 3.3 to 3.5 h), and table 6 opens at 2.1 to 2.4 h (was 2.4 to 2.5 h). In two playthroughs of
+four runs each, runs 2 to 4 came out about 5 to 25% shorter. Table 1's third round of decks no longer has to come before
+Table 2's: the newer tables' rounds are far cheaper, and the NEXT STEP hint says so.

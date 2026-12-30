@@ -346,7 +346,7 @@ function steps(s: GameState): StepDef[] {
     out.push({ id: `round_${n}`, done: (st) => taught(st) || st.tables.length > n || (st.tables.length === n && t1(st).lines.length >= goal),
       view: (st, p) => deckView(st, p, 0, goal, n === 2
         ? 'Decks come in rounds of 5. The price jumps with each new round, so one round goes with each new table. '
-        : `Back to your first table: this round of 5 goes with Table ${n}. `) });
+        : `Back to your first table for a round of 5. Decks on your newer tables cost far less, so fill those up as you go. `) });
   };
   /** One more tier with every table, as their prices climb together. */
   const autoSpeed = (tier: number): void => {

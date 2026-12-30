@@ -69,6 +69,16 @@ export const TABLE_TUNING = {
    *  That keeps it under deck 17, which is half price again. */
   firstTableMarkup: 1.05,
   firstTableStep: 1.03,
+  /** Every table after the first pays this share for its decks and Multi-Hand,
+   *  so the whole floor can be close to the 27-deck cap by about 300K shuffles
+   *  in the first run (docs v38). Bonus casinos don't get this or the next two:
+   *  their goals are sized without. */
+  newerTableShare: 0.3,
+  /** Their decks 12 to 27 drop further: this share of that on Table 2, and times
+   *  the step for each table after it, up to the 6th. From deck 27 it wears off
+   *  bit by bit, and is gone at deck 52. */
+  newerRoundShare: 0.5,
+  newerRoundStep: 0.6,
   /** Each charm a table holds multiplies its deck prices by this, so a
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
@@ -113,7 +123,24 @@ export const ROTATION_ROUND = 2;
 /** Price of the next deck on a table that holds `decks` decks, before charms and
  *  discounts. Tables 5 and up all start their third round at table 6's price, the
  *  last one a first run can open; further on the plain ladder catches up. */
-export function tableDeckPrice(ordinal: number, decks: number): number {
+export function tableDeckPrice(ordinal: number, decks: number, discount = true): number {
+  const full = fullDeckPrice(ordinal, decks);
+  if (ordinal <= 0 || !discount) return full;
+  const { newerTableShare, newerRoundShare, newerRoundStep, roundStep } = TABLE_TUNING;
+  const cheap = DECKS_PER_ROUND * ROTATION_ROUND; // decks held after which the dear rounds start
+  if (decks <= cheap) return full * newerTableShare;
+  const extra = newerRoundShare * Math.pow(newerRoundStep, Math.min(ordinal, TABLE_CAP_BASE - 1) - 1);
+  const wornOff = Math.min(1, Math.max(0, (decks + 1 - NEWER_ROUNDS_END) / (TABLE_DECK_COUNT - NEWER_ROUNDS_END)));
+  const price = full * newerTableShare * Math.pow(extra, 1 - wornOff);
+  // Always a little more than the deck before, also where the cheap rounds end.
+  return Math.max(price, fullDeckPrice(ordinal, cheap) * newerTableShare * Math.pow(roundStep, decks - cheap));
+}
+
+/** The deck a first run's tables can reach: the newer tables' extra discount is whole up to here. */
+const NEWER_ROUNDS_END = 27;
+
+/** The price before the newer tables' discounts. */
+function fullDeckPrice(ordinal: number, decks: number): number {
   const index = Math.max(0, decks - 1);
   const ladder = lineCost(index) * tableDeckPriceMult(ordinal, 0);
   const round = Math.floor(index / DECKS_PER_ROUND);
@@ -126,6 +153,11 @@ export function tableDeckPrice(ordinal: number, decks: number): number {
   const price = Math.max(ladder, first * Math.pow(TABLE_TUNING.roundStep, index % DECKS_PER_ROUND)) * TABLE_TUNING.roundDiscount;
   // Never less than the last deck of the cheap rounds (it would be on late tables).
   return Math.max(price, lineCost(DECKS_PER_ROUND * ROTATION_ROUND - 1) * tableDeckPriceMult(ordinal, 0));
+}
+
+/** What a table's Multi-Hand levels cost, in prices of the first table's. */
+export function tableHandPriceMult(ordinal: number, discount = true): number {
+  return tableDeckPriceMult(ordinal, 0) * (ordinal > 0 && discount ? TABLE_TUNING.newerTableShare : 1);
 }
 
 /** Table-wide income multiplier from its level (one level per charm). */
