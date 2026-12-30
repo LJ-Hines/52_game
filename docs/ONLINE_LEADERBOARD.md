@@ -5,6 +5,8 @@ The Hall of Fame tab shows boards shared by every player:
 - **Lifetime Earnings** (`stats.lifetimeMoney`, kept across cash-outs)
 - **Unique Shuffles** (`shuffleArchive.uniqueCount`)
 - **Shared Shuffle Pool**: everyone's unique shuffles added together.
+- **The Road to 52!**: that total against every possible deck, as a bar drawn to scale and
+  a square per digit of 52! (`src/ui/FactorialRoad.ts`). It reads nothing extra from the server.
 
 Lifetime shuffles (`stats.totalShuffles`) are still sent and stored, but no longer have
 a board, because they come out almost the same as unique shuffles.

@@ -4,7 +4,8 @@
  * shuffles, plus the shared shuffle pool (everyone's
  * unique shuffles added up). A podium for the top three, then ranks 4–50,
  * with the player's row highlighted (and shown under the list if they're
- * further down).
+ * further down). A third tab, the Road to 52!, shows how little of every
+ * possible deck all of that adds up to (ui/FactorialRoad.ts).
  */
 
 import { GameState } from '../../game/state';
@@ -20,10 +21,12 @@ import {
   type OnlinePlayer,
   type OnlineSnapshot,
 } from '../../game/onlineLeaderboard';
+import { DECK_ORDERS } from '../../game/factorial';
 import { poolMilestones, milestoneName } from '../../game/milestones';
 import { h } from '../../utils/dom';
-import { PaneFront, shelf, segmented, liveRender } from '../paneKit';
+import { PaneFront, shelf, segmented, liveRender, COMPACT_CARDS_MQ } from '../paneKit';
 import { phonePager } from '../phonePager';
+import { roadShelf } from '../FactorialRoad';
 import { podium, rankRow, type Ranked } from '../podium';
 import { openWeeklyRecap } from '../WeeklyRecap';
 import { formatMoney, formatShort } from '../../utils/format';
@@ -36,10 +39,11 @@ interface Deps {
 const REFRESH_MS = 10 * 60_000;
 /** After it couldn't be read. */
 const RETRY_MS = 60_000;
-/** 52! — the number of possible deck orders. */
-const DECK_ORDERS = 8.065817517094388e67;
 
 const BOARD_ORDER: OnlineBoard[] = ['lifetime', 'unique'];
+
+/** What the tabs pick between: a board, or the Road to 52!. */
+type Tab = OnlineBoard | 'road';
 
 const BOARD_LABEL: Record<OnlineBoard, string> = {
   lifetime: 'Lifetime Earnings',
@@ -55,12 +59,20 @@ type Status = 'loading' | 'ok' | 'error';
 
 export function LeaderboardPanel({ state }: Deps): HTMLElement {
   let active: OnlineBoard = 'lifetime';
+  /** On PC the road takes the boards' place; on phones it is a page of its own
+   *  in the bar at the bottom, so its button up here is hidden (CSS). */
+  let onRoad = false;
   let snap: OnlineSnapshot | null = cachedBoard();
   let status: Status = snap ? 'ok' : 'loading';
 
-  const picker = segmented<OnlineBoard>('Board',
-    BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })),
-    (k) => { active = k; view.refresh(true); pager.show('board'); });
+  const picker = segmented<Tab>('Board',
+    [...BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })), { id: 'road', label: 'ROAD TO 52!' }],
+    (k) => {
+      onRoad = k === 'road';
+      if (k !== 'road') active = k;
+      view.refresh(true);
+      pager.show(onRoad ? 'road' : 'board');
+    });
 
   const RECAP = '♛ WEEKLY RECAP';
   const recapBtn = h('button', {
@@ -95,12 +107,14 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   const host = h('div', { class: 'fx-pane__host' });
   const root = h('div', { class: 'view fx-pane leaderboard-view' }, front.el, host);
 
+  const phone = window.matchMedia(COMPACT_CARDS_MQ);
   const me = (): string | null => myPublicId(state.profile.clientId);
 
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([active, status, snap?.at ?? 0, me()]),
-    render: () => [poolShelf(snap, status, state.shuffleArchive.uniqueCount), boardShelf(active, snap, status, me())],
+    render: () => [poolShelf(snap, status, state.shuffleArchive.uniqueCount), boardShelf(active, snap, status, me()),
+      roadShelf(status === 'ok' && snap ? snap.totals.unique : null, status === 'loading' ? 'Counting the pool…' : 'Can\'t reach the online board right now.')],
     live: () => {
       const list = snap ? sortedFor(active, snap.players) : [];
       const id = me();
@@ -108,13 +122,14 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
       front.setPurse(0, i >= 0 ? `#${i + 1}` : '—');
       front.setPurse(1, i >= 0 ? formatValue(active, list[i]![active]) : '—');
       front.setPurse(2, snap ? String(snap.totals.players) : '—');
-      picker.sync(active);
+      root.classList.toggle('is-road', onRoad);
+      picker.sync(onRoad && !phone.matches ? 'road' : active);
     },
   });
 
   const pager = phonePager(root, {
     id: 'leaderboard',
-    shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'SHARED POOL'] },
+    shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'SHARED POOL'], road: ['♠', 'ROAD TO 52!'] },
     first: 'board',
   });
 
@@ -178,7 +193,7 @@ function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): H
 /** "That's 1 in 6.7 × 10^60 of every possible deck." */
 function oddsLine(total: number): string {
   if (total <= 0) return 'No shuffles in the pool yet.';
-  const ratio = DECK_ORDERS / total;
+  const ratio = Number(DECK_ORDERS) / total;
   const exp = Math.floor(Math.log10(ratio));
   const mant = ratio / 10 ** exp;
   return `That's 1 in every ${mant.toFixed(1)} × 10^${exp} possible decks.`;
