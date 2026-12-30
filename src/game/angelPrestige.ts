@@ -2,6 +2,7 @@
  * Angel Prestige — meta progression (house chips). Players cash out lifetime earnings
  * for angels, which grant permanent % multipliers and let you buy prestige upgrades.
  */
+import { FASTER_DEALS_CUT } from './economy';
 import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
 import { TABLE_SLOT_COUNT } from './tables';
 
@@ -25,7 +26,7 @@ export interface AngelUpgradeDef {
   cashOuts?: readonly number[];
   /** Per-level income multiplier bump (0.10 = +10%/lvl) */
   incomeMultPerLevel?: number;
-  /** Per-level auto-interval cut (0.035 = -3.5%/lvl) */
+  /** Per-level auto-interval cut (0.08 = -8%/lvl) */
   autoIntervalCutPerLevel?: number;
   /**
    * Per-level addition to the manual combo cap. The cap starts at 1.0
@@ -148,7 +149,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     baseCost: 1,
     costMult: 1,
     costs: [1, 1, 1, 2],
-    autoIntervalCutPerLevel: 0.08,
+    autoIntervalCutPerLevel: FASTER_DEALS_CUT,
   },
   /**
    * Manual combo system is OFF until this upgrade is bought.

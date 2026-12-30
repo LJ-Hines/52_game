@@ -1232,3 +1232,9 @@ one book in run 2 (`PATTERN=1,1,2,2`) and half with two (`1,2,2,2`). Total play 
 
 The bot cashes out as soon as it can, which often comes just before it can afford table 8 in run 2. Run lengths are the same
 as before.
+
+## v36: Faster Deals does what it says (Dec 2026)
+
+The talent's text and the Talent Ledger said -8% Auto-Shuffle wait a level, but the game took off 3.5%. All four levels now
+cut the wait by 28% (was 13%), which is about a fifth more shuffles a minute. Both read `FASTER_DEALS_CUT` (economy.ts), and
+`scripts/check-talents.ts` checks it.

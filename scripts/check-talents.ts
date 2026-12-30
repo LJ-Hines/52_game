@@ -11,6 +11,8 @@ import { currentOffer, startBonusRun } from '../src/game/bonusSession';
 import { offeredGoals, offeredHandicaps, offeredRewards } from '../src/game/bonusRun';
 import { Purchases } from '../src/game/purchase';
 import { ShuffleEngine } from '../src/game/shuffle';
+import { ECONOMY } from '../src/game/economy';
+import { autoIntervalMs } from '../src/game/trials';
 import { GameState } from '../src/game/state';
 import { handUpgradesOn } from '../src/game/visitors';
 
@@ -91,6 +93,12 @@ for (const [what, cashOuts, tier, on] of [['cashed out before', 2, 0, true], ['f
   const o = currentOffer(s); const boost = o.boosts[0]!; const handicap = offeredHandicaps(o, boost)[0]!; const goal = offeredGoals(o, handicap, boost)[0]!;
   startBonusRun(s, { boost, handicap, goal, reward: offeredRewards(o, goal, s.bonus)[0]! }, 1e12);
   ok('blocked in a bonus run', !!s.bonusRun && !p.resetTalents());
+}
+{ // Faster Deals takes off what the ledger says.
+  const { s } = load(); s.trials.done.hands_only = 0; s.trials.active = null; s.shop.autoShuffleSpeedTier = 0;
+  const cut = ANGEL_UPGRADES.velocity!.autoIntervalCutPerLevel!;
+  const right = [0, 1, 2, 3, 4].every((l) => { s.angel.levels.velocity = l; return Math.abs(autoIntervalMs(s) - ECONOMY.autoShuffleBaseIntervalMs * (1 - cut) ** l) <= 1; });
+  ok(`Faster Deals cuts the Auto-Shuffle wait by ${cut * 100}% a level`, right && ANGEL_UPGRADES.velocity!.desc.includes(`${cut * 100}%`), autoIntervalMs(s));
 }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');
 process.exit(bad ? 1 : 0);

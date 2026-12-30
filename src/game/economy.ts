@@ -116,11 +116,15 @@ export function nightSafeCost(currentTier: number): number {
   return Math.ceil(awayCashCap(currentTier + 1) * ECONOMY.nightSafePriceShare);
 }
 
+/** Faster Deals (talent): the share each level takes off the Auto-Shuffle wait.
+ *  The Talent Ledger's text reads the same number. */
+export const FASTER_DEALS_CUT = 0.08;
+
 /** Compute auto-shuffle interval after N speed upgrades + angel velocity levels. */
 export function computeAutoInterval(
   speedTier: number,
   angelVelocityLevels: number = 0,
-  angelVelocityCut: number = 0.035,
+  angelVelocityCut: number = FASTER_DEALS_CUT,
 ): number {
   let ms = ECONOMY.autoShuffleBaseIntervalMs;
   for (let i = 0; i < speedTier; i++) ms *= ECONOMY.autoShuffleSpeedCutPerTier;
