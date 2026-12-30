@@ -3,7 +3,7 @@
  *
  * Built once and updated in place on every `change`, so it never swaps
  * DOM nodes under the player's cursor:
- *   neon 52! sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
+ *   neon 52 FACTORIAL sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
  *   (lifetime / unique / chips† / platinum‡) · indicator
  *   lamps (view, auto, buffs, saved) · ?   (the pinned achievement lives on
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
@@ -116,9 +116,9 @@ export class Hud {
     }, '?');
 
     this.el = h('header', { class: 'fx-hud' },
-      h('div', { class: 'fx-hud__logo', aria: { label: '52!' } },
+      h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', {}, '♠'), h('i', { class: 'r' }, '♥')),
-        h('span', { class: 'fx-hud__neon', aria: { hidden: 'true' } }, h('b', {}, '52'), '!'),
+        h('span', { class: 'fx-hud__neon', aria: { hidden: 'true' } }, h('b', {}, '52'), h('small', {}, 'FACTORIAL')),
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', { class: 'r' }, '♦'), h('i', {}, '♣')),
       ),
       this.cashBox.el,

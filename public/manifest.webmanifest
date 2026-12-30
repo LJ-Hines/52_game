@@ -1,12 +1,11 @@
 {
-  "name": "52!",
-  "short_name": "52!",
+  "name": "52 Factorial",
+  "short_name": "52 Factorial",
   "description": "A cozy incremental card-shuffling poker game.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#141210",
   "theme_color": "#141210",
-  "orientation": "landscape",
   "icons": [
     {
       "src": "./favicon.svg",

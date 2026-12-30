@@ -476,9 +476,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       </defs>
       <circle cx="200" cy="200" r="168" class="ring" />
       <circle cx="200" cy="200" r="112" class="ring ring--in" />
-      <text class="arc"><textPath href="#fx-felt-top" startOffset="50%" text-anchor="middle">★ THE 52! CASINO ★</textPath></text>
+      <text class="arc"><textPath href="#fx-felt-top" startOffset="50%" text-anchor="middle">★ THE 52 FACTORIAL CASINO ★</textPath></text>
       <text class="arc arc--sm"><textPath href="#fx-felt-bot" startOffset="50%" text-anchor="middle">PAIRS PAY · FLUSHES PAY MORE · ROYALS PAY THE HOUSE</textPath></text>
-      <text x="200" y="196" class="big" text-anchor="middle">52!</text>
+      <text x="200" y="182" class="big" text-anchor="middle">52</text>
+      <text x="200" y="208" class="name" text-anchor="middle">FACTORIAL</text>
       <text x="138" y="248" class="suit" text-anchor="middle">♠</text>
       <text x="179" y="248" class="suit r" text-anchor="middle">♥</text>
       <text x="221" y="248" class="suit r" text-anchor="middle">♦</text>
@@ -714,7 +715,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const t = state.activeTable;
     const hpl = state.handsPerLineLimit();
     // (Phones: Rush Hour widens the value box, so the level makes way.)
-    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : ` · LV${t.charms.length + 1}`);
+    const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : ` LV${t.charms.length + 1}`);
     if (tvTitleText.textContent !== tt) tvTitleText.textContent = tt;
     tvTitle.classList.toggle('is-solo', state.tables.length < 2);
     tvPrev.hidden = tvNext.hidden = state.tables.length < 2;
@@ -932,8 +933,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const only = fiveMq.matches ? line.highlighted[bestStart(line)] : undefined;
     for (const hc of Object.values(line.highlighted)) {
       if (!hc.isFirst || (only && hc !== only)) continue;
+      // `score` is one card's share of what the hand paid.
       // (Phones: the deck's total is right beside it, so the hand's name will do.)
-      tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${hc.handType.toUpperCase()}${only ? '' : ` +${formatMoney(hc.score)}`}</span>`);
+      tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${(only ? hc.handType.replace(/^(Three|Four) of/, (w) => (w[0] === 'T' ? '3 of' : '4 of')) : hc.handType).toUpperCase()}${only ? '' : ` +${formatMoney(hc.score * hc.cardCount)}`}</span>`);
     }
     const name = fiveMq.matches ? String(idx + 1) : idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1);
     return `<span class="fx-ln__name">${name}</span>` +

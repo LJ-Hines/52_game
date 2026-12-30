@@ -30,6 +30,7 @@ const MAX_ACTIVE = 60;
 const POP_MS = 1100;
 
 export class CashFlyManager {
+  private readonly phone = window.matchMedia('(max-width: 600px)');
   private active = 0;
   private avg = 0;
   private offShuffle: (() => void) | null = null;
@@ -70,6 +71,9 @@ export class CashFlyManager {
     if (!isLineVisible(ev.lineId)) return;
     const best = topPaid(addPaid({}, ev.hands));
     const sc = ratio >= POP_HUGE ? 3 : ratio >= POP_BIG ? 2 : 1;
+    // Phones: the cards fill the row, and its pay is written on it, so
+    // nothing flies over them.
+    if (this.phone.matches) return;
     // Several shuffles before the next frame (spam / auto): keep the latest.
     this.pending.set(ev.lineId, { score: ev.score, best, sc });
     if (this.raf === null) this.raf = requestAnimationFrame(() => this.flush());

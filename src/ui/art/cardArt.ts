@@ -274,7 +274,7 @@ const SCENES: Record<string, Scene> = {
     p.rays('#1f5c78', '#266c8c', 100, 60);
     crowd(p, 47, '#0e2f40');
     bubble(p, 52, 14, 40, 22, C.cream, 1);
-    p.text('52!', 56, 18, C.red, 2);
+    p.text('52', 60, 18, C.red, 2);
     bubble(p, 98, 24, 34, 18, C.gold, -1);
     p.suit(H, 102, 28); p.suit(H, 116, 28);
     bubble(p, 136, 27, 18, 14, C.mint, -1); p.text('$', 143, 31, C.black);

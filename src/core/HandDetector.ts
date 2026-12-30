@@ -307,6 +307,7 @@ export class HandDetector {
     if (globalMultiplier !== 1) {
       // Scale per-hand scores too so animation $ adds up to displayed line $.
       for (const h of hands) h.score *= globalMultiplier;
+      for (const c of Object.values(highlighted)) c.score *= globalMultiplier;
     }
 
     return { totalScore, highlighted, detected, hands };

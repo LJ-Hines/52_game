@@ -22,7 +22,7 @@ import chipUrl from '../assets/music/chiptown.mp3';
 export interface Track { id: string; name: string; url: string; seconds: number }
 
 export const TRACKS: readonly Track[] = [
-  { id: 'lofi-52', name: 'Lo-fi 52!', url: lofiUrl, seconds: 126.315782 },
+  { id: 'lofi-52', name: 'Lo-fi 52', url: lofiUrl, seconds: 126.315782 },
   { id: 'jazzy-casino', name: 'Jazzy Casino', url: jazzUrl, seconds: 111.304354 },
   { id: 'chiptown', name: 'Chiptown', url: chipUrl, seconds: 120 },
 ];

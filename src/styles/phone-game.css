@@ -63,7 +63,7 @@
   .fx-tableview :is(.fx-tv__left, .fx-tv__titles) { display: contents; }
   .fx-tableview .fx-tv__left .fx-back { order: 1; padding: 8px 7px 7px; font-size: 8px; letter-spacing: 0; }
   .fx-tableview .fx-tv__titlerow { order: 1; flex: 1 1 0; min-width: 0; }
-  .fx-tableview .fx-tv__titlerow .fx-tv__title { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 3px 2px; font-family: var(--font-body); font-size: 18px; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+  .fx-tableview .fx-tv__titlerow .fx-tv__title { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 3px 1px; font-family: var(--font-body); font-size: 16px; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
   .fx-tableview .fx-tv__caret { display: none; }
   .fx-tableview .fx-tv__nav { width: 28px; border-width: 2px; }
   .fx-tableview .fx-tv__menu { top: 34px; right: 0; width: auto; max-height: calc(46vh / var(--ui-zoom, 1)); }
@@ -297,3 +297,8 @@
   .fx-shufbar > .fx-auto { padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-dock__tab.is-nudge, .fx-hotchip.is-ending { animation: none; } }
+
+/* The narrowest phones: "TABLE 12 LV12" still has to fit. */
+@media (max-width: 374px) {
+  .fx-tableview .fx-tv__titlerow .fx-tv__title { letter-spacing: -.6px; }
+}

@@ -76,7 +76,7 @@ No backend required.
 
 ## Music
 
-- Three original loops (Lo-fi 52!, Jazzy Casino, Chiptown) in `src/assets/music/`, composed and rendered by `scripts/make-music.py` (needs Python, numpy, scipy and ffmpeg). No samples, so there is nothing to license.
+- Three original loops (Lo-fi 52, Jazzy Casino, Chiptown) in `src/assets/music/`, composed and rendered by `scripts/make-music.py` (needs Python, numpy, scipy and ffmpeg). No samples, so there is nothing to license.
 - Player: `src/game/music.ts`. Switch, tracks and volume are in Stats > Music, saved per device. One ticked track loops; several take turns. It pauses while the game is hidden.
 - To add a track, drop in the file and add a line to `TRACKS` with its exact loop length (the script prints it).
 
@@ -141,6 +141,7 @@ Design hooks still exist where possible so these can slot back in without major 
 │   └── sw.js                 Service worker (offline shell)
 └── src/
     ├── main.ts             Bootstraps: state, engine, save, app
+    ├── gate.ts             First: one tab at a time, phones upright
     ├── styles/             Design tokens + scoped stylesheets
     │   ├── tokens.css        All design tokens (colors, fonts, sizing)
     │   ├── reset.css
