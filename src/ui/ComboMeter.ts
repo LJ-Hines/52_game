@@ -7,8 +7,8 @@
  *                slides back down; then, in red, how much of it is left
  *   MAX 0:42     on the tag at the cap: time held, until Chain Keeper is done
  *
- * Driven by `comboChange`; the timer bar animates with rAF only while a
- * chain is alive.
+ * Driven by `comboChange`; the timer bar moves 20 times a second (about a
+ * pixel each) and only while a chain is alive.
  */
 import type { GameState } from '../game/state';
 import { computeMultiplier, slideLeft, windowProgress, chainMultText, atCap, COMBO_CONFIG } from '../game/combo';
@@ -17,6 +17,9 @@ import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumabl
 import { ACHIEVEMENTS } from '../game/achievements';
 import { h } from '../utils/dom';
 import { replayClass } from './replayClass';
+
+/** Every screen refresh was far more often than the little bar can show. */
+const BAR_MS = 50;
 
 export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => void } {
   const tag = h('b', { class: 'fx-tagbox__tag' }, 'SHUFFLE CHAIN');
@@ -41,6 +44,7 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
   const windowMs = (): number => isHotStreakActive(state.consumables) ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
 
   let raf: number | null = null;
+  let timer = 0;
   let lastCount = -1;
 
   function paint(): void {
@@ -79,9 +83,10 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
   function loop(): void {
     raf = null;
     paint();
-    if (state.combo.count > 0 && el.isConnected) raf = requestAnimationFrame(loop);
+    if (state.combo.count > 0 && el.isConnected) timer = window.setTimeout(loop, BAR_MS);
   }
   function kick(): void {
+    window.clearTimeout(timer);
     if (raf === null) raf = requestAnimationFrame(loop);
   }
 
@@ -99,6 +104,7 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     destroy: () => {
       for (const f of offs) f();
       if (raf !== null) cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
     },
   };
 }

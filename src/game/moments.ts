@@ -98,13 +98,10 @@ export function detectMoments(input: MomentDetectionInput): MomentDetectionResul
   const { cards, outcome, batch, msSinceLastRoyalFlush, comboCount } = input;
 
   // Pocket Aces — exactly 4 aces; not necessarily contiguous.
-  let aceCount = 0;
-  for (const c of cards) if (c.rank === 'A') aceCount++;
-  if (aceCount === 4 && cards.filter((c) => c.rank === 'A').length === 4) {
-    // The deck always has 4 aces; check if they appear before any non-ace —
-    // i.e. the first 4 cards are all aces (the dramatic visual moment).
-    const first4 = cards.slice(0, 4).every((c) => c.rank === 'A');
-    if (first4) out.push('pocket_aces');
+  // The deck always has 4 aces; check if they appear before any non-ace —
+  // i.e. the first 4 cards are all aces (the dramatic visual moment).
+  if (cards.length >= 4 && cards[0]!.rank === 'A' && cards[1]!.rank === 'A' && cards[2]!.rank === 'A' && cards[3]!.rank === 'A') {
+    out.push('pocket_aces');
   }
 
   // All Suited — first 5 cards same suit (dramatic visual).
@@ -122,7 +119,7 @@ export function detectMoments(input: MomentDetectionInput): MomentDetectionResul
   }
 
   // Sevens Eleven — score is a string of all 7s.
-  if (outcome.totalScore > 0 && /^7+$/.test(String(outcome.totalScore))) {
+  if (outcome.totalScore > 0 && Number.isInteger(outcome.totalScore) && /^7+$/.test(String(outcome.totalScore))) {
     out.push('sevens_eleven');
   }
 

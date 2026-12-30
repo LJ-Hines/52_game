@@ -13,6 +13,7 @@
  */
 import type { ViewId } from '../game/state';
 import { h } from '../utils/dom';
+import { blinker } from './flicker';
 import { helpFirst, onStepAside } from './helpFirst';
 import { boxTag, tagBoxClass, type TagTone } from './tagBox';
 import type { OfficePage } from './Tutorial';
@@ -65,6 +66,8 @@ export class NewsBubble {
   private showing: News | null = null;
   private shownAt = 0;
   private hovered = false;
+  /** Stops and starts the edge of the bubble on show blinking. */
+  private flash: ((on: boolean) => void) | null = null;
   private timer: number | null = null;
 
   private readonly offAside: () => void;
@@ -150,6 +153,9 @@ export class NewsBubble {
     el.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') this.hovered = true; });
     el.addEventListener('pointerleave', () => { this.hovered = false; });
     this.layer.replaceChildren(el);
+    this.flash?.(false);
+    this.flash = blinker(el, 450);
+    this.flash(true);
     this.place();
     this.wake(200);
   }
@@ -157,6 +163,8 @@ export class NewsBubble {
   private leave(): void {
     const el = this.layer.firstElementChild;
     this.showing = null;
+    this.flash?.(false);
+    this.flash = null;
     el?.classList.add('is-leaving');
     window.setTimeout(() => el?.remove(), LEAVE_MS);
     this.wake(LEAVE_MS + 120);

@@ -66,6 +66,10 @@ export function cyrb53(str: string, seed = 0): string {
     h1 = Math.imul(h1 ^ ch, 2654435761);
     h2 = Math.imul(h2 ^ ch, 1597334677);
   }
+  return cyrbEnd(h1, h2);
+}
+
+function cyrbEnd(h1: number, h2: number): string {
   h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
   h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
@@ -76,8 +80,16 @@ export function cyrb53(str: string, seed = 0): string {
   return a + b;
 }
 
+/** cyrb53(encodeDeck(cards)), without building the string first. */
 export function hashDeck(cards: ReadonlyArray<{ suit: Suit; rank: Rank }>): string {
-  return cyrb53(encodeDeck(cards));
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (const card of cards) {
+    const i = cardIndex(card);
+    const ch = i < 26 ? 65 + i : 71 + i;
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  return cyrbEnd(h1, h2);
 }
 
 /**
@@ -239,7 +251,7 @@ export interface RecordIngestInput {
   /** True if this hash is the player's first time seeing it. */
   firstSeen: boolean;
   /** Median of recent line scores — used to filter "uninteresting" entries. */
-  rollingMedian: number;
+  rollingMedian: () => number;
   /** Optional moment id forcing archival. */
   momentId?: string;
   /** Reserve slots for Royal Flushes (Royal Court set bonus). */
@@ -271,7 +283,7 @@ export function ingestRecord(
   const interesting = isArchiveHand(input.bestHand) && (
     !!input.momentId ||
     significantHand ||
-    input.score >= input.rollingMedian * ARCHIVE_MIN_RATIO);
+    input.score >= input.rollingMedian() * ARCHIVE_MIN_RATIO);
 
   if (!interesting && !isBestLine) return { archived: false, record: null };
 

@@ -52,6 +52,7 @@ import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type Staf
 import { whenHelpDone } from '../helpFirst';
 import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
+import { blinker, flameRow, onFlicker, reduced as noMotion } from '../flicker';
 import { replayClass } from '../replayClass';
 import { Reels, reducedMotion } from '../Reels';
 import { RewardBoxModal } from '../RewardBoxModal';
@@ -210,10 +211,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     h('span', { class: 'fx-visitor__icon', aria: { hidden: 'true' } }, '!'),
     visitorText,
   );
+  const nudge = blinker(visitorChip, 1200, 'is-up');
   function syncVisitor(): void {
     const v = state.visitor;
     const show = !!v && visitorAvailable(state);
     visitorChip.hidden = !show;
+    nudge(show);
     dock.el.classList.toggle('has-visitor', show);
     if (!show || !v) return;
     const secs = Math.max(0, Math.ceil((v.leaveAt - Date.now()) / 1000));
@@ -369,10 +372,23 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let gainTable = -1;
   // Rush Hour: a row of flames along the top of the value box, and its ×N and
   // clock on the box's tag, so the buff shows on the table and nothing moves.
-  const rushFire = h('span', { class: 'fx-tv__rush-fire', aria: { hidden: 'true' } },
-    ...Array.from({ length: 14 }, (_, i) => h('i', { style: { '--i': String(i) } })));
+  const rushFire = flameRow('fx-tv__rush-fire', 14, 'row');
+  // The box's own glow, flickering while it burns.
+  const tvGlowBox = h('i', { class: 'fx-tv__glow', aria: { hidden: 'true' } });
+  let glowOff: (() => void) | null = null;
+  function burn(on: boolean): void {
+    if (on === !!glowOff) return;
+    glowOff?.();
+    const beats = [1, 0.65, 0.95, 0.55, 1];
+    glowOff = !on ? null : noMotion ? () => {} : onFlicker((now) => {
+      const at = (now % 1100) / 275, i = Math.floor(at);
+      tvGlowBox.style.opacity = (beats[i]! + (beats[i + 1]! - beats[i]!) * (at - i)).toFixed(2);
+    });
+    tvGlowBox.hidden = !on;
+  }
+  tvGlowBox.hidden = true;
   const tvValue = h('div', { class: 'fx-tv__value', title: 'What this table made on its last shuffle' },
-    rushFire, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), tvGain);
+    rushFire.el, tvGlowBox, h('small', { class: 'fx-tagbox__tag' }, 'SHUFFLE VALUE'), tvGain);
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
@@ -408,12 +424,12 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     onClick: () => { purchases.buyAllForTable(); },
   }) as HTMLButtonElement;
   // Hot-table bonus countdown (Floor Manager's call, claimed by sitting down).
-  const flames = (): HTMLElement => h('span', { class: 'fx-fire', aria: { hidden: 'true' } },
-    ...[0, 1, 2, 3, 4].map((i) => h('i', { style: { '--i': String(i) } })));
+  const hotFlames = flameRow('fx-fire', 5, 'tuft');
+  const callFlames = flameRow('fx-fire', 5, 'tuft');
   const hotTime = h('b', { class: 'fx-tv__hot-time' }, '');
   const hotFill = h('i', {});
   const hotBadge = h('div', { class: 'fx-tv__hot', hidden: true, role: 'status' },
-    flames(),
+    hotFlames.el,
     h('small', { class: 'fx-tagbox__tag' }, `HOT TABLE · ×${HOT.mult}`),
     h('div', { class: 'fx-tv__hot-txt' }, hotTime),
     h('span', { class: 'fx-tv__hot-bar', aria: { hidden: 'true' } }, hotFill),
@@ -425,7 +441,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const hotCallBtn = h('button', {
     class: 'fx-tv__hotcall', type: 'button', hidden: true,
     onClick: () => { const c = state.hotCall; if (c) purchases.openTable(c.tableId); },
-  }, flames(), h('span', {}, '')) as HTMLButtonElement;
+  }, callFlames.el, h('span', {}, '')) as HTMLButtonElement;
   // Pit Boss challenge running at this table: goal, progress and clock.
   const chName = h('small', { class: 'fx-tagbox__tag' }, '');
   const chNum = h('b', {}, '');
@@ -699,7 +715,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         if (floorWas === false && lastOpen !== null) floor.returnFrom(lastOpen);
         floor.show();
         glowAnim?.cancel();
-        fire.set(0);
+        douse();
         hotBadge.hidden = hotChip.hidden = hotCallBtn.hidden = chBadge.hidden = chOther.hidden = true;
       } else {
         floor.hide();
@@ -711,8 +727,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     else closeMenu();
   }
 
+  /** Every flame at the table out (it isn't on show). */
+  function douse(): void {
+    fire.set(0);
+    burn(false);
+    for (const f of [rushFire, hotFlames, callFlames]) f.set(false);
+  }
+
   function syncHead(): void {
     const t = state.activeTable;
+    /** Flames only burn while the table is on show. */
+    const here = !floorShowing();
     const hpl = state.handsPerLineLimit();
     // (Phones: Rush Hour widens the value box, so the level makes way.)
     const tt = `TABLE ${t.id}` + (!phoneMq.matches ? ` · LEVEL ${t.charms.length + 1}` : ` LV${t.charms.length + 1}`);
@@ -762,13 +787,14 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     hotBadge.hidden = left <= 0 || phoneHot;
     hotChip.hidden = !phoneHot;
     // The flames die down over the last few seconds.
-    fire.set(phoneHot ? Math.min(1, 0.4 + left * 0.1) : 0);
+    fire.set(phoneHot && here ? Math.min(1, 0.4 + left * 0.1) : 0);
     if (phoneHot) {
       const ct = `HOT ×${HOT.mult} · ${left}S`;
       if (hotChip.textContent !== ct) hotChip.textContent = ct;
       hotChip.classList.toggle('is-ending', left <= 5);
     }
     tvMid.classList.toggle('is-hot', left > 0);
+    hotFlames.set(here && !hotBadge.hidden);
     if (left > 0) {
       const ht = `${left}S LEFT`;
       if (hotTime.textContent !== ht) hotTime.textContent = ht;
@@ -780,6 +806,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       const now = Date.now();
       const on = rushActive(state, now);
       tvMid.classList.toggle('is-rush', on);
+      rushFire.set(here && on);
+      // (On phones a hot table burns round its frame instead.)
+      burn(here && (on || (left > 0 && !phoneHot)));
       if (on) {
         const rMs = state.rush.until - now;
         const rLeft = Math.max(0, Math.ceil(rMs / 1000));
@@ -823,6 +852,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     const call = state.hotCall;
     const otherHot = !!call && call.tableId !== t.id && call.until > Date.now();
     hotCallBtn.hidden = !otherHot;
+    callFlames.set(here && otherHot);
     // (Phones: it goes where the timer chip does, or below if that's up.)
     hotCallBtn.classList.toggle('is-low', phoneHot);
     if (otherHot && call) {
@@ -887,8 +917,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       b.innerHTML = html;
       b.classList.toggle('has-ico', icon !== '');
     }
-    b.disabled = !ok;
-    b.title = title;
+    if (b.disabled === ok) b.disabled = !ok;
+    if (b.title !== title) b.title = title;
   }
 
   // ── Card rows (virtualised) ─────────────────────────────────────────
@@ -909,9 +939,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         if (line) {
           markLineVisible(line.id); paintCards(el, line, false); paintedAt.set(key, shuffleTick);
           const idx = state.activeTable.lines.indexOf(line);
-          const head = el.firstElementChild as HTMLElement;
-          const hh = headHtml(line, Math.max(0, idx));
-          if (headCache.get(head) !== hh) { headCache.set(head, hh); head.innerHTML = hh; }
+          paintHead(el.firstElementChild as HTMLElement, line, Math.max(0, idx));
         }
       } else {
         visible.delete(key);
@@ -928,19 +956,38 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     new IntersectionObserver(onSight, { root: phoneMq.matches ? null : tableview, rootMargin: '120px 0px' });
   let observer = watchRows();
 
-  function headHtml(line: LineState, idx: number): string {
-    const tags: string[] = [];
-    const only = fiveMq.matches ? line.highlighted[bestStart(line)] : undefined;
+  /** The line above a deck's cards: its name, the hands it holds, its pay.
+   *  Built once; after that only the words that changed are written. */
+  interface Head { name: HTMLElement; tags: HTMLElement; score: HTMLElement }
+  const heads = new WeakMap<HTMLElement, Head>();
+  function write(el: HTMLElement, text: string): void {
+    const t = el.firstChild;
+    if (!t) el.textContent = text;
+    else if (t.nodeValue !== text) t.nodeValue = text;
+  }
+  function paintHead(head: HTMLElement, line: LineState, idx: number): void {
+    let p = heads.get(head);
+    if (!p) {
+      p = { name: h('span', { class: 'fx-ln__name' }), tags: h('span', { class: 'fx-ln__tags' }), score: h('span', { class: 'fx-ln__score' }) };
+      heads.set(head, p);
+      head.replaceChildren(p.name, p.tags, p.score);
+    }
+    const phone = fiveMq.matches;
+    const only = phone ? line.highlighted[bestStart(line)] : undefined;
+    let n = 0;
     for (const hc of Object.values(line.highlighted)) {
       if (!hc.isFirst || (only && hc !== only)) continue;
       // `score` is one card's share of what the hand paid.
       // (Phones: the deck's total is right beside it, so the hand's name will do.)
-      tags.push(`<span class="fx-tag" style="--hc:${handColor(hc.handType)}">${(only ? hc.handType.replace(/^(Three|Four) of/, (w) => (w[0] === 'T' ? '3 of' : '4 of')) : hc.handType).toUpperCase()}${only ? '' : ` +${formatMoney(hc.score * hc.cardCount)}`}</span>`);
+      const name = only ? hc.handType.replace(/^(Three|Four) of/, (w) => (w[0] === 'T' ? '3 of' : '4 of')) : hc.handType;
+      const tag = (p.tags.children[n++] ?? p.tags.appendChild(h('span', { class: 'fx-tag' }))) as HTMLElement;
+      const colour = handColor(hc.handType);
+      if (tag.style.getPropertyValue('--hc') !== colour) tag.style.setProperty('--hc', colour);
+      write(tag, name.toUpperCase() + (only ? '' : ` +${formatMoney(hc.score * hc.cardCount)}`));
     }
-    const name = fiveMq.matches ? String(idx + 1) : idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1);
-    return `<span class="fx-ln__name">${name}</span>` +
-      `<span class="fx-ln__tags">${tags.join('')}</span>` +
-      `<span class="fx-ln__score">${line.lastScore > 0 ? '+' + formatMoney(line.lastScore) : '—'}</span>`;
+    while (p.tags.children.length > n) p.tags.lastElementChild!.remove();
+    write(p.name, phone ? String(idx + 1) : idx === 0 ? 'MAIN' : 'LINE ' + (idx + 1));
+    write(p.score, line.lastScore > 0 ? '+' + formatMoney(line.lastScore) : '—');
   }
 
   /** Card glyph cache so a repaint only touches cards that changed. */
@@ -952,7 +999,19 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
    *  was most of the lag). */
   const dealtAt = new WeakMap<HTMLElement, number>();
   const SPIN_GAP_MS = 600;
-  const spinEnd = new WeakSet<HTMLElement>();
+  /** The turn is a handful of still pictures, all rows in step (`data-turn`,
+   *  floor-theme.css). Animating every card put each one on two layers of its
+   *  own, which cost a phone far more than the turn itself. */
+  const TURN_MS = 45, TURNS = 5;
+  const turning = new Map<HTMLElement, number>();
+  let turnTimer = 0;
+  function turnCards(): void {
+    for (const [el, at] of turning) {
+      if (at < TURNS) { el.dataset.turn = String(at); turning.set(el, at + 1); }
+      else { delete el.dataset.turn; turning.delete(el); }
+    }
+    if (!turning.size) { window.clearInterval(turnTimer); turnTimer = 0; }
+  }
 
   /** Phones show 5 cards per deck: the best hand's window (or the top 5). */
   const fiveMq = phoneMq;
@@ -1022,21 +1081,15 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (hi) { sl.el.setAttribute('data-h', ''); sl.el.style.setProperty('--hc', handColor(hi.handType)); }
       else if (sl.el.hasAttribute('data-h')) { sl.el.removeAttribute('data-h'); sl.el.style.removeProperty('--hc'); }
     }
-    // Spin in place — at most once per SPIN_GAP_MS per row, restarted on
-    // the next frame (no forced layout).
+    // Spin in place — at most once per SPIN_GAP_MS per row.
     if (deal && !reduced) {
       const now = performance.now();
       const prev = dealtAt.get(cardsEl) ?? -1e9;
       dealtAt.set(cardsEl, now);
       if (now - prev >= SPIN_GAP_MS) {
-        if (!spinEnd.has(cardsEl)) {
-          // Drop the class when the spin ends (removes the card-back overlays).
-          spinEnd.add(cardsEl);
-          cardsEl.addEventListener('animationend', (e) => {
-            if ((e.target as HTMLElement).classList?.contains('fx-c') && e.animationName === 'fx-spin') cardsEl.classList.remove('is-deal');
-          });
-        }
-        replayClass(cardsEl, 'is-deal');
+        cardsEl.dataset.turn = '0';
+        turning.set(cardsEl, 1);
+        turnTimer ||= window.setInterval(turnCards, TURN_MS);
       }
     }
   }
@@ -1098,7 +1151,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 2) turnDecks(dx < 0 ? 1 : -1);
   }, { passive: true });
 
-  const headCache = new WeakMap<HTMLElement, string>();
   /** Card faces repaint at most every CARD_PAINT_MS: spam-shuffling 15×/s
    *  only shows the latest deal (a trailing repaint catches up). */
   const CARD_PAINT_MS = 120;
@@ -1134,9 +1186,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       // (Like the cards, heads wait while SHUFFLE is being spammed.)
       if (visible.has(key) && cardsThrottled) needCards = true;
       if ((visible.has(key) && !cardsThrottled) || !row.firstElementChild!.childElementCount) {
-        const hh = headHtml(line, idx);
-        const head = row.firstElementChild as HTMLElement;
-        if (headCache.get(head) !== hh) { headCache.set(head, hh); head.innerHTML = hh; }
+        paintHead(row.firstElementChild as HTMLElement, line, idx);
       }
       if (visible.has(key) && paintedAt.get(key) !== shuffleTick) {
         if (cardsThrottled) needCards = true;
@@ -1263,14 +1313,18 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     deckSize.disconnect();
     stageSize.disconnect();
     window.clearTimeout(cardsTimer);
+    window.clearInterval(turnTimer);
     for (const off of offs) off();
     document.removeEventListener('keydown', onKey);
     document.removeEventListener(TOUR_EVENT, onTour);
     window.clearInterval(visitorTimer);
     observer.disconnect();
     floor.destroy();
+    nudge(false);
+    douse();
     fire.destroy();
     combo.destroy();
+    pinned.destroy();
     offers.destroy();
     clearLineVisibility();
   };

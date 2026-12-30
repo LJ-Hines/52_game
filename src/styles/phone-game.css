@@ -99,7 +99,6 @@
   .fx-hotchip.is-ending { animation: fx-hot-end .5s steps(2) infinite; }
   .fx-tv__mid.is-hot:not(.is-rush) { --tag: var(--fx-brass); }
   .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value { border-color: var(--fx-wood-edge); }
-  .fx-tv__mid.is-hot:not(.is-rush) .fx-tv__value::after { animation: none; }
   .fx-tableview .fx-tv__rush-bar { bottom: 0; height: 2px; }
   .fx-stage > .fx-tv__hotcall { position: absolute; z-index: 4; top: -12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 3px 8px 2px 6px; font-size: 8px; letter-spacing: 0; white-space: nowrap; border-width: 2px; }
   .fx-stage > .fx-tv__hotcall.is-low { top: auto; bottom: -5px; }
@@ -136,6 +135,9 @@
   .fx-tableview .fx-ln__score { flex: none; font-size: 16px; line-height: 1; }
   .fx-tableview .fx-cards { flex: 1 1 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 4px; min-height: 0; }
   .fx-tableview .fx-c { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 2px; width: auto; height: auto; min-height: 0; padding: 0; }
+  /* Their size never depends on what's in them. Saying so means a new deal
+     only lays out the cards that changed, not the whole page. */
+  .fx-tableview :is(.fx-ln, .fx-c) { contain: layout size; }
   .fx-tableview .fx-c b { font-size: 20px; line-height: 1; }
   .fx-tableview .fx-c i { font-size: 16px; line-height: 1; }
   /* The hand's colour is the card's own frame here: lifted and outlined as on

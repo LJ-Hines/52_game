@@ -8,12 +8,14 @@ import { ACHIEVEMENTS, progressFor, handInputs, staffInputs, setInputs } from '.
 import { MYSTERY_NAME, achievementMystery } from '../game/mysteries';
 import { h } from '../utils/dom';
 import { formatShort } from '../utils/format';
+import { nowAndThen } from './flicker';
 
-export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () => void }): { el: HTMLElement; refresh: () => void } {
+export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () => void }): { el: HTMLElement; refresh: () => void; destroy: () => void } {
   const tier = h('span', { class: 'fx-pinned__tier' }, '');
   const name = h('span', { class: 'fx-pinned__name' }, '');
   const fill = h('span', { class: 'fx-pinned__fill' });
   const meta = h('span', { class: 'fx-pinned__meta' }, '');
+  const bar = h('span', { class: 'fx-pinned__bar' }, fill);
   const el = h('button', {
     class: 'fx-pinned',
     type: 'button',
@@ -23,8 +25,9 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     h('span', { class: 'fx-tagbox__tag fx-cardtag' }, 'CURRENT ', h('br'), 'ACHIEVEMENT'),
     h('i', { class: 'fx-pinned__cup', aria: { hidden: 'true' } }, '★'),
     // Same stack as the NEXT STEP card: small label, white text, bar.
-    h('span', { class: 'fx-pinned__body' }, tier, name, meta, h('span', { class: 'fx-pinned__bar' }, fill)),
+    h('span', { class: 'fx-pinned__body' }, tier, name, meta, bar),
   );
+  const stopShine = nowAndThen(bar, [{ transform: 'translateX(-60px)' }, { transform: 'translateX(260px)' }], 1280, 3200, '::after');
 
   function refresh(): void {
     const id = state.pinnedAchievementId;
@@ -66,5 +69,5 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     set(meta, prog.complete ? '' : `${formatShort(prog.current)} / ${formatShort(prog.target)}`);
   }
   refresh();
-  return { el, refresh };
+  return { el, refresh, destroy: stopShine };
 }

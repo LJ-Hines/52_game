@@ -53,7 +53,7 @@ import { helpOpen, whenHelpDone } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
-import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
+import { attachGameAudio, isAutomating, setAutomating, setCatchingUp } from './game/gameAudio';
 import { watchTableGlow } from './ui/tableGlow';
 import { startMusic } from './game/music';
 import { signStaffOn, tickVisitors } from './game/visitors';
@@ -207,7 +207,8 @@ function saveNow(): void {
 // Another tab is taking over: it reads the save as soon as this is done.
 onHandOver(saveNow);
 setInterval(saveNow, AUTO_SAVE_INTERVAL);
-state.events.on('purchase',        saveNow);
+// (What AUTO-BUY buys can wait the two seconds too: it buys every second.)
+state.events.on('purchase',        () => { if (isAutomating()) saveSoon(); else saveNow(); });
 // These two come from shuffling, often several at once. Saving writes the whole
 // game, so doing it on the spot made SHUFFLE hitch: save once, a moment later.
 // (Leaving the page still saves straight away.)

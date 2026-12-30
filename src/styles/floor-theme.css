@@ -178,8 +178,6 @@ body.fx-body::before { display: none; }
   letter-spacing: 1px;
   color: #ffe9b0;
   text-shadow: 0 0 4px #ffcf6a, 0 0 10px rgba(255, 180, 60, .8), 0 0 18px rgba(255, 150, 40, .45);
-  animation: fx-neon-flicker 7s linear infinite;
-  will-change: opacity;
 }
 .fx-hud__neon b {
   font-weight: normal;
@@ -191,10 +189,7 @@ body.fx-body::before { display: none; }
 .fx-hud__suits { display: flex; gap: 3px; font-size: 16px; line-height: 1; }
 .fx-hud__suits i { font-style: normal; color: #f3e6cf; text-shadow: 0 0 6px rgba(255, 241, 196, .6); }
 .fx-hud__suits i.r { color: #ff6b82; text-shadow: 0 0 6px rgba(255, 70, 110, .8); }
-@keyframes fx-neon-flicker {
-  0%, 90%, 92.5%, 95%, 100% { opacity: 1; }
-  91%, 94% { opacity: .55; }
-}
+/* (Its flicker, every 7 s, is played by Hud.ts.) */
 
 /* LED cash window */
 .fx-hud__cash {
@@ -309,8 +304,9 @@ body.fx-body::before { display: none; }
 .fx-pill.is-on { color: #c8f5d8; background: #10251a; box-shadow: inset 0 0 0 1px #2f6b48; }
 .fx-pill.is-on::before { background: #5dff9a; box-shadow: 0 0 6px #5dff9a, 0 0 2px #fff inset; }
 .fx-pill--buff { color: var(--fx-bar-text); background: #3a1608; box-shadow: inset 0 0 0 1px var(--fx-bar); }
-.fx-pill--buff::before { background: #ffb347; box-shadow: 0 0 8px #ff9a3c; animation: fx-lamp-blink .8s steps(1) infinite; will-change: opacity; }
-@keyframes fx-lamp-blink { 50% { opacity: .35; } }
+.fx-pill--buff::before { background: #ffb347; box-shadow: 0 0 8px #ff9a3c; }
+/* (Blinking lamps are stepped by Hud.ts: see flicker.ts.) */
+.fx-pill:is(.fx-pill--buff, .fx-pill--trial).is-lit::before { opacity: .35; }
 .fx-pill--rush:not(.is-on):not(.is-paused)::before {
   background: color-mix(in srgb, #ff7a1e calc(var(--heat, 0) * 1%), #4a2420);
   box-shadow: 0 0 calc(var(--heat, 0) * .1px) #ff7a1e, inset 0 0 0 1px #000;
@@ -354,7 +350,7 @@ body.fx-body::before { display: none; }
 .fx-pinned__tier:empty, .fx-pinned__meta:empty { display: none; }
 .fx-pinned__bar { position: relative; display: block; height: 8px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); overflow: hidden; }
 .fx-pinned__fill { display: block; height: 100%; background: var(--fx-brass); }
-/* Shine sweeps across on its own layer (transform only, no repaint). */
+/* Shine sweeps across now and then (PinnedTracker.ts). */
 .fx-pinned__bar::after {
   content: '';
   position: absolute;
@@ -362,11 +358,8 @@ body.fx-body::before { display: none; }
   width: 60px;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent);
   transform: translateX(-60px);
-  animation: fx-bar-shine 3.2s linear infinite;
-  will-change: transform;
   pointer-events: none;
 }
-@keyframes fx-bar-shine { 0%, 60% { transform: translateX(-60px); } 100% { transform: translateX(260px); } }
 .fx-hud__help {
   width: 36px;
   height: 36px;
@@ -391,7 +384,7 @@ body.fx-body::before { display: none; }
   .fx-pinned { min-width: 0; flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-hud::before, .fx-hud::after, .fx-hud__neon, .fx-pinned__bar::after, .fx-pill--buff::before, .fx-hud__ready { animation: none; }
+  .fx-hud::before, .fx-hud::after, .fx-hud__ready { animation: none; }
   .fx-coin.is-flip { animation: none; }
 }
 
@@ -576,24 +569,16 @@ body.fx-body .fx-main > .fx-game {
 .fx-c[data-h] { top: -3px; outline: 3px solid var(--hc); outline-offset: -1px; }
 /* Shuffle: every card spins in place, all at once. It starts full-size
    showing its back, turns edge-on, then lands face up, so a row never goes
-   blank even when SHUFFLE is spammed (each repaint just restarts the spin). */
+   blank even when SHUFFLE is spammed. Five still pictures (GamePanel steps
+   data-turn), not an animation: that gave every card two layers of its own. */
 .fx-c { position: relative; }
-/* The card back is a pre-painted overlay that only fades out; the turn is a
-   transform. Neither animates colours, so the spin never repaints cards. */
-/* (The overlay only exists while a spin runs, so idle cards carry no extra box.) */
-.fx-cards.is-deal .fx-c::before {
-  content: ''; position: absolute; inset: -2px; pointer-events: none;
-  background: var(--card-back); border: 2px solid var(--fx-wood-edge);
-  opacity: 0;
-  animation: fx-spin-back .24s steps(6) none;
+.fx-cards:is([data-turn='0'], [data-turn='1'], [data-turn='2']) .fx-c {
+  color: transparent; background: var(--card-back); border-color: var(--fx-wood-edge) !important; box-shadow: 2px 3px 0 rgba(0, 0, 0, .55);
 }
-.fx-cards.is-deal .fx-c { animation: fx-spin .24s steps(6) none; }
-@keyframes fx-spin {
-  0%   { transform: scaleX(-1); }
-  50%  { transform: scaleX(0); }
-  100% { transform: scaleX(1); }
-}
-@keyframes fx-spin-back { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.fx-cards[data-turn='1'] .fx-c { transform: scaleX(.65); }
+.fx-cards[data-turn='2'] .fx-c { transform: scaleX(.25); }
+.fx-cards[data-turn='3'] .fx-c { transform: scaleX(.4); }
+.fx-cards[data-turn='4'] .fx-c { transform: scaleX(.8); }
 
 /* Reveal title when the floor opens */
 .fx-reveal {
@@ -1361,7 +1346,6 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-cards.is-deal .fx-c { animation: none; }
   .fx-tableview, .fx-reveal { transition: none; }
   .fx-goal__fill { transition: none; }
 }
@@ -1387,7 +1371,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   background: var(--fx-bar);
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk), var(--fx-frame-sm);
-  animation: fx-visitor-in .35s steps(4) both, fx-visitor-nudge 2.4s steps(2) .6s infinite;
+  animation: fx-visitor-in .35s steps(4) both;
 }
 .fx-visitor[hidden] { display: none; }
 .fx-visitor:hover { filter: brightness(1.08); }
@@ -1405,7 +1389,7 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   border: 2px solid var(--fx-bar-dk);
 }
 @keyframes fx-visitor-in { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
-@keyframes fx-visitor-nudge { 0%, 100% { margin-bottom: 0; } 50% { margin-bottom: 3px; } }
+.fx-visitor.is-up { translate: 0 -3px; }
 
 /* ---------- High Roller modal ---------- */
 .fx-gamble .fx-modal__card { max-width: 620px; }
@@ -1760,19 +1744,18 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-prod__buy.is-picked { color: #1c1026; background: #b89ad3; }
 
 /* HUD pills for Rush Hour and a running challenge. */
-.fx-pill--rush.is-on { color: #3a1a00; background: #ffd23a; box-shadow: inset 0 0 0 1px #fff1a0; animation: fx-rush-pill .5s steps(1) infinite; }
+.fx-pill--rush.is-on { color: #3a1a00; background: #ffd23a; box-shadow: inset 0 0 0 1px #fff1a0; }
+.fx-pill--rush.is-on.is-lit { background: #ffb347; }
 .fx-pill--rush.is-on::before { background: #fff; box-shadow: 0 0 8px #fff1a0; }
 .fx-pill--trial { color: #ffd8cc; background: #3a0c16; box-shadow: inset 0 0 0 1px #ff8a6a; }
 .fx-pill--trial { max-width: 100%; white-space: nowrap; }
 /* A long name is cut, never the score. */
 .fx-pill--trial > * { flex: none; }
 .fx-pill--trial > .fx-pill__name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.fx-pill--trial::before { background: #ff8a6a; box-shadow: 0 0 8px #ff5a3c; animation: fx-lamp-blink .8s steps(1) infinite; }
+.fx-pill--trial::before { background: #ff8a6a; box-shadow: 0 0 8px #ff5a3c; }
 /* The rule this run is under. */
 .fx-pill--rule { color: #ecdcff; background: #2a1840; box-shadow: inset 0 0 0 1px #b89ad3; }
 .fx-pill--rule::before { background: #b89ad3; box-shadow: 0 0 6px #b89ad3; }
-@keyframes fx-rush-pill { 50% { background: #ffb347; } }
-@media (prefers-reduced-motion: reduce) { .fx-pill--rush.is-on, .fx-pill--trial::before { animation: none; } }
 .fx-shelf--boosters { --acc: #b89ad3; }
 .fx-shelf--rebirth  { --acc: #7eb8c9; }
 .fx-shelf--utility  { --acc: #d6c2a0; }
@@ -3320,9 +3303,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-felt__print { width: 80%; top: 60%; }
   .fx-felt__plate { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .fx-cards.is-deal .fx-c, .fx-cards.is-deal .fx-c::before { animation: none; }
-}
 
 /* Bottom-left: pinned achievement and next goal side by side, a bit narrower */
 .fx-goalstack {
@@ -3652,14 +3632,13 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   text-shadow: 0 0 8px color-mix(in srgb, var(--hand, #ffbe50) 60%, transparent), 3px 3px 0 #000;
   font-variant-numeric: tabular-nums;
 }
-/* Hot: the value box burns orange and its glow flickers (opacity only). */
-.fx-tv__value::after {
-  content: ''; position: absolute; inset: -3px; pointer-events: none; opacity: 0;
+/* Hot: the value box burns orange and its glow flickers (GamePanel's burn()). */
+.fx-tv__glow {
+  position: absolute; inset: -3px; pointer-events: none; will-change: opacity;
   box-shadow: inset 0 0 0 2px #ffb347, inset 0 0 22px rgba(255, 120, 40, .45), 0 0 18px rgba(255, 110, 30, .75);
 }
+.fx-tv__glow[hidden] { display: none; }
 .fx-tv__mid.is-hot .fx-tv__value { border-color: #5a1a06; }
-.fx-tv__mid.is-hot .fx-tv__value::after { animation: fx-hot-flicker 1.1s steps(4) infinite; will-change: opacity; }
-@keyframes fx-hot-flicker { 0% { opacity: 1; } 25% { opacity: .65; } 50% { opacity: .95; } 75% { opacity: .55; } }
 
 /* Hot timer box */
 .fx-tv__hot {
@@ -3680,51 +3659,21 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tv__hot.is-ending { animation: fx-hot-end .5s steps(2) infinite; }
 @keyframes fx-hot-end { 50% { opacity: .6; } }
 
-/* Little pixel fire: five tongues flickering (transform/opacity only). */
-.fx-fire { position: relative; display: inline-flex; align-items: flex-end; gap: 1px; height: 26px; }
-.fx-fire i {
-  --i: 0;
-  width: 5px; height: 100%;
-  background: linear-gradient(0deg, #fff3b0 0 22%, #ffd23a 22% 45%, #ff7a1e 45% 75%, #c8321e 75%);
-  clip-path: polygon(0 100%, 0 45%, 50% 0, 100% 45%, 100% 100%);
-  transform-origin: bottom;
-  animation: fx-fire-lick .42s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -.17s);
-}
-.fx-fire i:nth-child(odd) { height: 72%; animation-duration: .36s; }
-.fx-fire i:nth-child(3) { height: 100%; width: 6px; }
-@keyframes fx-fire-lick {
-  0% { transform: scaleY(.62) skewX(-6deg); opacity: .85; }
-  100% { transform: scaleY(1) skewX(5deg); opacity: 1; }
-}
+/* Little pixel fire: five tongues flickering (a canvas, flicker.ts). */
+.fx-fire { flex: none; display: block; width: 31px; height: 26px; }
 
 /* Rush Hour in table view: the value box catches fire (a row of flames
    licking up its top edge), and the label (with its ×N) and a bar count the
-   rush down. Transform/opacity animations only. */
-.fx-tv__rush-fire {
-  position: absolute; left: 4px; right: 4px; bottom: 100%; height: 22px; margin-bottom: -2px;
-  display: none; justify-content: space-between; align-items: flex-end; pointer-events: none;
-}
-.fx-tv__rush-fire i {
-  --i: 0;
-  width: 7px; height: 100%;
-  background: linear-gradient(0deg, #fff3b0 0 22%, #ffd23a 22% 45%, #ff7a1e 45% 75%, #c8321e 75%);
-  clip-path: polygon(0 100%, 0 45%, 50% 0, 100% 45%, 100% 100%);
-  transform-origin: bottom;
-  animation: fx-fire-lick .42s ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -.13s);
-}
-.fx-tv__rush-fire i:nth-child(odd) { height: 64%; animation-duration: .34s; }
-.fx-tv__rush-fire i:nth-child(4n) { height: 86%; }
-.fx-tv__mid.is-rush .fx-tv__rush-fire { display: flex; }
+   rush down. The flames are one canvas (flicker.ts). */
+.fx-tv__rush-fire { position: absolute; left: 4px; bottom: 100%; width: calc(100% - 8px); height: 22px; margin-bottom: -2px; display: none; pointer-events: none; }
+.fx-tv__mid.is-rush .fx-tv__rush-fire { display: block; }
 .fx-tv__mid.is-rush .fx-tv__value { border-color: #5a1a06; }
-.fx-tv__mid.is-rush .fx-tv__value::after { animation: fx-hot-flicker 1.1s steps(4) infinite; will-change: opacity; }
 .fx-tv__rush-bar { display: none; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 3px; background: rgba(255, 179, 71, .2); overflow: hidden; }
 .fx-tv__rush-bar i { display: block; height: 100%; background: #ffb347; transform-origin: left; transition: transform 1s linear; }
 .fx-tv__mid.is-rush .fx-tv__rush-bar { display: block; }
 .fx-tv__value.is-ending .fx-tv__rush-fire { animation: fx-hot-end .5s steps(2) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .fx-tv__rush-fire i, .fx-tv__mid.is-rush .fx-tv__value::after, .fx-tv__value.is-ending .fx-tv__rush-fire { animation: none; }
+  .fx-tv__value.is-ending .fx-tv__rush-fire { animation: none; }
 }
 
 /* Another table is hot: jump button */
@@ -3762,7 +3711,7 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-tv__hot { padding-right: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-fire i, .fx-tv__mid.is-hot .fx-tv__value::after, .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall { animation: none; }
+  .fx-tv__hot, .fx-tv__hot.is-ending, .fx-tv__hotcall { animation: none; }
 }
 
 /* =====================================================================
