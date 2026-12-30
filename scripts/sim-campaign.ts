@@ -18,7 +18,8 @@
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
- * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
+ * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one,
+ * at 300K and 600K shuffles, and at every cash-out.
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
@@ -430,6 +431,9 @@ if (process.env.LOAD) {
   st.angel.angelsBanked = bank;
   spendPlatinum();
 }
+/** ROUNDS: every table's decks and Multi-Hand, and shuffle counts already printed. */
+const floorLine = (): string => `decks ${st.tables.map((x) => x.lines.length).join('/')} (cap ${st.maxLines + 1}), Multi-Hand ${st.tables.map((x) => x.multiHand).join('/')}, earned ${fmt(st.stats.runMoney)}`;
+const floorAt = new Set<number>();
 eng.shuffleAll({ silent: true, manual: false });
 console.log(`Cash-out pattern: ${PATTERN.join(', ')} rounds a run · priority: ${PRIORITY.join(' > ')}`);
 console.log('run  length  all hands (tables)  casino mgr  plat  total  1st full  1st upgrade  upgrades  bought');
@@ -443,6 +447,10 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     for (let n = 2; n <= st.tables.length; n++) if (!runLog.opened[n]) {
       runLog.opened[n] = t;
       if (process.env.ROUNDS && run === firstRun) console.log(`     table ${n} at ${fmtT(t - runStart)}: decks ${st.tables.map((x) => x.lines.length).join('/')} (cap ${st.maxLines + 1}), Multi-Hand ${st.tables.map((x) => x.multiHand).join('/')}, ${fmt(rate)}/s, ${fmt(st.stats.totalShuffles)} shuffles`);
+    }
+    if (process.env.ROUNDS && run === firstRun) for (const n of [300_000, 600_000]) if (st.stats.totalShuffles >= n && !floorAt.has(n)) {
+      floorAt.add(n);
+      console.log(`     ${fmt(n).slice(1)} shuffles at ${fmtT(t - runStart)}: ${floorLine()}`);
     }
     if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
@@ -462,6 +470,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   }
   if (process.env.RULE && run === RULE_RUN) console.log(`under ${RULES[st.house.active!].name}: ${fmtT(t - runStart)}, ${st.tables.length} tables, ${st.totalLines()} decks, earned ${fmt(st.stats.runMoney)}, pays ${st.platinumPending}`);
   if (process.env.RULE && run === RULE_RUN - 1) st.house.next = RULE_IDS.find((id) => id === process.env.RULE) as RuleId;
+  if (process.env.ROUNDS) console.log(`     cash-out ${run} at ${fmtT(t - runStart)}: ${floorLine()}, ${fmt(st.stats.totalShuffles).slice(1)} shuffles, cash ${fmt(st.cash)}`);
   const plat = st.platinumPending;
   const tipLine = `tips ${Math.round((tipped / st.stats.runMoney) * 100)}% of the run's money, ${st.tipJarsCollected} jars emptied so far`;
   tipped = 0;

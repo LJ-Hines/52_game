@@ -58,6 +58,7 @@ import {
   newTableCost,
   tableDeckPrice,
   tableDeckPriceMult,
+  tableHandPriceMult,
   PAYOUT_LEVELS, TABLE_TUNING,
   CHALLENGE_TABLES,
 } from './tables';
@@ -95,7 +96,7 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length) * tableDeckPriceMult(0, t.charms.length)
+    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length, !st.bonusRun) * tableDeckPriceMult(0, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 
@@ -141,7 +142,7 @@ export class Purchases {
   /** Multi-Hand is per table: each table buys its own tiers. */
   multiHandCostFor(tableId: number = this.state.activeTableId, tier?: number): number {
     const t = this.state.tableById(tableId) ?? this.state.activeTable;
-    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
+    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableHandPriceMult(this.ordinal(t.id), !this.state.bonusRun));
   }
   canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
