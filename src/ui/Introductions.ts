@@ -66,6 +66,13 @@ interface Intro {
 }
 
 const WORDS: Record<IntroId, Intro> = {
+  shared_goal: {
+    steps: (s) => [{
+      target: '.fx-hud__turns', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
+      title: 'Our Goal: 52!',
+      body: `Every player is working on one goal together: finding all 52! orders a deck can be in. You've added ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')} so far. This is everyone's total. Press it any time to see how far we've come.`,
+    }],
+  },
   hand_upgrades: {
     back: true,
     steps: () => [{
@@ -437,6 +444,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
   const all: [open: boolean, name: string, replay: () => void][] = [
     [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
     [true, 'Scored and found hands', startCountingHelp],
+    intro('shared_goal'),
     intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
     // Managers leave at a cash-out; their tours point at what they run.
     [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],

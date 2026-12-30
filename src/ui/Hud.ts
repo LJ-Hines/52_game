@@ -5,7 +5,7 @@
  * DOM nodes under the player's cursor:
  *   neon 52 FACTORIAL sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
  *   (lifetime / unique / chips† / platinum‡) · indicator
- *   lamps (view, auto, buffs, saved) · ?   (the pinned achievement lives on
+ *   lamps (view, auto, buffs, saved), taking turns with everyone's goal, 52! (GoalTurns.ts) · ?   (the pinned achievement lives on
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
  * Chasing marquee bulbs run along the top and bottom edges (CSS).
  *   † hidden while FEATURES.chips is off
@@ -19,6 +19,7 @@ import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, ro
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
+import { GoalTurns } from './GoalTurns';
 import { HelpModal } from './HelpModal';
 import { SoundModal } from './SoundModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
@@ -45,6 +46,8 @@ interface Deps {
   onOpenAchievements: () => void;
   /** Stats > Sound, for picking tracks and sounds. */
   onOpenSound: () => void;
+  /** Leaderboard > Road to 52!. */
+  onOpenRoad: () => void;
 }
 
 export class Hud {
@@ -75,6 +78,7 @@ export class Hud {
   private readonly trialPill: HTMLElement;
   private readonly trialName: HTMLElement;
   private readonly trialScore: HTMLElement;
+  private readonly turns: GoalTurns;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
 
@@ -127,6 +131,13 @@ export class Hud {
     }, '♪');
     this.buttons = h('div', { class: 'fx-hud__btns' }, sound, help);
 
+    this.turns = new GoalTurns({
+      state,
+      lamps: h('div', { class: 'fx-hud__pills' },
+        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill),
+      busy: () => !this.trialPill.hidden || rushActive(state, Date.now()) || this.savedPill.classList.contains('is-error'),
+      onOpen: deps.onOpenRoad,
+    });
     this.el = h('header', { class: 'fx-hud' },
       h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', {}, '♠'), h('i', { class: 'r' }, '♥')),
@@ -140,9 +151,7 @@ export class Hud {
         (this.chipsStat = stat('CHIPS', '♟', 'chips', this.chipsEl)),
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
-      h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill,
-      ),
+      this.turns.el,
       this.buttons,
     );
 
@@ -151,7 +160,7 @@ export class Hud {
 
     this.offs.push(attachMarquee(this.el));
     this.offs.push(state.events.on('change', () => this.refresh()));
-    this.timer = window.setInterval(() => this.refreshSaved(), 1000);
+    this.timer = window.setInterval(() => { this.refreshSaved(); this.turns.tick(); }, 1000);
     this.refresh();
   }
 
@@ -159,6 +168,7 @@ export class Hud {
     for (const off of this.offs) off();
     window.clearInterval(this.timer);
     this.cashBox.destroy();
+    this.turns.destroy();
   }
 
   refresh(): void {

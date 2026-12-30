@@ -14,6 +14,7 @@ import {
   fetchBoard,
   cachedBoard,
   submitScores,
+  sharedTotal,
   sortedFor,
   myPublicId,
   canSubmit,
@@ -57,11 +58,16 @@ const BOARD_DESC: Record<OnlineBoard, string> = {
 
 type Status = 'loading' | 'ok' | 'error';
 
+let openRoad = false;
+/** The next time the tab is built, it opens on the Road to 52!. */
+export function openOnRoad(): void { openRoad = true; }
+
 export function LeaderboardPanel({ state }: Deps): HTMLElement {
   let active: OnlineBoard = 'lifetime';
   /** On PC the road takes the boards' place; on phones it is a page of its own
    *  in the bar at the bottom, so its button up here is hidden (CSS). */
-  let onRoad = false;
+  let onRoad = openRoad;
+  openRoad = false;
   let snap: OnlineSnapshot | null = cachedBoard();
   let status: Status = snap ? 'ok' : 'loading';
 
@@ -113,8 +119,8 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([active, status, snap?.at ?? 0, me()]),
-    render: () => [poolShelf(snap, status, state.shuffleArchive.uniqueCount), boardShelf(active, snap, status, me()),
-      roadShelf(status === 'ok' && snap ? snap.totals.unique : null, status === 'loading' ? 'Counting the pool…' : 'Can\'t reach the online board right now.')],
+    render: () => [poolShelf(snap, status, state.shuffleArchive.uniqueCount, sharedTotal(state) ?? 0), boardShelf(active, snap, status, me()),
+      roadShelf(status === 'ok' && snap ? sharedTotal(state) : null, status === 'loading' ? 'Counting the pool…' : 'Can\'t reach the online board right now.')],
     live: () => {
       const list = snap ? sortedFor(active, snap.players) : [];
       const id = me();
@@ -122,6 +128,9 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
       front.setPurse(0, i >= 0 ? `#${i + 1}` : '—');
       front.setPurse(1, i >= 0 ? formatValue(active, list[i]![active]) : '—');
       front.setPurse(2, snap ? String(snap.totals.players) : '—');
+      // The totals count up as you play, like the one in the top bar.
+      const total = snap ? sharedTotal(state)?.toLocaleString('en-US') : undefined;
+      if (total) for (const el of host.querySelectorAll('.fx-pool__value')) if (el.textContent !== total) el.textContent = total;
       root.classList.toggle('is-road', onRoad);
       picker.sync(onRoad && !phone.matches ? 'road' : active);
     },
@@ -132,6 +141,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'SHARED POOL'], road: ['♠', 'ROAD TO 52!'] },
     first: 'board',
   });
+  if (onRoad) pager.show('road');
 
   let alive = true;
   let loadedAt = 0;
@@ -162,13 +172,12 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   return root;
 }
 
-function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number): HTMLElement {
-  const total = snap?.totals.unique ?? 0;
+function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number, total: number): HTMLElement {
   const body: Node[] = [];
   if (status === 'ok' && snap) {
     const goal = poolMilestones(total);
     body.push(h('div', { class: 'fx-board fx-pool' },
-      h('b', { class: 'fx-pool__value' }, total.toLocaleString()),
+      h('b', { class: 'fx-pool__value' }, total.toLocaleString('en-US')),
       h('span', { class: 'fx-pool__label' },
         `unique shuffles from ${snap.totals.players} player${snap.totals.players === 1 ? '' : 's'}`),
       h('span', { class: 'fx-pool__odds' }, oddsLine(total)),

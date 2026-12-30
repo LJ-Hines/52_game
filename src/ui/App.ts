@@ -15,7 +15,7 @@ import { AchievementsPanel } from './panels/AchievementsPanel';
 import { HandUpgradesPanel } from './panels/HandUpgradesPanel';
 import { HandsPanel } from './panels/HandsPanel';
 import { ArchivePanel } from './panels/ArchivePanel';
-import { LeaderboardPanel } from './panels/LeaderboardPanel';
+import { LeaderboardPanel, openOnRoad } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
@@ -173,6 +173,14 @@ export class App {
     this.hud = new Hud({
       state: this.state,
       onOpenAchievements: () => this.setView('achievements'),
+      onOpenRoad: () => {
+        if (!this._tabOpen('leaderboard')) return;
+        this._setMenuOpen(false);
+        openOnRoad();
+        // Already there, on another board: build it again.
+        if (this.state.currentView === 'leaderboard') this.renderView();
+        else this.setView('leaderboard');
+      },
       onOpenSound: () => {
         this.setView('stats');
         const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');

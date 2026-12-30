@@ -30,6 +30,7 @@ export function TitleScreen({ hasSave, onPlay }: TitleScreenProps): HTMLElement 
           h('span', { class: 'title-screen__pip' }, SUIT))),
       ),
       h('p', { class: 'title-screen__line' }, 'Shuffle the deck. Find the hands. Build the casino.'),
+      h('p', { class: 'title-screen__line title-screen__line--goal' }, 'One goal, shared by every player: find all 52! decks.'),
       h('div', { class: 'title-screen__actions' },
         h('button', { class: 'title-screen__play', type: 'button', onClick: play }, hasSave ? 'CONTINUE' : 'PLAY'),
       ),
