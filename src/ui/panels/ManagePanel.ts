@@ -18,7 +18,7 @@
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
-import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint, tenTablesHint } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, andTables, cashOutHint, openMoreTables, tenTablesHint } from '../../game/mysteries';
 import { collectionTotals } from '../../game/handCollection';
 import { KEEP_TABLE_CHIPS, chosenTable, keepTableOwned, movingTable } from '../../game/keptTable';
 import { handTiersAtStake } from '../../game/visitors';
@@ -345,10 +345,11 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const main = h('div', { class: 'fx-desk__main' },
         h('div', { class: 'fx-desk__chip', aria: { hidden: 'true' } }, '♛'),
         h('div', { class: 'fx-desk__copy' },
-          h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : 'NOTHING TO CASH OUT YET'),
+          h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : state.handsComplete ? `${formatShort(state.platinumEarned)} PLATINUM WAITING` : 'NOTHING TO CASH OUT YET'),
           h('span', {}, p > 0
             ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
-            : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run to cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
+            : state.handsComplete ? `Every hand found! ${openMoreTables(state)} to cash out (${state.tables.length} of ${state.cashOutTables}).`
+            : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run${andTables(state)}, and you can cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
           p > 0 && (state.runBonusChips || ruleChips(state)) ? h('span', {}, [
             `Rounds +${p - state.runBonusChips - ruleChips(state)} ♛`,
             state.runBonusChips ? `${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips} ♛` : '',
@@ -459,7 +460,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
       front.setPurse(2, `×${eff.incomeMult.toFixed(2)}`, `Includes +${Math.round(eff.bankedBonus * 100)}% from platinum earned (+${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% per chip, ever)`);
       const next = state.nextRoundChips;
       const share = next ? bookShare() : 1;
-      const goal = state.roundsNeeded > 1 && !state.runComplete ? ` of ${state.roundsNeeded}` : '';
+      const goal = state.roundsNeeded > 1 && !state.handsComplete ? ` of ${state.roundsNeeded}` : '';
       const fill = host.querySelector<HTMLElement>('.fx-desk__fill');
       if (fill) fill.style.width = `${Math.floor(share * 100)}%`;
       const txt = host.querySelector<HTMLElement>('.fx-desk__next');

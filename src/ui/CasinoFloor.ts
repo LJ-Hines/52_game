@@ -155,11 +155,15 @@ const FONT: Record<string, number[]> = {
   S: [3, 4, 2, 1, 6], T: [7, 2, 2, 2, 2], U: [5, 5, 5, 5, 7], V: [5, 5, 5, 5, 2], W: [5, 5, 7, 7, 5], X: [5, 5, 2, 5, 5],
   Y: [5, 5, 2, 2, 2], Z: [7, 1, 2, 4, 7], '0': [7, 5, 5, 5, 7], '1': [2, 6, 2, 2, 7], '2': [6, 1, 2, 4, 7], '3': [6, 1, 2, 1, 6],
   '4': [5, 5, 7, 1, 1], '5': [7, 4, 6, 1, 6], '6': [3, 4, 7, 5, 7], '7': [7, 1, 2, 2, 2], '8': [7, 5, 7, 5, 7], '9': [7, 5, 7, 1, 6],
-  $: [2, 3, 2, 6, 2], '.': [0, 0, 0, 0, 2], '/': [1, 1, 2, 4, 4], '+': [0, 2, 7, 2, 0], '-': [0, 0, 7, 0, 0], '#': [5, 7, 5, 7, 5],
+  $: [7, 4, 7, 1, 7], '.': [0, 0, 0, 0, 2], '/': [1, 1, 2, 4, 4], '+': [0, 2, 7, 2, 0], '-': [0, 0, 7, 0, 0], '#': [5, 7, 5, 7, 5],
   ':': [0, 2, 0, 2, 0], '%': [5, 1, 2, 4, 5], '!': [2, 2, 2, 0, 2], ' ': [0, 0, 0, 0, 0],
   ',': [0, 0, 0, 2, 4], "'": [2, 2, 0, 0, 0], '"': [5, 5, 0, 0, 0], '?': [6, 1, 2, 0, 2],
   '(': [1, 2, 2, 2, 1], ')': [4, 2, 2, 2, 4], '*': [0, 5, 2, 5, 0], '&': [2, 5, 2, 5, 3],
 };
+
+/** "$" needs more height than the rest to read as one: a stroke that sticks out
+ *  a pixel above and below its 5 rows. */
+const TICKED = '$';
 
 /** A bigger font, 7 pixels tall: each letter's width, then its rows (the
  *  highest bit is the left column). For the tables on phones, whose floor is
@@ -291,7 +295,7 @@ const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'shark' | 'fortune' | '
 };
 
 /** Where hired managers stand (feet), either side of the top row of tables. */
-// (Pit Boss: top middle, under the 52 CLUB sign at the head of the aisle.)
+// (Pit Boss: top middle, under the 52 FACTORIAL sign at the head of the aisle.)
 let STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
   floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: 640 - 26, y: 78 },
 };
@@ -962,6 +966,7 @@ export class CasinoFloor {
         for (let r = 0; r < 5; r++) {
           for (const [b, w] of RUNS[gl[r]!]!) g.fillRect(cx + b * sc, yy + r * sc, w * sc, sc);
         }
+        if (ch === TICKED) { g.fillRect(cx + sc, yy - sc, sc, sc); g.fillRect(cx + sc, yy + 5 * sc, sc, sc); }
       }
       cx += 4 * sc;
     }
@@ -1053,7 +1058,8 @@ export class CasinoFloor {
     const { sw, sx0 } = signBox();
     g.fillStyle = '#000'; g.fillRect(sx0 - 2, 13, sw + 4, 24);
     g.fillStyle = '#140d0a'; g.fillRect(sx0, 15, sw, 20);
-    this.txt(SIGN, sx0 + 10, 20, '#f0c674', 2);
+    this.txt(SIGN[0], Math.round(sx0 + sw / 2 - txtW(SIGN[0], 2) / 2), 16, '#f0c674', 2);
+    this.bigTxt(SIGN[1], Math.round(sx0 + sw / 2 - bigW(SIGN[1]) / 2), 27, '#ff8a9c');
 
     // Side walls (caps only)
     g.fillStyle = '#120d0b'; g.fillRect(0, 0, 12, H); g.fillRect(W - 12, 0, 12, H);
@@ -1675,7 +1681,7 @@ export class CasinoFloor {
     return null;
   }
 
-  /** Pit Boss: at his post under the 52 CLUB sign, or beside the challenge table. */
+  /** Pit Boss: at his post under the 52 FACTORIAL sign, or beside the challenge table. */
   private pit: { x: number; y: number; t: number; route: { x: number; y: number }[]; key: string } | null = null;
   /** Where he stands for a table: in the gap on the aisle side of it. */
   private pitSpot(t: TableState): { x: number; y: number; lane: number } {
@@ -1736,7 +1742,8 @@ export class CasinoFloor {
     if (!a && pitMode(st) === 'offer' && !walking) {
       // A bobbing bullseye: "come and get a challenge".
       const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      const cx = x, cy = y - 31 + bb;
+      // Beside his head: above it is the popularity meter.
+      const cx = x + 13, cy = y - 18 + bb;
       const g = this.g;
       g.fillStyle = '#000'; g.fillRect(cx - 5, cy - 5, 11, 11);
       g.fillStyle = '#fff6e0'; g.fillRect(cx - 4, cy - 4, 9, 9);
@@ -2050,10 +2057,10 @@ export class CasinoFloor {
   }
 }
 
-const SIGN = '52 CLUB';
+const SIGN = ['52', 'FACTORIAL'] as const;
 /** The sign on the back wall: width and left edge. */
 function signBox(): { sw: number; sx0: number } {
-  const sw = txtW(SIGN, 2) + 20;
+  const sw = 74;
   return { sw, sx0: Math.round(W / 2 - sw / 2) };
 }
 

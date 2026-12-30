@@ -1,0 +1,107 @@
+/* The title screen: a lit marquee over a card table (ui/TitleScreen.ts).
+   It shows before the game's own theme variables are on the page, so the
+   colours are written out here. Sizes follow --u, one hundredth of the
+   smaller of a comfortable width and the screen. */
+.title-screen {
+  --u: min(1vw, 1.02vh, 7.4px);
+  --edge: #1a0e06;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: #1a0b14;
+}
+.title-screen__curtain, .title-screen__table { position: fixed; left: 0; right: 0; pointer-events: none; }
+.title-screen__curtain {
+  top: 0; bottom: 0;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 30%, rgba(255, 190, 110, .28), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, .5), transparent 22%, transparent 60%, rgba(0, 0, 0, .55)),
+    repeating-linear-gradient(90deg, #3f1226 0 14px, #571a33 14px 26px, #6d2440 26px 32px, #571a33 32px 44px);
+}
+/* The table's edge runs right across the bottom of the screen. */
+.title-screen__table {
+  bottom: 0;
+  height: 40%;
+  border-top: 6px solid var(--edge);
+  background: radial-gradient(ellipse 60% 90% at 50% 0, #2c7a62, #1d5a4a 45%, #0e2a22);
+  box-shadow: inset 0 5px 0 #e2a15a, inset 0 15px 0 #a0652f, inset 0 21px 0 #5a3416, inset 0 26px 0 var(--edge), inset 0 46px 26px -14px rgba(0, 0, 0, .5);
+}
+
+.title-screen__inner {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--u) * 3);
+  padding: 16px;
+  text-align: center;
+}
+
+.title-screen__sign {
+  position: relative;
+  padding: calc(var(--u) * 4 + 10px) calc(var(--u) * 6 + 12px) calc(var(--u) * 3 + 10px);
+  background: radial-gradient(ellipse at 50% 40%, #35101f, #14070d 75%);
+  border: 4px solid var(--edge);
+  box-shadow: inset 0 0 0 3px #e2a15a, inset 0 0 0 6px #a0652f, inset 0 0 0 9px #5a3416, 0 0 50px rgba(255, 150, 70, .35), 6px 6px 0 rgba(0, 0, 0, .5);
+}
+.title-screen h1 { position: relative; display: grid; justify-items: center; gap: calc(var(--u) * 2.2); margin: 0; font-family: var(--font-title); font-weight: normal; line-height: 1; }
+.title-screen__52 {
+  font-size: calc(var(--u) * 19);
+  margin-right: -.06em;
+  color: #ffd0da;
+  text-shadow: 0 0 6px #ff5a7a, 0 0 22px rgba(255, 60, 100, .9), 0 0 48px rgba(255, 40, 90, .55);
+}
+.title-screen__name {
+  font-size: calc(var(--u) * 6.6);
+  color: #ffe9b0;
+  text-shadow: 0 0 4px #ffcf6a, 0 0 14px rgba(255, 180, 60, .8), 0 0 28px rgba(255, 150, 40, .45);
+}
+
+.title-screen__fan { position: relative; width: calc(var(--u) * 62); height: calc(var(--u) * 31); }
+.title-screen__card {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 2);
+  width: calc(var(--u) * 19);
+  height: calc(var(--u) * 27);
+  margin-left: calc(var(--u) * -9.5);
+  color: #c0283c;
+  background: #faf6f0;
+  border: 3px solid #000;
+  box-shadow: inset 0 0 0 2px #fff, inset -4px -4px 0 #e3d8c6, 4px 4px 0 rgba(0, 0, 0, .45);
+  transform-origin: 50% 160%;
+  transform: translateX(calc(var(--i) * var(--u) * 5)) rotate(calc(var(--i) * 9deg));
+  animation: title-deal .45s cubic-bezier(.2, .9, .3, 1.15) backwards;
+  animation-delay: calc((var(--i) + 2) * 90ms + 120ms);
+}
+.title-screen__corner { position: absolute; left: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); display: grid; justify-items: center; gap: calc(var(--u) * .6); min-width: calc(var(--u) * 5); line-height: 1; }
+.title-screen__corner b { font-family: var(--font-title); font-weight: normal; font-size: calc(var(--u) * 3.6); letter-spacing: -.12em; }
+.title-screen__corner i { font-style: normal; font-size: calc(var(--u) * 5); }
+.title-screen__pip { position: absolute; right: calc(var(--u) * 1.4); bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 11); line-height: 1; }
+@keyframes title-deal { from { opacity: 0; transform: translateY(60vh) rotate(-30deg); } }
+
+.title-screen__line { margin: 0; max-width: 34ch; font-family: var(--font-body); font-size: max(20px, calc(var(--u) * 3.6)); line-height: 1.15; color: #fff3e0; text-shadow: 2px 2px 0 #000; }
+.title-screen__actions { display: grid; justify-items: center; gap: 14px; }
+.title-screen__play {
+  min-width: 240px;
+  padding: 19px 28px 17px;
+  font-family: var(--font-title);
+  font-size: 20px;
+  letter-spacing: 2px;
+  color: #3a1c08;
+  background: #f0c674;
+  border: 4px solid var(--edge);
+  box-shadow: inset 0 4px 0 #fff1c4, inset 0 -6px 0 #a8742a, 4px 4px 0 rgba(0, 0, 0, .55);
+  cursor: pointer;
+}
+.title-screen__play:hover { background: #ffd98c; }
+.title-screen__play:active { transform: translate(2px, 2px); box-shadow: inset 0 4px 0 #a8742a; }
+.title-screen button:focus-visible { outline: 3px solid #fff1c4; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) { .title-screen__card { animation: none; } }
+@media (max-width: 600px) {
+  .title-screen { --u: min(1.24vw, 1.02vh); }
+  .title-screen .title-screen__sign { padding-inline: calc(var(--u) * 3 + 11px); }
+}

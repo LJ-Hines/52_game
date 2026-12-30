@@ -101,7 +101,7 @@ function pitSteps(): TutorialStep[] {
       title: 'Your Pit Boss',
       body:
         `"${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious. ` +
-        'I\'ll be under the 52 CLUB sign. I\'ve brought a few things with me. ' +
+        'I\'ll be under the 52 FACTORIAL sign. I\'ve brought a few things with me. ' +
         'Let me walk you through them."',
     },
     {

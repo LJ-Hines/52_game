@@ -11,6 +11,9 @@
  */
 // Must stay first: wipes old saves once, before anything reads storage.
 import './cleanSlate';
+// Second: waits until this is the only tab playing, so the save is up to date.
+import { playNow } from './gate';
+import { onHandOver } from './oneTab';
 import './styles/reset.css';
 import './styles/tokens.css';
 import './styles/layout.css';
@@ -35,6 +38,7 @@ import './styles/phone-game.css';
 import './styles/table-strip.css';
 import './styles/bonus.css';
 import './styles/steady.css';
+import './styles/title.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';
@@ -174,24 +178,11 @@ function showTitle(): void {
     TitleScreen({
       hasSave: hadSave,
       onPlay: startApp,
-      onReset: () => {
-        if (confirm('Reset save? This cannot be undone.')) {
-          // Suspend before reload to defeat the beforeunload/pagehide
-          // autosave handlers — otherwise the just-cleared save would
-          // be re-written from the in-memory state.
-          saveSystem.suspend();
-          saveSystem.clear();
-          // Clear the tutorial "seen" flag so the onboarding tour
-          // re-runs after a full wipe.
-          Tutorial.clearSeen();
-          location.reload();
-        }
-      },
     }),
   );
 }
 
-showTitle();
+if (playNow) startApp(); else showTitle();
 
 // ============ Save policy ============
 // Three layered safety nets:
@@ -213,6 +204,8 @@ function saveNow(): void {
   try { saveSystem.save(); } catch { /* ignore */ }
 }
 
+// Another tab is taking over: it reads the save as soon as this is done.
+onHandOver(saveNow);
 setInterval(saveNow, AUTO_SAVE_INTERVAL);
 state.events.on('purchase',        saveNow);
 // These two come from shuffling, often several at once. Saving writes the whole
@@ -333,11 +326,14 @@ void h;
 
 // Register service worker in production builds only.
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
+  const register = (): void => {
     navigator.serviceWorker.register('./sw.js').catch((err) => {
       console.warn('[52!] SW registration failed:', err);
     });
-  });
+  };
+  // The page may have finished loading while gate.ts waited.
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
 }
 
 // Expose a debug handle in dev for inspection from console.

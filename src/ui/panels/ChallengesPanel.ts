@@ -36,7 +36,7 @@ import {
 import { missionEndsAt } from '../../game/dailyHands';
 import { WANTED, WANTED_HANDS, wantedHands } from '../../game/wanted';
 import { collectionTotals } from '../../game/handCollection';
-import { MYSTERY_ICON, MYSTERY_NAME, challengesHint, rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, challengesHint, openMoreTables, rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
 import { formatMoney } from '../../utils/format';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
@@ -281,11 +281,11 @@ export function ChallengesPanel(state: GameState): HTMLElement {
       const rule = state.house.active;
       if (rule) {
         const { discovered, total } = collectionTotals(state.handCollection);
-        const share = state.runComplete ? 1 : discovered / total;
+        const share = state.handsComplete ? 1 : discovered / total;
         const bar = host.querySelector<HTMLElement>(`[data-fill="rule_${rule}"]`);
         const say = host.querySelector<HTMLElement>(`[data-text="rule_${rule}"]`);
         if (bar) bar.style.width = `${Math.floor(share * 100)}%`;
-        const line = state.runComplete ? 'Every hand found: cash out to beat it' : `${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found`;
+        const line = state.runComplete ? 'Every hand found: cash out to beat it' : state.handsComplete ? `Every hand found: ${openMoreTables(state).toLowerCase()} to cash out` : `${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found`;
         if (say && say.textContent !== line) say.textContent = line;
       }
       const a = activeTrial(state);

@@ -22,7 +22,7 @@ import { h } from '../utils/dom';
 import { tagBox } from './tagBox';
 import { formatMoney, formatFull, formatTime } from '../utils/format';
 import { ACHIEVEMENTS } from '../game/achievements';
-import { rewardText } from '../game/mysteries';
+import { openMoreTables, rewardText } from '../game/mysteries';
 import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
 interface Deps {
@@ -62,6 +62,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
   const hands = summary.hands > 0 ? tagBox('HANDS FOUND', 'gold',
     h('b', {}, `${summary.hands.toLocaleString('en-US')} new`),
     h('span', {}, summary.rounds && state.runComplete ? 'You found every hand. You can cash out!'
+      : summary.rounds && state.handsComplete ? `You found every hand! ${openMoreTables(state)} to cash out.`
       : summary.rounds ? `Hands book finished! ${state.runRounds} of ${state.roundsNeeded} this run`
         : `Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full`),
   ) : null;

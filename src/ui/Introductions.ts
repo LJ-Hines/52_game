@@ -21,7 +21,7 @@ import {
 } from '../game/intros';
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
 import { FORGE_COST, autoOn } from '../game/prestigePerks';
-import { TALENT_RESET_FEE, TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
+import { CASH_OUT_TABLES, TALENT_RESET_FEE, TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
 import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
@@ -225,7 +225,7 @@ const WORDS: Record<IntroId, Intro> = {
     steps: () => [{
       target: '.fx-goal', placement: 'top', view: 'game', padding: 4,
       title: 'New: Two Books a Run',
-      body: `You've cashed out ${TWO_ROUND_CASH_OUTS} times, so the bar goes up. A run now needs every poker hand found twice before you can cash out. Each time still pays 1 platinum chip, and NEXT STEP keeps count.`,
+      body: `You've cashed out ${TWO_ROUND_CASH_OUTS} times, so the bar goes up. A run now needs every poker hand found twice, and ${CASH_OUT_TABLES} tables open, before you can cash out. Each time still pays 1 platinum chip, and NEXT STEP keeps count.`,
     }],
   },
   house_rules: {

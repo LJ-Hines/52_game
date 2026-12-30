@@ -74,8 +74,6 @@
     .fx-tableview .fx-c { width: auto; }
   }
   @container fx-stage (max-width: 740px) {
-    /* (Down the side they'd cover Table 2.) */
-    .fx-stage.has-strip .casino-floor__zoom { top: 10px; transform: none; flex-direction: row; align-items: center; }
     .fx-stage.has-strip > :is(.fx-tableview, .casino-floor) { bottom: 116px; }
     .fx-stage.has-strip > :is(.fx-goalstack, .fx-shuffle, .fx-auto, .fx-combo) { --shuffle-half: 84px; --rim: 28px; }
     .fx-stage.has-strip > .fx-shuffle { padding-inline: 20px; font-size: 15px; }

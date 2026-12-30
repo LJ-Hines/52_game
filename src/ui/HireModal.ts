@@ -130,7 +130,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       h('p', {}, role === 'floor'
         ? '"Right, here\'s how I work."'
         : role === 'pit'
-          ? '"I\'ll be under the 52 CLUB sign. Come and see me when you fancy a job. Your charms live in the new MANAGE tab."'
+          ? '"I\'ll be under the 52 FACTORIAL sign. Come and see me when you fancy a job. Your charms live in the new MANAGE tab."'
           : '"Good to be back, boss. Your pay tables are just how you left them."'),
     ));
     const ok = h('button', {

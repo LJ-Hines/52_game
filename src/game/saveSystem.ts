@@ -1,3 +1,4 @@
+import { mayWrite } from '../oneTab';
 import { GameState, SAVE_VERSION, StateSnapshot } from './state';
 import { slimArchive } from './uniqueShuffle';
 
@@ -51,7 +52,8 @@ export class SaveSystem {
   }
 
   save(opts: SaveOptions = { backup: true }): boolean {
-    if (this.suspended) return false;
+    // Another tab has the game now (oneTab.ts): leave its save alone.
+    if (this.suspended || !mayWrite()) return false;
     this.state.lastSaveAttemptAt = Date.now();
     let snap: StateSnapshot;
     let json: string;

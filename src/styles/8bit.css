@@ -639,71 +639,6 @@ body.theme-8bit .history-list li {
 }
 body.theme-8bit .history-list li:hover { background: var(--bg-panel) !important; }
 
-/* ----- 15. Title screen -------------------------------------------------- */
-
-body.theme-8bit .title-screen {
-  background: #0c0a09 !important;
-  backdrop-filter: none !important;
-}
-body.theme-8bit .title-screen::before {
-  /* Scanline overlay specifically for the title backdrop */
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(0deg,
-    rgba(255, 255, 255, 0.04) 0,
-    rgba(255, 255, 255, 0.04) 1px,
-    transparent 1px,
-    transparent 2px);
-}
-body.theme-8bit .title-screen h1 {
-  text-shadow:
-    3px 3px 0 #000,
-    -1px -1px 0 var(--accent-warm) !important;
-}
-body.theme-8bit .title-screen h2 { text-shadow: 2px 2px 0 #000 !important; }
-
-body.theme-8bit .title-screen__fan .card {
-  background: var(--card-face) !important;
-  border: 2px solid #000 !important;
-  border-radius: 0 !important;
-  box-shadow: 4px 4px 0 0 #000 !important;
-  font-family: var(--font-body) !important;
-  font-weight: normal !important;
-}
-
-body.theme-8bit .title-screen__actions button {
-  border-radius: 0 !important;
-  border: 2px solid #000;
-  box-shadow: 4px 4px 0 0 #000 !important;
-  transition: transform var(--dur-fast) steps(1, end),
-              box-shadow var(--dur-fast) steps(1, end) !important;
-  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
-}
-body.theme-8bit .title-screen__play {
-  background: var(--accent-warm) !important;
-  color: var(--text-dark) !important;
-}
-body.theme-8bit .title-screen__play:hover {
-  transform: translate(-2px, -2px) !important;
-  box-shadow: 6px 6px 0 0 #000 !important;
-}
-body.theme-8bit .title-screen__play:active {
-  transform: translate(2px, 2px) !important;
-  box-shadow: 2px 2px 0 0 #000 !important;
-}
-body.theme-8bit .title-screen__secondary {
-  background: var(--bg-panel) !important;
-  color: var(--text-muted) !important;
-}
-body.theme-8bit .title-screen__secondary:hover {
-  background: var(--bg-burgundy) !important;
-  color: var(--accent) !important;
-  transform: translate(-1px, -1px) !important;
-  box-shadow: 5px 5px 0 0 #000 !important;
-}
-
 /* ----- 16. Toast + modal ------------------------------------------------- */
 
 body.theme-8bit .toast {
@@ -909,7 +844,6 @@ body.theme-8bit .line__badge,
 body.theme-8bit .modal h3,
 body.theme-8bit .toast,
 body.theme-8bit .app-footer .label,
-body.theme-8bit .title-screen__actions button,
 body.theme-8bit .shop-item__buy,
 body.theme-8bit .cashout-btn,
 body.theme-8bit .modal button.primary,
@@ -1005,11 +939,6 @@ body.theme-8bit .modal button.secondary,
 body.theme-8bit .modal button.danger { font-size: 10px !important; }
 body.theme-8bit .toast             { font-size: 10px !important; }
 body.theme-8bit .app-footer .label { font-size: 10px !important; }
-
-/* Title screen — keep the big headline but tighten secondary text */
-body.theme-8bit .title-screen h1 { font-size: var(--fs-2xl) !important; }
-body.theme-8bit .title-screen h2 { font-size: var(--fs-lg) !important; }
-body.theme-8bit .title-screen__actions button { font-size: 12px !important; }
 
 /* Cashout */
 body.theme-8bit .cashout-btn { font-size: 11px !important; }

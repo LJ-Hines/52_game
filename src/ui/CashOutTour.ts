@@ -5,7 +5,8 @@
  * spotlighting each. SHOW ME AGAIN on the cash-out desk replays it.
  */
 import type { GameState } from '../game/state';
-import { ANGEL_CONFIG, ANGEL_UPGRADES, TABLE_CAP_STEP, angelUpgradeCost, handKeep } from '../game/angelPrestige';
+import { ANGEL_CONFIG, ANGEL_UPGRADES, CASH_OUT_TABLES, TABLE_CAP_STEP, angelUpgradeCost, handKeep } from '../game/angelPrestige';
+import { andTables, openMoreTables } from '../game/mysteries';
 import { LAP_HANDS } from '../game/laps';
 import { payTablesUnlocked } from '../game/payTables';
 import { handTiersAtStake } from '../game/visitors';
@@ -14,6 +15,8 @@ import { selectTalent } from './TalentLedger';
 
 function steps(state: GameState): TutorialStep[] {
   const ready = state.platinumPending;
+  /** Every hand found, but too few tables open. */
+  const short = state.handsComplete && state.tablesShort > 0;
   return [
     {
       id: 'cash-hello',
@@ -22,11 +25,13 @@ function steps(state: GameState): TutorialStep[] {
       scene: 'floor',
       action: 'fit',
       settleMs: 600,
-      title: ready ? 'You Finished the Run' : 'Finishing a Run',
+      title: ready ? 'You Finished the Run' : short ? 'You Found Every Hand' : 'Finishing a Run',
       body:
         (ready
           ? `You've found all ${LAP_HANDS.toLocaleString('en-US')} poker hands. That finishes the run, so now you can cash out: `
-          : `Find all ${LAP_HANDS.toLocaleString('en-US')} poker hands to finish a run. Then you can cash out: `) +
+          : short
+          ? `You've found all ${LAP_HANDS.toLocaleString('en-US')} poker hands. ${openMoreTables(state)}, ${state.cashOutTables} in all, and that finishes the run. Then you can cash out: `
+          : `Find all ${LAP_HANDS.toLocaleString('en-US')} poker hands${andTables(state)} to finish a run. Then you can cash out: `) +
         'close this casino, open a better one, ' +
         'and take platinum chips with you. Come up to the Back Office.',
     },
@@ -59,7 +64,7 @@ function steps(state: GameState): TutorialStep[] {
         (handTiersAtStake(state) ? `Hand Upgrades drop to ${Math.round(handKeep(state.angel.levels) * 100)}% of their tiers. ` : '') +
         `Platinum, talents, Lucky Charms, ` +
         `achievements${payTablesUnlocked(state) ? ', pay tables' : ''} and mastered hands stay with you. ` +
-        'The Hands book starts again from empty: fill it and you can cash out again.',
+        `The Hands book starts again from empty: fill it, open ${CASH_OUT_TABLES} tables, and you can cash out again.`,
     },
     {
       id: 'cash-chips',
@@ -120,7 +125,7 @@ function steps(state: GameState): TutorialStep[] {
       office: 'cash',
       title: 'When to Cash Out',
       body:
-        (ready ? `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` : 'The desk shows how far along this run is. ') +
+        (ready ? `Press CASH OUT whenever you're ready, for ${ready} chip${ready === 1 ? '' : 's'}. ` : short ? `${openMoreTables(state)} and CASH OUT lights up here.` : 'The desk shows how far along this run is. ') +
         (!ready ? '' : (state.angel.cashOuts ?? 0) === 0
           ? 'You can play on first, but this run won\'t pay more.'
           : `Or keep this run going: round ${state.runRounds + 1} has already started.`),

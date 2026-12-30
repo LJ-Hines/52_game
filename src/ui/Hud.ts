@@ -3,7 +3,7 @@
  *
  * Built once and updated in place on every `change`, so it never swaps
  * DOM nodes under the player's cursor:
- *   neon 52! sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
+ *   neon 52 FACTORIAL sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
  *   (lifetime / unique / chips† / platinum‡) · indicator
  *   lamps (view, auto, buffs, saved) · ?   (the pinned achievement lives on
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
@@ -17,7 +17,7 @@ import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
-import { popularityLock, rushRuledOut } from '../game/mysteries';
+import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
 import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
@@ -116,9 +116,9 @@ export class Hud {
     }, '?');
 
     this.el = h('header', { class: 'fx-hud' },
-      h('div', { class: 'fx-hud__logo', aria: { label: '52!' } },
+      h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', {}, '♠'), h('i', { class: 'r' }, '♥')),
-        h('span', { class: 'fx-hud__neon', aria: { hidden: 'true' } }, h('b', {}, '52'), '!'),
+        h('span', { class: 'fx-hud__neon', aria: { hidden: 'true' } }, h('b', {}, '52'), h('small', {}, 'FACTORIAL')),
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', { class: 'r' }, '♦'), h('i', {}, '♣')),
       ),
       this.cashBox.el,
@@ -177,10 +177,10 @@ export class Hud {
     const book = collectionTotals(state.handCollection);
     hold(this.viewPill, rule ? RULES[rule].name.length + 5 : 12);
     setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
-      : `${RULES[rule].name.toUpperCase()} ${state.runComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
+      : `${RULES[rule].name.toUpperCase()} ${state.handsComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
     this.viewPill.classList.toggle('is-on', onFloor && !rule);
     this.viewPill.classList.toggle('fx-pill--rule', !!rule);
-    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : 'Find every hand, then cash out.'}` : '';
+    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : state.handsComplete ? `${openMoreTables(state)}, then cash out.` : `Find every hand${andTables(state)}, then cash out.`}` : '';
     if (this.viewPill.title !== ruleTip) this.viewPill.title = ruleTip;
 
     if (!state.shop.autoShuffleUnlocked) {

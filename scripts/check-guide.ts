@@ -26,7 +26,7 @@ const tablesTo = (n: number): void => {
   while (s.tables.length < n) { rich(); if (!p.buyTable()) throw new Error(`table ${s.tables.length + 1}`); for (let r = openRole(s); r; r = openRole(s)) hireStaff(s, r); }
 };
 const finishRun = (): void => { s.runRounds = s.roundsNeeded; };
-const cashOut = (): void => { finishRun(); if (!p.cashOut()) throw new Error('cash-out'); };
+const cashOut = (): void => { tablesTo(Math.max(6, s.tables.length)); finishRun(); if (!p.cashOut()) throw new Error('cash-out'); };
 const forward = (what: string): void => { const g = card(); if (g.label.startsWith('STEP')) { ok(`${what}: number goes up`, g.n >= last, [last, g]); last = g.n; } };
 
 ok('starts at step 1', card().n === 1 && card().id === 'shuffle_25', card());
@@ -79,6 +79,19 @@ ok('an older save with a Casino Manager is as far', !['table_7', 'table_10', 'pi
   s = new GameState(); p = new Purchases(s); tablesTo(6); s.pit.completed = 1; cashOut(); p.buyAngelUpgrade('more_tables');
   card(); s.angel.levels = {}; s.angel.angelsBanked = 1;
   ok('after a talent reset it asks for More Tables again', card().talent === 'more_tables', card());
+}
+{ // Every hand found (perhaps while away) with too few tables: the run waits for them.
+  s = new GameState(); p = new Purchases(s); tablesTo(4); finishRun();
+  ok('4 tables: no cash-out yet', !p.cashOut() && !s.runComplete && s.platinumPending === 0 && s.platinumEarned === 1 && s.platinumUnlocked);
+  tablesTo(6); ok('6 tables: cash-out', s.platinumPending === 1 && p.cashOut());
+  s.angel.levels.more_tables = 1; tablesTo(8); cashOut(); 
+  s.angel.angelsBanked = 0; s.angel.cashOuts = 5; s.pit.completed = 1; for (const x of guideOverview(s, p).chapters.flatMap((c) => c.rows)) if (!/find_hands|cash_out/.test(x.id)) s.guideDone.add(x.id); finishRun();
+  ok('the card asks for the tables', card().text.startsWith('Open 5 more tables to cash out (1 of 6'), card());
+  reload(); ok('still waiting after a reload', !s.runComplete && s.tablesShort === 5);
+  reload((x) => { delete x.cashOutFloor; }); ok('a save that could cash out before the rule still can', s.runComplete);
+  reload(); ok('and after another reload', s.runComplete);
+  p.cashOut(); finishRun(); ok('its next run needs 6 tables', s.tablesShort === 5 && !p.cashOut());
+  s.house.active = 'one_table'; ok('Table for One can still be beaten', s.runComplete && p.cashOut());
 }
 { // The pane: no secrets on a new save, every step named by the end, and one reward ever.
   s = new GameState(); p = new Purchases(s);

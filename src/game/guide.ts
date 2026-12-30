@@ -35,7 +35,7 @@ import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded } from './visitors';
 import { timesText } from './casinos';
-import { MYSTERY_NAME, multiHandKnown, newTablesKnown, payoutsKnown, staffKnown, tableUpgradeKnown } from './mysteries';
+import { MYSTERY_NAME, andTables, multiHandKnown, newTablesKnown, openMoreTables, payoutsKnown, staffKnown, tableUpgradeKnown } from './mysteries';
 import { formatMoney } from '../utils/format';
 
 /** Where clicking the goal card takes the player. */
@@ -156,15 +156,17 @@ function firstUpgrade(s: GameState): StepDef[] {
   ];
 }
 
+/** What to buy on the way to more tables. */
+const nextTable = (s: GameState, p: Purchases): string => s.shop.autoShuffleUnlocked
+  ? `Next: Table ${s.tables.length + 1} (${formatMoney(p.canBuyTable().cost)}).`
+  : `Next: Auto-Shuffle (${formatMoney(ECONOMY.autoShuffleUnlockPrice)}). New tables need it.`;
+
 /** On the way back up to `goal` tables after a cash-out. */
 function rebuildView(s: GameState, p: Purchases, goal: number, text: string): Omit<GuideStep, 'id'> {
   const have = s.tables.length;
-  const next = s.shop.autoShuffleUnlocked
-    ? `Next: Table ${have + 1} (${formatMoney(p.canBuyTable().cost)}).`
-    : `Next: Auto-Shuffle (${formatMoney(ECONOMY.autoShuffleUnlockPrice)}). New tables need it.`;
   return {
     text: `${text} (${have} of ${goal} tables open)`,
-    hint: `Your steps carry on from your last run. ${next}`,
+    hint: `Your steps carry on from your last run. ${nextTable(s, p)}`,
     pct: have / goal, link: 'shop',
   };
 }
@@ -405,7 +407,7 @@ function steps(s: GameState): StepDef[] {
   };
   /** Finishing run `n`: steps of the path while it lasts, and the goal of every run after. */
   const finish = (n: number): void => {
-    out.push({ id: `find_hands_${n}`, done: (st) => runsDone(st) >= n || (runsDone(st) === n - 1 && st.runComplete), view: findHands, blocked: (st) => runsDone(st) !== n - 1 });
+    out.push({ id: `find_hands_${n}`, done: (st) => runsDone(st) >= n || (runsDone(st) === n - 1 && st.handsComplete), view: findHands, blocked: (st) => runsDone(st) !== n - 1 });
     out.push({ id: `cash_out_${n}`, done: (st) => runsDone(st) >= n, view: cashOut, blocked: (st) => runsDone(st) !== n - 1 });
   };
 
@@ -453,16 +455,20 @@ const findHands: StepDef['view'] = (st) => {
   return {
     text: `Find every poker hand${st.roundsNeeded > 1 ? `, time ${st.runRounds + 1} of ${st.roundsNeeded}` : ''} (${progress})`,
     hint: st.house.active
-      ? `House Rule: ${RULES[st.house.active].name}. Find them all once and you can cash out.`
+      ? `House Rule: ${RULES[st.house.active].name}. Find them all once${andTables(st)}, and you can cash out.`
       : st.platinumUnlocked
       ? st.roundsNeeded > 1
-        ? `Find them all ${st.roundsNeeded} times and you can cash out. Each time pays 1 platinum.`
-        : 'Every shuffle finds new ones. Find them all and you can cash out this run.'
+        ? `Find them all ${st.roundsNeeded} times${andTables(st)}, and you can cash out. Each time pays 1 platinum.`
+        : `Every shuffle finds new ones. Find them all${andTables(st)}, and you can cash out this run.`
       : 'Every shuffle finds new ones. Find them all to unlock something big.',
     pct, link: 'hands',
   };
 };
-const cashOut: StepDef['view'] = (st) => {
+const cashOut: StepDef['view'] = (st, p) => {
+  if (st.tablesShort) {
+    const v = rebuildView(st, p, st.cashOutTables, `${openMoreTables(st)} to cash out`);
+    return { ...v, hint: `You found every hand. A cash-out takes ${st.cashOutTables} tables too. ${nextTable(st, p)}` };
+  }
   const chips = st.platinumPending;
   const more = st.nextRoundChips;
   return {
@@ -494,9 +500,9 @@ export function currentGuideStep(s: GameState, p: Purchases): GuideView {
   const d = open.find((x) => x.first) ?? open[0];
   if (!d) {
     // Nothing on the path to do in this run: its own goal.
-    const id = s.runComplete ? 'cash_out' : 'find_hands';
-    const v = (s.runComplete ? cashOut : findHands)(s, p);
-    return { id, ...v, pct: clamp01(v.pct), n: n + (s.runComplete ? 1 : 0), label: left.length ? `RUN ${runsDone(s) + 1}` : 'ALL STEPS DONE' };
+    const id = s.handsComplete ? 'cash_out' : 'find_hands';
+    const v = (s.handsComplete ? cashOut : findHands)(s, p);
+    return { id, ...v, pct: clamp01(v.pct), n: n + (s.handsComplete ? 1 : 0), label: left.length ? `RUN ${runsDone(s) + 1}` : 'ALL STEPS DONE' };
   }
   const v = s.tables.length < (d.needs ?? 0) ? rebuildView(s, p, rebuildGoal(d), rebuildText(d.id)) : d.view(s, p);
   return { id: d.id, ...v, pct: clamp01(v.pct), n, label: `STEP ${n} OF ${list.length}` };

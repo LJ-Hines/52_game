@@ -97,7 +97,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     scene: 'floor',
     action: 'fit',
     settleMs: 900,
-    title: 'Welcome to the 52 Club',
+    title: 'Welcome to 52 Factorial',
     body:
       'This is your casino floor. Quick tour of the screen first, then we\'ll ' +
       'sit down at your first table and deal a hand. Use Next / Back or the ' +
