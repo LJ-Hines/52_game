@@ -394,7 +394,7 @@ export interface StateSnapshot {
   /** stats.totalShuffles when this run began. */
   runShufflesFrom?: number;
   /** Persistent best combo (we track lifetime best). */
-  combo?: { bestChain: number };
+  combo?: { bestChain: number; bestHold?: number };
   /** Today's daily-hands progress + the seeded objectives. */
   daily?: DailyProgress;
   /** This week's missions (same shape, keyed by week). */
@@ -1031,7 +1031,7 @@ export class GameState {
       shuffleArchive: this.shuffleArchive,
       milestonesSeen: { ...this.milestonesSeen },
       runShufflesFrom: this.runShufflesFrom,
-      combo: { bestChain: this.combo.bestChain },
+      combo: { bestChain: this.combo.bestChain, bestHold: this.combo.bestHold },
       daily: this.daily,
       weekly: this.weekly,
       dealPace: this.dealPace,
@@ -1157,7 +1157,7 @@ export class GameState {
       ? snap.runShufflesFrom
       : this.angel.cashOuts > 0 ? this.stats.totalShuffles : 0;
     if (snap.combo) {
-      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0 };
+      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0, bestHold: snap.combo.bestHold ?? 0 };
     }
     if (snap.daily) this.daily = snap.daily;
     if (snap.weekly && typeof snap.weekly.dateKey === 'string' && Array.isArray(snap.weekly.objectives)) this.weekly = snap.weekly;

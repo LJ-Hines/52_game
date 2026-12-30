@@ -11,6 +11,7 @@
  * PERKS=house_edge:5,velocity:2 plays a player with more talents.
  */
 import './sim-shim';
+import { chainSpeedOf } from '../src/game/comboLapse';
 import { pauseChain } from './sim-pause';
 import { readFileSync } from 'node:fs';
 import { GameState, autoDoubler, type StateSnapshot } from '../src/game/state';
@@ -88,7 +89,7 @@ function play(boost: string, handicap: string): string {
       eng.hitTallies.push(tally);
       // The shuffles that aren't really played count for the chain too.
       const chained = s.shop.comboUnlocked && ticks > real ? (taps / (taps + auto)) * (ticks - real) : 0;
-      if (t % CHAIN_S < DT) pauseChain(s.combo);
+      if (t % CHAIN_S < DT) pauseChain(s.combo, chainSpeedOf(s));
       s.combo.count += chained;
       for (let i = 0; i < real; i++) {
         const manual = Math.random() < taps / (taps + auto);

@@ -15,6 +15,7 @@
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
  * building the Shuffle Chain; without it the bot stops tapping at Auto-Shuffle.
  * CHAIN_MIN=n stops pressing for PAUSE seconds (default 15) every n minutes, so the Shuffle Chain slides (default: never dropped).
+ * KEEPER=n starts with that many Chain Keeper tiers (the bot's clicks aren't timed, so it never earns them).
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
@@ -51,6 +52,7 @@ import {
   recentPay, spinShuffler, startFortune, startInvestment, tickOffers,
 } from '../src/game/offers';
 import { tickBounties } from '../src/game/bounties';
+import { chainSpeedOf } from '../src/game/comboLapse';
 import { TIPS, addTips, collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
@@ -80,6 +82,7 @@ const fmt = (n: number): string => n >= 1e12 ? `$${(n / 1e12).toFixed(1)}T` : n 
 type Eng = { shuffleAll(o: object): void; _snap(): Record<string, number>; _applyScaled(a: object, b: object, h: object, x: number): void; hitTallies: object[] };
 
 const st = new GameState();
+if (process.env.KEEPER) st.achievementTiers['chain_keeper'] = Number(process.env.KEEPER);
 const eng = new ShuffleEngine(st) as unknown as Eng;
 const pur = new Purchases(st);
 const ach = new AchievementEngine(st);
@@ -177,7 +180,7 @@ function step(dt: number): void {
   // Only a few of the step's shuffles are really played: count the rest here,
   // half before and half after, so the chain is as long as the taps make it.
   const chained = st.shop.comboUnlocked && ticks > real ? byHand * (ticks - real) / 2 : 0;
-  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo); chainFrom = t; }
+  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo, chainSpeedOf(st)); chainFrom = t; }
   st.combo.count += chained;
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;

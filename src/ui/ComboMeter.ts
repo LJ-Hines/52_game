@@ -5,14 +5,16 @@
  *   CHAIN OF 251   the current chain
  *   ▬▬▬▬▬▬▭▭▭    time left (3s, 6s during Hot Streak) before the chain
  *                slides back down; then, in red, how much of it is left
+ *   MAX 0:42     on the tag at the cap: time held, until Chain Keeper is done
  *
  * Driven by `comboChange`; the timer bar animates with rAF only while a
  * chain is alive.
  */
 import type { GameState } from '../game/state';
-import { computeMultiplier, slideLeft, windowProgress, chainMultText, CHAIN_STEP_TEXT, COMBO_CONFIG } from '../game/combo';
-import { chainCap } from '../game/comboLapse';
+import { computeMultiplier, slideLeft, windowProgress, chainMultText, atCap, COMBO_CONFIG } from '../game/combo';
+import { chainCap, chainSpeedOf, chainStepOf } from '../game/comboLapse';
 import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
+import { ACHIEVEMENTS } from '../game/achievements';
 import { h } from '../utils/dom';
 import { replayClass } from './replayClass';
 
@@ -24,7 +26,6 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
   const el = h('div', {
     class: 'fx-combo fx-tagbox is-idle',
     role: 'status',
-    title: `Shuffle chain: every SHUFFLE within 3 seconds of the last adds +${CHAIN_STEP_TEXT} to the payout. Stop and it slides back down until you shuffle again.`,
   },
     tag,
     mult,
@@ -32,6 +33,11 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     h('span', { class: 'fx-combo__bar', aria: { hidden: 'true' } }, fill),
   );
 
+  /** "MAX 0:42" while the cap is held and there's a Chain Keeper tier left to earn. */
+  const holdText = (): string => {
+    const sec = Math.floor((state.combo.held + Math.max(0, Date.now() - state.combo.lastClickAt)) / 1000);
+    return `MAX ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  };
   const windowMs = (): number => isHotStreakActive(state.consumables) ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
 
   let raf: number | null = null;
@@ -42,19 +48,24 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     el.hidden = !state.shop.comboUnlocked;
     const n = Math.floor(state.combo.count);
     const sliding = state.combo.slidAt > 0;
-    const tt = sliding ? 'CHAIN FALLING' : 'SHUFFLE CHAIN';
-    if (tag.textContent !== tt) tag.textContent = tt;
     const c = chainCap(state);
-    const m = computeMultiplier(n, c);
-    const atCap = !sliding && n >= COMBO_CONFIG.MIN_ACTIVE && m >= c - 1e-9;
+    const speed = chainSpeedOf(state);
+    const step = chainStepOf(state);
+    const m = computeMultiplier(n, c, speed);
+    const max = atCap(state.combo, c, speed);
+    const keeping = max && (state.achievementTiers['chain_keeper'] ?? 0) < ACHIEVEMENTS.chain_keeper!.tiers.length;
+    const tt = sliding ? 'CHAIN FALLING' : keeping ? holdText() : 'SHUFFLE CHAIN';
+    if (tag.textContent !== tt) tag.textContent = tt;
+    const tip = `Shuffle chain: every SHUFFLE within 3 seconds of the last adds +${step} to the payout. Stop and it slides back down until you shuffle again.`;
+    if (el.title !== tip) el.title = tip;
     const mt = chainMultText(m);
     if (mult.textContent !== mt) mult.textContent = mt;
-    const ct = n > 0 ? sliding ? 'SHUFFLE TO CATCH IT' : `CHAIN OF ${n.toLocaleString('en-US')}${atCap ? ' · MAX' : ''}` : `+${CHAIN_STEP_TEXT} PER SHUFFLE · BEST ${state.combo.bestChain.toLocaleString('en-US')}`;
+    const ct = n > 0 ? sliding ? 'SHUFFLE TO CATCH IT' : `CHAIN OF ${n.toLocaleString('en-US')}${max ? ' · MAX' : ''}` : `+${step} PER SHUFFLE · BEST ${state.combo.bestChain.toLocaleString('en-US')}`;
     if (count.textContent !== ct) count.textContent = ct;
     el.classList.toggle('is-idle', n === 0);
     el.classList.toggle('is-sliding', sliding);
     el.classList.toggle('is-hot', m >= 1.5);
-    el.classList.toggle('is-max', atCap);
+    el.classList.toggle('is-max', max);
     if (n > lastCount && n > 0) {
       // Restart the bump without forcing a layout.
       replayClass(el, 'is-bump');

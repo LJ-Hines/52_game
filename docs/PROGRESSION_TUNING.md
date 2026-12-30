@@ -1238,3 +1238,30 @@ as before.
 The talent's text and the Talent Ledger said -8% Auto-Shuffle wait a level, but the game took off 3.5%. All four levels now
 cut the wait by 28% (was 13%), which is about a fifth more shuffles a minute. Both read `FASTER_DEALS_CUT` (economy.ts), and
 `scripts/check-talents.ts` checks it.
+
+## v37: Chain Keeper (Dec 2026)
+
+A trophy for holding the shuffle chain at its cap for 1, 2 and 5 minutes in one go. Each tier doubles how fast the chain
+grows, on top of the last: ×2, ×4, ×8, so +0.2%, +0.4% and +0.8% a shuffle (v31's 0.1% before the first).
+
+- **Holding** runs from press to press (`state.combo.held`). Letting the chain slide starts it over; a walkthrough or party
+  that pauses the chain adds nothing. The best is saved (`bestHold`). The meter's tag counts it: MAX 0:42.
+- **The chain still counts presses**, so best chains, Combo King's 2,000 and the leaderboard are unchanged. The cap and the
+  slide (0.05 off the multiplier a second) are unchanged too.
+
+| Presses to the cap | Tier 0 | Tier 1 | Tier 2 | Tier 3 |
+|---|---:|---:|---:|---:|
+| ×2.2 (no talents, Combo Chainer done) | 1,201 | 601 | 301 | 151 |
+| ×7.2 (every talent) | 6,201 | 3,101 | 1,551 | 776 |
+
+The most it can do to pacing, with all three tiers from the first shuffle of a new save (`KEEPER=3 CHAIN_MIN=10 VISITORS=1
+SHOP=1 ROTATE=1 TAPS=1.5,0.3`, two playthroughs each):
+
+| Run | Without | All three tiers |
+|---|---:|---:|
+| 1 | 3.5 h | 2.9 to 3.2 h |
+| 2 | 2.6 h | 2.2 to 2.4 h |
+| 3 | 2.4 to 2.5 h | 1.9 to 2.2 h |
+| 4 | 2.9 h | 2.6 to 2.8 h |
+
+`npx tsx scripts/check-chain.ts` checks the timing and the speeds.

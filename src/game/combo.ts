@@ -13,6 +13,9 @@
  *  - The cap starts at ×2 (reached at 1,001 in a row). Combo Mastery /
  *    Combo Amplifier (platinum upgrades) and Combo Chainer achievement
  *    tiers raise it.
+ *  - Holding the cap for 1, 2 and 5 minutes earns Chain Keeper's tiers; each
+ *    doubles STEP (`chainSpeed`). The chain itself still counts presses, so
+ *    best chains and the leaderboard mean the same for everyone.
  *  - Combo King and Combo Insurance make it slide slower (comboLapse.ts).
  *  - A walkthrough or party the game opens holds the chain (`holdChain`),
  *    so only the player's own pause costs anything.
@@ -34,6 +37,10 @@ export interface ComboState {
   slidFrom: number;
   /** Clicks since the last pause that let the chain slide. */
   streak: number;
+  /** How long the chain has been kept at its cap, up to the last click (ms). */
+  held: number;
+  /** Longest `held` ever (lifetime stat, saved). */
+  bestHold: number;
 }
 
 export const COMBO_CONFIG: {
@@ -56,15 +63,18 @@ export const COMBO_CONFIG: {
   MIN_ACTIVE: 2,
 });
 
-/** STEP in words, for every text that mentions it: "0.1%". */
-export const CHAIN_STEP_TEXT = `${+(COMBO_CONFIG.STEP * 100).toFixed(4)}%`;
+/** Chain Keeper: how many times as fast the chain grows. Each tier doubles it. */
+export const chainSpeed = (keeperTier: number): number => 2 ** Math.max(0, keeperTier);
+
+/** What one shuffle in a row adds, for every text that mentions it: "0.1%". */
+export const chainStepText = (speed: number): string => `${+(COMBO_CONFIG.STEP * speed * 100).toFixed(4)}%`;
 
 /** Enough decimals for a single shuffle to show. */
 const CHAIN_DECIMALS = Math.max(2, (String(COMBO_CONFIG.STEP).split('.')[1] ?? '').length);
 export const chainMultText = (mult: number): string => `×${mult.toFixed(CHAIN_DECIMALS)}`;
 
 export function emptyCombo(): ComboState {
-  return { count: 0, lastClickAt: 0, bestChain: 0, slidAt: 0, slidFrom: 0, streak: 0 };
+  return { count: 0, lastClickAt: 0, bestChain: 0, slidAt: 0, slidFrom: 0, streak: 0, held: 0, bestHold: 0 };
 }
 
 /** Combo Chainer achievement: each tier earned adds +5% to the cap. */
@@ -77,19 +87,24 @@ export function effectiveComboCap(angelCap: number, chainerTier: number): number
 
 /**
  * Multiplier for a shuffle that is number `chainAfterClick` in a row:
- * STEP more per shuffle after the first, capped at `maxMult`.
+ * STEP × `speed` more per shuffle after the first, capped at `maxMult`.
  */
 export function computeMultiplier(
   chainAfterClick: number,
   maxMult: number = COMBO_CONFIG.BASE_CAP,
+  speed = 1,
 ): number {
   const c = COMBO_CONFIG;
   if (chainAfterClick < c.MIN_ACTIVE) return 1;
-  return Math.min(Math.max(1, maxMult), 1 + c.STEP * (chainAfterClick - 1));
+  return Math.min(Math.max(1, maxMult), 1 + c.STEP * speed * (chainAfterClick - 1));
 }
 
 /** The shortest chain that pays `maxMult`. */
-export const chainAt = (maxMult: number): number => Math.round((maxMult - 1) / COMBO_CONFIG.STEP) + 1;
+export const chainAt = (maxMult: number, speed = 1): number => Math.ceil((maxMult - 1) / (COMBO_CONFIG.STEP * speed) - 1e-6) + 1;
+
+/** Is the chain at its cap, and not sliding? */
+export const atCap = (state: ComboState, maxMult: number, speed = 1): boolean =>
+  !state.slidAt && state.count >= Math.max(COMBO_CONFIG.MIN_ACTIVE, chainAt(maxMult, speed));
 
 /**
  * Register a manual click (after `slideChain` has brought the chain up to
@@ -99,13 +114,17 @@ export function tickManualClick(
   state: ComboState,
   now = Date.now(),
   maxMult: number = COMBO_CONFIG.BASE_CAP,
+  speed = 1,
 ): number {
+  // Time at the cap runs from click to click; a slide or a higher cap restarts it.
+  state.held = atCap(state, maxMult, speed) ? state.held + Math.max(0, now - state.lastClickAt) : 0;
+  if (state.held > state.bestHold) state.bestHold = state.held;
   state.streak = state.count === 0 || state.slidAt ? 1 : state.streak + 1;
   state.count = (state.slidAt ? Math.floor(state.count) : state.count) + 1;
   state.lastClickAt = now;
   state.slidAt = 0;
   if (state.count > state.bestChain) state.bestChain = state.count;
-  return computeMultiplier(state.count, maxMult);
+  return computeMultiplier(state.count, maxMult, speed);
 }
 
 /**
@@ -118,15 +137,17 @@ export function slideChain(
   maxMult: number = COMBO_CONFIG.BASE_CAP,
   now = Date.now(),
   windowMs = COMBO_CONFIG.WINDOW_MS,
+  speed = 1,
 ): 'alive' | 'started' | 'sliding' | 'ended' {
   const out = state.lastClickAt + windowMs;
   if (state.count === 0 || (!state.slidAt && now <= out)) return 'alive';
   const started = !state.slidAt;
   if (started) {
-    state.count = state.slidFrom = Math.min(state.count, chainAt(maxMult));
+    state.count = state.slidFrom = Math.min(state.count, chainAt(maxMult, speed));
     state.slidAt = out;
+    state.held = 0;
   }
-  state.count -= (Math.max(0, now - state.slidAt) / 1000) * rate * (COMBO_CONFIG.SLIDE / COMBO_CONFIG.STEP);
+  state.count -= (Math.max(0, now - state.slidAt) / 1000) * rate * (COMBO_CONFIG.SLIDE / (COMBO_CONFIG.STEP * speed));
   state.slidAt = now;
   if (state.count >= 1) return started ? 'started' : 'sliding';
   state.count = state.slidAt = state.streak = 0;
