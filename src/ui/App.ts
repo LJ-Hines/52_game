@@ -173,6 +173,13 @@ export class App {
     this.hud = new Hud({
       state: this.state,
       onOpenAchievements: () => this.setView('achievements'),
+      onOpenSound: () => {
+        this.setView('stats');
+        const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');
+        if (!el) return;
+        turnToPageWith(el);
+        if (!this._phoneMq.matches) el.scrollIntoView({ block: 'start' });
+      },
     });
     // On phones the tab strip collapses into a GAME button that is always
     // there, plus one button that opens a drop-down list of the other tabs
@@ -219,7 +226,7 @@ export class App {
     const foot = h('footer', { class: 'fx-foot' });
     const shell = h('div', { class: 'fx-app' }, top, this.viewHost, foot);
     this.root.appendChild(shell);
-    const help = this.hud.helpBtn;
+    const help = this.hud.buttons;
     const placeHelp = (): void => {
       const spot = this.viewHost.querySelector('.fx-dock__help') ?? foot;
       if (this._phoneMq.matches) { if (help.parentElement !== spot) spot.appendChild(help); }

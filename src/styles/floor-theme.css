@@ -375,6 +375,9 @@ body.fx-body::before { display: none; }
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 -4px 0 var(--fx-mint-dk), 2px 2px 0 rgba(0, 0, 0, .5);
 }
+/* ♪ over ?, so the pair takes no more of the header's width than one. */
+.fx-hud__btns { display: grid; gap: 6px; }
+.fx-hud__sound { font-family: var(--font-body); font-size: 24px; line-height: 1; padding: 0; }
 @media (max-width: 860px) {
   .fx-hud { padding: 20px 12px; gap: 10px 14px; }
   .fx-hud__suits { display: none; }
@@ -2314,9 +2317,39 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
 .fx-paper__sfx.is-off .fx-paper__toggle { opacity: .5; }
 .fx-paper__secret { grid-column: 1 / -1; }
 .fx-paper__secret b { color: var(--text-faint); }
-.fx-paper__volume { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
-.fx-paper__volume span { font-family: var(--font-title); font-size: 9px; letter-spacing: 1px; color: var(--fx-label); }
-.fx-paper__range { width: 100%; height: 28px; margin: 0; accent-color: #2fa36b; cursor: pointer; }
+/* Volume sliders: name and value over a chunky track with a brass handle. */
+.fx-vol { display: grid; gap: 12px; }
+.fx-vol__row { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; gap: 2px 8px; cursor: pointer; }
+.fx-vol__name { font-family: var(--font-title); font-size: 10px; letter-spacing: 1px; color: var(--fx-label); }
+.fx-vol__value { font-weight: normal; font-size: 20px; line-height: 1; text-align: right; font-variant-numeric: tabular-nums; color: var(--fx-brass-hi); }
+.fx-vol__row.is-off .fx-vol__value { color: var(--text-faint); }
+.fx-vol__range {
+  --track: linear-gradient(90deg, #2fa36b var(--at, 50%), #0e0a08 var(--at, 50%));
+  appearance: none; -webkit-appearance: none; grid-column: 1 / -1;
+  width: 100%; height: 36px; margin: 0; background: none; cursor: pointer; touch-action: pan-y;
+}
+.fx-vol__row.is-off .fx-vol__range { --track: linear-gradient(90deg, #5a5048 var(--at, 50%), #0e0a08 var(--at, 50%)); }
+.fx-vol__range::-webkit-slider-runnable-track { box-sizing: border-box; height: 16px; background: var(--track); border: 3px solid var(--fx-wood); }
+.fx-vol__range::-moz-range-track { box-sizing: border-box; height: 16px; background: var(--track); border: 3px solid var(--fx-wood); }
+.fx-vol__range::-webkit-slider-thumb {
+  -webkit-appearance: none; box-sizing: border-box; width: 24px; height: 30px; margin-top: -10px;
+  background: var(--fx-brass); border: 3px solid var(--fx-wood-edge); border-radius: 0;
+  box-shadow: inset 0 3px 0 var(--fx-brass-hi), inset 0 -4px 0 var(--fx-brass-dk);
+}
+.fx-vol__range::-moz-range-thumb {
+  box-sizing: border-box; width: 24px; height: 30px;
+  background: var(--fx-brass); border: 3px solid var(--fx-wood-edge); border-radius: 0;
+  box-shadow: inset 0 3px 0 var(--fx-brass-hi), inset 0 -4px 0 var(--fx-brass-dk);
+}
+.fx-vol__range:focus-visible { outline: 3px solid var(--fx-brass-hi); outline-offset: 0; }
+.fx-soundbox .fx-modal__card { max-width: 360px; gap: 14px; padding-bottom: 14px; }
+.fx-soundbox .fx-vol { padding-inline: 14px; }
+.fx-soundbox__more {
+  display: flex; align-items: center; justify-content: space-between; min-height: 42px; margin-inline: 14px; padding: 5px 10px; cursor: pointer;
+  font-family: var(--font-body); font-size: 19px; line-height: 1; text-align: left; color: var(--text); background: #2b180d; border: 2px solid #7e4a1c;
+}
+.fx-soundbox__more:hover, .fx-soundbox__more:focus-visible { background: #472510; border-color: var(--accent-gold); outline: none; }
+.fx-soundbox__more i { font-size: 12px; font-style: normal; color: var(--accent-gold); }
 .fx-paper__btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .fx-paper__btn {
   padding: 9px 12px 8px; cursor: pointer;

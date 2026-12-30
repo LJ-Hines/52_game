@@ -162,7 +162,8 @@
   @keyframes fx-dock-nudge { 50% { color: var(--fx-ink); background: var(--fx-mint); } }
   .fx-dock__help { flex: none; display: flex; }
   .fx-dock__help:empty { display: none; }
-  .fx-dock__help > .fx-hud__help { width: 32px; height: 28px; margin: 0 0 2px; padding: 0; border-width: 2px; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  .fx-dock__help > .fx-hud__btns { grid-auto-flow: column; gap: 4px; }
+  .fx-dock__help .fx-hud__help { width: 32px; height: 28px; margin: 0 0 2px; padding: 0; border-width: 2px; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
   .fx-dock__body { height: var(--dock-h); padding: 6px; background: var(--fx-glass); border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px var(--fx-wood), inset 0 0 0 2px var(--fx-wood-dk); }
   .fx-dock__slot { height: 100%; }
   .fx-dock__slot[hidden] { display: none; }

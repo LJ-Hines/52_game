@@ -20,6 +20,7 @@ import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHo
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
 import { HelpModal } from './HelpModal';
+import { SoundModal } from './SoundModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
 import { FEATURES } from '../game/features';
 import { collectionTotals } from '../game/handCollection';
@@ -42,12 +43,15 @@ function setText(el: HTMLElement, text: string): void {
 interface Deps {
   state: GameState;
   onOpenAchievements: () => void;
+  /** Stats > Sound, for picking tracks and sounds. */
+  onOpenSound: () => void;
 }
 
 export class Hud {
   readonly el: HTMLElement;
   /** Replay-the-tutorial button (App moves it to the page foot on phones). */
-  helpBtn!: HTMLElement;
+  /** The ? and ♪ buttons. */
+  buttons!: HTMLElement;
   private readonly lifetimeEl: HTMLElement;
   private readonly uniqueEl: HTMLElement;
   /** Progress to the next unique-shuffle milestone. */
@@ -107,13 +111,21 @@ export class Hud {
     this.savedPill = h('span', { class: 'fx-pill fx-pill--idle', title: 'Time since the last save' }, 'SAVED —');
     hold(this.savedPill, 13);
 
-    const replay = this.helpBtn = h('button', {
+    const help = h('button', {
       class: 'fx-hud__help',
       type: 'button',
       title: 'Help: be shown anything you have unlocked again',
       aria: { label: 'Help', haspopup: 'dialog' },
       onClick: () => { if (!document.querySelector('.fx-helps')) document.body.appendChild(HelpModal({ state: this.deps.state })); },
     }, '?');
+    const sound = h('button', {
+      class: 'fx-hud__help fx-hud__sound',
+      type: 'button',
+      title: 'Music and sound effects volume',
+      aria: { label: 'Volume', haspopup: 'dialog' },
+      onClick: () => { if (!document.querySelector('.fx-soundbox')) document.body.appendChild(SoundModal({ onMore: this.deps.onOpenSound })); },
+    }, '♪');
+    this.buttons = h('div', { class: 'fx-hud__btns' }, sound, help);
 
     this.el = h('header', { class: 'fx-hud' },
       h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
@@ -131,7 +143,7 @@ export class Hud {
       h('div', { class: 'fx-hud__pills' },
         this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill,
       ),
-      replay,
+      this.buttons,
     );
 
     this.uniqueStat.querySelector('.fx-hud__plate')!.appendChild(
