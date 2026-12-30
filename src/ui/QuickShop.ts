@@ -137,7 +137,8 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
       aria: { label: `${it.title}, ${locked ? it.lockReason ?? 'locked' : `${formatMoney(it.price)}${buy ? ', buy' : ', not enough cash yet'}`}` },
     },
       h('span', { class: 'fx-qs__icon', aria: { hidden: 'true' } }, it.icon),
-      h('b', { class: 'fx-qs__name' }, it.title),
+      // ("Full House Payout" is too long for a phone's tile.)
+      h('b', { class: 'fx-qs__name' }, dock.matches ? it.title.replace(/ Payout$/, ' Pay') : it.title),
       locked ? null : h('span', { class: 'fx-qs__price' }, formatMoney(it.price)),
       h('span', { class: 'fx-qs__eff' }, locked ? `🔒 ${it.lockReason ?? 'Locked'}` : it.effect ?? ''),
       it.state === 'poor' ? h('span', { class: 'fx-qs__bar', aria: { hidden: 'true' } }, h('span', {})) : null,

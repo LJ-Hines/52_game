@@ -310,7 +310,7 @@
 
 /* Pay table modal */
 .fx-paytable .fx-modal__card { max-width: 620px; }
-.fx-pay__intro { margin: 0 12px; color: var(--text-dim); font-size: 17px; line-height: 1.15; }
+.fx-modal__card > .fx-pay__intro { margin: 0 12px; color: var(--text-dim); font-size: 17px; line-height: 1.15; }
 .fx-pay__points { display: flex; gap: 8px; margin: 10px 12px 0; }
 .fx-pay__points b { font-size: 24px; line-height: 1; font-weight: normal; color: var(--text); }
 .fx-pay__points b.is-free { color: #f0c674; }

@@ -104,7 +104,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding-bottom: 16px;
+  padding-bottom: 9px;
   overflow: hidden;
   outline: none;
 }
@@ -148,7 +148,7 @@
 .fx-browse__list {
   flex: 1 1 auto; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(222px, 1fr)); gap: 9px; align-content: start;
-  padding: 19px 10px 10px; background: var(--felt);
+  padding: 19px 10px 14px; background: var(--felt);
   scrollbar-color: var(--fx-wood) #120c0a;
 }
 .fx-browse__list.is-missing { background: #120c0a; }
@@ -197,7 +197,7 @@
 }
 @media (max-width: 600px) {
   .fx-browse { padding: 10px; }
-  .fx-browse > .fx-modal__card { gap: 16px; padding-bottom: 12px; }
+  .fx-browse > .fx-modal__card { gap: 16px; padding-bottom: 5px; }
   .fx-browse.is-long > .fx-modal__card { height: calc(100dvh - 20px); max-height: none; }
   .fx-browse > .fx-modal__card > :not(.fx-modal__bar) { margin-inline: 5px; }
   .fx-browse__close { width: 36px; height: 36px; }

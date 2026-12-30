@@ -250,7 +250,7 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
   position: fixed; inset: 0; z-index: 190; display: grid; place-items: center; padding: 14px; pointer-events: none;
   font-family: var(--font-body); font-size: 20px; line-height: 1.1; color: var(--text);
 }
-.ms-pool > .fx-modal__card { max-width: 400px; pointer-events: auto; padding-bottom: 14px; animation: fx-wb-in .2s steps(4) both; }
+.ms-pool > .fx-modal__card { max-width: 400px; pointer-events: auto; padding-bottom: 7px; animation: fx-wb-in .2s steps(4) both; }
 .ms-pool__body { display: grid; gap: 18px; padding: 8px 12px 0; text-align: center; }
 .ms-pool__num { font-family: var(--font-title); font-size: 24px; font-weight: normal; line-height: 1.3; color: #ffd23a; text-shadow: 2px 2px 0 #000; }
 .ms-pool__mine { font-size: 28px; font-weight: normal; line-height: 1; }
@@ -280,7 +280,7 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
    Weekly recap (ui/WeeklyRecap.ts): two podiums that rise third, second,
    first, with a burst of confetti for the winners.
    ═══════════════════════════════════════════════════════════════════════ */
-.wk-recap > .fx-modal__card { max-width: 780px; gap: 12px; padding-bottom: 14px; animation: fx-wb-in .2s steps(4) both; }
+.wk-recap > .fx-modal__card { max-width: 780px; gap: 12px; padding-bottom: 7px; animation: fx-wb-in .2s steps(4) both; }
 .wk-recap.is-leaving { opacity: 0; transition: opacity .15s steps(3); }
 .wk-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 8px 12px 0; }
 .wk-body > :last-child { grid-column: 1 / -1; }
@@ -302,7 +302,7 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 @keyframes wk-rise { from { transform: translateY(40px); opacity: 0; } }
 @media (max-width: 600px) {
   .wk-recap { padding: 8px; }
-  .wk-recap > .fx-modal__card { max-width: 380px; gap: 9px; padding-bottom: 11px; }
+  .wk-recap > .fx-modal__card { max-width: 380px; gap: 9px; padding-bottom: 4px; }
   .wk-body { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 7px 8px 0; }
   .wk-board.fx-tagbox { gap: 6px; }
   .wk-board .fx-podium__medal { width: 26px; height: 26px; font-size: 13px; border-width: 2px; }
@@ -321,7 +321,7 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 }
 
 /* The Hall of Fame's button for it, beside the board picker. */
-.fx-front__recap { color: #4a2a06; background: var(--fx-brass); box-shadow: inset 0 2px 0 var(--fx-brass-hi), inset 0 -3px 0 var(--fx-brass-dk); }
+.fx-front__recap { color: #4a2a06; background: var(--fx-brass); box-shadow: inset 0 2px 0 var(--fx-brass-hi), inset 0 -3px 0 var(--fx-brass-dk), var(--fx-drop); }
 .fx-front__recap:active { transform: translateY(2px); }
 .fx-front__recap:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 600px) {

@@ -495,7 +495,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const goalFill = h('span', { class: 'fx-goal__fill' });
   const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'STEPS ›');
   const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
-    h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT', h('br'), 'STEP'),
+    h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT ', h('br'), 'STEP'),
     goalStar,
     h('div', { class: 'fx-goal__body' }, goalStep, goalText$, h('span', { class: 'fx-goal__bar' }, goalFill)),
     goalGo,
@@ -734,7 +734,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
 
       if (on) {
         const p = payPoints(state, t.id);
-        const txt = (phoneMq.matches ? '☰ PAY' : '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '')) + (p.free > 0 ? ` · ${p.free} FREE` : '');
+        const txt = (phoneMq.matches ? (innerWidth <= 380 ? 'PAY' : '☰ PAY') : '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '')) + (p.free > 0 ? ` · ${p.free} FREE` : '');
         if (payBtn.textContent !== txt) payBtn.textContent = txt;
         payBtn.classList.toggle('has-free', p.free > 0);
       }

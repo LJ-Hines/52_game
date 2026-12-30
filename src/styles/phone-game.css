@@ -76,7 +76,7 @@
   .fx-tableview .fx-tv__page {
     display: block; position: relative; min-height: 26px; padding: 0; font-size: 12px; line-height: 1; cursor: pointer; touch-action: manipulation;
     color: var(--fx-bar-text); background: var(--fx-bar); border: 2px solid var(--fx-wood-edge);
-    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk);
+    box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop);
   }
   .fx-tableview .fx-tv__page::after { content: ''; position: absolute; inset: -5px -4px; }
   .fx-tableview .fx-tv__page:disabled { visibility: hidden; }
@@ -138,6 +138,9 @@
   .fx-tableview .fx-c { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 2px; width: auto; height: auto; min-height: 0; padding: 0; }
   .fx-tableview .fx-c b { font-size: 20px; line-height: 1; }
   .fx-tableview .fx-c i { font-size: 16px; line-height: 1; }
+  /* The hand's colour is the card's own frame here: lifted and outlined as on
+     a big screen, it ran over the hand's name and pay just above. */
+  .fx-tableview .fx-c[data-h] { top: 0; border-color: var(--hc); outline-width: 1px; outline-offset: 0; }
 
   /* ---------- Dock ---------- */
   .fx-dock { --dock-h: 137px; flex: none; position: relative; display: block; }
@@ -145,25 +148,29 @@
   .fx-dock.has-auto { --dock-h: 167px; }
   .fx-dock > .fx-offers__timed { position: absolute; left: 50%; bottom: calc(100% + 14px); z-index: 6; width: max-content; max-width: calc(100% - 16px); transform: translateX(-50%); pointer-events: none; }
   .fx-dock.has-visitor > .fx-offers__timed { bottom: calc(100% + 56px); }
-  .fx-dock__bar { display: flex; align-items: flex-end; gap: 5px; padding-inline: 4px; }
+  .fx-dock__bar { display: flex; align-items: stretch; gap: 5px; padding: 0 2px 5px 0; }
   .fx-dock__tabs { flex: 1 1 auto; display: flex; gap: 4px; min-width: 0; }
   .fx-dock__tab {
     flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px;
-    min-width: 0; min-height: 30px; padding: 3px 4px 2px; cursor: pointer; touch-action: manipulation;
+    min-width: 0; min-height: 29px; padding: 3px 4px; cursor: pointer; touch-action: manipulation;
     font-family: var(--font-title) !important; font-size: 8px !important; line-height: 1; white-space: nowrap;
-    color: #d8c4a8; background: #3a2216; border: 2px solid var(--fx-wood-edge); border-bottom: 0;
+    color: #f3dcc0; background: var(--fx-wood); border: 2px solid var(--fx-wood-edge); text-shadow: 1px 1px 0 var(--fx-wood-dk);
+    box-shadow: inset 0 2px 0 var(--fx-wood-hi), inset 0 -3px 0 var(--fx-wood-dk), var(--fx-drop);
   }
   .fx-dock__tab[hidden] { display: none; }
-  .fx-dock__tab[aria-selected='true'] { color: var(--fx-bar-text); background: var(--fx-bar); box-shadow: inset 0 2px 0 var(--fx-bar-hi); }
-  .fx-dock__badge { padding: 2px 4px 1px; font-family: var(--font-body); font-size: 15px; line-height: 13px; color: #d8c4a8; background: #1a0f0a; border: 1px solid #000; }
+  .fx-dock__tab[aria-selected='true'] { color: var(--fx-bar-text); background: var(--fx-bar); text-shadow: 1px 1px 0 var(--fx-bar-dk); box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop); }
+  .fx-dock__tab:active { transform: translateY(2px); }
+  .fx-dock__badge { text-shadow: none; padding: 2px 4px 1px; font-family: var(--font-body); font-size: 15px; line-height: 13px; color: #d8c4a8; background: #1a0f0a; border: 1px solid #000; }
   .fx-dock__badge:empty { display: none; }
+  /* GOALS never has a count: no room kept for one, so its name sits centred. */
+  .fx-dock__tab[data-dock='goals'] .fx-dock__badge { display: none; }
   .fx-dock__tab.is-ready .fx-dock__badge { color: #08301c; background: #5cf09a; }
   .fx-dock__tab.is-nudge { animation: fx-dock-nudge .4s steps(2, end) 4; }
   @keyframes fx-dock-nudge { 50% { color: var(--fx-ink); background: var(--fx-mint); } }
   .fx-dock__help { flex: none; display: flex; }
   .fx-dock__help:empty { display: none; }
   .fx-dock__help > .fx-hud__btns { grid-auto-flow: column; gap: 4px; }
-  .fx-dock__help .fx-hud__help { width: 32px; height: 28px; margin: 0 0 2px; padding: 0; border-width: 2px; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); }
+  .fx-dock__help .fx-hud__help { width: 32px; height: 29px; margin: 0; padding: 0; border-width: 2px; box-shadow: inset 0 -3px 0 var(--fx-mint-dk), var(--fx-drop); }
   .fx-dock__body { height: var(--dock-h); padding: 6px; background: var(--fx-glass); border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px var(--fx-wood), inset 0 0 0 2px var(--fx-wood-dk); }
   .fx-dock__slot { height: 100%; }
   .fx-dock__slot[hidden] { display: none; }
@@ -174,7 +181,7 @@
   .fx-dock .fx-goalstack .fx-goal { display: grid; }
 
   /* Quick Shop: [table picker | BUY ALL], this table's four, everyone's four */
-  .fx-dock .fx-qs { height: 100%; max-height: none; overflow: hidden; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  .fx-dock .fx-qs { height: 100%; max-height: none; overflow: visible; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
   .fx-dock .fx-qs > .fx-win__bar, .fx-dock .fx-qs__more { display: none; }
   .fx-dock .fx-qs > .fx-win__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 5px; padding: 0; }
   .fx-dock .fx-qs > .fx-win__body > :is(.fx-qs__list, .fx-autobuy) { grid-column: 1 / -1; }
@@ -183,10 +190,14 @@
   .fx-dock .fx-tpick__label { gap: 1px; padding: 3px 2px 2px; }
   .fx-dock .fx-tpick__name { font-size: 8px; letter-spacing: 0; }
   .fx-dock .fx-tpick__sub { font-size: 13px; }
-  .fx-dock .fx-buyall { gap: 0 4px; height: 32px; padding: 2px 6px 4px; }
-  .fx-dock .fx-buyall b { font-size: 8px; letter-spacing: 0; }
-  .fx-dock .fx-buyall__price { min-height: 13px; font-size: 16px; line-height: 13px; }
-  .fx-dock .fx-buyall__what { font-size: 13px; line-height: 11px; }
+  .fx-dock .fx-buyall { grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; height: 33px; padding: 3px 5px 4px; border-width: 2px; box-shadow: inset 0 2px 0 #4cc088, inset 0 -3px 0 #0f4a2d, var(--fx-drop); }
+  .fx-dock .fx-buyall:disabled { box-shadow: inset 0 2px 0 #544a43, var(--fx-drop); }
+  .fx-dock .fx-buyall__cards { display: none; }
+  .fx-dock .fx-buyall:disabled .fx-buyall__bar { height: 3px; }
+  .fx-dock .fx-buyall b { font-size: 8px; letter-spacing: 0; text-shadow: 1px 1px 0 #0f4a2d; }
+  .fx-dock .fx-buyall:disabled b { text-shadow: 1px 1px 0 #1d1714; }
+  .fx-dock .fx-buyall__price { min-height: 13px; padding: 0 4px; font-size: 15px; line-height: 13px; box-shadow: none; }
+  .fx-dock .fx-buyall__what { padding: 0; font-size: 13px; line-height: 11px; background: none !important; }
   .fx-dock .fx-autobuy > :is(b, small) { display: none; }
   .fx-dock .fx-autobuy__btn { min-height: 26px; }
   .fx-dock .fx-autobuy__btn > span::before { content: 'AUTO: '; }
@@ -269,6 +280,9 @@
   .at-table .fx-dock .fx-autobuy__btn > span { order: 2; grid-column: 1 / -1; font-family: var(--font-body); font-size: 15px; line-height: 12px; white-space: nowrap; }
   .at-table .fx-dock .fx-autobuy__btn > span::before { content: none; }
   .at-table .fx-dock .fx-autobuy__btn[hidden] { display: none; }
+  /* One-line tags on the goal cards: two lines ran over the step's number. */
+  .at-table .fx-dock .fx-cardtag { font-family: var(--font-body); font-size: 13px; line-height: 12px; letter-spacing: 0; white-space: nowrap; }
+  .at-table .fx-dock .fx-cardtag br { display: none; }
   .at-table .fx-dock .fx-msn > .fx-msn__body { padding-top: 7px; }
   .at-table .fx-dock .fx-msn__set.fx-tagbox { gap: 1px; padding: 6px 4px 1px; }
   .at-table .fx-dock .fx-msn__row { gap: 0 5px; padding: 0 4px 1px 6px; }
@@ -281,6 +295,7 @@
   .app-table .fx-hud__stats { display: none; }
   .at-table .fx-tableview .fx-tv__mid { padding-top: 0; }
   .at-table .fx-tableview .fx-lines { row-gap: 3px; }
+  .at-table .fx-tableview .fx-c b { font-size: 17px; }
 }
 @media (max-width: 380px) {
   .at-table .fx-tableview .fx-cards { gap: 2px; }
@@ -290,10 +305,21 @@
   .fx-tableview .fx-tv__titlerow .fx-tv__title { font-size: 16px; }
   .fx-tableview .fx-tv__titlerow { gap: 2px; }
   .fx-tableview .fx-tv__nav { width: 24px; }
-  .fx-tableview .fx-tv__strip { grid-template-columns: 26px minmax(0, 1fr) 26px; gap: 3px; }
+  .fx-tableview .fx-tv__strip { grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 2px; }
   .fx-tableview .fx-tv__left .fx-back { padding-inline: 4px; }
   .fx-dock__tab { gap: 3px; padding-inline: 2px; letter-spacing: -.5px; }
-  .fx-dock .fx-qs__name { letter-spacing: -.5px; }
+  .fx-dock .fx-tpick__top { gap: 3px; }
+  .fx-dock .fx-buyall__what { letter-spacing: -.4px; }
+  .fx-dock .fx-cardtag { font-family: var(--font-body); font-size: 13px; line-height: 12px; letter-spacing: 0; white-space: nowrap; }
+  .fx-dock .fx-cardtag br { display: none; }
+  .fx-dock .fx-qs__name { font-size: 13px; letter-spacing: -.5px; }
+  /* PAY and the tip jar share the decks' line: on one of their own they cost a
+     whole row of decks. */
+  .fx-tableview .fx-tv__strip { flex-basis: 110px; }
+  .fx-tableview .fx-tv__sub { font-size: 15px; letter-spacing: -.4px; }
+  .fx-tableview .fx-tv__pay { padding-inline: 4px; }
+  .fx-tableview .fx-tv__act:not([hidden], .fx-tv__act--multi, .fx-tv__act--deck, .fx-tv__act--up, .fx-tv__act--all) { gap: 3px; padding-inline: 4px; }
+  .fx-tableview .fx-tv__act :is(b, span) { font-size: 15px; letter-spacing: -.5px; }
   .fx-shufbar > .fx-auto span { white-space: nowrap; font-size: 14px; }
   .fx-shufbar > .fx-auto { padding-inline: 6px; }
 }
