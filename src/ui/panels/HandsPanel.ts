@@ -26,6 +26,7 @@ import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
 import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
 import { payTablesUnlocked } from '../../game/payTables';
+import { andTables, openMoreTables } from '../../game/mysteries';
 import { handArt } from '../art/cardArt';
 import { HandBrowser } from '../HandBrowser';
 import { MasteryModal } from '../MasteryModal';
@@ -341,7 +342,7 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   const view = liveRender({
     state, root, host,
     // Rebuild only when a type is first found or completed, or a lap ends.
-    key: () => JSON.stringify([state.collectionLaps, state.runRounds, payTablesUnlocked(state), state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
+    key: () => JSON.stringify([state.collectionLaps, state.runRounds, state.handsComplete && state.tablesShort, state.cashOutTables, payTablesUnlocked(state), state.handMastery, TRACKED_HANDS.map((t) => [found(t) > 0, done(t)])]),
     render: () => {
       // Rarest first: sort by total ascending.
       const order = [...TRACKED_HANDS].sort((a, b) => HAND_TOTALS[a] - HAND_TOTALS[b]);
@@ -352,10 +353,12 @@ export function HandsPanel({ state }: Deps): HTMLElement {
           slug: 'album-progress', title: state.collectionLaps ? `Round ${state.runRounds + 1} Progress` : 'Collection Progress',
           blurb: state.runComplete
             ? 'Every hand found, so you can cash out this run whenever you like. This is a fresh book for the next round; a cash-out empties it.'
+            : state.handsComplete
+            ? `Every hand found! ${openMoreTables(state)} and you can cash out this run. This is a fresh book for the next round; a cash-out empties it.`
             : state.platinumUnlocked
               ? state.roundsNeeded > 1
-                ? `Find every hand ${state.roundsNeeded} times this run and you can cash out for platinum. ${state.runRounds} of ${state.roundsNeeded} done.`
-                : 'A fresh book for this run. Find every hand and you can cash out for platinum.'
+                ? `Find every hand ${state.roundsNeeded} times this run${andTables(state)}, and you can cash out for platinum. ${state.runRounds} of ${state.roundsNeeded} done.`
+                : `A fresh book for this run. Find every hand${andTables(state)}, and you can cash out for platinum.`
               : 'Every new hand you are dealt goes in the book. Find them all to unlock something big.',
           body: progressBoard(), layout: 'free',
         }),

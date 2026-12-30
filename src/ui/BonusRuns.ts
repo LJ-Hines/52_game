@@ -15,7 +15,7 @@ import {
 import { bonusBlocked, bonusPower, currentOffer, goHome, homeNews, quitBonusRun, startBonusRun, type HomeComing } from '../game/bonusSession';
 import { cueNow } from '../game/gameAudio';
 import { RARITIES, charmColor, charmName, charmText } from '../game/luckyCharms';
-import { MYSTERY_ICON, MYSTERY_NAME, bonusRunsHint } from '../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, bonusRunsHint, openMoreTables } from '../game/mysteries';
 import { collectionTotals } from '../game/handCollection';
 import type { GameState } from '../game/state';
 import { formatMoney } from '../utils/format';
@@ -201,7 +201,7 @@ function newsBox(real: GameState, n: { earned: number; shuffles: number; tiers: 
   return tagBox('YOUR OWN CASINO', 'mint',
     h('b', {}, `+${formatMoney(n.earned)}`),
     h('span', {}, `${n.shuffles.toLocaleString('en-US')} shuffles${n.tiers ? ` · ${n.tiers} achievement tier${n.tiers === 1 ? '' : 's'}` : ''} while you were here`),
-    h('span', {}, `${n.hands.toLocaleString('en-US')} new hands · Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full${real.runComplete ? ' · ready to cash out' : ''}`));
+    h('span', {}, `${n.hands.toLocaleString('en-US')} new hands · Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full${real.runComplete ? ' · ready to cash out' : real.handsComplete ? ` · ${openMoreTables(real).toLowerCase()} to cash out` : ''}`));
 }
 
 function openDetails(state: GameState): void {

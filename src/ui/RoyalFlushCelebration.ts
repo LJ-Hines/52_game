@@ -17,6 +17,7 @@ import type { Suit } from '../core/types';
 import { decodeHand, HAND_TOTALS, TRACKED_HANDS } from '../game/handCollection';
 import type { HandType } from '../core/types';
 import { roundChips } from '../game/angelPrestige';
+import { openMoreTables } from '../game/mysteries';
 import { payTablesUnlocked } from '../game/payTables';
 import { cueNow } from '../game/gameAudio';
 import type { CueId } from '../game/cues';
@@ -85,9 +86,10 @@ export function showCollectionCelebration(state: GameState, onGone?: () => void)
   const first = lap <= 1;
   const point = payTablesUnlocked(state);
   const chips = roundChips(state.runRounds, state.angel.cashOuts ?? 0);
+  const short = state.handsComplete && state.tablesShort ? openMoreTables(state) : '';
   const extras = [
     chips ? `+${chips} PLATINUM` : '',
-    first ? 'CASHING OUT UNLOCKED' : '1 HAND TO MASTER',
+    first ? (short ? `${short.toUpperCase()} TO CASH OUT` : 'CASHING OUT UNLOCKED') : '1 HAND TO MASTER',
     !first && point ? '+1 PAY TABLE POINT' : '',
   ].filter(Boolean).join(' · ');
   const total = TRACKED_HANDS.reduce((n, t) => n + HAND_TOTALS[t], 0);
@@ -104,12 +106,12 @@ export function showCollectionCelebration(state: GameState, onGone?: () => void)
         h('span', { class: 'rf-cel__tile-count' }, HAND_TOTALS[t].toLocaleString('en-US')),
       )),
     ),
-    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `You have found every hand ${lap} times now. ${!state.runComplete ? `Find them ${state.roundsNeeded - state.runRounds === 1 ? 'once' : `${state.roundsNeeded - state.runRounds} times`} more and you can cash out this run.` : state.nextRoundChips ? 'Cash out, or find them again for 1 more platinum.' : 'Cash out whenever you like.'}`,
+    sub: first ? 'Every one of the 9 hand types, in every possible combination.' : `You have found every hand ${lap} times now. ${short ? `${short} and you can cash out this run.` : !state.runComplete ? `Find them ${state.roundsNeeded - state.runRounds === 1 ? 'once' : `${state.roundsNeeded - state.runRounds} times`} more and you can cash out this run.` : state.nextRoundChips ? 'Cash out, or find them again for 1 more platinum.' : 'Cash out whenever you like.'}`,
     counterLabel: 'UNIQUE HANDS', counterTo: total, counterPrefix: '',
     footnote: `♛ ${extras}`,
     unlock: true,
     ariaLabel: first
-      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. Cashing out is unlocked.`
+      ? `Collection complete! All ${total.toLocaleString('en-US')} unique poker hands found. ${short ? `${short} to cash out.` : 'Cashing out is unlocked.'}`
       : `Round ${state.runRounds} complete! ${state.runComplete ? 'You can cash out this run, and you' : 'You'} have a hand to master.`,
     onGone,
     prompt: true,

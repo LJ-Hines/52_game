@@ -334,6 +334,9 @@ export function perkLevel(levels: Record<string, number>, id: string): number {
  *     be cashed out, so one-round runs can't be repeated for platinum.
  */
 export const TWO_ROUND_CASH_OUTS = 3;
+/** Tables a run needs open as well, so that hands found while the player is away
+ *  can't finish it on a floor nobody built. */
+export const CASH_OUT_TABLES = 6;
 /** Rounds a run needs before it can be cashed out. */
 export const roundsNeeded = (cashOuts: number): number => cashOuts >= TWO_ROUND_CASH_OUTS ? 2 : 1;
 /** What finishing round `n` (1 = first) of a run adds. */

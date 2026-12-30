@@ -233,6 +233,8 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   /** When the player was first seen short of cash for the current step. */
   let savingSince: number | null = null;
   let away = !!state.bonusRun;
+  /** Every hand found, and only tables missing for a cash-out. */
+  let waiting = state.handsComplete && !state.runComplete;
 
   function compare(): void {
     // Two casinos aren't compared, and a bonus run has its own goal.
@@ -241,8 +243,20 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       step = currentGuideStep(state, purchases);
       offer = onOffer();
       savingSince = null;
+      waiting = false;
       return;
     }
+    // The last table a cash-out was waiting for. (Finding the last hand has a party.)
+    if (waiting && state.runComplete) {
+      say({
+        tag: 'READY TO CASH OUT', tone: 'silver', icon: '♛', rank: 4, go: 'CASH OUT',
+        text: `${state.cashOutTables} tables and every hand found`,
+        sub: `+${state.platinumPending} platinum when you cash out`,
+        to: { view: 'manage', office: 'cash', find: '.fx-desk__main' },
+        fresh: () => state.runComplete,
+      });
+    }
+    waiting = state.handsComplete && !state.runComplete;
     const next = currentGuideStep(state, purchases);
     // Steps can also be done out of turn: then the one on the card stays.
     // Cashing out has its own big moment.

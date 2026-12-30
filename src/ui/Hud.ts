@@ -17,7 +17,7 @@ import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
-import { popularityLock, rushRuledOut } from '../game/mysteries';
+import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
 import { HelpModal } from './HelpModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
@@ -177,10 +177,10 @@ export class Hud {
     const book = collectionTotals(state.handCollection);
     hold(this.viewPill, rule ? RULES[rule].name.length + 5 : 12);
     setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
-      : `${RULES[rule].name.toUpperCase()} ${state.runComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
+      : `${RULES[rule].name.toUpperCase()} ${state.handsComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
     this.viewPill.classList.toggle('is-on', onFloor && !rule);
     this.viewPill.classList.toggle('fx-pill--rule', !!rule);
-    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : 'Find every hand, then cash out.'}` : '';
+    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : state.handsComplete ? `${openMoreTables(state)}, then cash out.` : `Find every hand${andTables(state)}, then cash out.`}` : '';
     if (this.viewPill.title !== ruleTip) this.viewPill.title = ruleTip;
 
     if (!state.shop.autoShuffleUnlocked) {

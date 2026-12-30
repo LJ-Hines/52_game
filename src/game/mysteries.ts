@@ -97,6 +97,14 @@ export function staffHint(s: GameState, role: StaffRole): string {
 export function cashOutHint(): string {
   return `Find every poker hand ${FIND_OUT}. The Hands page keeps count.`;
 }
+/** "Open 2 more tables": what a run with every hand found still needs. */
+export function openMoreTables(s: GameState): string {
+  return `Open ${s.tablesShort} more table${s.tablesShort === 1 ? '' : 's'}`;
+}
+/** " and have 6 tables open", to follow "find every hand". */
+export function andTables(s: GameState): string {
+  return s.cashOutTables > 1 ? ` and have ${s.cashOutTables} tables open` : '';
+}
 /** How to get Hand Upgrades. Cashing out is a secret of its own until every hand is found. */
 export function handUpgradesHint(s: GameState): string {
   if (handUpgradesKnown(s)) return `Learn ${ANGEL_UPGRADES.hand_upgrades!.name} in the Talent Ledger`;
