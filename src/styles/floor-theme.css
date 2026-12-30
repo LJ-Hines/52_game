@@ -4139,11 +4139,18 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
    with its number centred; a little more side room for the side bulbs. */
 @media (max-width: 600px) {
   .fx-hud { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); padding: 13px 15px 12px; }
-  .fx-hud__logo { justify-content: center; align-self: stretch; padding: 4px 4px 3px; gap: 5px; }
-  .fx-hud__suits { display: flex; flex-direction: column; gap: 1px; font-size: 11px; }
-  .fx-hud__neon { font-size: 20px; }
+  .fx-hud__logo { --n: 20px; position: relative; justify-content: center; align-self: stretch; padding: 4px 4px 3px; }
+  .fx-hud__neon { font-size: var(--n); }
+  /* FACTORIAL fills the sign, so the suits stand either side of the 52, above it. */
+  .fx-hud__suits {
+    position: absolute; top: 50%; left: calc(50% - var(--n) * 1.6); transform: translate(-50%, calc(-50% - var(--n) * .33));
+    display: flex; flex-direction: column; align-items: center; gap: 0; font-size: calc(var(--n) * .65);
+  }
+  .fx-hud__neon + .fx-hud__suits { left: calc(50% + var(--n) * 1.6); }
   .fx-hud__cash { justify-content: center; padding: 3px 6px; }
 }
+
+@media (max-width: 340px) { .fx-hud__logo { --n: 16px; } }
 
 @media (max-width: 600px) {
   .fx-goalstack :is(.fx-goal__step, .fx-pinned__tier) { letter-spacing: 0; line-height: 1.3; }
