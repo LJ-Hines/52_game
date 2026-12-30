@@ -8,7 +8,7 @@
  *
  * Bump CACHE_VERSION whenever you change the SW logic.
  */
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const CACHE_NAME = `52game-${CACHE_VERSION}`;
 const CORE_ASSETS = [
   './',

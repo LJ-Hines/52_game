@@ -178,19 +178,6 @@ function showTitle(): void {
     TitleScreen({
       hasSave: hadSave,
       onPlay: startApp,
-      onReset: () => {
-        if (confirm('Reset save? This cannot be undone.')) {
-          // Suspend before reload to defeat the beforeunload/pagehide
-          // autosave handlers — otherwise the just-cleared save would
-          // be re-written from the in-memory state.
-          saveSystem.suspend();
-          saveSystem.clear();
-          // Clear the tutorial "seen" flag so the onboarding tour
-          // re-runs after a full wipe.
-          Tutorial.clearSeen();
-          location.reload();
-        }
-      },
     }),
   );
 }
