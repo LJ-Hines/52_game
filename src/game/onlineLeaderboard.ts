@@ -140,6 +140,21 @@ function payload(state: GameState) {
   };
 }
 
+/** The last numbers of a run that was cashed out, until they reach the board. */
+let runEnd: ReturnType<typeof payload> | null = null;
+
+/**
+ * Call just before a cash-out resets the run. Its final money counts for the
+ * weekly board, so if this post can't go through, the next one sends it.
+ */
+export function submitRunEnd(state: GameState): void {
+  if (!canSubmit) return;
+  const end = payload(state);
+  // Several runs ended offline: the biggest is the one that can score.
+  if (!runEnd || end.run >= runEnd.run) runEnd = end;
+  void submitScores(state, { gapMs: 0 });
+}
+
 /**
  * Send this player's numbers if they changed and the last send was at least
  * `gapMs` ago. Never throws; the board just misses an update.
@@ -147,11 +162,17 @@ function payload(state: GameState) {
 export async function submitScores(played: GameState, opts: { gapMs?: number; keepalive?: boolean } = {}): Promise<void> {
   if (!canSubmit || inFlight) return;
   // During a bonus run the numbers that count are the real casino's.
-  const body = payload(played.home ?? played);
+  const latest = payload(played.home ?? played);
+  // A finished run goes first, under the name the player has now.
+  const ended = runEnd;
+  const body = ended ? { ...ended, name: latest.name } : latest;
   if (body.shuffles <= 0) return; // nothing worth posting yet
   const key = JSON.stringify(body);
   const now = Date.now();
-  if (key === lastSentKey) return;
+  if (key === lastSentKey) {
+    if (ended) runEnd = null; // the board has it already
+    return;
+  }
   if (now - lastSentAt < (opts.gapMs ?? SUBMIT_EVERY_MS)) return;
   lastSentAt = now;
   let sent = false;
@@ -167,6 +188,7 @@ export async function submitScores(played: GameState, opts: { gapMs?: number; ke
     if (res.ok) {
       sent = true;
       lastSentKey = key;
+      if (runEnd === ended) runEnd = null;
       if (starts) {
         startsSentAt = now;
         forgetStarts(starts);

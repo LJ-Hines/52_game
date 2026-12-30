@@ -5,7 +5,7 @@
 import { STAFF_ROLES, VALET, staffRuledOut, valetCost, visitorsOpen } from './visitors';
 import { ruleBlocksMultiHand, ruleDeckPrice, ruleOn, ruleReason, ruleTableCap, startMultiHand } from './houseRules';
 import { BONUS_TABLES, bonusPrice, bonusStartHands, handicapOn } from './bonusRun';
-import { submitScores } from './onlineLeaderboard';
+import { submitRunEnd } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
@@ -679,7 +679,7 @@ export class Purchases {
     // Jackpot Seed starts the next run from a share of this run's best.
     st.angel.lastJackpotPeak = st.pit.runPeak;
     // The run's final money, for the weekly board (it is about to be reset).
-    void submitScores(st, { gapMs: 0 });
+    submitRunEnd(st);
     const rule = st.house.active;
     st.resetRun();
     st.events.emit('cashout', { angelsGained: c.angels });
