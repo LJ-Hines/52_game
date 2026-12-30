@@ -25,6 +25,7 @@
 import type { Card } from '../core/Card';
 import type { HandType, Suit, Rank, DetectedDetails } from '../core/types';
 import { RANKS, SUITS } from '../core/types';
+import { cardCodes } from '../core/cardCodes';
 
 const SUIT_INDEX: Record<Suit, number> = { Spades: 0, Hearts: 1, Diamonds: 2, Clubs: 3 };
 const RANK_INDEX: Record<Rank, number> = Object.fromEntries(
@@ -56,6 +57,9 @@ const BINOM: number[][] = (() => {
   return t;
 })();
 
+/** The same table in one flat array: C(n, k) at n × 6 + k. */
+const CHOOSE = Int32Array.from({ length: 53 * 6 }, (_, i) => BINOM[Math.floor(i / 6)]![i % 6]!);
+
 /**
  * Colex rank — unique index in [0, 2,598,960) for any 5-card hand.
  * Implementation: sort card indices ascending, then rank = Σ C(c_k, k+1).
@@ -68,6 +72,22 @@ export function handIndex(cards: ReadonlyArray<{ suit: Suit; rank: Rank }>): num
     rank += BINOM[sorted[k]!]![k + 1]!;
   }
   return rank;
+}
+
+/** Same, for the five cards from `at` in a deck of card codes. */
+function handIndexAt(codes: Uint8Array, at: number): number {
+  let a = codes[at]!, b = codes[at + 1]!, c = codes[at + 2]!, d = codes[at + 3]!, e = codes[at + 4]!, t: number;
+  // Sorted, lowest first (nine compare-and-swaps).
+  if (a > b) { t = a; a = b; b = t; }
+  if (d > e) { t = d; d = e; e = t; }
+  if (c > e) { t = c; c = e; e = t; }
+  if (c > d) { t = c; c = d; d = t; }
+  if (a > d) { t = a; a = d; d = t; }
+  if (a > c) { t = a; a = c; c = t; }
+  if (b > e) { t = b; b = e; e = t; }
+  if (b > d) { t = b; b = d; d = t; }
+  if (b > c) { t = b; b = c; c = t; }
+  return CHOOSE[a * 6 + 1]! + CHOOSE[b * 6 + 2]! + CHOOSE[c * 6 + 3]! + CHOOSE[d * 6 + 4]! + CHOOSE[e * 6 + 5]!;
 }
 
 /** Inverse of handIndex. Returns the 5 card indices (sorted ascending). */
@@ -336,19 +356,21 @@ export function ingestHands(
   const out: { type: HandType; index: number }[] = [];
   const watched: { type: HandType; index: number }[] = [];
 
+  const codes = cardCodes(cards);
   const addAt = (type: HandType, start: number): void => {
     if (start < 0 || start + 5 > cards.length) return;
     const set = collection.found[type];
     if (!set) return;
-    const idx = handIndex(cards.slice(start, start + 5));
-    if (idx < 0) return;
+    const idx = handIndexAt(codes, start);
     if (watch?.has(idx)) watched.push({ type, index: idx });
-    if (!set.has(idx)) {
-      set.add(idx);
-      const b = bitmaps.get(set);
-      if (b && idx < ALL_HANDS) b[idx >>> 3]! |= 1 << (idx & 7);
-      out.push({ type, index: idx });
-    }
+    // Ask the bitmap, not the set: looking things up in a set of hundreds of
+    // thousands of hands is slow, and nearly every hand is already in it.
+    const b = bitmapOf(set);
+    const bit = 1 << (idx & 7);
+    if (b[idx >>> 3]! & bit) return;
+    b[idx >>> 3]! |= bit;
+    set.add(idx);
+    out.push({ type, index: idx });
   };
 
   for (const i of detected.royalFlushes)    addAt('Royal Flush',     i);

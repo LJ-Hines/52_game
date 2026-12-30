@@ -28,6 +28,7 @@ import { doubleCashOn } from '../game/bonusRun';
 import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
+import { blinker, nowAndThen } from './flicker';
 /** Write text only when it changed (a same-text write still invalidates layout). */
 /** Give a lamp room for `chars` letters, so its text can change without the
  *  lamps beside it moving (steady.css). */
@@ -37,7 +38,10 @@ function hold(el: HTMLElement, chars: number): void {
 }
 
 function setText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
+  if (el.textContent === text) return;
+  // Edit the text in place: swapping it for a new one lays out more of the page.
+  const only = el.childNodes.length === 1 ? el.firstChild! : null;
+  if (only?.nodeType === Node.TEXT_NODE) only.nodeValue = text; else el.textContent = text;
 }
 
 interface Deps {
@@ -77,6 +81,8 @@ export class Hud {
   private readonly trialScore: HTMLElement;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
+  /** Lamps that blink while they're on. */
+  private readonly blink: Record<'rush' | 'trial' | 'twice' | 'speed' | 'streak', (on: boolean) => void>;
 
   constructor(private readonly deps: Deps) {
     const { state } = deps;
@@ -150,6 +156,15 @@ export class Hud {
       h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, this.uniqueBar));
 
     this.offs.push(attachMarquee(this.el));
+    // The sign dips twice, every 7 seconds.
+    this.offs.push(nowAndThen(this.el.querySelector<HTMLElement>('.fx-hud__neon')!, [
+      { opacity: 1 }, { opacity: 0.55, offset: 0.2 }, { opacity: 1, offset: 0.5 }, { opacity: 0.55, offset: 0.8 }, { opacity: 1 },
+    ], 350, 7000));
+    this.blink = {
+      rush: blinker(this.rushPill, 250), trial: blinker(this.trialPill, 400), twice: blinker(this.doublePill, 400),
+      speed: blinker(this.speedPill, 400), streak: blinker(this.streakPill, 400),
+    };
+    this.offs.push(() => { for (const set of Object.values(this.blink)) set(false); });
     this.offs.push(state.events.on('change', () => this.refresh()));
     this.timer = window.setInterval(() => this.refreshSaved(), 1000);
     this.refresh();
@@ -245,6 +260,11 @@ export class Hud {
       hold(this.trialScore, 6 + 1 + goal.length + (left ? 3 + String(HAND_TRIAL_SHUFFLES).length + 5 : 0) + 7);
     }
 
+    this.blink.rush(rush);
+    this.blink.trial(!!tr);
+    this.blink.twice(!!twice);
+    this.blink.speed(!this.speedPill.hidden);
+    this.blink.streak(!this.streakPill.hidden);
     this.refreshSaved();
   }
 

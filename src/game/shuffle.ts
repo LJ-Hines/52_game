@@ -662,7 +662,8 @@ export class ShuffleEngine {
       score: line.lastScore,
       bestHand,
       firstSeen,
-      rollingMedian: this.recentMedianLineScore(),
+      // (Worked out only for the few hands worth keeping.)
+      rollingMedian: () => this.recentMedianLineScore(),
       capBonus: state.chipShop.archiveCapBonus,
       ...(momentId ? { momentId } : {}),
       keepRoyals: keepsRoyals(state),
