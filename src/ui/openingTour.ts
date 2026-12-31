@@ -28,7 +28,7 @@ const WELCOME: TutorialStep[] = [
     scene: 'floor',
     action: 'host',
     settleMs: 600,
-    padding: 4,
+    padding: 8,
     title: 'Welcome, Boss!',
     body: 'So you\'re the new owner! I\'m the Casino Manager. Let me show you around before I go.',
   },
@@ -136,7 +136,7 @@ const GOODBYE: TutorialStep = {
   scene: 'floor',
   action: 'host',
   settleMs: 900,
-  padding: 4,
+  padding: 8,
   title: 'Over to You',
   body: 'Shuffle, earn, buy more decks. Make this place big and I\'ll be back for a job! The ? button plays this again.',
 };
