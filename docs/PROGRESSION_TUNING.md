@@ -1257,4 +1257,6 @@ always empties every jar the moment it's full, so this shows only what the chip 
 | 2 rounds in run 2, More Tables 2 first | 7.1 to 10.4 h | 2.9 to 3.0 h | 2.5 to 2.6 h | run 3 |
 | 2 rounds in run 2, Tip Runs first | 7.1 to 7.3 h | 2.9 to 3.0 h | 2.4 to 2.5 h | run 3 |
 
-Taking it before More Tables 2 costs nothing in run 3: that run doesn't get past 8 tables either way.
+Taking it before More Tables 2 costs nothing in run 3 at these prices: that run doesn't get past 8 tables either way.
+With the cheaper decks of v38 one of two playthroughs that took More Tables 2 opened a 9th, near the end of the run.
+Taking it instead of Hand Upgrades does cost something: the Casino Manager was hired in run 4, not run 3.
