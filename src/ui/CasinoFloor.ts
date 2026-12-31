@@ -1526,9 +1526,11 @@ export class CasinoFloor {
     pic = document.createElement('canvas');
     pic.width = pic.height = k === 2 ? 14 : 11;
     const g = pic.getContext('2d')!, n = pic.width;
-    g.fillStyle = '#000'; g.fillRect(1, 0, n - 2, n); g.fillRect(0, 1, n, n - 2);
-    g.fillStyle = RARITIES[c.rarity].color; g.fillRect(1, 1, n - 2, n - 2);
-    g.fillStyle = '#17121c'; g.fillRect(2, 2, n - 4, n - 4);
+    // (The big badge has no black edge, so its emblem keeps clear of the frame.)
+    const e = k === 2 ? 0 : 1;
+    if (e) { g.fillStyle = '#000'; g.fillRect(1, 0, n - 2, n); g.fillRect(0, 1, n, n - 2); }
+    g.fillStyle = RARITIES[c.rarity].color; g.fillRect(e, e, n - 2 * e, n - 2 * e);
+    g.fillStyle = '#17121c'; g.fillRect(e + 1, e + 1, n - 2 * e - 2, n - 2 * e - 2);
     g.fillStyle = charmColor(c.target);
     const bmp = TYPE_BMP[CHARM_EMBLEM[c.target]], o = (n - 5 * k) / 2;
     for (let yy = 0; yy < 5; yy++) {
@@ -1551,7 +1553,7 @@ export class CasinoFloor {
     const n = k === 2 ? 14 : 11;
     const step = Math.min(n + 1, Math.floor((TW - 10 - n) / Math.max(1, slots - 1)));
     const cx = Math.round(x + TW / 2 - ((slots - 1) * step + n) / 2);
-    const cy = y + (PORTRAIT ? CARD_H + (LARGE ? 18 : 17) + (k === 2 ? 0 : 1) : 30);
+    const cy = y + (PORTRAIT ? CARD_H + 18 + (k === 2 ? 0 : 1) : 30);
     for (let i = 0; i < slots; i++) {
       const c = on[i], px = cx + i * step;
       if (c) { g.drawImage(this.charmPic(c, k), px, cy); continue; }
