@@ -1,13 +1,16 @@
 /**
  * The Casino Manager's walkthrough — runs once, straight after they're first
  * hired, and shows how to change a table's pay table: the player presses the
- * real CUT and + on Table 1. SHOW ME AGAIN in the Casino Manager's briefing
+ * real sliders on Table 1. SHOW ME AGAIN in the Casino Manager's briefing
  * (click them on the floor) replays it.
  */
 import type { GameState } from '../game/state';
 import { hasPayTable, paySteps } from '../game/payTables';
 import { rewardLaps } from '../game/laps';
 import { Tutorial, PAY_TOUR_FLAG_KEY, type TutorialStep } from './Tutorial';
+
+/** A finger is still on a slider: wait for it to let go before moving on. */
+const sliding = (): boolean => document.querySelector('.fx-pay__range:active') !== null;
 
 function steps(state: GameState): TutorialStep[] {
   const table = state.tables[0]?.id ?? 1;
@@ -44,12 +47,11 @@ function steps(state: GameState): TutorialStep[] {
       payTable: true,
       settleMs: 200,
       padding: 4,
-      tryIt: () => paySteps(state, table, 'Straight Flush') === -1,
-      title: 'First, Cut a Hand',
+      tryIt: () => !sliding() && paySteps(state, table, 'Straight Flush') === -1,
+      title: 'Slide One Left',
       body:
-        'Upgrades here are paid for with cuts. A cut hand pays 10% less at ' +
-        'this table and gives you 1 point. Straight Flushes hardly ever turn ' +
-        'up, so you won\'t miss much. Press CUT.',
+        'Straight Flushes hardly ever turn up, so let\'s pay them less. ' +
+        'Slide this one left to -10% and you get a point.',
     },
     {
       id: 'pay-add',
@@ -58,12 +60,11 @@ function steps(state: GameState): TutorialStep[] {
       payTable: true,
       settleMs: 200,
       padding: 4,
-      tryIt: () => paySteps(state, table, 'One Pair') > 0,
-      title: 'Then Upgrade Another',
+      tryIt: () => !sliding() && paySteps(state, table, 'One Pair') > 0,
+      title: 'Slide One Right',
       body:
-        'Each point adds 10% to a hand, and points stack up on the same one. ' +
-        'Pairs land all the time, so a little more on each adds up. Press + to ' +
-        'spend your point.',
+        'Pairs land all the time, so spend your point here. ' +
+        'Slide this one right to +10%.',
     },
     {
       id: 'pay-done',
@@ -80,7 +81,7 @@ function steps(state: GameState): TutorialStep[] {
     },
   ];
   // Someone who set this table up before the walkthrough existed knows how, and
-  // may have no point free (or Pairs cut), so the + to press could be greyed out.
+  // may have no point free, so the slider to push up could be stuck.
   return hasPayTable(state, table) ? list.filter((x) => !x.tryIt) : list;
 }
 

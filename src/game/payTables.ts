@@ -69,41 +69,24 @@ function write(s: GameState, tableId: number, hand: HandType, v: number): void {
   s.markChanged();
 }
 
-type Result = { ok: true } | { ok: false; reason: string };
-
-/** Cut a hand by 10% (gives a point), or undo the cut (takes one back). */
-export function setPayCut(s: GameState, tableId: number, hand: HandType, cut: boolean): Result {
-  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Hire the Casino Manager to unlock pay tables' };
+/** The highest step a hand can reach on a table with the points free there. */
+export function payReach(s: GameState, tableId: number, hand: HandType): number {
   const v = paySteps(s, tableId, hand);
-  if (cut) {
-    if (v === -1) return { ok: true };
-    if (v > 0) return { ok: false, reason: 'Take the points off this hand first' };
-    write(s, tableId, hand, -1);
-    return { ok: true };
-  }
-  if (v !== -1) return { ok: true };
-  if (payPoints(s, tableId).free < 1) return { ok: false, reason: 'That point is in use: take a point off another hand first' };
-  write(s, tableId, hand, 0);
-  return { ok: true };
+  return Math.max(v, Math.min(PAY_MAX, v + payPoints(s, tableId).free));
 }
 
-/** Put one free point (+10%) on a hand. */
-export function addPayPoint(s: GameState, tableId: number, hand: HandType): Result {
-  if (!payTablesUnlocked(s)) return { ok: false, reason: 'Hire the Casino Manager to unlock pay tables' };
-  const v = paySteps(s, tableId, hand);
-  if (v === -1) return { ok: false, reason: 'This hand is cut on this table' };
-  if (v >= PAY_MAX) return { ok: false, reason: `This hand is at its most: +${Math.round(PAY_MAX * PAY_STEP * 100)}%` };
-  if (payPoints(s, tableId).free < 1) return { ok: false, reason: 'No free points: cut a hand by 10% to get one' };
-  write(s, tableId, hand, v + 1);
-  return { ok: true };
+/** The highest step any hand could reach: every other hand cut for its point. */
+export function payTop(s: GameState): number {
+  return Math.min(PAY_MAX, PAY_HANDS.length - 1 + rewardLaps(s));
 }
 
-/** Take one point back off a hand. */
-export function removePayPoint(s: GameState, tableId: number, hand: HandType): Result {
+/** Set a hand's step, as far as the free points go. Returns where it landed. */
+export function setPaySteps(s: GameState, tableId: number, hand: HandType, step: number): number {
   const v = paySteps(s, tableId, hand);
-  if (v <= 0) return { ok: false, reason: 'No points on this hand' };
-  write(s, tableId, hand, v - 1);
-  return { ok: true };
+  if (!payTablesUnlocked(s)) return v;
+  const to = Math.max(-1, Math.min(payReach(s, tableId, hand), Math.round(step)));
+  if (to !== v) write(s, tableId, hand, to);
+  return to;
 }
 
 /** Back to the standard pay table. */
