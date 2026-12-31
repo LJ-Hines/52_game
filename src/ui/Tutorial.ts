@@ -123,9 +123,9 @@ export class Tutorial {
   private readonly keyHandler = (e: KeyboardEvent): void => {
     if (!this.active) return;
     if (e.key === 'Escape') { e.preventDefault(); this.finish(); }
-    else if (e.key.startsWith('Arrow') && e.target === this.field) return;
+    else if (e.key.startsWith('Arrow') && e.target instanceof HTMLInputElement) return;
     else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); this.next(); }
-    // (Typing in the popup's text box: the arrows move the cursor.)
+    // (In the popup's text box or on a slider, the arrows belong to that.)
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 

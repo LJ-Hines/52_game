@@ -65,7 +65,7 @@ function duties(role: StaffRole): [string, string][] {
   }
   return [
     ['PAY TABLES', 'Every table has its own pay table: sit down and press ☰ PAY TABLE under its name. You decide which hands pay more there.'],
-    ['CUTS AND POINTS', `Cut a hand and it pays ${PAY_STEP * 100}% less at that table, which gives you a point. Each point adds ${PAY_STEP * 100}% to another hand there, and points stack.`],
+    ['CUTS AND POINTS', `Slide a hand left and it pays ${PAY_STEP * 100}% less there, which gives you a point. Slide another right to spend points: ${PAY_STEP * 100}% more each.`],
     ['YOURS FOR GOOD', 'Change your prices any time. They stay when you cash out: buy a table again and it opens with the same ones.'],
   ];
 }

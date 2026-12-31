@@ -115,8 +115,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-pit__live.fx-tagbox { --tag: var(--tier); padding: 18px 14px 13px; }
 .fx-pit__jp.fx-tagbox { padding: 17px 14px 11px; box-shadow: var(--fx-frame-sm), 0 0 14px rgba(255, 210, 58, .25); }
 .fx-pit__boxes.fx-tagbox { padding: 15px 12px 10px; }
-.fx-pay__points { padding-top: 6px; }
-.fx-pay__points > .fx-tagbox { flex: 1 1 0; display: grid; padding: 16px 13px 9px; }
 .fx-case__odds.fx-tagbox { width: 100%; padding: 18px 14px 12px; }
 .fx-case__won.fx-tagbox { --tag: var(--rc); padding: 17px 16px 12px; }
 
@@ -169,8 +167,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-pit__cards { gap: 16px; }
   .fx-pit__card.fx-tagbox { padding: 15px 11px 9px; gap: 2px 10px; }
   .fx-pit__card .fx-pit__icon { grid-row: span 4; }
-  .fx-pay__points > .fx-tagbox { padding: 13px 9px 7px; }
-  .fx-pay__points .fx-tagbox__tag { left: 3px; max-width: calc(100% - 4px); padding-inline: 3px; letter-spacing: 0; }
 
   /* Tabs */
   .fx-paged .fx-ledger__page.fx-tagbox { padding: 15px 10px 8px; }
@@ -365,4 +361,3 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 }
 .fx-mastery .fx-type:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 860px) { .fx-laps { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
-@media (max-width: 600px) { .fx-pay__points .fx-tagbox__tag { font-family: var(--font-body); font-size: 14px; line-height: 12px; } }

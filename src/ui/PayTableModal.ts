@@ -1,15 +1,16 @@
 /**
- * PayTableModal — one table's pay table (unlocked by the full Hands
- * collection). Cut a hand by 10% to free a point; put points on other
- * hands for +10% each. Shows what each hand pays on this table once its
- * types are counted in, so the combos are easy to see.
+ * PayTableModal — one table's pay table (opened by the Casino Manager).
+ * A slider per hand: one notch left pays it 10% less and frees a point, each
+ * notch right spends a point for +10%. A slider stops where the free points run
+ * out; the bright part of its track shows how far that is. The number on the
+ * right is what the hand pays here with the table's types counted in.
+ *
+ * Rows are built once and updated in place, so a slider is never replaced
+ * under the finger that's moving it.
  */
 import type { GameState } from '../game/state';
 import type { HandType } from '../core/types';
-import {
-  PAY_HANDS, PAY_STEP, PAY_MAX, paySteps, payPoints, setPayCut, addPayPoint, removePayPoint, resetPayTable,
-} from '../game/payTables';
-import { rewardLaps } from '../game/laps';
+import { PAY_HANDS, PAY_STEP, paySteps, payPoints, payReach, payTop, setPaySteps, resetPayTable } from '../game/payTables';
 import { charmMult } from '../game/tables';
 import { handColor } from './handColors';
 import { h } from '../utils/dom';
@@ -20,24 +21,81 @@ export const PAY_TABLE_CLOSE_EVENT = 'fx:pay-close';
 
 interface Deps { state: GameState; tableId: number; onClose?: () => void }
 
-const pct = (x: number): string => `${x > 0 ? '+' : ''}${Math.round(x * 100)}%`;
+const HINT = 'Slide a hand left to free a point. Slide another right to spend it.';
+const NO_POINTS = 'No free points. Slide another hand left first.';
+
+const pct = (steps: number): string => `${steps > 0 ? '+' : ''}${Math.round(steps * PAY_STEP * 100)}%`;
 
 export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
   const previousFocus = document.activeElement as HTMLElement | null;
-  const backdrop = h('div', { class: 'fx-modal fx-hire fx-paytable' });
-  const body = h('div', { class: 'fx-pay' });
-  const note = h('p', { class: 'fx-pay__note', aria: { live: 'polite' } }, '');
-  const pointsEl = h('div', { class: 'fx-pay__points' });
-  backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-pay-title' } },
-    h('div', { class: 'fx-modal__bar' }, h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '☰'), h('h2', { id: 'fx-pay-title' }, `TABLE ${tableId} · PAY TABLE`)),
-    h('p', { class: 'fx-pay__intro' }, 'Cut a hand by 10% on this table to free a point. Each point adds +10% to another hand here. It all multiplies with this table\'s type and level, and stays through every cash-out.'
-      + (rewardLaps(state) > 0 ? ` Collection laps have given you ${rewardLaps(state)} free point${rewardLaps(state) === 1 ? '' : 's'} on every table.` : '')),
-    pointsEl, body, note,
-    h('div', { class: 'fx-hire__foot' },
-      h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { resetPayTable(state, tableId); render(); } }, 'RESET'),
-      h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'DONE'),
+  const top = payTop(state);
+  const free = h('b', { class: 'fx-pay__free' }, '');
+  const note = h('p', { class: 'fx-pay__note', aria: { live: 'polite' } }, HINT);
+  const pool = h('div', { class: `${tagBoxClass('gold')} fx-pay__pool` }, boxTag('FREE POINTS'), free, note);
+  const rows = PAY_HANDS.map(row);
+
+  const backdrop = h('div', { class: 'fx-modal fx-hire fx-paytable' },
+    h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-pay-title' } },
+      h('div', { class: 'fx-modal__bar' }, h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '☰'), h('h2', { id: 'fx-pay-title' }, `TABLE ${tableId} · PAY TABLE`)),
+      pool,
+      h('div', { class: 'fx-pay' }, ...rows.map((r) => r.el)),
+      h('div', { class: 'fx-hire__foot' },
+        h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { resetPayTable(state, tableId); say(false); sync(); } }, 'RESET'),
+        h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'DONE'),
+      ),
     ),
-  ));
+  );
+
+  function row(hand: HandType): { el: HTMLElement; sync: () => void } {
+    const types = state.tableById(tableId)?.charms ?? [];
+    const type = types.length ? charmMult(types, hand, state.achievementTiers['casino_owner'] ?? 0) : 1;
+    const range = h('input', {
+      type: 'range', min: '-1', max: String(top), step: '1',
+      class: 'fx-vol__range fx-pay__range',
+      aria: { label: `${hand} pay` },
+      onInput: () => {
+        const asked = Number(range.value);
+        const got = setPaySteps(state, tableId, hand, asked);
+        say(asked > got);
+        sync();
+      },
+    }) as HTMLInputElement;
+    const change = h('span', { class: 'fx-pay__val' }, '');
+    const total = h('b', { class: 'fx-pay__total', title: type > 1 ? 'What this hand pays here, table type included' : 'What this hand pays here' }, '');
+    const el = h('label', { class: 'fx-pay__row', style: { '--hc': handColor(hand), '--steps': String(top + 1) }, dataset: { hand } },
+      h('span', { class: 'fx-pay__hand' }, hand.toUpperCase()), change, total, range);
+    return {
+      el,
+      sync: () => {
+        const v = paySteps(state, tableId, hand);
+        range.value = String(v);
+        const text = v === 0 ? '0%' : pct(v);
+        const pays = `×${((1 + PAY_STEP * v) * type).toFixed(2)}`;
+        if (change.textContent !== text) change.textContent = text;
+        if (total.textContent !== pays) total.textContent = pays;
+        range.setAttribute('aria-valuetext', `${text}, pays ${pays}`);
+        // Notches from the left end: the handle, and how far it could go.
+        range.style.setProperty('--at', String(v + 1));
+        range.style.setProperty('--reach', String(payReach(state, tableId, hand) + 1));
+        el.classList.toggle('is-cut', v < 0);
+        el.classList.toggle('is-up', v > 0);
+      },
+    };
+  }
+
+  /** The line beside the points: how it works, or why a slider stopped. */
+  function say(stuck: boolean): void {
+    const text = stuck ? NO_POINTS : HINT;
+    if (note.textContent !== text) note.textContent = text;
+    pool.classList.toggle('is-stuck', stuck);
+  }
+  function sync(): void {
+    const n = payPoints(state, tableId).free;
+    free.textContent = String(n);
+    free.classList.toggle('is-free', n > 0);
+    for (const r of rows) r.sync();
+  }
+  sync();
 
   let closed = false;
   function close(): void {
@@ -48,47 +106,6 @@ export function PayTableModal({ state, tableId, onClose }: Deps): HTMLElement {
     previousFocus?.focus?.();
     onClose?.();
   }
-  function act(r: { ok: boolean; reason?: string }): void {
-    note.textContent = r.ok ? '' : (r as { reason: string }).reason;
-    render();
-  }
-
-  function row(hand: HandType): HTMLElement {
-    const v = paySteps(state, tableId, hand);
-    const cut = v === -1;
-    const pay = 1 + PAY_STEP * v;
-    const t = state.tableById(tableId);
-    const charm = t && t.charms.length ? charmMult(t.charms, hand, state.achievementTiers['casino_owner'] ?? 0) : 1;
-    const total = pay * charm;
-    return h('div', { class: `fx-pay__row${cut ? ' is-cut' : v > 0 ? ' is-up' : ''}`, style: { '--hc': handColor(hand) }, dataset: { hand } },
-      h('b', { class: 'fx-pay__hand' }, hand.toUpperCase()),
-      h('button', {
-        class: `fx-pay__cut${cut ? ' is-on' : ''}`, type: 'button', disabled: v > 0,
-        title: cut ? 'Undo the cut (takes the point back)' : v > 0 ? 'Take its points off first' : 'Pay this hand 10% less here and free a point',
-        aria: { pressed: String(cut) },
-        onClick: () => act(setPayCut(state, tableId, hand, !cut)),
-      }, cut ? 'CUT −10%' : 'CUT'),
-      h('span', { class: 'fx-pay__step' },
-        h('button', { type: 'button', class: 'fx-pay__btn', disabled: v <= 0, aria: { label: `Take a point off ${hand}` }, onClick: () => act(removePayPoint(state, tableId, hand)) }, '−'),
-        h('span', { class: 'fx-pay__val' }, v === 0 ? '0%' : pct(PAY_STEP * v)),
-        h('button', { type: 'button', class: 'fx-pay__btn', disabled: cut || v >= PAY_MAX || payPoints(state, tableId).free < 1, aria: { label: `Put a point on ${hand}` }, onClick: () => act(addPayPoint(state, tableId, hand)) }, '+'),
-      ),
-      h('span', { class: 'fx-pay__total', title: charm > 1 ? `Pay table ×${pay.toFixed(2)} × this table's type ×${charm.toFixed(2)}` : 'Pay table multiplier on this table' },
-        `×${total.toFixed(2)}`, charm > 1 ? h('small', {}, 'WITH TYPE') : null),
-    );
-  }
-
-  function render(): void {
-    const p = payPoints(state, tableId);
-    pointsEl.replaceChildren(
-      h('div', { class: tagBoxClass('green') }, boxTag('FREE POINTS'), h('b', { class: p.free > 0 ? 'is-free' : '' }, String(p.free))),
-      h('div', { class: tagBoxClass('red') }, boxTag('HANDS CUT'), h('b', {}, String(p.cuts))),
-      h('div', { class: tagBoxClass('mint') }, boxTag('PLACED'), h('b', {}, String(p.placed))),
-    );
-    body.replaceChildren(...PAY_HANDS.map(row));
-  }
-  render();
-
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   const onKey = (e: KeyboardEvent): void => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
