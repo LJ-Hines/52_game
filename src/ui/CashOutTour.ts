@@ -114,8 +114,8 @@ function steps(state: GameState): TutorialStep[] {
       padding: 10,
       title: 'Then Stay for More',
       body:
-        `Its first level also opens Tip Runs for ${angelUpgradeCost(ANGEL_UPGRADES.auto_tips!, 0)} chip, and the second opens the rest of the page. The ${ANGEL_UPGRADES.hand_upgrades!.name} talent costs ${angelUpgradeCost(ANGEL_UPGRADES.hand_upgrades!, 0)} chip and the two beside it ${angelUpgradeCost(ANGEL_UPGRADES.table_upgrades!, 0)}, ` +
-        'so it pays to keep a good run going and find every hand a few times before you cash out. Click a circle to read its entry.',
+        `${ANGEL_UPGRADES.more_tables!.name} opens ${ANGEL_UPGRADES.auto_tips!.name.replace(/^Automation: /, '')} for ${angelUpgradeCost(ANGEL_UPGRADES.auto_tips!, 0)} chip. Its second level opens the rest of the page: ${ANGEL_UPGRADES.hand_upgrades!.name} for ${angelUpgradeCost(ANGEL_UPGRADES.hand_upgrades!, 0)}, ${ANGEL_UPGRADES.table_upgrades!.name} and ${ANGEL_UPGRADES.house_edge!.name} for ${angelUpgradeCost(ANGEL_UPGRADES.table_upgrades!, 0)} each. ` +
+        'So it pays to find every hand a few times before you cash out. Click a circle to read its entry.',
     },
     {
       id: 'cash-done',
