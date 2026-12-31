@@ -7,7 +7,7 @@
  *     everything stays crisp at any zoom.
  *   • Each table shows its best hand from the last shuffle (5 tiny cards
  *     that flip), a 52-deck meter, its level (rim colour + a square per upgrade)
- *     and cash popping up after every shuffle.
+ *     the Lucky Charms on it, and cash popping up after every shuffle.
  *   • Drag / click empty floor to scroll, wheel or +/- to zoom, click a
  *     table to sit at it (opens the existing card view), click the
  *     "TABLE FOR SALE" spot to buy the next table.
@@ -26,14 +26,15 @@ import type { HandType, Suit } from '../core/types';
 import type { Card } from '../core/Card';
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { TYPE_BMP } from './typeEmblem';
-import { CASINO_BONUSES, tableTypeColor } from '../game/casinos';
+import { CASINO_BONUSES, tableTypeColor, type CasinoBonusType } from '../game/casinos';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from '../game/tables';
 import { formatShort } from '../utils/format';
 import { NEWS_LINES } from '../data/news';
 import { staffRuledOut,
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
-import { pitMode, fmtGoal } from '../game/challenges';
+import { pitMode, fmtGoal, luckySlots } from '../game/challenges';
+import { RARITIES, RARITY_ORDER, charmColor, type CharmTarget, type LuckyCharm } from '../game/luckyCharms';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
@@ -47,7 +48,7 @@ import { uiZoom } from './uiScale';
 //   portrait (phones): 288 wide or a little more, scoreboards 2x2 round the sign, the red
 //   aisle down the middle and 6 tables down each side of it.
 // The values below are swapped by applyLayout().
-let TW = 88, TH = 44, FH = 8;
+let TW = 88, TH = 56, FH = 8;
 /** The cards on a table. Phones have bigger tables, so bigger cards too. */
 let CARD_W = 9, CARD_H = 12;
 /** The LED money plates above a table. */
@@ -86,7 +87,7 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   PORTRAIT = portrait;
   SLIM_SPOT = portrait && slim;
   if (!portrait) {
-    TW = 88; TH = 44; FH = 8; CARD_W = 9; CARD_H = 12; PLATE_H = 9; LARGE = false;
+    TW = 88; TH = 56; FH = 8; CARD_W = 9; CARD_H = 12; PLATE_H = 9; LARGE = false;
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
     const COLS = [40, 160, 392, 512];
     const ROWS = [84, 182, 280];
@@ -230,6 +231,14 @@ const SUIT_BMP: Record<Suit, number[]> = {
   Hearts:   [0b01010, 0b11111, 0b11111, 0b01110, 0b00100],
   Diamonds: [0b00100, 0b01110, 0b11111, 0b01110, 0b00100],
   Clubs:    [0b01110, 0b01110, 0b11111, 0b00100, 0b01110],
+};
+/** Each Lucky Charm wears the emblem of the table type for the same hand or
+ *  suit, so a charm that suits its table is easy to spot. */
+const CHARM_EMBLEM: Record<CharmTarget, CasinoBonusType> = {
+  'One Pair': 'one_pair', 'Two Pair': 'two_pair', 'Three of a Kind': 'three_kind_25', Straight: 'straight_10',
+  Flush: 'flush_10', 'Full House': 'full_house', 'Four of a Kind': 'four_kind', 'Straight Flush': 'straight_flush',
+  'Royal Flush': 'royal_flush', All: 'royal_flush',
+  Spades: 'spades', Hearts: 'hearts', Diamonds: 'diamonds', Clubs: 'clubs',
 };
 /** Where a text's 1 px outline is painted, round the text itself. */
 const OUTLINE = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const;
@@ -1035,6 +1044,7 @@ export class CasinoFloor {
     const used = new Set(st.tables.map((t) => t.slot));
     const next = this.nextSpot();
     for (let s = 0; s < SLOTS.length; s++) if (!used.has(s) && !(SLIM_SPOT && s === next)) this.drawSpot(s, s === next);
+    this.sortCharms();
     const order = st.tables.slice().sort((a, b) => (SLOTS[a.slot]?.y ?? 0) - (SLOTS[b.slot]?.y ?? 0));
     for (const t of order) this.drawTable(t, now);
     // (The sign on the front wall goes over a hot table's flames.)
@@ -1317,10 +1327,10 @@ export class CasinoFloor {
     const p = dealt && t.lastShuffleAt && !this.reduced
       ? Math.max(0, Math.min(1, (now - t.lastShuffleAt) / 280))
       : (dealt ? 1 : 0);
-    for (let i = 0; i < 5; i++) this.drawCard(x + TW / 2 - Math.floor((CARD_W * 5 + 8) / 2) + i * (CARD_W + 2), y + (PORTRAIT ? 10 : 9), t.lastBestCards[i], p);
+    for (let i = 0; i < 5; i++) this.drawCard(x + TW / 2 - Math.floor((CARD_W * 5 + 8) / 2) + i * (CARD_W + 2), y + (PORTRAIT ? 8 : 9), t.lastBestCards[i], p);
     const hand = t.lastBestHand;
     const label = hand ? hand.toUpperCase() : 'SHUFFLE TO DEAL';
-    this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + (PORTRAIT ? CARD_H + 14 : 25), (hand && HAND_COLOR[hand]) || '#8fbc9d');
+    this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + (PORTRAIT ? CARD_H + 10 : 24), (hand && HAND_COLOR[hand]) || '#8fbc9d');
 
     // Its type's emblem, printed in both bottom corners of the felt
     if (lastType) {
@@ -1334,10 +1344,12 @@ export class CasinoFloor {
     }
 
     // 52-deck meter
-    const mz = LARGE ? 2 : 1, my = y + TH - (LARGE ? 16 : 11);
+    const mz = LARGE ? 2 : 1, my = y + TH - (LARGE ? 13 : 11);
     g.fillStyle = '#081812'; g.fillRect(x + TW / 2 - 26 * mz - 1, my, 52 * mz + 2, LARGE ? 6 : 4);
     g.fillStyle = t.lines.length >= TABLE_DECK_COUNT ? '#f0c674' : '#c9a14a';
     g.fillRect(x + TW / 2 - 26 * mz, my + 1, Math.min(52, t.lines.length) * mz, LARGE ? 4 : 2);
+
+    this.drawCharms(t, x, y);
 
     // One square per upgrade, in its type's colour
     for (let i = 0; i < Math.min(lv, 8); i++) {
@@ -1493,6 +1505,65 @@ export class CasinoFloor {
     }
   }
 
+  /** The Lucky Charms on each table this frame, best first. */
+  private readonly charmsBy = new Map<number, LuckyCharm[]>();
+  private readonly charmPics = new Map<string, HTMLCanvasElement>();
+  private sortCharms(): void {
+    this.charmsBy.clear();
+    for (const c of this.deps.state.pit.charms) {
+      if (c.tableId === null) continue;
+      const on = this.charmsBy.get(c.tableId);
+      if (on) on.push(c); else this.charmsBy.set(c.tableId, [c]);
+    }
+    for (const on of this.charmsBy.values()) on.sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity) || a.id - b.id);
+  }
+  /** One charm as a badge: its hand or suit's emblem, framed in its rarity's
+   *  colour. Drawn once per kind and size, then copied. */
+  private charmPic(c: LuckyCharm, k: number): HTMLCanvasElement {
+    const key = `${c.target}|${c.rarity}|${k}`;
+    let pic = this.charmPics.get(key);
+    if (pic) return pic;
+    pic = document.createElement('canvas');
+    pic.width = pic.height = k === 2 ? 14 : 11;
+    const g = pic.getContext('2d')!, n = pic.width;
+    // (The big badge has no black edge, so its emblem keeps clear of the frame.)
+    const e = k === 2 ? 0 : 1;
+    if (e) { g.fillStyle = '#000'; g.fillRect(1, 0, n - 2, n); g.fillRect(0, 1, n, n - 2); }
+    g.fillStyle = RARITIES[c.rarity].color; g.fillRect(e, e, n - 2 * e, n - 2 * e);
+    g.fillStyle = '#17121c'; g.fillRect(e + 1, e + 1, n - 2 * e - 2, n - 2 * e - 2);
+    g.fillStyle = charmColor(c.target);
+    const bmp = TYPE_BMP[CHARM_EMBLEM[c.target]], o = (n - 5 * k) / 2;
+    for (let yy = 0; yy < 5; yy++) {
+      for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(o + xx * k, o + yy * k, k, k);
+    }
+    this.charmPics.set(key, pic);
+    return pic;
+  }
+  /** Lucky Charms on the felt, under the hand's name, with a dim socket for
+   *  each empty slot. Nothing shows until you own a charm. */
+  private drawCharms(t: TableState, x: number, y: number): void {
+    const st = this.deps.state;
+    if (!st.pit.charms.length) return;
+    const g = this.g;
+    const on = this.charmsBy.get(t.id) ?? [];
+    const slots = Math.max(on.length, luckySlots(st, t.id));
+    // Twice the pixels on phones, unless a table with many slots runs out of
+    // room (narrow tables: beside the emblems in the corners).
+    const k = PORTRAIT && slots * 15 - 1 <= TW - (LARGE ? 12 : 28) ? 2 : 1;
+    const n = k === 2 ? 14 : 11;
+    const step = Math.min(n + 1, Math.floor((TW - 10 - n) / Math.max(1, slots - 1)));
+    const cx = Math.round(x + TW / 2 - ((slots - 1) * step + n) / 2);
+    const cy = y + (PORTRAIT ? CARD_H + 18 + (k === 2 ? 0 : 1) : 30);
+    for (let i = 0; i < slots; i++) {
+      const c = on[i], px = cx + i * step;
+      if (c) { g.drawImage(this.charmPic(c, k), px, cy); continue; }
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(px + 2, cy + 2, n - 4, n - 4);
+      g.fillStyle = 'rgba(255,255,255,0.13)';
+      g.fillRect(px + 2, cy + 1, n - 4, 1); g.fillRect(px + 2, cy + n - 2, n - 4, 1);
+      g.fillRect(px + 1, cy + 2, 1, n - 4); g.fillRect(px + n - 2, cy + 2, 1, n - 4);
+    }
+  }
+
   private drawSpot(slot: number, next: boolean): void {
     const g = this.g;
     const slim = SLIM_SPOT && next;
@@ -1527,7 +1598,7 @@ export class CasinoFloor {
       else { this.txt(label, lx, ty, labelCol); this.txt(price, lx + lw + 6, ty, priceCol); }
       return;
     }
-    const mid = PORTRAIT ? Math.round((TH + FH) / 2) : 23;
+    const mid = Math.round((TH + FH) / 2) - (PORTRAIT ? 0 : 3);
     this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + mid - (PORTRAIT ? 9 : 7), labelCol);
     this.tableTxt(price, x + TW / 2 - tableTxtW(price) / 2, y + mid + 2, priceCol);
     if (this.hoverSpot && !secret && !capped) {
