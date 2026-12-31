@@ -59,6 +59,10 @@ export interface TutorialStep {
   /** The player can use the highlighted thing during this step. The tour
    *  moves on by itself when this turns true (Next works too). */
   tryIt?: () => boolean;
+  /** Leaderboard steps: which of its boards to open. */
+  board?: 'ranks' | 'road';
+  /** A text box in the popup. Saved on Next; Skip and Back leave it. */
+  field?: { label: string; maxLength: number; placeholder: string; value: () => string; save: (text: string) => void };
   /** Hold everyone's goal, 52!, up in the top bar (GoalTurns.ts). */
   goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
@@ -77,6 +81,7 @@ export interface TourEventDetail {
   office?: OfficePage;
   payTable?: boolean;
   goal?: boolean;
+  board?: 'ranks' | 'road';
 }
 export const TOUR_EVENT = 'fx:tour';
 /** Presses this soon after a tour opens were meant for something else. */
@@ -91,7 +96,8 @@ function tourEvent(detail: TourEventDetail): void {
 
 /**
  * The opening tour: everyone's goal first, then one shuffle, then the
- * player's own goals and every tab that's open from the start. Keep it short:
+ * player's own goals and every tab that's open from the start. (The
+ * leaderboard steps and the last one are added in openingTour.ts.) Keep it short:
  * a sentence or two a step, and nothing here that is still locked.
  */
 export const TUTORIAL_STEPS: TutorialStep[] = [
@@ -199,15 +205,17 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     ],
     phone: { title: 'The Menu' },
   },
-  {
+];
+
+/** The last step, after the leaderboard ones (openingTour.ts). */
+export const TUTORIAL_END: TutorialStep = {
     id: 'done',
     target: null,
     placement: 'center',
     scene: 'floor',
     title: 'Your Turn',
     body: 'Shuffle, earn, buy more decks, and help us get to 52!. The ? button shows you this again.',
-  },
-];
+};
 
 /** The first match that's on show (some buttons are drawn twice, one per layout). */
 function visible(selector: string | null): HTMLElement | null {
@@ -223,12 +231,15 @@ export class Tutorial {
   private active = false;
   private timers: number[] = [];
   private startedAt = 0;
+  private field: HTMLInputElement | null = null;
 
   private readonly resizeHandler = (): void => this.reposition();
   private readonly keyHandler = (e: KeyboardEvent): void => {
     if (!this.active) return;
     if (e.key === 'Escape') { e.preventDefault(); this.finish(); }
+    else if (e.key.startsWith('Arrow') && e.target === this.field) return;
     else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); this.next(); }
+    // (Typing in the popup's text box: the arrows move the cursor.)
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 
@@ -306,6 +317,7 @@ export class Tutorial {
 
   next(): void {
     if (!this.active) return;
+    if (this.field) this.steps[this.idx]?.field?.save(this.field.value);
     this.idx += 1;
     if (this.idx >= this.steps.length) { this.finish(); return; }
     this.render();
@@ -368,7 +380,7 @@ export class Tutorial {
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
     if (step.scene || step.action || step.view || step.payTable || step.goal) {
-      tourEvent({ ...(step.goal ? { goal: true } : {}), ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+      tourEvent({ ...(step.goal ? { goal: true } : {}), ...(step.board ? { board: step.board } : {}), ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
@@ -451,10 +463,25 @@ export class Tutorial {
       }
       this.popup.insertBefore(list, body);
     }
+    this.field = null;
+    if (step.field) {
+      const input = this.field = document.createElement('input');
+      input.type = 'text';
+      input.className = 'fx-paper__input';
+      input.maxLength = step.field.maxLength;
+      input.placeholder = step.field.placeholder;
+      input.value = step.field.value();
+      input.autocomplete = 'off';
+      input.enterKeyHint = 'done';
+      input.setAttribute('aria-label', step.field.label);
+      this.popup.appendChild(input);
+    }
     this.popup.appendChild(actions);
 
     // Focus the Next button so Enter/Space work immediately
-    requestAnimationFrame(() => nextBtn.focus());
+    // (or the text box, except on phones, where that brings the keyboard up).
+    const first = this.field && !window.matchMedia('(pointer: coarse)').matches ? this.field : nextBtn;
+    requestAnimationFrame(() => first.focus());
 
     this.reposition();
   }

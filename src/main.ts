@@ -48,7 +48,8 @@ import { AchievementEngine } from './game/achievementEngine';
 import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal } from './ui/WelcomeBackModal';
-import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
+import { Tutorial } from './ui/Tutorial';
+import { startOpeningTour } from './ui/openingTour';
 import { helpOpen, whenHelpDone } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
@@ -165,10 +166,9 @@ function startApp(): void {
   // clears the "seen" flag so the tour re-runs after a wipe.
   // It starts over if the game was closed half way through it.
   if ((!hadSave && !Tutorial.hasSeen()) || Tutorial.cutShort()) {
-    const tutorial = new Tutorial(TUTORIAL_STEPS);
     // One frame delay so the App's DOM is fully laid out before we measure
     // target bounding rects for the spotlight.
-    requestAnimationFrame(() => requestAnimationFrame(() => tutorial.start()));
+    requestAnimationFrame(() => requestAnimationFrame(() => startOpeningTour(state)));
   }
 }
 

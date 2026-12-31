@@ -55,6 +55,8 @@ export class GoalTurns {
   private readonly onTour = (e: Event): void => {
     const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
     if (d.end) { this.tour = null; this.since = Date.now(); return; }
+    // (Only while a tour runs: some send the player to a tab after they end.)
+    if (!d.start && !this.tour) return;
     this.tour = d.goal ? 'goal' : 'lamps';
     this.show(this.tour === 'goal');
   };

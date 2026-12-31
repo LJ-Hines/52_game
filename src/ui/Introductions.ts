@@ -26,6 +26,7 @@ import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
 import { pendingLesson, type Lesson } from '../game/floorManager';
 import { RULE_CHIPS, RULE_IDS, YOUNG_RUN_MS, ruleBeaten } from '../game/houseRules';
+import { hasDefaultName } from '../game/profile';
 import { rushActive, rushUnlocked } from '../game/rushHour';
 import { tableUpgradeKnown } from '../game/mysteries';
 import { maxMultiHandTier } from '../game/sets';
@@ -41,8 +42,9 @@ import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
 import { playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
+import { leaderboardSteps, startOpeningTour } from './openingTour';
 import {
-  TOUR_EVENT, TUTORIAL_STEPS, Tutorial,
+  TOUR_EVENT, Tutorial,
   type TourEventDetail, type TutorialStep,
 } from './Tutorial';
 
@@ -67,11 +69,12 @@ interface Intro {
 
 const WORDS: Record<IntroId, Intro> = {
   shared_goal: {
+    back: true,
     steps: (s) => [{
       target: '.fx-hud__turns', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
       title: 'Our Goal: 52!',
       body: `Every player is working on one goal together: finding all 52! orders a deck can be in. You've added ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')} so far. This is everyone's total. Press it any time to see how far we've come.`,
-    }],
+    }, ...(hasDefaultName(s.profile) ? leaderboardSteps(s) : [])],
   },
   hand_upgrades: {
     back: true,
@@ -442,7 +445,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
   const intro = (id: IntroId): [boolean, string, () => void] =>
     [introSeen(state, id) || INTROS[id].due(state), INTROS[id].name, () => play(state, id)];
   const all: [open: boolean, name: string, replay: () => void][] = [
-    [true, 'The basics', () => new Tutorial(TUTORIAL_STEPS).forceStart()],
+    [true, 'The basics', () => startOpeningTour(state, true)],
     [true, 'Scored and found hands', startCountingHelp],
     intro('shared_goal'),
     intro('multi_hand'), intro('chain'), intro('auto_shuffle'),

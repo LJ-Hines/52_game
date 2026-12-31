@@ -15,7 +15,7 @@ import { AchievementsPanel } from './panels/AchievementsPanel';
 import { HandUpgradesPanel } from './panels/HandUpgradesPanel';
 import { HandsPanel } from './panels/HandsPanel';
 import { ArchivePanel } from './panels/ArchivePanel';
-import { LeaderboardPanel, openOnRoad } from './panels/LeaderboardPanel';
+import { LeaderboardPanel, openBoard } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
@@ -93,6 +93,7 @@ export class App {
       if (d.end) this.state.floorTour = false;
       if (d.view) {
         if (d.office) openOfficePage(d.office);
+        if (d.board) openBoard(d.board);
         this.setView(d.view);
       } else if (d.start || d.scene) this.setView('game');
     });
@@ -176,10 +177,8 @@ export class App {
       onOpenRoad: () => {
         if (!this._tabOpen('leaderboard')) return;
         this._setMenuOpen(false);
-        openOnRoad();
-        // Already there, on another board: build it again.
-        if (this.state.currentView === 'leaderboard') this.renderView();
-        else this.setView('leaderboard');
+        openBoard('road');
+        this.setView('leaderboard');
       },
       onOpenSound: () => {
         this.setView('stats');
