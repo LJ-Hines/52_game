@@ -166,7 +166,8 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     settleMs: 900,
     padding: 4,
     title: 'Quick Shop',
-    body: 'Spend your cash here. More decks mean more hands, and more shuffles towards 52!.',
+    body: 'Spend your cash here. More decks mean more hands, and more shuffles towards 52!. Point at an item to read what it does.',
+    phone: { body: 'Spend your cash here. More decks mean more hands, and more shuffles towards 52!. Hold a finger on an item to read what it does.' },
   },
   {
     id: 'goal',
