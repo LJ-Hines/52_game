@@ -43,8 +43,8 @@ export interface TutorialStep {
   office?: OfficePage;
   /** Keep that tab's button (phones: the menu button) lit as well. */
   lightTab?: boolean;
-  /** The popup sits at the bottom of the window, over the page it's about. */
-  low?: boolean;
+  /** A slim popup at the top of the window, over the header and clear of the tabs. */
+  onTop?: boolean;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
   /** Phones: line the target's top up under the pinned header, for when the
@@ -71,7 +71,7 @@ export interface TutorialStep {
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
   /** Phones: what's different about this step there. */
-  phone?: Partial<Pick<TutorialStep, 'target' | 'title' | 'body' | 'placement' | 'lightTab'>>;
+  phone?: Partial<Pick<TutorialStep, 'target' | 'title' | 'body' | 'placement'>>;
 }
 
 /** Event the tour uses to drive the Game tab (see GamePanel / App). */
@@ -321,6 +321,7 @@ export class Tutorial {
     if (step.scene || step.payTable || step.view) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
+    this.popup.classList.toggle('tut-popup--slim', !!step.onTop);
     this.popup.innerHTML = '';
 
     const counter = document.createElement('div');
@@ -393,7 +394,7 @@ export class Tutorial {
       input.autocomplete = 'off';
       input.enterKeyHint = 'done';
       input.setAttribute('aria-label', step.field.label);
-      this.popup.appendChild(input);
+      (step.onTop ? body.parentElement ?? this.popup : this.popup).appendChild(input);
     }
     this.popup.appendChild(actions);
 
@@ -548,7 +549,7 @@ export class Tutorial {
         if (other.hides < at.hides) at = other;
       }
     }
-    if (step.low) at = { ...at, left: (viewportW - pRect.width) / 2, top: viewportH - pRect.height - margin };
+    if (step.onTop) at = { ...at, left: (viewportW - pRect.width) / 2, top: 4 };
     this.popup.style.left = `${at.left / z}px`;
     this.popup.style.top  = `${at.top / z}px`;
   }
