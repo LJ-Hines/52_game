@@ -69,6 +69,13 @@ body.fx-body .tut-popup.tut-popup--hosted { width: 420px; max-width: calc(calc(1
 body.fx-body .tut-popup__who .tut-popup__counter { font-size: 9px; color: var(--text-faint); }
 .tut-popup__who { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-family: var(--font-title); font-size: 9px; text-transform: uppercase; color: var(--fx-brass, #f0c674); }
 
+/* Over the header on the tabs: short enough to stay clear of the tab buttons. */
+body.fx-body .tut-popup.tut-popup--slim { width: 560px; padding: 4px 4px 9px; gap: 6px; }
+body.fx-body .tut-popup--slim .tut-popup__title { padding: 7px 12px 6px; }
+.tut-popup--slim .tut-popup__actions { margin-top: 0; }
+body.fx-body .tut-popup--slim .tut-btn { padding: 7px 14px 8px; }
+.tut-popup--slim .fx-paper__input { box-sizing: border-box; width: 100%; margin-top: 5px; padding-block: 4px; }
+
 .tut-popup {
   position: fixed;
   z-index: 9002;
@@ -223,6 +230,11 @@ body.theme-8bit .tut-popup {
 
 /* ------------------- small screens ------------------- */
 @media (max-width: 600px) {
+  body.fx-body .tut-popup.tut-popup--slim { gap: 5px; padding-bottom: 5px; }
+  body.fx-body .tut-popup--slim .tut-btn { padding-block: 5px 6px; }
+  .tut-popup--slim .fx-paper__input { margin-top: 2px; }
+  .tut-popup--slim .tut-popup__says .fx-portrait { width: 45px; height: 51px; }
+  body.fx-body .tut-popup--slim .tut-popup__body { font-size: 18px; line-height: 1.1; }
   .tut-popup {
     width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px);
     left: 16px !important;

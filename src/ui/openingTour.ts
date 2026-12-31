@@ -125,9 +125,9 @@ const TABS_ROUND: TutorialStep[] = [
     view: 'stats',
     target: '.view--stats .fx-shelf',
     title: 'Stats',
-    body: 'All your numbers, plus the settings for sound and music. The tabs we skipped open up later.',
+    body: 'All your numbers, plus sound and music settings. The tabs we skipped open up later.',
   },
-].map((s) => ({ ...s, placement: 'auto', low: true, lightTab: true, settleMs: 300, padding: 6 }) as TutorialStep);
+].map((s) => ({ ...s, placement: 'auto', settleMs: 300, padding: 6 }) as TutorialStep);
 
 const GOODBYE: TutorialStep = {
   id: 'done',
@@ -148,14 +148,11 @@ export function leaderboardSteps(state: GameState): TutorialStep[] {
     target: '.leaderboard-view :is(.fx-podium, .fx-shelf[data-shelf="board"] .fx-shop__empty)',
     placement: 'top',
     view: 'leaderboard',
-    lightTab: true,
-    // (The popup covers the menu button there.)
-    phone: { lightTab: false },
     board: 'ranks',
     settleMs: 500,
     padding: 8,
     title: 'The Leaderboard',
-    body: 'Every player is on here. What name should they see? Press Next to keep the one you have.',
+    body: 'Pick the name every player will see, or keep this one.',
     field: {
       label: 'Your name',
       maxLength: 20,
@@ -173,8 +170,6 @@ export function leaderboardSteps(state: GameState): TutorialStep[] {
     target: '.fx-road',
     placement: 'top',
     view: 'leaderboard',
-    lightTab: true,
-    phone: { lightTab: false },
     board: 'road',
     settleMs: 300,
     padding: 6,
@@ -189,6 +184,8 @@ export function startOpeningTour(state: GameState, again = false): void {
   const open = (s: TutorialStep): boolean => !s.view || document.querySelector<HTMLElement>(`.fx-tab[data-tab="${s.view}"]`)?.hidden === false;
   const steps = [...WELCOME, ...TABS_ROUND, ...leaderboardSteps(state)].filter(open);
   const all = [...steps, GOODBYE].map((s) => {
+    // On the tabs the popup sits over the header, so the whole page shows.
+    if (s.view) return { ...s, onTop: true, lightTab: true };
     // Replayed by someone who has already hired them.
     if (state.staffMet.casino && s.id === 'hello') return { ...s, title: 'Once More, Boss?', body: 'Happy to. Let me show you around the place again.' };
     if (state.staffMet.casino && s.id === 'done') return { ...s, body: 'That\'s the lot, boss. The ? button plays this again.' };
