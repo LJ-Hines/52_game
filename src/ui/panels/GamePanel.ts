@@ -32,7 +32,7 @@ import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
 import { TableAutoSwitch } from '../AutoBuySwitch';
 import { goalProgress, goalText, progressText } from '../../game/bonusRun';
-import { currentGuideStep, type GuideLink } from '../../game/guide';
+import { currentGuideStep, stepOnCard, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
 import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
@@ -58,6 +58,7 @@ import { Reels, reducedMotion } from '../Reels';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
+import { GoalCard } from '../GoalCard';
 import { PinnedTracker } from '../PinnedTracker';
 import { collectTips, tipFill, tipsFull, tipPercent, TIPS, HOT, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
@@ -133,6 +134,19 @@ const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" 
 const GOAL_GO: Record<NonNullable<GuideLink>, string> = {
   shop: 'GO TO SHOP', achievements: 'GO TO TROPHIES', talents: 'GO TO LEDGER', hands: 'GO TO HANDS', cashout: 'GO TO CASH OUT',
 };
+
+/** The NEXT STEP card's picture for a step: the thing it's about, as in the Shop. */
+const STEP_ART: readonly [RegExp, string][] = [
+  [/^(shuffle_25|sm_)/, 'shuffle_master'], [/^(deck|round_|lc_|fill_)/, 'line'], [/^mh_/, 'multi'], [/^chain/, 'combo'],
+  [/^auto/, 'auto'], [/^speed_/, 'speed'], [/^(table_\d|more_tables)/, 'table'], [/^(upgrade_1|table_talent)/, 'table_upgrade'],
+  [/_mgr$|^pit_boss/, 'rule_no_staff'], [/^pit_win/, 'challenge_champion'], [/^doubler/, 'rich_player'],
+  [/^hand_talent/, 'royal_flush'], [/^find_hands/, 'unique_finder'], [/^cash_out/, 'cashed_out'],
+];
+const stepArt = (id: string, link: GuideLink): string => link === 'achievements' ? 'shuffle_master'
+  : STEP_ART.find(([re]) => re.test(id))?.[1] ?? '';
+/** And the line that says where it's done. */
+const stepWhere = (id: string, link: GuideLink): string => id === 'shuffle_25' || link === 'achievements' || link === 'hands' ? 'Keep shuffling'
+  : link === 'shop' ? 'In the Shop' : link === 'talents' ? 'Talent Ledger' : link === 'cashout' ? 'Cash Out desk' : 'On the casino floor';
 
 /** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
 const STRIP_FLOOR_W = 1060;
@@ -505,17 +519,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const feltPlate = felt.querySelector<HTMLElement>('.fx-felt__plate')!;
 
   // ── Current goal (bottom-left) + controls (bottom-right, floor only) ──
-  const goalStar = h('span', { class: 'fx-goal__star', aria: { hidden: 'true' } }, '★');
-  const goalStep = h('div', { class: 'fx-goal__step', hidden: true }, '');
-  const goalText$ = h('div', { class: 'fx-goal__text' }, '');
-  const goalFill = h('span', { class: 'fx-goal__fill' });
-  const goalGo = h('span', { class: 'fx-goal__go', hidden: true }, 'STEPS ›');
-  const goal = h('div', { class: 'fx-goal', aria: { live: 'polite' } },
-    h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT ', h('br'), 'STEP'),
-    goalStar,
-    h('div', { class: 'fx-goal__body' }, goalStep, goalText$, h('span', { class: 'fx-goal__bar' }, goalFill)),
-    goalGo,
-  );
   /** Where the current step is done. */
   function goToStep(link: NonNullable<GuideLink>, talent = 'table_upgrades'): void {
     if (link === 'achievements') onOpenView?.('achievements');
@@ -524,12 +527,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     else if (link === 'hands') onOpenView?.('hands');
     else onOpenShop?.();
   }
-  // (A bonus run's goal has no steps behind it.)
-  goal.addEventListener('click', () => {
-    if (state.bonusRun || document.querySelector('.fx-steps')) return;
-    document.body.appendChild(StepsModal({ state, purchases, goLabel: (link) => GOAL_GO[link], onGo: goToStep }));
+  const goalTag = h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT ', h('br'), 'STEP');
+  const goalCard = GoalCard({
+    class: 'fx-goal', tag: goalTag,
+    // (A bonus run's goal has no steps behind it.)
+    onClick: () => {
+      if (state.bonusRun || document.querySelector('.fx-steps')) return;
+      document.body.appendChild(StepsModal({ state, purchases, goLabel: (link) => GOAL_GO[link], onGo: goToStep }));
+    },
   });
-  // Pinned achievement sits just above the goal card.
+  const goal = goalCard.el;
+  // The pinned achievement, beside it.
   const pinned = PinnedTracker({ state, onOpen: () => onOpenView?.('achievements') });
   const goalStack = h('div', { class: 'fx-goalstack' }, pinned.el, goal);
   const keyRow = (k: string, what: string): HTMLElement =>
@@ -550,40 +558,44 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   let starTimer = 0;
   /** During a bonus run its goal takes the card's place. */
   function syncBonusGoal(run: NonNullable<GameState['bonusRun']>): void {
-    goal.classList.remove('is-link');
-    goalGo.hidden = true;
-    goal.title = '';
-    goalStep.textContent = 'BONUS RUN';
-    goalStep.hidden = false;
-    const text = `${goalText(run)} (${progressText(state)})`;
-    if (goalText$.textContent !== text) goalText$.textContent = text;
-    goalFill.style.width = `${Math.round(Math.min(1, goalProgress(state) / run.target) * 100)}%`;
+    const [have, target] = progressText(state).split(' / ');
+    goalCard.paint({
+      kind: '', place: 'BONUS RUN', art: 'challenge_champion', icon: '★',
+      name: '', text: goalText(run), noteTag: '', note: '',
+      meter: { pct: goalProgress(state) / run.target, have: have!, goal: target ?? '100%' },
+      title: '',
+    });
   }
   function syncGoal(): void {
     pinned.el.classList.toggle('is-away', !!state.bonusRun);
     if (state.bonusRun) { syncBonusGoal(state.bonusRun); return; }
     pinned.refresh();
     const g = currentGuideStep(state, purchases);
-    const { text, pct, hint, label: step } = g;
     // A step just finished: the card flashes and shows a tick for a moment.
     // (Steps can also be done out of turn: then the one on the card stays.)
     const n = g.n;
     if (lastStepN !== undefined && n > lastStepN && g.id !== lastStepId) {
       replayClass(goal, 'is-done');
       dock.nudge('goals');
-      goalStar.textContent = '✓';
       window.clearTimeout(starTimer);
-      starTimer = window.setTimeout(() => { goalStar.textContent = '★'; goal.classList.remove('is-done'); }, 1600);
+      starTimer = window.setTimeout(() => goal.classList.remove('is-done'), 1600);
     }
     lastStepN = n;
     lastStepId = g.id;
-    goal.classList.add('is-link');
-    goalGo.hidden = false;
-    goal.title = `${hint}\nClick to see every step`;
-    if (goalStep.textContent !== step) goalStep.textContent = step;
-    goalStep.hidden = !step;
-    if (goalText$.textContent !== text) goalText$.textContent = text;
-    goalFill.style.width = `${Math.round(pct * 100)}%`;
+    const { text, meter, buy } = stepOnCard(g, state.cash);
+    const at = /^(STEP|RUN) (\d+)(?: OF (\d+))?$/.exec(g.label);
+    // Bought with cash you have, a chip to spend, or somebody waiting for you.
+    const ready = g.pct >= 1 && (buy || !meter);
+    goalCard.paint({
+      kind: at ? `${at[1]} ` : '',
+      place: at ? `${at[2]}${at[3] ? `/${at[3]}` : ''} ›` : 'ALL DONE ›',
+      art: stepArt(g.id, g.link), icon: '★',
+      name: '', text,
+      noteTag: 'WHERE', note: stepWhere(g.id, g.link),
+      meter: ready ? { pct: 1, have: '', goal: '', full: buy ? 'READY TO BUY' : 'READY' } : meter && { pct: g.pct, ...meter },
+      title: `${g.hint}\nClick to see every step`,
+      ready,
+    });
   }
 
   const shuffleBtn = h('button', {
@@ -1308,6 +1320,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     goalsAboveMq.removeEventListener('change', place);
+    goalCard.destroy();
     phoneMq.removeEventListener('change', place);
     fiveMq.removeEventListener('change', onFive);
     deckSize.disconnect();
