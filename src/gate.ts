@@ -2,7 +2,8 @@
  * Runs before the game reads its save (main.ts imports it second, and waits):
  *  - only one tab plays at a time (oneTab.ts);
  *  - a phone on its side is asked to turn back upright. A web page can only
- *    lock the rotation in some installed apps, so the lock is a bonus.
+ *    lock the rotation in some installed apps, so the lock is a bonus;
+ *  - a long press never opens the phone's own menu (image search and the like).
  */
 import './styles/gate.css';
 import { h } from './utils/dom';
@@ -37,6 +38,14 @@ if (Math.min(screen.width, screen.height) < 500) {
   const o = screen.orientation as (ScreenOrientation & { lock?: (to: string) => Promise<void> }) | undefined;
   try { void o?.lock?.('portrait').catch(() => {}); } catch { /* not allowed here */ }
 }
+
+// ---------- No long-press menu ----------
+/** Text fields keep theirs, for paste. A mouse's right click is left alone. */
+document.addEventListener('contextmenu', (e) => {
+  if ((e as PointerEvent).pointerType !== 'touch') return;
+  if (e.target instanceof Element && e.target.closest('input, textarea')) return;
+  e.preventDefault();
+});
 
 // ---------- One tab ----------
 /** The player pressed PLAY HERE: skip the title screen. */
