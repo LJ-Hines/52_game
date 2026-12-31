@@ -78,16 +78,17 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  * floor over the first runs: 6 tables, then 8, then 10 (where the Casino
  * Manager applies), then all 12, one level per cash-out at the most. Its second
  * level opens the row below: Table Upgrades (upgrading full tables), House Edge
- * and Hand Upgrades (hands that level up). Filling House Edge opens Seed Money and
+ * and Hand Upgrades (hands that level up). Its first level opens Tip Runs, so
+ * emptying jars by hand can end at the second cash-out. Filling House Edge opens Seed Money and
  * Faster Deals, and every other talent hangs off those. Tiers run down the
  * page, columns 0–4 across it. Ids are what saves store, so keep them.
  *
  *   tier 0                      More Tables
- *   tier 1            Table Upg.  House Edge  Hand Upgrades
+ *   tier 1   Tips     Table Upg.  House Edge  Hand Upgrades
  *   tier 2            Seed Money            Faster Deals
  *   tier 3   Staff    Head Start  +25% pay  Combo Mastery  Hot Streak
- *   tier 4   Tips     Deeds       Pit Crew  Combo Amp      Jackpot Seed
- *   tier 5   Pit runs Deck Buyer  Shop      Card Memory    Charm Forge
+ *   tier 4   Pit runs Deeds       Pit Crew  Combo Amp      Jackpot Seed
+ *   tier 5            Deck Buyer  Shop      Card Memory    Charm Forge
  *   tier 6   Moving   Expansion   Renovate
  */
 export const TALENT_TIERS = 7;
@@ -217,9 +218,10 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   },
   auto_tips: {
     id: 'auto_tips', name: 'Automation: Tip Runs', icon: '⛁',
-    at: { tier: 4, col: 0 }, after: [{ id: 'staff_contracts', level: 1 }],
-    desc: 'The Floor Manager empties every full tip jar into your cash. Switch it on or off under Automation.',
-    maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
+    // Jan 2027: was 3 chips below Staff Contracts, about 17 h in.
+    at: { tier: 1, col: 0 }, after: [{ id: 'more_tables', level: 1 }],
+    desc: 'The Floor Manager, once hired in a run, empties every full tip jar into your cash. Works in every run. Switch it on or off under Automation.',
+    maxLevel: 1, baseCost: 1, costMult: 1, costs: [1],
     describe: (l) => l ? 'Full tip jars empty themselves' : 'You empty tip jars by hand',
   },
   auto_decks: {
@@ -231,7 +233,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
   },
   auto_pit: {
     id: 'auto_pit', name: 'Automation: Pit Boss Runs', icon: '◎',
-    at: { tier: 5, col: 0 }, after: [{ id: 'auto_tips', level: 1 }],
+    at: { tier: 4, col: 0 }, after: [{ id: 'staff_contracts', level: 1 }],
     desc: 'The Pit Boss starts a job as soon as his break ends, and opens your reward boxes for you.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [3],
     describe: (l) => l ? 'Pit Boss Jobs start and boxes open by themselves' : 'You pick Pit Boss Jobs and open boxes',

@@ -20,7 +20,7 @@ import {
   INTROS, fullTable, introSeen, introsDue, markIntroSeen, settleOldSave, type IntroId,
 } from '../game/intros';
 import { KEEP_TABLE_CHIPS } from '../game/keptTable';
-import { FORGE_COST, autoOn } from '../game/prestigePerks';
+import { FORGE_COST, autoBuys, autoOn, autoOwned } from '../game/prestigePerks';
 import { CASH_OUT_TABLES, TALENT_RESET_FEE, TWO_ROUND_CASH_OUTS, perkLevel, tableCapAt } from '../game/angelPrestige';
 import { awayCashCap, multiHandCost } from '../game/economy';
 import { payTablesUnlocked } from '../game/payTables';
@@ -305,10 +305,13 @@ const WORDS: Record<IntroId, Intro> = {
     },
   },
   automation: {
-    steps: () => [{
+    steps: (s) => [{
       target: '.fx-auto-desk', view: 'manage', office: 'talents', settleMs: 200, padding: 6,
       title: 'New: Automation',
-      body: 'Your staff do this job for you now. Each one you learn gets a switch here, so you can stop it whenever you like. The talents that buy things have a second level, which keeps them going while you\'re away.',
+      // Tip Runs usually comes first, long before anything that buys.
+      body: (autoOwned(s, 'tips') ? 'The Floor Manager empties every full tip jar for you now. ' : 'Your staff do this job for you now. ') +
+        'Each job your staff take over gets a switch here, so you can stop it whenever you like.' +
+        (autoBuys(s) ? ' The talents that buy things have a second level, which keeps them going while you\'re away.' : ''),
     }],
   },
   auto_buy: {
