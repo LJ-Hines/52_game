@@ -42,7 +42,7 @@ import { DECKS_PER_ROUND, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_TUNING, tableU
 import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
 import { BOOST_HANDS, boostShare } from '../src/game/boosts';
 import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../src/game/laps';
-import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
+import { PAY_MAX, paySteps, setPaySteps } from '../src/game/payTables';
 import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
 import {
   GAMBLE, PRIZE, STAFF_ROLES, RideTheBus, feeFor, flipCoin, hireStaff, openRole, payWager, pickRandomVisitor,
@@ -125,8 +125,8 @@ function tunePayTables(): void {
   if (!st.payTablesOpen) return;
   for (const tb of st.tables) {
     const pick = BOOST_HANDS[(tb.id - 1) % 6]!; // One Pair to Full House
-    for (const x of BOOST_HANDS) if (x !== pick && paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
-    while (addPayPoint(st, tb.id, pick).ok) { /* until it's full */ }
+    for (const x of BOOST_HANDS) if (x !== pick && paySteps(st, tb.id, x) === 0) setPaySteps(st, tb.id, x, -1);
+    setPaySteps(st, tb.id, pick, PAY_MAX);
   }
 }
 
