@@ -2,7 +2,7 @@
  * Leaderboard panel — "Hall of Fame". Online boards shared by every
  * player (see game/onlineLeaderboard.ts): lifetime earnings and unique
  * shuffles, plus the shared shuffle pool (everyone's
- * unique shuffles added up). A podium for the top three, then ranks 4–50,
+ * unique shuffles added up). A podium for the top three, then ranks 4–20,
  * with the player's row highlighted (and shown under the list if they're
  * further down). A third tab, the Road to 52!, shows how little of every
  * possible deck all of that adds up to (ui/FactorialRoad.ts).
@@ -55,6 +55,9 @@ const BOARD_DESC: Record<OnlineBoard, string> = {
   lifetime: 'Total $ ever earned, across every cash-out.',
   unique: 'Distinct deck orders each player has produced.',
 };
+
+/** Players on a board. Anyone further down still sees their own row under it. */
+const SHOWN = 20;
 
 type Status = 'loading' | 'ok' | 'error';
 
@@ -229,9 +232,9 @@ function boardShelf(active: OnlineBoard, snap: OnlineSnapshot | null, status: St
   } else {
     const ranked = (p: OnlinePlayer): Ranked =>
       ({ name: p.name, value: formatValue(active, p[active]), me: !!myId && p.id === myId });
-    const rows = list.slice(3, 50).map((p, i) => rankRow(ranked(p), i + 4));
+    const rows = list.slice(3, SHOWN).map((p, i) => rankRow(ranked(p), i + 4));
     const myIdx = myId ? list.findIndex((p) => p.id === myId) : -1;
-    if (myIdx >= 50) rows.push(rankRow(ranked(list[myIdx]!), myIdx + 1));
+    if (myIdx >= SHOWN) rows.push(rankRow(ranked(list[myIdx]!), myIdx + 1));
     body.push(h('div', { class: 'fx-board' },
       podium(list.slice(0, 3).map(ranked)),
       rows.length ? h('ol', { class: 'fx-ranks', start: 4 }, ...rows) : null));
