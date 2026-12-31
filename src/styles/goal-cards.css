@@ -1,0 +1,150 @@
+/* =====================================================================
+   Goal cards: CURRENT ACHIEVEMENT and NEXT STEP on the Game tab
+   (ui/GoalCard.ts). Where the pair sits:
+     phones       in the dock's GOALS tab (phone-game.css)
+     to 860px     in a row above the stage
+     computers    bottom left of the stage, or as two slim cards in the
+                  strip beside SHUFFLE (table-strip.css)
+   ===================================================================== */
+.fx-goalstack {
+  position: absolute; left: 18px; bottom: 18px; z-index: 3;
+  display: flex; align-items: stretch; gap: 8px; margin-top: 10px;
+  width: min(540px, calc(50% - 124px));
+}
+.fx-goalstack > * { flex: 1 1 0; min-width: 0; }
+@media (min-width: 861px) {
+  /* Not enough room beside SHUFFLE for two: one over the other. */
+  @container fx-stage (max-width: 1240px) {
+    .fx-goalstack { flex-direction: column; gap: 18px; width: min(300px, calc(50% - 150px)); }
+    .fx-goalstack > * { flex: none; }
+  }
+}
+@media (max-width: 860px) {
+  .fx-game > .fx-goalstack { position: static; order: -1; width: auto; gap: 6px; }
+}
+
+.fx-gc {
+  --tone: var(--fx-brass); --tone-dk: var(--fx-brass-dk);
+  position: relative;
+  display: grid; grid-template: 'pic body' minmax(44px, 1fr) 'note note' auto 'meter meter' auto / 44px minmax(0, 1fr);
+  gap: 5px 9px;
+  padding: 15px 11px 10px; margin: 0;
+  font-family: var(--font-body); text-align: left; color: var(--text); cursor: pointer;
+  background: var(--fx-glass); border: 3px solid var(--fx-wood-edge); border-radius: 0; box-shadow: var(--fx-frame-sm);
+}
+.fx-gc.fx-goal { --tone: #8fd16a; --tone-dk: #4f8a35; }
+.fx-gc:hover { box-shadow: var(--fx-frame-sm), inset 0 0 0 2px var(--tone); }
+.fx-gc:focus-visible { outline: 2px solid var(--fx-brass-hi); outline-offset: 1px; }
+.fx-gc [hidden] { display: none; }
+
+/* On the top edge: what the card is, and how far along (press for more). */
+.fx-gc > .fx-cardtag { top: -11px; left: 4px; max-width: none; padding: 4px 5px 3px; pointer-events: none; }
+.fx-gc > .fx-cardtag br { display: none; }
+.fx-gc > .fx-cardtag--next { --tag: var(--fx-mint); }
+.fx-gc__corner {
+  position: absolute; z-index: 1; top: -11px; right: 4px; padding: 4px 4px 3px;
+  font-family: var(--font-title); font-size: 8px; line-height: 1; white-space: pre;
+  color: var(--fx-brass-hi); background: #1a0f0a; border: 2px solid var(--fx-wood-edge);
+}
+
+/* The picture: a 200x64 scene at its own size, cut down to the middle. */
+.fx-gc__pic {
+  grid-area: pic; align-self: start; position: relative; display: grid; place-items: center; overflow: hidden;
+  height: 44px; background: #120c0a; box-shadow: 0 0 0 2px var(--fx-wood-edge);
+}
+.fx-gc__pic > .fx-prod__art { top: 50%; width: 200px; height: 64px; margin: -31px 0 0 -100px; }
+.fx-gc__pic > .fx-prod__icon { font-size: 26px; line-height: 1; color: var(--tone); }
+.fx-gc__pic > .fx-prod__art + .fx-prod__icon { display: none; }
+
+.fx-gc__body { grid-area: body; display: grid; align-content: center; gap: 1px; min-width: 0; }
+.fx-gc__name { font-size: 15px; line-height: 14px; color: var(--fx-brass); }
+.fx-gc__name:empty { display: none; }
+.fx-gc__text { font-size: 17px; line-height: 15px; overflow-wrap: anywhere; }
+
+.fx-gc__note { grid-area: note; font-size: 15px; line-height: 13px; color: var(--fx-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fx-gc__note > b { margin-right: 5px; font-weight: normal; color: var(--tone); }
+
+/* The bar says the numbers itself: what you have on the left, the goal on the
+   right. Neither moves when they change. */
+.fx-gc__meter {
+  grid-area: meter; position: relative; overflow: hidden; height: 20px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 5px;
+  font-size: 16px; line-height: 1; white-space: nowrap; color: #fff; text-shadow: 1px 1px 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+  background: #0b0d14; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #3a2a1c;
+}
+.fx-gc__fill { overflow: hidden; position: absolute; inset: 0 auto 0 0; width: 0; background: var(--tone-dk); box-shadow: inset 0 2px 0 var(--tone); }
+.fx-gc__have, .fx-gc__goal, .fx-gc__full { position: relative; }
+.fx-gc__goal { color: var(--fx-brass-hi); }
+.fx-gc__full { margin: 0 auto; }
+.fx-gc__full:empty { display: none; }
+/* A shine crosses it now and then (GoalCard.ts). */
+.fx-gc__fill::after {
+  content: ''; position: absolute; inset: 0 auto 0 0; width: 60px; pointer-events: none; transform: translateX(-60px);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .3), transparent);
+}
+/* Can be done right now. */
+.fx-gc.is-ready { box-shadow: var(--fx-frame-sm), inset 0 0 0 2px var(--tone); }
+.is-ready > .fx-gc__meter { color: var(--fx-ink); text-shadow: none; }
+.is-ready > .fx-gc__meter > .fx-gc__fill { background: var(--tone); }
+
+/* A step was just finished: a green flash, and a tick over the picture. */
+.fx-gc.is-done { animation: fx-goal-done 1.6s steps(8) both; }
+.fx-gc.is-done > .fx-gc__pic::after {
+  content: '✓'; position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 34px; line-height: 1; color: #1d4a1d; background: #8fd16a;
+}
+@keyframes fx-goal-done {
+  0%, 30% { box-shadow: var(--fx-frame-sm), 0 0 0 3px #8fd16a, 0 0 18px rgba(143, 209, 106, .7); }
+  100% { box-shadow: var(--fx-frame-sm); }
+}
+@media (prefers-reduced-motion: reduce) { .fx-gc.is-done { animation: none; } }
+
+/* ---------- Phones: in the dock, filling its height ---------- */
+@media (max-width: 600px) {
+  .fx-gc { grid-template-columns: 46px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; gap: 3px 7px; padding: 9px 8px 7px; border-width: 2px; }
+  .fx-gc__pic { height: auto; align-self: stretch; max-height: 56px; }
+  .fx-gc > :is(.fx-cardtag, .fx-gc__corner) { top: -10px; padding: 1px 4px 2px; font-family: var(--font-body); font-size: 14px; line-height: 12px; letter-spacing: 0; }
+  .fx-gc > .fx-cardtag { left: 2px; }
+  .fx-gc__corner { right: 2px; }
+  .fx-gc__body { align-content: start; gap: 0; }
+  .fx-gc__name { font-size: 14px; line-height: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fx-gc__note { font-size: 14px; }
+  .fx-gc.is-wordy { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+  .is-wordy > .fx-gc__pic { visibility: hidden; }
+  .is-wordy .fx-gc__text { font-size: 15px; line-height: 13px; }
+  .fx-gc__text { font-size: 16px; line-height: 14px; }
+  .fx-gc__meter { height: 18px; }
+}
+@media (max-width: 430px) { .fx-gc > :is(.fx-cardtag, .fx-gc__corner) { padding-inline: 3px; letter-spacing: -.5px; } }
+@media (max-width: 400px) {
+  .fx-gc:not(.is-wordy) { grid-template-columns: 38px minmax(0, 1fr); column-gap: 6px; padding-inline: 7px; }
+  .fx-pinned > .fx-gc__corner > .fx-gc__kind { display: none; }
+}
+/* At a table on shorter phones the dock is lower: no room for the third line. */
+@media (max-width: 600px) and (max-height: 790px) { .at-table .fx-gc__note { display: none; } }
+
+/* ---------- Computers, in the strip beside SHUFFLE: picture, one line, bar ---------- */
+@media (min-width: 861px) {
+  .has-strip > .fx-goalstack > .fx-gc { grid-template: "pic body" 14px "pic meter" 16px / 32px minmax(0, 1fr); gap: 2px 7px; padding: 1px 4px 1px 1px; border-width: 1px; }
+  .has-strip > .fx-goalstack :is(.fx-cardtag, .fx-gc__corner, .fx-gc__note, .fx-gc__name:not(:last-child)) { display: none; }
+  .has-strip > .fx-goalstack .fx-gc__pic { height: 32px; }
+  .has-strip > .fx-goalstack .fx-gc__text { font-size: 16px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .has-strip > .fx-goalstack .fx-gc__meter { height: 16px; border-width: 1px; font-size: 15px; }
+  /* More than one line of words: the bar gives them half its height, and its numbers. */
+  .has-strip > .fx-goalstack > .fx-gc.is-two-wide { grid-template-rows: 24px 6px; }
+  .has-strip > .fx-goalstack > .is-two-wide .fx-gc__text { font-size: 14px; line-height: 12px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .has-strip > .fx-goalstack > .is-two-wide > .fx-gc__meter { height: 6px; font-size: 0; }
+  @container fx-stage (min-width: 600px) and (max-width: 780px) {
+    .has-strip > .fx-goalstack > .fx-gc.is-two { grid-template-rows: 24px 6px; }
+    .has-strip > .fx-goalstack > .is-two .fx-gc__text { font-size: 14px; line-height: 12px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .has-strip > .fx-goalstack > .is-two > .fx-gc__meter { height: 6px; font-size: 0; }
+  }
+  /* Nothing to measure: the text has both lines. */
+  .has-strip > .fx-goalstack > .fx-gc:has(> .fx-gc__meter[hidden]) .fx-gc__body { grid-row: 1 / 3; }
+  .has-strip > .fx-goalstack > .fx-gc:has(> .fx-gc__meter[hidden]) .fx-gc__text { white-space: normal; }
+  /* Two side by side on a narrow stage: the words need the picture's room. */
+  @container fx-stage (max-width: 599.98px) {
+    .has-strip > .fx-goalstack > .fx-gc { grid-template: 'body' 1fr 'meter' auto / minmax(0, 1fr); }
+    .has-strip > .fx-goalstack .fx-gc__pic { display: none; }
+  }
+}

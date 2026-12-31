@@ -50,9 +50,6 @@ section.fx-tagbox { display: grid; gap: 4px; align-content: start; }
 /* A box you can press lights up its frame. */
 button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 0 0 7px color-mix(in srgb, var(--tag) 45%, transparent); }
 
-/* ---------- Goal cards (two-line tags) ---------- */
-.fx-goalstack .fx-cardtag--next { --tag: var(--fx-mint); }
-
 /* ---------- HUD: cash window; table view: shuffle value ---------- */
 .fx-hud__cash > .fx-tagbox__tag { top: -8px; left: 6px; padding: 3px 5px 2px; }
 .fx-tv__value > .fx-tagbox__tag { left: 50%; transform: translateX(-50%); max-width: none; }

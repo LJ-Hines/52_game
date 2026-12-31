@@ -315,51 +315,6 @@ body.fx-body::before { display: none; }
 .fx-pill.is-error { background: var(--accent-crimson); color: var(--text); }
 .fx-pill.is-error::before { background: #ff3b3b; box-shadow: 0 0 6px #ff3b3b; }
 
-/* Pinned trophy */
-.fx-pinned {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  row-gap: 3px;
-  align-items: center;
-  min-width: 190px;
-  padding: 6px 10px 6px 7px;
-  text-align: left;
-  cursor: pointer;
-  background: linear-gradient(180deg, #24160d, #160d08);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 1px #5a3a1c, 3px 3px 0 rgba(0, 0, 0, .45);
-}
-.fx-pinned:hover { box-shadow: inset 0 0 0 2px var(--fx-brass), 3px 3px 0 rgba(0, 0, 0, .45); }
-.fx-pinned__cup {
-  grid-row: 1 / span 3;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  font-style: normal;
-  font-size: 18px;
-  color: #7a5212;
-  background: var(--fx-brass);
-  border: 2px solid var(--fx-wood-edge);
-  box-shadow: inset 0 -4px 0 var(--fx-brass-dk), inset 0 2px 0 var(--fx-brass-hi), 0 0 10px rgba(240, 198, 116, .35);
-}
-.fx-pinned__body { display: grid; gap: 4px; min-width: 0; }
-.fx-pinned__tier { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
-.fx-pinned__name, .fx-pinned__meta { font-size: 16px; line-height: 1.05; color: var(--text); overflow-wrap: anywhere; }
-.fx-pinned__tier:empty, .fx-pinned__meta:empty { display: none; }
-.fx-pinned__bar { position: relative; display: block; height: 8px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); overflow: hidden; }
-.fx-pinned__fill { display: block; height: 100%; background: var(--fx-brass); }
-/* Shine sweeps across now and then (PinnedTracker.ts). */
-.fx-pinned__bar::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 60px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent);
-  transform: translateX(-60px);
-  pointer-events: none;
-}
 .fx-hud__help {
   width: 36px;
   height: 36px;
@@ -381,7 +336,6 @@ body.fx-body::before { display: none; }
   .fx-hud__stats { gap: 8px 12px; }
   .fx-hud__val b { font-size: 19px; }
   .fx-hud__token { width: 24px; height: 24px; font-size: 9px; }
-  .fx-pinned { min-width: 0; flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-hud::before, .fx-hud::after, .fx-hud__ready { animation: none; }
@@ -607,45 +561,7 @@ body.fx-body .fx-main > .fx-game {
 }
 .fx-reveal p { margin: 0; font-size: 22px; text-shadow: 2px 2px 0 #000; }
 
-/* Current goal — bottom-left, like the Loco task card */
-.fx-goal {
-  position: absolute;
-  left: 18px;
-  bottom: 18px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(360px, calc(50% - 110px));
-  padding: 9px 12px 9px 9px;
-  background: var(--fx-glass);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: var(--fx-frame-sm);
-}
-.fx-goal__star {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  font-size: 22px;
-  color: #7a3d0c;
-  background: var(--fx-brass);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 -4px 0 var(--fx-brass-dk), inset 0 3px 0 var(--fx-brass-hi);
-}
-.fx-goal__body { display: grid; gap: 5px; min-width: 0; }
-.fx-goal__step { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: var(--fx-brass); }
-.fx-goal__step[hidden] { display: none; }
-/* A guided step was just finished */
-.fx-goal.is-done { animation: fx-goal-done 1.6s steps(8) both; }
-.fx-goal.is-done .fx-goal__star { color: #1d4a1d; background: #8fd16a; }
-@keyframes fx-goal-done {
-  0%, 30% { box-shadow: var(--fx-frame-sm), 0 0 0 3px #8fd16a, 0 0 18px rgba(143, 209, 106, .7); }
-  100% { box-shadow: var(--fx-frame-sm); }
-}
-@media (prefers-reduced-motion: reduce) { .fx-goal.is-done { animation: none; } }
-.fx-goal__text { font-size: 18px; line-height: 1.05; }
+/* The bar in the steps pane (StepsModal.ts) */
 .fx-goal__bar { display: block; height: 7px; background: var(--felt-deep); border: 2px solid var(--fx-wood-edge); }
 .fx-goal__fill { display: block; height: 100%; background: var(--fx-brass); transition: width .3s steps(6); }
 
@@ -1339,10 +1255,6 @@ body.fx-body .tut-btn--skip { border-color: transparent; background: none; box-s
   .fx-hud__cash .fx-cash { font-size: 34px; }
   .fx-coin { width: 34px; height: 34px; font-size: 13px; }
   .fx-shuffle { font-size: 15px; padding: 15px 26px 13px; bottom: 16px; }
-  .fx-goal { left: 12px; right: 12px; bottom: auto; top: 64px; max-width: none; padding: 6px 10px 6px 6px; }
-  .fx-goal__star { width: 30px; height: 30px; font-size: 16px; }
-  .fx-goal__text { font-size: 16px; }
-  .fx-stage:not(.is-floor) .fx-goal { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3179,26 +3091,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 @media (prefers-reduced-motion: reduce) { .fx-tab.is-new { animation: none; } }
 
 /* =====================================================================
-   Bottom-left stack on the Game stage: pinned achievement over the goal
-   ===================================================================== */
-.fx-goalstack {
-  position: absolute;
-  left: 18px;
-  bottom: 18px;
-  z-index: 3;
-  display: grid;
-  gap: 8px;
-  width: max-content;
-  max-width: min(360px, calc(50% - 110px));
-}
-.fx-goalstack > .fx-goal { position: static; max-width: none; }
-.fx-goalstack > .fx-pinned { min-width: 0; box-shadow: var(--fx-frame-sm); background: var(--fx-glass); }
-@media (max-width: 860px) {
-  .fx-goalstack { left: 12px; right: 12px; bottom: auto; top: 64px; width: auto; max-width: none; gap: 6px; }
-  .fx-stage:not(.is-floor) .fx-goalstack { display: none; }
-}
-
-/* =====================================================================
    Table view dressing: padded leather rail, felt weave, a printed casino
    emblem, felt-printed deck boxes, Multi-Hand beside BUY DECK.
    ===================================================================== */
@@ -3284,64 +3176,10 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 /* Multi-Hand beside BUY DECK */
 .fx-tv__act--multi:not(:disabled) { color: #f2e8ff; background: #6b4aa8; box-shadow: inset 0 3px 0 #8d6bd0, inset 0 -4px 0 #45307a, 3px 3px 0 rgba(0, 0, 0, .5); }
 
-/* Goal card links to the Shop while the next step is bought there */
-.fx-goal.is-link { cursor: pointer; }
-.fx-goal.is-link:hover { box-shadow: var(--fx-frame-sm), inset 0 0 0 2px var(--fx-brass); }
-.fx-goal__go {
-  align-self: center;
-  margin-left: auto;
-  padding: 5px 7px 4px;
-  font-family: var(--font-title);
-  font-size: 8px;
-  color: var(--fx-ink);
-  background: var(--fx-brass);
-  border: 2px solid var(--fx-wood-edge);
-  white-space: nowrap;
-}
 @media (max-width: 860px) {
   .fx-tableview { padding: 20px 18px 160px; }
   .fx-felt__print { width: 80%; top: 60%; }
   .fx-felt__plate { display: none; }
-}
-
-/* Bottom-left: pinned achievement and next goal side by side, a bit narrower */
-.fx-goalstack {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  width: auto;
-  max-width: min(540px, calc(50% - 124px));
-}
-.fx-goalstack > * { flex: 1 1 0; min-width: 0; }
-/* Same compact layout for both: icon left, text + bar right */
-.fx-goalstack > .fx-pinned,
-.fx-goalstack > .fx-goal {
-  position: relative;
-  inset: auto;
-  max-width: none;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-auto-rows: min-content;
-  align-content: center;
-  column-gap: 8px;
-  row-gap: 3px;
-  padding: 7px 9px 7px 7px;
-}
-.fx-goalstack .fx-pinned__cup,
-.fx-goalstack .fx-goal__star { grid-row: 1 / span 3; align-self: center; width: 24px; height: 24px; font-size: 14px; }
-.fx-goalstack .fx-pinned__bar { height: 7px; }
-.fx-goalstack .fx-goal__body { display: grid; gap: 4px; min-width: 0; }
-.fx-goalstack .fx-goal__text { font-size: 16px; line-height: 1.05; }
-.fx-goalstack .fx-goal__bar { height: 7px; }
-/* SHOP › becomes a little tab on the card's top edge */
-.fx-goalstack .fx-goal__go { position: absolute; top: -10px; right: 6px; margin: 0; padding: 3px 6px 2px; font-size: 8px; }
-/* Not enough room beside SHUFFLE for two: stack them again (still compact). */
-@media (min-width: 861px) and (max-width: 1300px) {
-  .fx-goalstack { flex-direction: column; max-width: min(300px, calc(50% - 110px)); }
-  .fx-goalstack > * { flex: none; }
-}
-@media (max-width: 860px) {
-  .fx-goalstack { max-width: none; gap: 6px; }
 }
 
 /* ═══ Table switcher (click the table title) ═══════════════════════════ */
@@ -3857,10 +3695,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
    follows the stage's own width rather than the window's. */
 .fx-stage { container: fx-stage / inline-size; }
 @media (min-width: 861px) {
-  @container fx-stage (max-width: 1060px) {
-    .fx-goalstack { flex-direction: column; max-width: min(300px, calc(50% - 150px)); }
-    .fx-goalstack > * { flex: none; }
-  }
   @container fx-stage (max-width: 820px) {
     .fx-controls { display: none; }
   }
@@ -3993,22 +3827,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
     padding: 13px 14px 12px;
   }
   .fx-tabs__menu > .fx-tab.is-new::after { top: 50%; right: 10px; transform: translateY(-50%); }
-}
-
-/* =====================================================================
-   Phones: goal cards sit above the stage instead of over the floor
-   ===================================================================== */
-@media (max-width: 860px) {
-  .fx-game > .fx-goalstack {
-    position: static;
-    order: -1;
-    display: flex;
-    flex-direction: row;
-    width: auto;
-    max-width: none;
-    gap: 6px;
-  }
-  .fx-game > .fx-goalstack > * { flex: 1 1 0; }
 }
 
 /* =====================================================================
@@ -4166,23 +3984,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 
 @media (max-width: 340px) { .fx-hud__logo { --n: 16px; } }
-
-@media (max-width: 600px) {
-  .fx-goalstack :is(.fx-goal__step, .fx-pinned__tier) { letter-spacing: 0; line-height: 1.3; }
-}
-
-/* Goal cards: a title tab on the top edge says what each card is. */
-.fx-cardtag { display: none; }
-.fx-goalstack .fx-cardtag {
-  display: block;
-  top: -14px; left: 4px;
-  max-width: calc(100% - 8px);
-  padding: 3px 4px 2px;
-  line-height: 1.15;
-  pointer-events: none;
-}
-.fx-goalstack > .fx-pinned, .fx-goalstack > .fx-goal { padding-top: 18px; }
-.fx-goalstack { margin-top: 10px; row-gap: 18px; }
 
 /* ---------- Welcome back (its boxes: tagbox.css) ---------- */
 .fx-wb .fx-modal__card { max-width: 460px; max-height: 100%; overflow-y: auto; gap: 12px; padding-bottom: 7px; animation: fx-wb-in .2s steps(4) both; }
