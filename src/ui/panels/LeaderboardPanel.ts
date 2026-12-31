@@ -59,8 +59,12 @@ const BOARD_DESC: Record<OnlineBoard, string> = {
 type Status = 'loading' | 'ok' | 'error';
 
 let openRoad = false;
-/** The next time the tab is built, it opens on the Road to 52!. */
-export function openOnRoad(): void { openRoad = true; }
+/** Turns the tab while it's on show. */
+let turnTo: ((road: boolean) => void) | null = null;
+/** Turn to the Road to 52! or the boards, now or the next time the tab opens. */
+export function openBoard(which: 'road' | 'ranks'): void {
+  if (turnTo) turnTo(which === 'road'); else openRoad = which === 'road';
+}
 
 export function LeaderboardPanel({ state }: Deps): HTMLElement {
   let active: OnlineBoard = 'lifetime';
@@ -74,11 +78,14 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   const picker = segmented<Tab>('Board',
     [...BOARD_ORDER.map((k) => ({ id: k, label: BOARD_LABEL[k].toUpperCase() })), { id: 'road', label: 'ROAD TO 52!' }],
     (k) => {
-      onRoad = k === 'road';
       if (k !== 'road') active = k;
-      view.refresh(true);
-      pager.show(onRoad ? 'road' : 'board');
+      turn(k === 'road');
     });
+  const turn = (road: boolean): void => {
+    onRoad = road;
+    view.refresh(true);
+    pager.show(road ? 'road' : 'board');
+  };
 
   const RECAP = '♛ WEEKLY RECAP';
   const recapBtn = h('button', {
@@ -142,6 +149,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     first: 'board',
   });
   if (onRoad) pager.show('road');
+  turnTo = turn;
 
   let alive = true;
   let loadedAt = 0;
@@ -165,6 +173,7 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     alive = false;
+    if (turnTo === turn) turnTo = null;
     window.clearInterval(timer);
     view.off();
     pager.off();

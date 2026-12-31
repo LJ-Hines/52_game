@@ -438,3 +438,6 @@ body.theme-8bit .header-controls__popover {
   .fx-helps__list { gap: 6px; max-height: 268px; }
   .fx-helps__btn { min-height: 40px; padding: 4px 8px; font-size: 17px; }
 }
+
+/* A step's text box (as wide as the text above it). */
+body.fx-body .tut-popup > .fx-paper__input { box-sizing: border-box; width: auto; }
