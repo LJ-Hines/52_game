@@ -158,9 +158,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   /* Pop-ups */
   .fx-hire .fx-modal__card { gap: 12px; }
   .fx-hire__body { flex-direction: row; align-items: flex-start; gap: 10px; }
-  .fx-hire__badge { width: 64px; height: 64px; }
-  .fx-hire__badge b { font-size: 18px; }
-  .fx-hire__badge span { display: none; }
   .fx-hire__copy > p { font-size: 18px; }
   .fx-duties { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 6px; }
   .fx-duties p { font-size: 17px; line-height: 1; }

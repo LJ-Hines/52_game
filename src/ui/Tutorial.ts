@@ -11,13 +11,14 @@
  * re-runs after the player wipes their save.
  */
 
-import type { ViewId } from '../game/state';
+import type { GameState, ViewId } from '../game/state';
+import { STAFF_ROLES, type StaffRole } from '../game/visitors';
 import { HOST_WALK_MS, staffPortrait } from './CasinoFloor';
 import { stepAside } from './helpFirst';
 import { turnToPageWith } from './phonePager';
 import { uiZoom } from './uiScale';
 
-const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
+export const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
 /** The staff walkthroughs (StaffTours.ts), each once per browser. */
 export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
 export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
@@ -41,10 +42,6 @@ export interface TutorialStep {
   /** Open this tab for this step (Manage: on one of its pages). */
   view?: ViewId;
   office?: OfficePage;
-  /** Keep that tab's button (phones: the menu button) lit as well. */
-  lightTab?: boolean;
-  /** A slim popup at the top of the window, over the header and clear of the tabs. */
-  onTop?: boolean;
   /** Extra px of padding around the target rect when drawing the spotlight. */
   padding?: number;
   /** Phones: line the target's top up under the pinned header, for when the
@@ -89,6 +86,25 @@ export interface TourEventDetail {
   host?: boolean;
 }
 export const TOUR_EVENT = 'fx:tour';
+
+/** Who gives a tour. Someone the player hasn't met yet isn't shown (or named):
+ *  the Casino Manager, who gave the opening tour, stands in for them. */
+export const teacher = (state: GameState, role: StaffRole): StaffRole => (state.staffMet[role] ? role : 'casino');
+
+/** Steps on any tab but Game: that tab's button is lit too, and the popup is a
+ *  slim one at the top of the window, over the header, so the whole page shows.
+ *  It has to end above the page on a 360 px phone: three lines of words. */
+const onTab = (step: TutorialStep): boolean => !!step.view && step.view !== 'game';
+
+interface TutorialOptions {
+  /** localStorage key that marks this tour as seen. None: whoever starts it
+   *  keeps track (Introductions.ts). */
+  flagKey?: string;
+  /** After the last step, or Skip. */
+  onDone?: () => void;
+  /** The Casino Manager walks in first (the opening tour). */
+  walksIn?: boolean;
+}
 /** Presses this soon after a tour opens were meant for something else. */
 const PRESS_GUARD_MS = 600;
 /** At this width and under, panels stack below the stage. */
@@ -129,18 +145,20 @@ export class Tutorial {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 
-  /** @param flagKey localStorage key that marks this tour as seen (the
-   *  opening tour by default; mini-tours such as the Floor Manager's pass
-   *  their own). */
+  private readonly flagKey: string | undefined;
+  private readonly onDone: (() => void) | undefined;
+  private readonly walksIn: boolean;
+
   constructor(
     private steps: TutorialStep[],
-    /** Null: whoever starts it keeps track (Introductions.ts). */
-    private readonly flagKey: string | null = TUTORIAL_FLAG_KEY,
-    /** After the last step, or Skip. */
-    private readonly onDone?: () => void,
-    /** The Casino Manager walks in to give this one, and talks in its popups. */
-    private readonly hosted = false,
-  ) {}
+    /** The manager giving it: their face and name are on every popup. */
+    private readonly by: StaffRole,
+    { flagKey, onDone, walksIn = false }: TutorialOptions = {},
+  ) {
+    this.flagKey = flagKey;
+    this.onDone = onDone;
+    this.walksIn = walksIn;
+  }
 
   private seen(): boolean {
     if (!this.flagKey) return false;
@@ -193,10 +211,10 @@ export class Tutorial {
     this.mark('0');
     stepAside();
     const { view } = this.steps[0]!;
-    tourEvent({ start: true, ...(this.hosted ? { host: true } : {}), ...(view ? { view } : {}) });
+    tourEvent({ start: true, ...(this.walksIn ? { host: true } : {}), ...(view ? { view } : {}) });
     this.startedAt = performance.now();
     this.mount();
-    if (this.hosted && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (this.walksIn && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.overlay?.classList.add('is-entering');
       this.entering = window.setTimeout(() => this.arrived(), HOST_WALK_MS + 150);
     }
@@ -258,7 +276,7 @@ export class Tutorial {
     this.spotlight.className = 'tut-spotlight';
 
     this.popup = document.createElement('div');
-    this.popup.className = this.hosted ? 'tut-popup tut-popup--hosted' : 'tut-popup';
+    this.popup.className = 'tut-popup';
     // Stop clicks inside the popup from bubbling to the overlay (which would
     // otherwise be a tempting place to attach "click anywhere to advance").
     this.popup.addEventListener('click', (e) => e.stopPropagation());
@@ -321,12 +339,12 @@ export class Tutorial {
     if (step.scene || step.payTable || step.view) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
-    this.popup.classList.toggle('tut-popup--slim', !!step.onTop);
+    this.popup.classList.toggle('tut-popup--slim', onTab(step));
     this.popup.innerHTML = '';
 
     const counter = document.createElement('div');
     counter.className = 'tut-popup__counter';
-    counter.textContent = `Step ${this.idx + 1} of ${this.steps.length}`;
+    counter.textContent = `${this.idx + 1} / ${this.steps.length}`;
     counter.hidden = this.steps.length === 1;
 
     const title = document.createElement('div');
@@ -369,20 +387,15 @@ export class Tutorial {
     actions.appendChild(backBtn);
     actions.appendChild(nextBtn);
 
-    this.popup.appendChild(counter);
-    this.popup.appendChild(title);
-    if (this.hosted) {
-      const says = document.createElement('div');
-      says.className = 'tut-popup__says';
-      const who = document.createElement('div');
-      who.className = 'tut-popup__who';
-      counter.textContent = `${this.idx + 1} / ${this.steps.length}`;
-      who.append('Casino Manager', counter);
-      const words = document.createElement('div');
-      words.append(who, body);
-      says.append(staffPortrait('casino'), words);
-      this.popup.appendChild(says);
-    } else this.popup.appendChild(body);
+    const says = document.createElement('div');
+    says.className = 'tut-popup__says';
+    const who = document.createElement('div');
+    who.className = 'tut-popup__who';
+    who.append(STAFF_ROLES[this.by].title, counter);
+    const words = document.createElement('div');
+    words.append(who, body);
+    says.append(staffPortrait(this.by), words);
+    this.popup.append(title, says);
     this.field = null;
     if (step.field) {
       const input = this.field = document.createElement('input');
@@ -394,7 +407,7 @@ export class Tutorial {
       input.autocomplete = 'off';
       input.enterKeyHint = 'done';
       input.setAttribute('aria-label', step.field.label);
-      (step.onTop ? body.parentElement ?? this.popup : this.popup).appendChild(input);
+      (onTab(step) ? words : this.popup).appendChild(input);
     }
     this.popup.appendChild(actions);
 
@@ -439,7 +452,7 @@ export class Tutorial {
 
   /** Cut the step's tab button out of the dark too, with a ring round it. */
   private lightTab(step: TutorialStep): void {
-    const tab = step.lightTab && step.view
+    const tab = onTab(step)
       ? visible(`.fx-tab[data-tab="${step.view}"]`) ?? visible('.fx-tabs__toggle') : null;
     this.tabRing!.hidden = !tab;
     this.dim!.style.clipPath = '';
@@ -450,6 +463,12 @@ export class Tutorial {
     this.dim!.style.clipPath =
       `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
     Object.assign(this.tabRing!.style, { left: `${l - 4}px`, top: `${t - 4}px`, width: `${r - l + 8}px`, height: `${b - t + 8}px` });
+  }
+
+  private putOnTop(): void {
+    const z = uiZoom();
+    this.popup!.style.left = `${(window.innerWidth - this.popup!.getBoundingClientRect().width) / 2 / z}px`;
+    this.popup!.style.top = `${4 / z}px`;
   }
 
   private reposition(): void {
@@ -467,9 +486,10 @@ export class Tutorial {
     if (!target || step.placement === 'center') {
       this.spotlight.style.display = 'none';
       this.overlay.classList.add('tut-overlay--full');
-      this.popup.classList.add('tut-popup--center');
+      this.popup.classList.toggle('tut-popup--center', !onTab(step));
       this.popup.style.left = '';
       this.popup.style.top = '';
+      if (onTab(step)) this.putOnTop();
       return;
     }
 
@@ -549,7 +569,7 @@ export class Tutorial {
         if (other.hides < at.hides) at = other;
       }
     }
-    if (step.onTop) at = { ...at, left: (viewportW - pRect.width) / 2, top: 4 };
+    if (onTab(step)) { this.putOnTop(); return; }
     this.popup.style.left = `${at.left / z}px`;
     this.popup.style.top  = `${at.top / z}px`;
   }
