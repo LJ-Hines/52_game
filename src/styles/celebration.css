@@ -373,18 +373,20 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
   .fx-paged .fx-board.fx-road { gap: 4px; }
   .fx-paged .fx-road :is(.fx-pool__label, .fx-pool__odds, .fx-road__goal, .fx-road__pct) { font-size: 17px; line-height: 16px; }
   .fx-paged .fx-road .fx-pool__odds { text-wrap: balance; }
-  .fx-paged .fx-road__bar { height: 26px; margin-top: 2px; }
+  .fx-paged .fx-road__bar { height: 24px; margin-top: 1px; }
   .fx-paged .fx-road__squares { grid-template-columns: repeat(34, minmax(0, 1fr)); gap: 3px 2px; }
   .fx-paged .fx-road__squares > i { height: 14px; }
   .fx-paged .fx-road__marks { gap: 1px; margin-top: 2px; font-size: 17px; line-height: 16px; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-paged .fx-road .fx-pool__value { font-size: 18px; line-height: 1; }
+  .fx-paged .fx-board.fx-road:not(:last-child) { gap: 3px; }
+  .fx-paged .fx-road__bar { height: 16px; margin-top: 0; }
   .fx-paged .fx-board.fx-road:not(:last-child) .fx-pool__odds { display: none; }
   .fx-paged .fx-board.fx-road:last-child { gap: 3px; padding-top: 7px; }
   .fx-paged .fx-board.fx-road:last-child .fx-pool__odds { display: block; } /* says what a square is worth */
-  .fx-paged .fx-road__squares > i { height: 11px; }
-  .fx-paged .fx-road__marks { gap: 0; margin: 0; line-height: 15px; }
+  .fx-paged .fx-road__squares > i { height: 9px; }
+  .fx-paged .fx-road__marks { gap: 0; margin: 0; line-height: 14px; }
 }
 @media (max-width: 380px) {
   .fx-paged .fx-road .fx-road__goal { font-size: 14px; }
