@@ -122,7 +122,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     settleMs: 400,
     padding: 6,
     title: 'Our Goal: 52!',
-    body: 'This is what all of us have found so far. Press it any time to see how far there is to go.',
+    body: 'This is how close all of us are, drawn to scale. Yes, it\'s that empty! Press it any time to see more.',
   },
   {
     id: 'floor',
