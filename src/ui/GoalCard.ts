@@ -89,6 +89,10 @@ export function GoalCard(o: { class: string; tag: HTMLElement; onClick: () => vo
         set(goal, said ? '' : v.meter.goal);
         set(full, said);
       }
+      // Long words get the picture's room on phones, a second line on computers.
+      el.classList.toggle('is-wordy', v.text.length > (v.name ? 32 : 46));
+      el.classList.toggle('is-two', v.text.length > 22);
+      el.classList.toggle('is-two-wide', v.text.length > 30);
       el.classList.toggle('is-ready', !!v.ready);
       if (el.title !== v.title) el.title = v.title;
     },

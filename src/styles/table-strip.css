@@ -20,7 +20,7 @@
 
   /* ---------- Goals: two slim cards, left of SHUFFLE (goal-cards.css) ---------- */
   .fx-stage.has-strip > .fx-goalstack {
-    left: var(--rim); bottom: 28px; flex-direction: column; justify-content: flex-end; gap: 4px;
+    left: var(--rim); bottom: 26px; flex-direction: column; justify-content: flex-end; gap: 4px;
     width: calc(50% - var(--shuffle-half) - var(--rim) - 14px); max-width: 330px;
   }
   .fx-stage.has-strip > .fx-goalstack > * {

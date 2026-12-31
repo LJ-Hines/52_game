@@ -10,8 +10,14 @@ import { h } from '../utils/dom';
 import { formatMoney, formatShort } from '../utils/format';
 import { GoalCard } from './GoalCard';
 
-/** "(was …)" and the small print after a · are for the Achievements tab. */
-const short = (s: string): string => s.replace(/\s*\([^)]*\)/g, '').replace(/ · .*$/, '');
+/** A reward in a few words: the card has one line for it, the Achievements tab has the rest. */
+const short = (s: string): string => s
+  .replace(/\s*\([^)]*\)/g, '').replace(/ · .*$/, '')
+  .replace(/ (value|in the [Ss]hop|in the house|between jobs)$/, '')
+  .replace(/ per (Spade|Heart|Diamond|Club) flush$/, ' per flush')
+  .replace(/^Unlocks a mystery/, 'A mystery').replace(/^Shuffle chain/, 'Chain')
+  .replace(/^Hot tables pay/, 'Hot tables').replace(/^A dropped shuffle chain.*half the speed$/, 'Slower chain drops')
+  .replace(/^Tables put (\d+%).*jackpot$/, 'Jackpot takes $1');
 
 export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () => void }): { el: HTMLElement; refresh: () => void; destroy: () => void } {
   const card = GoalCard({
@@ -30,7 +36,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     }
     const mystery = achievementMystery(state, def.id);
     if (mystery !== null) {
-      card.paint({ ...none, icon: '?', name: MYSTERY_NAME, text: mystery });
+      card.paint({ ...none, icon: '?', name: MYSTERY_NAME, text: mystery.split('. ')[0]!, title: `${mystery}\n${none.title}` });
       return;
     }
     const prog = progressFor(def, {
@@ -51,7 +57,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     if (prog.complete) {
       card.paint({
         ...none, ...look,
-        text: 'Mastered! Press ☆ on another one to follow it',
+        text: 'Mastered! Pick another ☆',
         meter: { pct: 1, have: '', goal: '', full: prog.totalTiers > 1 ? 'ALL TIERS DONE' : 'DONE' },
       });
       return;
@@ -62,7 +68,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
     card.paint({
       ...look,
       kind: 'TIER ', place: `${prog.tier + 1}/${prog.totalTiers} ›`,
-      text,
+      text: text.replace(/ without letting it fall$/, ''),
       noteTag: 'WIN', note: short(reward),
       meter: { pct: prog.current / Math.max(1, prog.target), have: num(prog.current), goal: num(prog.target) },
       title: `${def.name}: ${text}\nReward: ${reward}\nClick to open Achievements`,
