@@ -97,7 +97,7 @@ export const TALENT_COLS = 5;
 export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.freeze({
   more_tables: {
     id: 'more_tables', name: 'More Tables', icon: '⊞', at: { tier: 0, col: 2 },
-    desc: 'Room for 2 more tables on the floor, in every run from now on. At 10 tables a Casino Manager applies for the job, and brings something new for every table.',
+    desc: 'Room for 2 more tables on the floor, in every run from now on. At 10 tables the Casino Manager applies for the job, and brings something new for every table.',
     maxLevel: 3, baseCost: 1, costMult: 1, costs: [1, 1, 3], cashOuts: [1, 2, 3],
     describe: (l) => `Up to ${tableCapAt(l)} tables${tableCapAt(l) === 10 ? ' · Casino Manager' : ''}`,
   },

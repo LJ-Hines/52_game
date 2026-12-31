@@ -1294,6 +1294,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       }
     }
     if (d.action === 'wall') floor.focusWall();
+    else if (d.action === 'host') floor.focusHost();
     else if (d.action === 'fit') floor.fitView();
     else if (d.action === 'shuffle') doShuffle();
   };

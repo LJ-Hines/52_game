@@ -512,6 +512,9 @@ export class GameState {
   floorOpenTableId: number | null = null;
   /** UI only: set while the guided tour is driving the Game tab. */
   floorTour = false;
+  /** UI only (not persisted): the Casino Manager, on the floor to show a new
+   *  owner round (openingTour.ts). `at` is performance.now() of the phase. */
+  tourHost: { phase: 'arriving' | 'leaving'; at: number } | null = null;
   /** UI only (not persisted): the NPC currently on the floor, if any. */
   visitor: Visitor | null = null;
   /** Hired managers. Run-scoped like tables: reset on prestige. */

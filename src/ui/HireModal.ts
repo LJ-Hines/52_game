@@ -30,6 +30,7 @@ import { PAY_STEP } from '../game/payTables';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { startPayTableTour } from './PayTableTour';
+import { metCasinoManager } from './openingTour';
 
 interface Deps {
   state: GameState;
@@ -42,6 +43,9 @@ const PITCH: Record<StaffRole, string> = {
   pit: '"Six tables and nobody keeping the players on their toes? I hand out jobs, boss. Finish one and you get a reward box, and inside are Lucky Charms for your tables."',
   casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and you\'ll set the prices at every table."',
 };
+
+/** They gave the opening tour, and said they'd be back. */
+const PITCH_AGAIN = '"Ten tables! Remember me, boss? I showed you round when you had one, and I said I\'d be back. A casino this big needs someone running the books. Hire me and you\'ll set the prices at every table."';
 
 /** What each manager does, as [heading, text] pairs. */
 function duties(role: StaffRole): [string, string][] {
@@ -115,7 +119,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
   body.append(badge(), h('div', { class: 'fx-hire__copy' },
-    h('p', {}, PITCH[role]),
+    h('p', {}, role === 'casino' && metCasinoManager() ? PITCH_AGAIN : PITCH[role]),
     h('dl', { class: 'fx-hire__facts' },
       h('dt', {}, 'ROLE'), h('dd', {}, def.title),
       h('dt', {}, 'WAGE'), h('dd', {}, 'Free'),

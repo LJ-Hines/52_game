@@ -404,7 +404,7 @@ function steps(s: GameState): StepDef[] {
   const casinoAt = STAFF_ROLES.casino.tablesNeeded;
   const laterTable = (n: number): void => {
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
-      ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
+      ? `At ${casinoAt} tables the Casino Manager applies for a job. Hire them to find out what they do.`
       : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
       : n === CHALLENGE_TABLES && !s.challengesOpen ? 'It unlocks the Challenges tab, for good.'
         : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
