@@ -5,7 +5,7 @@ import { SaveSystem } from '../game/saveSystem';
 import { h, clearNode, replaceChildren, teardownTree } from '../utils/dom';
 import { Hud } from './Hud';
 import { TABS } from './Tabs';
-import { onStepAside } from './helpFirst';
+import { helpOpen, onStepAside } from './helpFirst';
 import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
 import { CASH_DEMO_EVENT } from './CashBox';
@@ -91,11 +91,21 @@ export class App {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
       // (The Game tab clears this itself, but isn't there if a tour ends elsewhere.)
       if (d.end) this.state.floorTour = false;
+      // The Casino Manager walks in to give the opening tour, and out after it.
+      if (d.host) this.state.tourHost = { phase: 'arriving', at: performance.now() };
+      else if (d.end && this.state.tourHost) this.state.tourHost = { phase: 'leaving', at: performance.now() };
       if (d.view) {
         if (d.office) openOfficePage(d.office);
         if (d.board) openBoard(d.board);
         this.setView(d.view);
-      } else if (d.start || d.scene) this.setView('game');
+      } else if (d.start || d.scene) {
+        const back = this.state.currentView !== 'game';
+        this.setView('game');
+        // The Game tab was only just drawn, so it missed this: once it's laid out, tell it.
+        if (back && !d.start) requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (this.state.currentView === 'game' && helpOpen()) document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: d }));
+        }));
+      }
     });
     onStepAside(() => this._setMenuOpen(false));
     // A visitor walking in from the dev button: show the Game tab.

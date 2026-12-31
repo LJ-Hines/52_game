@@ -157,3 +157,6 @@
   .table-strip__tab:active,
   .table-strip__upgrade:active { transform: none; }
 }
+
+/* Where the Casino Manager stands during the opening tour (Tutorial.ts lights it). */
+.casino-floor__host { position: absolute; pointer-events: none; }

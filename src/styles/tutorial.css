@@ -54,6 +54,21 @@
   }
 }
 
+/* The Casino Manager is walking in: the floor stays bright until they're here. */
+.tut-overlay.is-entering { background: none; }
+.tut-overlay.is-entering > * { visibility: hidden; }
+
+/* The dark round the spotlight. The lit tab button is cut out of it. */
+.tut-dim { position: fixed; inset: 0; pointer-events: none; }
+.tut-tabring { position: fixed; border: 3px solid var(--fx-brass, #f0c674); pointer-events: none; }
+.tut-tabring[hidden] { display: none; }
+
+body.fx-body .tut-popup.tut-popup--hosted { width: 420px; max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px); }
+.tut-popup__says { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.tut-popup__says .fx-portrait { width: 60px; height: 68px; image-rendering: pixelated; background: #5a2414; border: 3px solid var(--fx-wood-edge, #000); }
+body.fx-body .tut-popup__who .tut-popup__counter { font-size: 9px; color: var(--text-faint); }
+.tut-popup__who { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-family: var(--font-title); font-size: 9px; text-transform: uppercase; color: var(--fx-brass, #f0c674); }
+
 .tut-popup {
   position: fixed;
   z-index: 9002;
@@ -117,10 +132,6 @@
   color: var(--text-muted);
   line-height: 1.45;
 }
-
-.tut-popup__list { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: baseline; margin: 0; font-family: var(--font-body); font-size: 19px; line-height: 1.15; }
-.tut-popup__list dt { font-family: var(--font-title); font-size: 9px; color: var(--fx-brass, #f0c674); }
-.tut-popup__list dd { margin: 0; color: var(--text); }
 
 .tut-popup__actions {
   display: flex;

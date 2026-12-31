@@ -39,6 +39,7 @@ import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
 import { WinMeter } from './winMeter';
 import { h } from '../utils/dom';
+import { uiZoom } from './uiScale';
 
 // ---------- World layout ----------
 // Two rooms share all the drawing code:
@@ -330,11 +331,22 @@ const HEAT_BANDS = 9;
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
 
+/** How long the Casino Manager takes to walk in for the opening tour. */
+export const HOST_WALK_MS = 2_600;
+
 /** Visitor path: in through the entrance, up the aisle to his spot. */
 let VISITOR_X = 320;
 let VISITOR_START_Y = 416 - 4;
 let VISITOR_STOP_Y = 306;
 applyLayout(false);
+
+/** Head and shoulders of a manager, for windows they talk in (scale it up with CSS). */
+export function staffPortrait(role: StaffRole): HTMLCanvasElement {
+  const el = h('canvas', { class: 'fx-portrait', width: 15, height: 17, aria: { hidden: 'true' } }) as HTMLCanvasElement;
+  const g = el.getContext('2d');
+  if (g) CasinoFloor.paintPerson(g, 7, 24, OUTFITS[role], 0);
+  return el;
+}
 
 interface Pop {
   tableId: number;
@@ -445,6 +457,7 @@ export class CasinoFloor {
 
     this.el = h('div', { class: 'casino-floor' },
       this.canvas,
+      this.hostSpot,
       h('div', { class: 'casino-floor__hint' }, 'DRAG OR CLICK THE FLOOR TO SCROLL · CLICK A TABLE TO SIT'),
       h('div', { class: 'casino-floor__zoom' },
         zoomBtn('−', 'Zoom out', () => this.zoomStep(-1)),
@@ -566,6 +579,14 @@ export class CasinoFloor {
     if (this.locked()) { this.el.scrollTo({ top: 0, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
     this.cam.tx = W / 2; this.cam.ty = 40; this.cam.tz = Math.max(3, this.fitZoom() + 1);
     this.cam.rate = this.reduced ? 40 : 4;
+    this.clamp();
+  }
+
+  /** Bring the spot where the tour's Casino Manager stands into view. */
+  focusHost(): void {
+    if (this.locked()) { this.el.scrollTo({ top: this.cssH, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
+    this.cam.tx = VISITOR_X; this.cam.ty = VISITOR_STOP_Y; this.cam.tz = this.fitZoom();
+    this.cam.rate = this.reduced ? 40 : 3;
     this.clamp();
   }
 
@@ -1018,10 +1039,11 @@ export class CasinoFloor {
     for (const t of order) this.drawTable(t, now);
     // (The sign on the front wall goes over a hot table's flames.)
     if (SLIM_SPOT && next !== null) this.drawSpot(next, true);
-    for (const role of STAFF_ORDER) if (st.staff[role]) this.drawStaff(role, now);
+    for (const role of STAFF_ORDER) if (st.staff[role] && !(role === 'casino' && st.tourHost)) this.drawStaff(role, now);
     this.drawHeatWave();
     this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
+    this.drawHost(now);
     this.drawPops(now);
   }
 
@@ -1529,7 +1551,7 @@ export class CasinoFloor {
     const step = walking && !this.reduced ? Math.floor(now / 140) % 2 : 0;
     const bob = walking && !this.reduced ? step : 0;
 
-    this.drawPerson(x, y, OUTFITS[v.kind === 'applicant_floor' || v.kind === 'applicant_pit' || v.kind === 'applicant_casino' ? 'applicant' : v.kind], step);
+    this.drawPerson(x, y, OUTFITS[v.kind === 'applicant_casino' ? 'casino' : v.kind === 'applicant_floor' || v.kind === 'applicant_pit' ? 'applicant' : v.kind], step);
     const by = y - bob;
     g.globalAlpha = 1;
 
@@ -1548,9 +1570,53 @@ export class CasinoFloor {
     }
   }
 
+  /** The Casino Manager showing a new owner round: in through the entrance (or
+   *  down from their post, once they work here) and out again when it's over. */
+  private drawHost(now: number): void {
+    const st = this.deps.state;
+    const host = st.tourHost;
+    this.hostSpot.hidden = !host;
+    if (!host) return;
+    // (Beside a visitor, if one is waiting in the aisle.)
+    const spot = { x: VISITOR_X - (st.visitor ? 16 : 0), y: VISITOR_STOP_Y };
+    const post = STAFF_POST.casino;
+    const path = st.staff.casino ? [post, { x: spot.x, y: post.y }, spot] : [{ x: spot.x, y: VISITOR_START_Y }, spot];
+    if (host.phase === 'leaving') path.reverse();
+    const legs = path.slice(1).map((p, i) => Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y));
+    const total = legs.reduce((a, b) => a + b, 0);
+    let left = this.reduced ? total : Math.min(1, (now - host.at) / HOST_WALK_MS) * total;
+    const walking = left < total;
+    if (!walking && host.phase === 'leaving') { st.tourHost = null; this.hostSpot.hidden = true; if (!this.locked()) this.fit(); return; }
+    let at = path[path.length - 1]!;
+    for (let i = 0; i < legs.length; i++) {
+      if (left <= legs[i]!) {
+        const a = path[i]!, b = path[i + 1]!, f = legs[i] ? left / legs[i]! : 1;
+        at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+        break;
+      }
+      left -= legs[i]!;
+    }
+    const x = Math.round(at.x), y = Math.round(at.y);
+    this.g.globalAlpha = Math.min(1, Math.max(0, (VISITOR_START_Y - y) / 10));
+    this.drawPerson(x, y, OUTFITS.casino, walking ? Math.floor(now / 140) % 2 : 0);
+    this.g.globalAlpha = 1;
+    const label = STAFF_ROLES.casino.title.toUpperCase();
+    this.txtOut(label, x - Math.floor(txtW(label) / 2), y - 32, '#f0c674', '#000');
+    // Keep the tour's spotlight target on them (CSS px, inside the floor box).
+    const s = this.small ? this.cssW / W : this.pxScale() / this.dpr;
+    const z0 = uiZoom();
+    const ox = this.small ? 0 : this.cssW / 2 - this.cam.x * s, oy = this.small ? 0 : this.cssH / 2 - this.cam.y * s;
+    const box = [ox + (x - 32) * s, oy + (y - 34) * s, 65 * s, 38 * s].map((n) => `${Math.round(n / z0)}px`);
+    const css = `left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}`;
+    if (css !== this.hostCss) { this.hostCss = css; this.hostSpot.style.cssText = css; }
+  }
+  /** Laid over the Casino Manager during the opening tour, for its spotlight. */
+  private readonly hostSpot = h('div', { class: 'casino-floor__host', hidden: true });
+  private hostCss = '';
+
   /** One pixel person, feet at (x, y). `step` alternates legs/arms when walking. */
-  private drawPerson(x: number, y: number, o: Outfit, step: number): void {
-    const g = this.g;
+  private drawPerson(x: number, y: number, o: Outfit, step: number): void { CasinoFloor.paintPerson(this.g, x, y, o, step); }
+  static paintPerson(g: CanvasRenderingContext2D, x: number, y: number, o: Outfit, step: number): void {
     const skin = '#e8b48a';
     const by = y - (step ? 1 : 0) * (step % 2);
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x - 5, y - 1, 11, 2); g.fillRect(x - 4, y, 9, 1);
