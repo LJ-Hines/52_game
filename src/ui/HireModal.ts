@@ -8,7 +8,7 @@
  *   wait on the floor until they're hired (visitors.ts).
  *
  *   Floor Manager (2 tables): missions and tip jars. Later he teaches hot
- *     tables (3 tables), popularity (4), and visitors (FMLesson.ts).
+ *     tables (3 tables), popularity (4), and visitors (StaffTours.ts).
  *   Pit Boss (6 tables): challenges, Lucky Charms.
  *   Casino Manager (10 tables): opens pay tables for good, and walks you
  *     through one (PayTableTour).
@@ -25,7 +25,8 @@ import { RUSH } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
 import { h } from '../utils/dom';
 import { stepAside } from './helpFirst';
-import { dutyBoxes } from './FMLesson';
+import { staffPortrait } from './CasinoFloor';
+import { tagBox } from './tagBox';
 import { PAY_STEP } from '../game/payTables';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, PAY_TOUR_FLAG_KEY } from './Tutorial';
 import { startFloorManagerTour, startPitBossTour } from './StaffTours';
@@ -39,35 +40,45 @@ interface Deps {
 }
 
 const PITCH: Record<StaffRole, string> = {
-  floor: '"Evening, boss. Two tables already? Then you need someone on the floor. I\'ll set you goals and look after the tips, and there\'s more I can do as the place grows."',
-  pit: '"Six tables and nobody keeping the players on their toes? I hand out jobs, boss. Finish one and you get a reward box, and inside are Lucky Charms for your tables."',
-  casino: '"Ten tables. That\'s not a room any more, that\'s a casino, and a casino needs someone running the books. Hire me and you\'ll set the prices at every table."',
+  floor: 'Two tables already, boss? You need someone on the floor. I\'ll set you goals and look after the tips.',
+  pit: 'Six tables and nobody handing out jobs? Finish one of mine and you win a box with a Lucky Charm in it.',
+  casino: 'Ten tables! That\'s a real casino, and it needs someone on the books. Hire me and you set the prices.',
 };
 
 /** They gave the opening tour, and said they'd be back. */
-const PITCH_AGAIN = '"Ten tables! Remember me, boss? I showed you round when you had one, and I said I\'d be back. A casino this big needs someone running the books. Hire me and you\'ll set the prices at every table."';
+const PITCH_AGAIN = 'Ten tables! Remember me, boss? I said I\'d be back. A casino this big needs someone on the books. Hire me and you set the prices.';
 
 /** What each manager does, as [heading, text] pairs. */
 function duties(role: StaffRole): [string, string][] {
   if (role === 'floor') {
     return [
-      ['MISSIONS', 'I\'ll hand you three daily missions and three tougher weekly ones; they show next to the floor. Finish one for a cash bonus.'],
-      ['TIP JARS', `Every table gets a tip jar. It fills in ${TIPS.fillMs / 60_000} minutes of dealing with a share of what the whole casino makes, on top of your payout. The more you earn while it fills, the more is in it. Sit at the table and tap TIP JAR to collect. When a jar is full I'll walk over and wave so you know.`],
-      ['MORE SOON', `I'll have something new to show you when you open Table ${LESSONS.hot}, and again at Table ${LESSONS.popularity}.`],
+      ['MISSIONS', 'Three a day, and three tougher ones a week. Finish one for a cash bonus.'],
+      ['TIP JARS', `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. Tap TIP JAR at the table to collect. I'll wave when one is full.`],
+      ['MORE SOON', `I'll have more to show you at Table ${LESSONS.hot} and Table ${LESSONS.popularity}.`],
     ];
   }
   if (role === 'pit') {
     return [
-      ['PIT BOSS JOBS', 'Click me and I\'ll offer three jobs, each on one of your tables. Pick one and I\'ll walk over and start the clock.'],
-      ['REWARD BOXES', 'Finish the job in time and you win a reward box. Open it and it spins out a Lucky Charm, or 1 time in 10 the JACKPOT. The jackpot builds from 15% of every shuffle and shows on the top-left board.'],
-      ['LUCKY CHARMS', `Each charm makes one hand or one suit pay more, like "Straights +20%". Put them on your tables in the MANAGE tab, ${LUCKY_SLOTS} per table (more slots in the Shop). They multiply with the table's other bonuses.`],
+      ['PIT BOSS JOBS', 'Click me and pick one of three jobs, each at one of your tables. I\'ll start the clock.'],
+      ['REWARD BOXES', 'Beat the clock and you win a box. It holds a Lucky Charm or, 1 time in 10, the JACKPOT.'],
+      ['LUCKY CHARMS', `Each makes one hand or suit pay more at a table. Put them on in the MANAGE tab, ${LUCKY_SLOTS} a table.`],
     ];
   }
   return [
-    ['PAY TABLES', 'Every table has its own pay table: sit down and press ☰ PAY TABLE under its name. You decide which hands pay more there.'],
+    ['PAY TABLES', 'You decide which hands pay more at each table. Sit down and press ☰ PAY TABLE under its name.'],
     ['CUTS AND POINTS', `Slide a hand left and it pays ${PAY_STEP * 100}% less there, which gives you a point. Slide another right to spend points: ${PAY_STEP * 100}% more each.`],
-    ['YOURS FOR GOOD', 'Change your prices any time. They stay when you cash out: buy a table again and it opens with the same ones.'],
+    ['YOURS FOR GOOD', 'Change your prices any time. They stay with their table, even after a cash-out.'],
   ];
+}
+
+/** The manager who's talking. */
+const face = (role: StaffRole): HTMLElement => h('div', { class: 'fx-hire__who' }, staffPortrait(role));
+
+/** One tagged box per duty, with an optional RIGHT NOW box first. */
+function dutyBoxes(rows: [string, string][], now: HTMLElement[] = []): HTMLElement {
+  const nowBox = now.length ? tagBox('RIGHT NOW', 'green', h('ul', {}, ...now)) : null;
+  nowBox?.classList.add('is-wide');
+  return h('div', { class: 'fx-duties' }, nowBox, ...rows.map(([k, v]) => tagBox(k, 'brass', h('p', {}, v))));
 }
 
 export function HireModal({ state, role, onClose }: Deps): HTMLElement {
@@ -100,10 +111,6 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     foot,
   );
 
-  const badge = (): HTMLElement => h('div', { class: `fx-hire__badge fx-hire__badge--${role}`, aria: { hidden: 'true' } },
-    h('b', {}, role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM'),
-    h('span', {}, def.post === 'left' ? 'TOP-LEFT POST' : def.post === 'centre' ? 'UNDER THE SIGN' : 'TOP-RIGHT POST'));
-
   // Step 1: the pitch.
   const hire = h('button', {
     class: 'fx-hire__yes', type: 'button',
@@ -118,7 +125,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       welcome();
     },
   }, `HIRE ${def.title.toUpperCase()}`) as HTMLButtonElement;
-  body.append(badge(), h('div', { class: 'fx-hire__copy' },
+  body.append(face(role), h('div', { class: 'fx-hire__copy' },
     h('p', {}, role === 'casino' && metCasinoManager() ? PITCH_AGAIN : PITCH[role]),
     h('dl', { class: 'fx-hire__facts' },
       h('dt', {}, 'ROLE'), h('dd', {}, def.title),
@@ -130,12 +137,12 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
   // Step 2: hired — how they work.
   function welcome(): void {
     title.textContent = `YOUR ${def.title.toUpperCase()}`;
-    body.replaceChildren(badge(), h('div', { class: 'fx-hire__copy' },
+    body.replaceChildren(face(role), h('div', { class: 'fx-hire__copy' },
       h('p', {}, role === 'floor'
-        ? '"Right, here\'s how I work."'
+        ? 'Right, here\'s how I work.'
         : role === 'pit'
-          ? '"I\'ll be under the 52 FACTORIAL sign. Come and see me when you fancy a job. Your charms live in the new MANAGE tab."'
-          : '"Good to be back, boss. Your pay tables are just how you left them."'),
+          ? 'I\'ll be under the 52 FACTORIAL sign. Click me when you fancy a job.'
+          : 'Good to be back, boss. Your pay tables are just how you left them.'),
     ));
     const ok = h('button', {
       class: 'fx-hire__yes', type: 'button',
@@ -145,7 +152,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
     if (role === 'pit') {
       state.events.emit('toast', { message: '🎯 NEW TAB · MANAGE — your Lucky Charms live here', variant: 'success' });
     }
-    requestAnimationFrame(() => ok.focus());
+    requestAnimationFrame(() => ok.focus({ preventScroll: true }));
   }
 
   backdrop.appendChild(card);
@@ -163,9 +170,9 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
 
 /** Duties the Floor Manager teaches in a lesson, reused by the briefing. */
 const LESSON_DUTY: Record<Lesson, [string, string]> = {
-  hot: ['HOT TABLES', `Every few minutes I shout "TABLE N IS HOT!" and that table lights up on the floor. Sit down at it within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
-  popularity: ['POPULARITY', `Keep shuffling and the popularity meter fills. When it's full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. Three Shop upgrades make it even better.`],
-  visitors: ['VISITORS', 'Every few minutes a guest walks in: a High Roller, the Shuffler, the Cash Prize host and others, each with their own offer. Click them (or the "IS HERE" sign) to hear them out. They don\'t wait around for long. Valet Parking in the Shop brings them sooner.'],
+  hot: ['HOT TABLES', `Every few minutes I shout which table is hot. Sit down there within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`],
+  popularity: ['POPULARITY', `Shuffling fills the bar. When it's full it's RUSH HOUR: every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds. The Shop has upgrades for it.`],
+  visitors: ['VISITORS', 'Every few minutes a guest walks in with an offer. Click them to hear it: they don\'t wait long. Valet Parking in the Shop brings them sooner.'],
 };
 
 /**
@@ -198,15 +205,15 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
   const now: HTMLElement[] = [];
   let goTable: number | null = null;
   if (role === 'floor') {
-    quote = '"Need a refresher, boss? Here\'s everything I look after."';
+    quote = 'Need a refresher, boss? Here\'s what I look after.';
     const base = duties('floor').filter(([k]) => k !== 'MORE SOON');
     rows = [...base];
     for (const l of LESSON_IDS) if (state.fmLessons[l]) rows.push(LESSON_DUTY[l]);
     const next = LESSON_IDS.find((l) => !state.fmLessons[l]);
     if (next) {
       rows.push(['COMING UP', state.tables.length < LESSONS[next]
-        ? `I'll have something new to show you when you open Table ${LESSONS[next]}.`
-        : 'I\'ll have something new to show you soon. Keep shuffling.']);
+        ? `I'll have more to show you at Table ${LESSONS[next]}.`
+        : 'I\'ll have more to show you soon. Keep shuffling.']);
     }
 
     // Right now: full jars, fullest jar, hot call.
@@ -228,7 +235,7 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
       now.push(h('li', {}, '🔥 No hot table right now. Keep an ear out.'));
     }
   } else {
-    quote = '"Books are balanced, boss. Here\'s what I look after."';
+    quote = 'Books are balanced, boss. Here\'s what I look after.';
     rows = duties('casino');
   }
 
@@ -256,8 +263,7 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
       h('h2', { id: titleId }, `YOUR ${def.title.toUpperCase()}`),
     ),
     h('div', { class: 'fx-hire__body' },
-      h('div', { class: `fx-hire__badge fx-hire__badge--${role}`, aria: { hidden: 'true' } },
-        h('b', {}, role === 'floor' ? 'FM' : role === 'pit' ? 'PB' : 'CM'), h('span', {}, 'ON DUTY')),
+      face(role),
       h('div', { class: 'fx-hire__copy' },
         h('p', {}, quote),
       ),
@@ -268,6 +274,6 @@ export function StaffBriefModal({ state, role, onGoTable, onClose }: {
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
   const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   window.addEventListener('keydown', onKey);
-  requestAnimationFrame(() => ok.focus());
+  requestAnimationFrame(() => ok.focus({ preventScroll: true }));
   return backdrop;
 }

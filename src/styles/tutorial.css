@@ -63,9 +63,9 @@
 .tut-tabring { position: fixed; border: 3px solid var(--fx-brass, #f0c674); pointer-events: none; }
 .tut-tabring[hidden] { display: none; }
 
-body.fx-body .tut-popup.tut-popup--hosted { width: 420px; max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px); }
+body.fx-body .tut-popup { width: 420px; max-width: calc(calc(100vw / var(--ui-zoom, 1)) - 32px); }
 .tut-popup__says { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
-.tut-popup__says .fx-portrait { width: 60px; height: 68px; image-rendering: pixelated; background: #5a2414; border: 3px solid var(--fx-wood-edge, #000); }
+:is(.tut-popup__says, .fx-hire__who) .fx-portrait { width: 60px; height: 68px; image-rendering: pixelated; background: #5a2414; border: 3px solid var(--fx-wood-edge, #000); }
 body.fx-body .tut-popup__who .tut-popup__counter { font-size: 9px; color: var(--text-faint); }
 .tut-popup__who { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; font-family: var(--font-title); font-size: 9px; text-transform: uppercase; color: var(--fx-brass, #f0c674); }
 

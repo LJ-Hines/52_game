@@ -23,10 +23,7 @@ function steps(state: GameState): TutorialStep[] {
       action: 'fit',
       settleMs: 600,
       title: 'New: Pay Tables',
-      body:
-        '"Pleasure, boss. I run the books, and from now on you set the prices. ' +
-        'Every table has its own pay table, and you decide which hands pay ' +
-        'more there. Let\'s go and set one up."',
+      body: 'Good to be here, boss! From now on, you decide which hands pay more at each table. Let\'s set one up.',
     },
     {
       id: 'pay-button',
@@ -36,9 +33,7 @@ function steps(state: GameState): TutorialStep[] {
       settleMs: 900,
       padding: 6,
       title: 'Find It at Any Table',
-      body:
-        'Sit down at a table and this button is under its name. ' +
-        'Press Next and we\'ll open it.',
+      body: 'Sit down at a table and it\'s right here. Press Next and we\'ll open it.',
     },
     {
       id: 'pay-cut',
@@ -72,12 +67,8 @@ function steps(state: GameState): TutorialStep[] {
       placement: 'center',
       payTable: true,
       title: 'Yours for Good',
-      body:
-        'Cut and upgrade as many hands as you like, and change your mind any ' +
-        'time. Pay tables stay when you cash out: buy a table again and it ' +
-        'opens with the same prices. ' +
-        (rewardLaps(state) > 0 ? 'The rounds you finished have earned free points for every table too. ' : '') +
-        'We\'ll leave this one open for you.',
+      body: 'Change your prices any time. They stay with their table, even after a cash-out.' +
+        (rewardLaps(state) > 0 ? ' The rounds you finished have earned free points too.' : ''),
     },
   ];
   // Someone who set this table up before the walkthrough existed knows how, and
@@ -88,6 +79,6 @@ function steps(state: GameState): TutorialStep[] {
 
 /** Start the walkthrough. Skipped if this browser has seen it, unless `replay`. */
 export function startPayTableTour(state: GameState, replay = false): void {
-  const tour = new Tutorial(steps(state), PAY_TOUR_FLAG_KEY);
+  const tour = new Tutorial(steps(state), 'casino', { flagKey: PAY_TOUR_FLAG_KEY });
   if (replay) tour.forceStart(); else tour.start();
 }

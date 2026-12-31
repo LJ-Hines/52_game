@@ -12,7 +12,7 @@
  */
 import { hasDefaultName, sanitizeName } from '../game/profile';
 import type { GameState } from '../game/state';
-import { TOUR_EVENT, Tutorial, type TourEventDetail, type TutorialStep } from './Tutorial';
+import { TOUR_EVENT, TUTORIAL_FLAG_KEY, Tutorial, type TourEventDetail, type TutorialStep } from './Tutorial';
 
 /** The player has met the Casino Manager in this browser (HireModal.ts greets them by it). */
 const HOST_MET_KEY = '52game:met-casino-manager';
@@ -184,17 +184,15 @@ export function startOpeningTour(state: GameState, again = false): void {
   const open = (s: TutorialStep): boolean => !s.view || document.querySelector<HTMLElement>(`.fx-tab[data-tab="${s.view}"]`)?.hidden === false;
   const steps = [...WELCOME, ...TABS_ROUND, ...leaderboardSteps(state)].filter(open);
   const all = [...steps, GOODBYE].map((s) => {
-    // On the tabs the popup sits over the header, so the whole page shows.
-    if (s.view) return { ...s, onTop: true, lightTab: true };
     // Replayed by someone who has already hired them.
     if (state.staffMet.casino && s.id === 'hello') return { ...s, title: 'Once More, Boss?', body: 'Happy to. Let me show you around the place again.' };
     if (state.staffMet.casino && s.id === 'done') return { ...s, body: 'That\'s the lot, boss. The ? button plays this again.' };
     return s;
   });
-  const tour = new Tutorial(all, undefined, () => {
+  const tour = new Tutorial(all, 'casino', { flagKey: TUTORIAL_FLAG_KEY, walksIn: true, onDone: () => {
     // Skipped on another tab: back to the casino.
     if (state.currentView !== 'game') document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
-  }, true);
+  } });
   try { localStorage.setItem(HOST_MET_KEY, '1'); } catch { /* ignore */ }
   if (again) tour.forceStart(); else tour.start();
 }
