@@ -16,7 +16,7 @@
  */
 const WIPE_FLAG = '52game:clean-slate:2027-01';
 /** Settings, not progress. */
-const KEEP = ['52game:sfx', '52game:music', '52game:ui-scale', '52game:popup', '52game.shopfilter', '52game.missions.minimized'];
+const KEEP = ['52game:sfx', '52game:music', '52game:ui-scale', '52game:popup', '52game.shopfilter'];
 
 try {
   if (localStorage.getItem(WIPE_FLAG) !== '1') {

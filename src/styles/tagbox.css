@@ -89,7 +89,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-front__purse.is-full { --shade: color-mix(in srgb, var(--tok-dk) 90%, #000); }
 
 /* ---------- Side rail: missions ---------- */
-.fx-msn__body { gap: 20px; padding-top: 18px; }
 .fx-msn__set.fx-tagbox { display: grid; gap: 7px; padding: 28px 9px 10px; box-shadow: inset 0 0 0 2px var(--fx-wood), 2px 2px 0 rgba(0, 0, 0, .4); }
 .fx-msn__left { position: absolute; top: 11px; right: 10px; line-height: 1; }
 

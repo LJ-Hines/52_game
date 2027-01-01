@@ -9,23 +9,19 @@
  * and GIVE UP while it runs). Goals are fixed amounts, so they start out
  * almost impossible and get easier as the casino grows.
  *
- * The WANTED board hangs right under them: 52 hands to find today, for one
- * flat reward (game/wanted.ts). Nothing to start.
- *
  * The one-table challenges have a shelf of their own: one per poker hand, won
  * by building the matching table type.
  *
  * House Rules (game/houseRules.ts) follow once runs need two books: one rule for
  * a whole run, picked here for the next one.
  *
- * Today's Push for 52! (ui/TodaysPush.ts) goes on top once 12 tables have been
- * open: three missions a day.
- *
- * Bonus Runs (ui/BonusRuns.ts) come next, from the same 12 tables, and
+ * Bonus Runs (ui/BonusRuns.ts) go on top once 12 tables have been open, and
  * wait at the bottom as a "???" until then.
  *
  * Run Bounties sit underneath from the first cash-out on: nothing to start,
  * they count by themselves and pay platinum (game/bounties.ts).
+ *
+ * What's new every day (Today's Push, the WANTED board) is on the Daily tab.
  */
 import { GameState } from '../../game/state';
 import {
@@ -36,19 +32,12 @@ import { BOUNTIES, BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS, bountiesOpen, bountie
 import {
   RULES, RULE_CHIPS, RULE_IDS, dropRule, houseRulesOpen, pickRule, ruleBeaten, ruleOn, runIsYoung, startRuleNow, type RuleId,
 } from '../../game/houseRules';
-import { missionEndsAt } from '../../game/dailyHands';
-import { WANTED, WANTED_HANDS, wantedHands } from '../../game/wanted';
 import { collectionTotals } from '../../game/handCollection';
 import { MYSTERY_ICON, MYSTERY_NAME, challengesHint, openMoreTables, rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
-import { formatMoney } from '../../utils/format';
 import { h } from '../../utils/dom';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
 import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
-import { handEl } from '../HandBrowser';
-import { handColor } from '../handColors';
-import { tagBox } from '../tagBox';
-import { pushKey, pushShelf } from '../TodaysPush';
 import { bonusKey, bonusShelf, openBonusPicker } from '../BonusRuns';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
@@ -162,31 +151,6 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     );
   }
 
-  /** Today's WANTED board: how it's going, then a poster per hand. */
-  function wantedShelf(): HTMLElement {
-    const board = state.wanted!;
-    const found = new Set(board.found);
-    return shelf({
-      slug: 'wanted', title: 'Wanted Today', layout: 'free',
-      blurb: `Find all ${WANTED_HANDS} before midnight. They count by themselves on any table, scored or not. Tomorrow brings a new board.`,
-      badge: `${found.size}/${WANTED_HANDS} FOUND`,
-      body: [
-        h('div', { class: 'fx-wanted__top' },
-          tagBox('FOUND', 'gold',
-            h('b', {}, `${found.size} of ${WANTED_HANDS}`),
-            h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', style: { width: `${Math.floor((found.size / WANTED_HANDS) * 100)}%` } }))),
-          tagBox('REWARD', 'green', h('b', {}, formatMoney(WANTED.reward)), h('span', {}, board.paid ? 'Paid. Well hunted!' : 'for finding them all')),
-          tagBox('TIME LEFT', 'plum', h('b', { dataset: { wantedClock: '1' } }, ''), h('span', {}, 'new board at midnight'))),
-        h('div', { class: 'fx-wanted' }, ...wantedHands(board.day).map((w) => {
-          const got = found.has(w.index);
-          return h('div', {
-            class: `fx-wanted__poster${got ? ' is-found' : ' is-missing'}`, style: { '--acc': handColor(w.type) },
-          }, h('small', {}, w.type.toUpperCase()), handEl(w.index), got ? h('span', { class: 'fx-wanted__stamp' }, 'FOUND') : null);
-        })),
-      ],
-    });
-  }
-
   /** A House Rule: one limit for a whole run. */
   function ruleCard(id: RuleId): HTMLElement {
     const def = RULES[id];
@@ -234,16 +198,16 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     key: () => {
       if (!open()) return `secret ${challengesHint(state)}`;
       const a = activeTrial(state);
-      return JSON.stringify([pushKey(state), bonusKey(state), state.wanted && [state.wanted.day, state.wanted.found.length], houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
+      return JSON.stringify([bonusKey(state), houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
-    render: () => !open() ? [shelf({ slug: 'ch-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })] : [...(state.push.open ? [pushShelf(state)] : []), ...(state.bonus.open ? [bonusShelf(state)] : []), shelf({
+    render: () => !open() ? [shelf({ slug: 'ch-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })] : [...(state.bonus.open ? [bonusShelf(state)] : []), shelf({
       slug: 'trials',
       title: 'Challenges',
       blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
       badge: tiers(CASH_TRIAL_IDS),
       body: CASH_TRIAL_IDS.map(card),
-    }), ...(state.wanted ? [wantedShelf()] : []), shelf({
+    }), shelf({
       slug: 'onetable',
       title: 'One-Table Challenges',
       blurb: `One hand, one table, ${HAND_TRIAL_SHUFFLES} shuffles. Being rich won't win these: sit at the table you built for that hand.`,
@@ -265,12 +229,6 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     live: () => {
       if (!open()) return;
       front.setPurse(0, `${beatenOf(TRIAL_IDS)}/${TRIAL_IDS.length * TRIAL_TIERS}`);
-      const untilNew = host.querySelector<HTMLElement>('[data-wanted-clock]');
-      if (untilNew) {
-        const min = Math.max(1, Math.ceil((missionEndsAt('daily') - Date.now()) / 60_000));
-        const line = min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`;
-        if (untilNew.textContent !== line) untilNew.textContent = line;
-      }
       if (bountiesOpen(state)) for (const id of BOUNTY_IDS) {
         const def = BOUNTIES[id];
         const goal = def.targets[state.bounties.paid[id]];
@@ -323,7 +281,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: { 'ch-secret': [MYSTERY_ICON, MYSTERY_NAME], push: ['★', 'PUSH'], bonus: state.bonus.open ? ['♜', 'BONUS'] : [MYSTERY_ICON, MYSTERY_NAME], trials: ['⏱', '3 MIN'], wanted: ['!', 'WANTED'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'RULES'], bounties: ['♛', 'BOUNTIES'] } });
+  const pager = phonePager(root, { id: 'challenges', shelves: { 'ch-secret': [MYSTERY_ICON, MYSTERY_NAME], bonus: state.bonus.open ? ['♜', 'BONUS'] : [MYSTERY_ICON, MYSTERY_NAME], trials: ['⏱', '3 MIN'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'RULES'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }

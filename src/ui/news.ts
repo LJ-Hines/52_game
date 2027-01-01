@@ -93,13 +93,13 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       icon: '✓', rank: 3, go: 'MISSIONS',
       text: set.objectives.find((o) => o.id === id)?.label ?? 'Mission complete',
       sub: `+${formatMoney(reward)}`,
-      to: { view: 'game', table: null, find: `.fx-msn__set--${kind} .fx-msn__row[data-id="${id}"]` },
+      to: { view: 'daily', find: `.fx-msn__set--${kind} .fx-msn__row[data-id="${id}"]` },
     });
   }));
 
   let wantedAt = -Infinity;
   offs.push(events.on('wanted', ({ type, index, left, reward }) => {
-    const to: Destination = { view: 'challenges', find: '.fx-wanted__top' };
+    const to: Destination = { view: 'daily', find: '.fx-wanted__top' };
     if (left === 0) {
       say({
         tag: 'WANTED BOARD CLEARED', tone: 'gold', icon: '!', rank: 4, go: 'WANTED',
@@ -119,7 +119,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   // The third one has a window of its own.
   offs.push(events.on('push', (e) => {
     if (e.phase === 'done') return;
-    const to: Destination = { view: 'challenges', find: '.fx-push__missions' };
+    const to: Destination = { view: 'daily', find: '.fx-push__missions' };
     say(e.phase === 'new' ? {
       tag: 'TODAY\'S PUSH FOR 52!', tone: 'gold', icon: '★', rank: 3, go: 'SEE THEM',
       text: 'Three new missions', sub: `For ${PUSH.boost}× shuffle speed, all day`, to,

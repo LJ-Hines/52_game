@@ -2,14 +2,14 @@
  * GamePanel — the Game tab, casino-floor layout.
  *
  *   ┌ quick ┐┌──────────── stage ────────────┐┌─ rail ─┐
- *   │ shop  ││ casino floor                  ││missions│
- *   │       ││   or the selected table's     ││ rare   │
- *   │       ││   card view                   ││ hands  │
+ *   │ shop  ││ casino floor                  ││ rare   │
+ *   │       ││   or the selected table's     ││ hands  │
+ *   │       ││   card view                   ││        │
  *   │       ││          [ SHUFFLE ]          ││        │
  *   └───────┘└───────────────────────────────┘└────────┘
  *
  * Phones fit it all on one screen: the stage, a dock with tabs under it
- * (goals | Quick Shop | missions, PhoneDock.ts), then the SHUFFLE bar. Only
+ * (goals | Quick Shop, PhoneDock.ts), then the SHUFFLE bar. Only
  * the casino floor scrolls, inside its own box; decks come a page at a time.
  *
  * The stage is the casino floor from the start. Clicking a table zooms
@@ -648,15 +648,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const stage = h('section', { class: 'fx-stage', aria: { label: 'Game stage' } },
     floor.el, felt, tableview, tvGlow, hotChip, tvRim, goalStack, controls, shuffleBtn, autoBtn, combo.el, visitorChip, offers.el,
   );
-  // Phones: goals, Quick Shop and missions share one box under the stage.
+  // Phones: goals and the Quick Shop share one box under the stage.
   const dock = PhoneDock();
-  const rail = GameRail({
-    state, purchases, onOpenShop: onOpenShop ?? (() => {}),
-    onMissions: (n) => {
-      dock.setAvailable('missions', n !== null);
-      if (n) dock.badge('missions', `${n.done}/${n.total}`, n.done === n.total);
-    },
-  });
+  const rail = GameRail({ state, purchases, onOpenShop: onOpenShop ?? (() => {}) });
   const quickShop = QuickShop({
     state, purchases, onOpenShop: onOpenShop ?? (() => {}),
     onReady: (n, auto) => {
@@ -667,7 +661,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const fire = attachTableFire(stage);
   // Phones: AUTO + SHUFFLE + chain live in a bar at the bottom of the screen.
   const shufBar = h('div', { class: 'fx-shufbar' });
-  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail.el, dock.el, shufBar);
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, dock.el, shufBar);
 
   // Where things sit at this width. Phones: in the dock and the bottom bar.
   // Tablets: the goal cards go above the stage so they don't cover the tables.
@@ -677,7 +671,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (phoneMq.matches) {
       dock.slots.goals.append(goalStack);
       dock.slots.shop.append(quickShop);
-      dock.slots.missions.append(rail.missions);
       dock.el.append(offers.timed);
       shufBar.append(autoBtn, shuffleBtn, combo.el);
       // These sit on the table's frame, so they never push the decks down.
@@ -687,7 +680,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     root.prepend(quickShop);
     rimHot.append(hotCallBtn);
     rimJob.append(chBadge, chOther);
-    rail.el.prepend(rail.missions);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
     if (goalsAboveMq.matches) root.insertBefore(goalStack, stage);

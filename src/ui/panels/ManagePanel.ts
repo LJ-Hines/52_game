@@ -9,7 +9,8 @@
  *   CASH OUT       the cash-out desk (progress to the next chips, what
  *                  resets and what you keep)
  *   TALENT LEDGER  the platinum skill tree in an open ledger
- *                  (TalentLedger.ts), plus switches for owned automation
+ *                  (TalentLedger.ts); what it automates is switched on
+ *                  and off on the Automation tab
  *   LUCKY CHARMS   the Pit Boss's charms
  *
  * Phones get the same things cut up to fit one screen (phonePager.ts): the
@@ -51,24 +52,13 @@ import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import type { TableState } from '../../game/state';
 import { charmArt } from '../art/charmArt';
 import { RewardBoxModal } from '../RewardBoxModal';
-import { autoOwned, forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST, AUTO_KINDS, type AutoKind } from '../../game/prestigePerks';
+import { forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST } from '../../game/prestigePerks';
 
 interface Deps {
   state: GameState;
   purchases: Purchases;
   saveSystem: SaveSystem;
 }
-
-/** Out here, not inside ManagePanel: the first draw can be the ledger page, which
- *  needs these before a const further down the function would exist. */
-const AUTO_LABEL: Record<AutoKind, [string, string]> = {
-  tips: ['TIP RUNS', 'Floor Manager empties full tip jars'],
-  decks: ['DECK BUYER', 'Floor Manager buys the cheapest deck when it costs ≤ 25% of your cash'],
-  pit: ['PIT BOSS RUNS', 'Starts his jobs, opens boxes, places charms'],
-  tables: ['FLOOR EXPANSION', 'Casino Manager buys the next table as soon as you can afford it'],
-  shop: ['SHOP STEWARD', 'Buys Pro Shop upgrades costing ≤ 50% of your cash'],
-  upgrades: ['RENOVATIONS', 'Upgrades full tables, same type as before, at ≤ 50% of your cash'],
-};
 
 /** The page showing (kept while you visit other tabs). */
 let page: OfficePage = 'cash';
@@ -398,11 +388,11 @@ export function ManagePanel(deps: Deps): HTMLElement {
       phone.matches,
       plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.doublerLevel, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
-      state.angel.cashOuts ?? 0, state.autoDesk, state.house,
+      state.angel.cashOuts ?? 0, state.house,
     ]),
     render: () => {
       if (plat && page === 'cash') return cashPage();
-      if (plat && page === 'talents') return talentPage();
+      if (plat && page === 'talents') return [TalentLedger({ state, purchases })];
       return [...(phone.matches ? phoneCharms() : [charmsShelf()]), ...(plat ? [] : [shelf({ slug: 'office', title: MYSTERY_NAME, body: lockedOffice(), layout: 'free' })])];
     },
     live: () => {
@@ -427,23 +417,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
   }
   function cashPage(): HTMLElement[] {
     return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: the run starts over, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
-  }
-  function talentPage(): HTMLElement[] {
-    const owned = AUTO_KINDS.filter((k) => autoOwned(state, k));
-    return [
-      TalentLedger({ state, purchases }),
-      ...(owned.length ? [shelf({ slug: 'office', title: 'Automation', blurb: `Switch the automation talents you own on or off.${owned.some((k) => k !== 'tips' && k !== 'pit') ? ' To stop buying for one table, use AUTO-BUY at the table or in the Quick Shop.' : ''}`, body: autoToggles(owned), layout: 'free' })] : []),
-    ];
-  }
-
-  function autoToggles(owned: AutoKind[]): HTMLElement {
-    return h('div', { class: 'fx-auto-desk' }, ...owned.map((k) => {
-      const on = state.autoDesk[k];
-      return h('button', { class: `fx-auto-desk__btn${on ? ' is-on' : ''}`, type: 'button', aria: { pressed: String(on) }, dataset: { autoToggle: k } },
-        h('i', { aria: { hidden: 'true' } }),
-        h('span', {}, h('b', {}, AUTO_LABEL[k][0]), h('small', {}, AUTO_LABEL[k][1])),
-        h('em', {}, on ? 'ON' : 'OFF'));
-    }));
   }
   function liveOffice(): void {
     {
@@ -488,8 +461,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const un = t.closest<HTMLElement>('[data-unassign]');
     if (un) { assignCharm(state, Number(un.dataset.unassign), null); return; }
     if (t.closest('[data-auto]')) { autoPlaceCharms(state); return; }
-    const tog = t.closest<HTMLElement>('[data-auto-toggle]');
-    if (tog) { const k = tog.dataset.autoToggle as AutoKind; state.autoDesk[k] = !state.autoDesk[k]; state.markChanged(); return; }
     const fg = t.closest<HTMLButtonElement>('[data-forge]');
     if (fg && !fg.disabled) {
       const made = forgeCharms(state, fg.dataset.forge as LuckyCharm['rarity']);

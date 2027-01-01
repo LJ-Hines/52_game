@@ -301,7 +301,9 @@ export type ViewId =
   | 'leaderboard'
   | 'stats'
   | 'manage'
-  | 'challenges';
+  | 'challenges'
+  | 'daily'
+  | 'automation';
 
 /** Coin-flip minigame stats (persisted). */
 export interface CasinoStats {
@@ -342,6 +344,7 @@ export interface StateSnapshot {
   /** Hired managers (run-scoped, like tables). */
   staff?: Partial<StaffState>;
   manageSeen?: boolean;
+  tabsSeen?: unknown;
   platinumSeen?: boolean;
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
@@ -582,6 +585,17 @@ export class GameState {
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
+  /** Daily and Automation: opened since they unlocked (clears their NEW badge). */
+  tabsSeen: ViewId[] = [];
+  /** The Daily tab: opens with the first thing in it, for good. */
+  get dailyUnlocked(): boolean {
+    return this.missionsUnlocked || this.push.open || this.wanted !== null;
+  }
+  /** The Automation tab: opens with Auto-Shuffle, and stays open through
+   *  cash-outs (nobody gets to one without it, and talents run from the start). */
+  get automationUnlocked(): boolean {
+    return this.shop.autoShuffleUnlocked || (this.angel.cashOuts ?? 0) > 0 || (this.introsSeen?.includes('auto_shuffle') ?? false);
+  }
   /** Missions (daily + weekly) open when the first Floor Manager is hired; kept for good. */
   missionsUnlocked = false;
   /** The Floor Manager has walked in the first example visitor. */
@@ -1010,6 +1024,7 @@ export class GameState {
       pinnedAchievementId: this.pinnedAchievementId,
       staff: { ...this.staff },
       manageSeen: this.manageSeen,
+      tabsSeen: this.tabsSeen,
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
@@ -1132,6 +1147,7 @@ export class GameState {
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
     this.manageSeen = snap.manageSeen === true;
+    this.tabsSeen = (['daily', 'automation'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
     // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);

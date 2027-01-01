@@ -19,6 +19,8 @@ import { LeaderboardPanel, openBoard } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel, openOfficePage } from './panels/ManagePanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
+import { DailyPanel } from './panels/DailyPanel';
+import { AutomationPanel } from './panels/AutomationPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
@@ -37,7 +39,7 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
 
-const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'manage', 'leaderboard', 'archive']);
+const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'daily', 'manage', 'leaderboard', 'archive']);
 
 interface AppDeps {
   state: GameState;
@@ -152,9 +154,8 @@ export class App {
     if (!find) { window.scrollTo(0, 0); return; }
     const look = (): HTMLElement | null => this.viewHost.querySelector<HTMLElement>(find);
     if (!look()) {
-      // Folded away or filtered out: put it back on show.
-      if (to.view === 'game') this.viewHost.querySelector<HTMLElement>('.fx-msn.is-minimized .fx-msn__toggle')?.click();
-      else this.renderView();
+      // Filtered out: put it back on show.
+      if (to.view !== 'game') this.renderView();
     }
     // Two frames: the phone pager lays a new tab out on the first.
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -192,7 +193,7 @@ export class App {
         openBoard('road');
         this.setView('leaderboard');
       },
-      onOpenPush: () => this._goTo({ view: 'challenges', find: '.fx-push__missions' }),
+      onOpenPush: () => this._goTo({ view: 'daily', find: '.fx-push__missions' }),
       onOpenSound: () => {
         this.setView('stats');
         const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');
@@ -325,8 +326,9 @@ export class App {
 
   /** Whether platinum was unlocked when the Manage tab was last checked. */
   private managePlat = false;
-  /** Manage is hidden until the Pit Boss (charms) or the first full
-   *  collection (platinum) opens it; each shows a NEW badge until the tab is opened.
+  /** Daily is hidden until the Floor Manager (missions) and Automation until
+   *  Auto-Shuffle. Manage is hidden until the Pit Boss (charms) or the first
+   *  full collection (platinum) opens it; each shows a NEW badge until the tab is opened.
    *  Leaves the tab if it locked again. */
   private _syncLockedTabs(): void {
     const st = this.state;
@@ -336,12 +338,13 @@ export class App {
       const id = tab.dataset.tab as ViewId;
       const shut = !this._tabOpen(id);
       if (id !== 'manage' && tab.hidden !== shut) tab.hidden = shut;
+      if (id === 'daily' || id === 'automation') tab.classList.toggle('is-new', !shut && !st.tabsSeen.includes(id));
     }
     const open = this._tabOpen('manage');
     if (btn.hidden === open) btn.hidden = !open;
     btn.classList.toggle('is-new', open && (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)));
     // Carry the NEW badge onto the collapsed phone button.
-    this.tabsToggle.classList.toggle('is-new', btn.classList.contains('is-new'));
+    this.tabsToggle.classList.toggle('is-new', this.tabsEl.querySelector('.fx-tab.is-new') !== null);
     if (!open && st.currentView === 'manage') this.setView('game');
     // Its pages are laid out when it opens: lay them out again if the last
     // hand is found (or platinum opens some other way) while it's showing.
@@ -364,6 +367,8 @@ export class App {
   /** Tabs about the real casino are closed during a bonus run. */
   private _tabOpen(id: ViewId): boolean {
     if (this.state.bonusRun && AT_HOME.has(id)) return false;
+    if (id === 'daily') return this.state.dailyUnlocked;
+    if (id === 'automation') return this.state.automationUnlocked;
     return id !== 'manage' || this.state.manageUnlocked;
   }
 
@@ -376,6 +381,10 @@ export class App {
         if (st.platinumUnlocked) st.platinumSeen = true;
         st.markChanged();
       }
+    }
+    if ((id === 'daily' || id === 'automation') && !this.state.tabsSeen.includes(id)) {
+      this.state.tabsSeen.push(id);
+      this.state.markChanged();
     }
     if (id === this.state.currentView) { this._syncLockedTabs(); return; }
     this.state.currentView = id;
@@ -415,6 +424,12 @@ export class App {
         break;
       case 'challenges':
         view = ChallengesPanel(this.state);
+        break;
+      case 'daily':
+        view = DailyPanel(this.state);
+        break;
+      case 'automation':
+        view = AutomationPanel({ state: this.state, purchases: this.purchases });
         break;
       case 'stats':
         view = StatsPanel({

@@ -2,7 +2,7 @@
  * PhoneDock — phones, Game tab: one fixed box under the stage whose tabs pick
  * what it shows, so the whole tab fits the screen.
  *
- *   [ GOALS | QUICK SHOP 3 | MISSIONS 2/6 ] [?]
+ *   [ GOALS | QUICK SHOP 3 ] [?]
  *   the open one's cards
  *
  * The box is always the same height, so the stage above never moves when you
@@ -13,8 +13,8 @@ import { h } from '../utils/dom';
 import { onTurnTo } from './phonePager';
 import { replayClass } from './replayClass';
 
-export type DockTab = 'goals' | 'shop' | 'missions';
-const NAMES: Record<DockTab, string> = { goals: 'GOALS', shop: 'QUICK SHOP', missions: 'MISSIONS' };
+export type DockTab = 'goals' | 'shop';
+const NAMES: Record<DockTab, string> = { goals: 'GOALS', shop: 'QUICK SHOP' };
 const TABS = Object.keys(NAMES) as DockTab[];
 
 let remembered: DockTab = 'goals';
@@ -25,7 +25,6 @@ export interface PhoneDock {
   slots: Record<DockTab, HTMLElement>;
   /** The small count on a tab ('' for none); lit when it wants a look. */
   badge(tab: DockTab, text: string, lit: boolean): void;
-  setAvailable(tab: DockTab, on: boolean): void;
   /** Flash a tab whose news you can't see because another one is open. */
   nudge(tab: DockTab): void;
 }
@@ -50,10 +49,9 @@ export function PhoneDock(): PhoneDock {
     h('div', { class: 'fx-dock__body' }, ...TABS.map((t) => slots[t])));
 
   function paint(): void {
-    const cur = buttons[remembered].hidden ? 'goals' : remembered;
     for (const t of TABS) {
-      slots[t].hidden = t !== cur;
-      buttons[t].setAttribute('aria-selected', String(t === cur));
+      slots[t].hidden = t !== remembered;
+      buttons[t].setAttribute('aria-selected', String(t === remembered));
     }
   }
   function show(t: DockTab): void { remembered = t; paint(); }
@@ -70,11 +68,6 @@ export function PhoneDock(): PhoneDock {
     badge(t, text, lit) {
       if (badges[t].textContent !== text) badges[t].textContent = text;
       buttons[t].classList.toggle('is-ready', lit);
-    },
-    setAvailable(t, on) {
-      if (buttons[t].hidden === !on) return;
-      buttons[t].hidden = !on;
-      paint();
     },
     nudge(t) { if (slots[t].hidden) replayClass(buttons[t], 'is-nudge'); },
   };

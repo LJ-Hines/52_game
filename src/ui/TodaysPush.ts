@@ -1,7 +1,7 @@
 /**
  * Today's Push for 52! on screen (game/dailyPush.ts):
  *
- *   pushShelf         its page on the Challenges tab: the three missions, what
+ *   pushShelf         its page on the Daily tab: the three missions, what
  *                     they pay, and what all players have added together
  *   attachTodaysPush  the window that greets the player with a new day's
  *                     missions, and the one that pays for finishing them
@@ -97,7 +97,7 @@ function togetherBox(s: GameState): HTMLElement {
   return box;
 }
 
-// ── Challenges tab ───────────────────────────────────────────────────────
+// ── Daily tab ───────────────────────────────────────────────────────
 
 export function pushShelf(state: GameState): HTMLElement {
   return shelf({
