@@ -234,6 +234,8 @@
 }
 /* Short screens: the padding goes before the decks do. */
 @media (max-width: 600px) and (max-height: 690px) {
+  /* The AUTO-BUY line makes the dock taller: the floor gives up the room. */
+  .fx-game > .fx-stage { min-height: 114px; }
   .fx-stage > .fx-tableview { padding: 11px 11px 8px; gap: 3px; }
   .fx-tableview .fx-tv__head { row-gap: 2px; }
   .fx-shufbar { padding-top: 5px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
