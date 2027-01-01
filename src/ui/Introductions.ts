@@ -13,6 +13,7 @@
  */
 import { ACHIEVEMENTS } from '../game/achievements';
 import { BONUS_TABLES } from '../game/bonusRun';
+import { PUSH } from '../game/dailyPush';
 import { COMBO_CONFIG } from '../game/combo';
 import { chainStepOf } from '../game/comboLapse';
 import { BOUNTY_CHIPS, BOUNTY_IDS, BOUNTY_TIERS } from '../game/bounties';
@@ -75,7 +76,7 @@ const TEACHER: Record<IntroId, StaffRole> = {
   multi_hand: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
   first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
-  shared_goal: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
+  shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
   stay_or_go: 'casino', two_books: 'casino', talent_reset: 'casino', automation: 'casino', moving_day: 'casino',
 };
 
@@ -252,6 +253,22 @@ const WORDS: Record<IntroId, Intro> = {
       title: 'Open for Good',
       body: 'This tab stays open in every run from now on. My jobs on the floor are separate.',
     } satisfies Step] : [])],
+  },
+  daily_push: {
+    back: true,
+    steps: () => [{
+      target: '.fx-push__missions', view: 'challenges', settleMs: 200, padding: 4,
+      title: 'New: Today\'s Push',
+      body: `${PUSH.tables} tables! Let's chase 52! together, every day. These three missions take about 10 minutes.`,
+    }, {
+      target: '.fx-push__shelf > .fx-tagbox--green', view: 'challenges', padding: 4,
+      title: 'The Whole Casino Races',
+      body: `Finish all three and your tables shuffle ${PUSH.boost}× as fast for 24 hours, even while you're away.`,
+    }, {
+      target: '.fx-push__shelf > .fx-tagbox--mint', view: 'challenges', padding: 4,
+      title: 'Come Back Tomorrow',
+      body: 'Every day you finish makes you 1% faster for good. New missions come at midnight, and a missed day costs nothing.',
+    }],
   },
   bonus_runs: {
     steps: () => [{
@@ -430,7 +447,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
-    intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('bonus_runs'),
+    intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('daily_push'), intro('bonus_runs'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
     intro('first_charm'),

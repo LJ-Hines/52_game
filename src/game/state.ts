@@ -31,6 +31,7 @@ import { type BonusRun, type BonusState, bonusStartDecks, bonusStartHands, empty
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, CASH_OUT_TABLES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, talentsWorth, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { type PushId, type PushState, emptyPush, freshPush, loadPush, openPush } from './dailyPush';
 import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
@@ -401,6 +402,8 @@ export interface StateSnapshot {
   weekly?: DailyProgress;
   /** How fast this casino deals lately (sizes the missions). */
   dealPace?: number;
+  /** Today's Push. Optional — opened on load for a floor that earned it. */
+  push?: unknown;
   /** Today's WANTED board. (Before Dec 2026: a list of hands.) */
   wanted?: unknown;
   /** Counts of each moment ever triggered (lifetime). */
@@ -464,6 +467,8 @@ export type GameEvents = {
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
   /** A hand on today's WANTED board was found; `reward` came with the last one. */
   wanted: { type: HandType; index: number; left: number; reward: number };
+  /** Today's Push: one of its missions was done, or the last one, which pays. */
+  push: { phase: 'mission'; id: PushId } | { phase: 'done' } | { phase: 'new' };
   tipsCollected: { tableId: number; amount: number };
   /** Rush Hour started or ended, or its popularity meter passed a warm-up mark. */
   rushHour: { phase: 'start' | 'end' | 'warm' };
@@ -779,6 +784,8 @@ export class GameState {
   dealPace = 0;
   /** Today's 52 hands to find (wanted.ts). Null until it opens; lasts through cash-outs. */
   wanted: WantedBoard | null = null;
+  /** Today's Push for 52! (dailyPush.ts). Lasts through cash-outs. */
+  push: PushState = emptyPush();
   /** Per-moment lifetime trigger counts. */
   momentCounts: Record<string, number> = {};
 
@@ -941,7 +948,8 @@ export class GameState {
     let rolled = false;
     if (dailyExpired(this.daily)) { this.daily = freshMissions('daily', this); rolled = true; }
     if (weeklyExpired(this.weekly)) { this.weekly = freshMissions('weekly', this); rolled = true; }
-    return freshWanted(this) || rolled;
+    const pushed = freshPush(this);
+    return freshWanted(this) || pushed || rolled;
   }
 
   /** Hands each deck on a table scores: 1 + that table's Multi-Hand tiers
@@ -1039,6 +1047,7 @@ export class GameState {
       weekly: this.weekly,
       dealPace: this.dealPace,
       wanted: this.wanted,
+      push: this.push,
       challengesOpen: this.challengesOpen,
       guideDone: [...this.guideDone],
       guidePaid: this.guidePaid,
@@ -1347,6 +1356,12 @@ export class GameState {
     this.challengesOpen = (this.tables.length >= CHALLENGE_TABLES && !this.bonusRun) || (snap.challengesOpen
       ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
         || !!this.house.active || !!this.house.next || this.house.done.length > 0));
+
+    // Last: its missions depend on the floor. Saves from before it (Jan 2027)
+    // that have opened 12 tables get it now.
+    this.push = loadPush(snap.push);
+    if (this.bonus.open) openPush(this);
+    freshPush(this);
 
     this.guidePaid = snap.guidePaid === true;
     this.guideDone = new Set(Array.isArray(snap.guideDone) ? snap.guideDone.filter((id) => typeof id === 'string') : []);

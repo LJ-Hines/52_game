@@ -64,6 +64,7 @@ import {
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, payoutMult, type TableDoubler } from './state';
+import { PUSH, openPush } from './dailyPush';
 
 /** Which shop unlock gates each payout upgrade. */
 export const DOUBLER_GATE: Record<TableDoubler, 'flush_2x' | 'straight_2x' | 'full_house_2x'> = {
@@ -383,6 +384,7 @@ export class Purchases {
       st.bonus.open = true;
       st.events.emit('bonusRun', { phase: 'open' });
     }
+    if (st.tables.length >= PUSH.tables) openPush(st);
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });

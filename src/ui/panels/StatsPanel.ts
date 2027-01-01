@@ -7,6 +7,7 @@ import { sampleWeekly, showWeeklyRecap } from '../WeeklyRecap';
 import { cachedBoard, fetchBoard, myPublicId } from '../../game/onlineLeaderboard';
 import { devToolsOn, isDevCode, leaveHands, setDevTools } from '../../game/devTools';
 import { handIndex } from '../../game/handCollection';
+import { finishPushMission, openPush } from '../../game/dailyPush';
 import { leaveOneWanted } from '../../game/wanted';
 import { popupOn, setPopupOn, type PopupKind } from '../../game/popups';
 import { sampleMatch } from '../../game/shuffleMatch';
@@ -486,6 +487,27 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             saveSystem.save();
           },
         }, 'LOCK / OPEN / WIN BONUS RUNS'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          // Locked: opens it. Open: does the next mission, and the third one pays.
+          onClick: () => {
+            state.challengesOpen = true;
+            if (!state.push.open) openPush(state); else finishPushMission(state);
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, 'OPEN PUSH / FINISH A MISSION'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          // As if it were tomorrow: new missions, and the game greets them.
+          onClick: () => {
+            state.push.day = '';
+            state.ensureDailyFresh();
+            state.markChanged();
+            saveSystem.save();
+            location.reload();
+          },
+        }, 'NEW PUSH DAY (RELOADS)'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = [...INTRO_IDS]; state.challengesOpen = true; state.markChanged(); },

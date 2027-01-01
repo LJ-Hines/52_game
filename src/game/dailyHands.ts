@@ -13,7 +13,7 @@
 
 import type { GameState } from './state';
 import { SUITS, type HandType, type Suit } from '../core/types';
-import { autoIntervalMs } from './trials';
+import { baseIntervalMs } from './trials';
 import { LAP_HANDS } from './laps';
 
 export type DailyMetric =
@@ -177,7 +177,7 @@ function pickObjectives(seed: string, templates: ObjectiveTemplate[], kind: 'dai
 /** How long the pace looks back, in time spent dealing. */
 const PACE_MS = 90 * 60_000;
 /** Decks a minute the floor deals right now on Auto-Shuffle. */
-const autoPace = (s: GameState): number => (s.shop.autoShuffleUnlocked ? (s.totalLines() * 60_000) / autoIntervalMs(s) : 0);
+const autoPace = (s: GameState): number => (s.shop.autoShuffleUnlocked ? (s.totalLines() * 60_000) / baseIntervalMs(s) : 0);
 
 /** Auto-Shuffle has been dealing for `ms` more. Averaging over the last hours
  *  of play means a cash-out or a one-table run doesn't leave missions sized
