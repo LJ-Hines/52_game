@@ -10,10 +10,12 @@ export interface TabDef {
 export const TABS: readonly TabDef[] = [
   { id: 'game',         label: 'Game',         icon: '♠' },
   { id: 'shop',         label: 'Shop',         icon: '◆' },
+  { id: 'daily',        label: 'Daily',        icon: '☾' },
   { id: 'achievements', label: 'Achievements', icon: '★' },
   { id: 'hands',        label: 'Hands',        icon: '♣' },
   { id: 'challenges',   label: 'Challenges',   icon: '♛' },
   { id: 'upgrades',     label: 'Upgrades',     icon: '⚡' },
+  { id: 'automation',   label: 'Automation',   icon: '⟳' },
   { id: 'manage',       label: 'Manage',       icon: '⚙' },
   { id: 'leaderboard',  label: 'Leaderboard',  icon: '◈' },
   { id: 'archive',      label: 'Archive',      icon: '✦' },

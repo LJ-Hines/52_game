@@ -39,6 +39,7 @@ import './styles/table-strip.css';
 import './styles/goal-cards.css';
 import './styles/bonus.css';
 import './styles/push.css';
+import './styles/daily-automation.css';
 import './styles/steady.css';
 import './styles/title.css';
 

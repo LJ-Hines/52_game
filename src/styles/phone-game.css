@@ -213,18 +213,6 @@
   .fx-dock .fx-qs__item.is-locked .fx-qs__eff { font-size: 12px; line-height: 12px; white-space: nowrap; overflow: hidden; }
   .fx-dock .fx-qs__empty { display: grid; align-content: center; height: 35px; font-size: 15px; }
 
-  /* Missions: daily and weekly side by side, a line and a bar each */
-  .fx-dock .fx-rail__daily, .fx-dock .fx-msn { height: 100%; }
-  .fx-dock .fx-msn { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
-  .fx-dock .fx-msn > .fx-win__bar { display: none; }
-  .fx-dock .fx-msn > .fx-msn__body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; height: 100%; padding: 8px 0 0; }
-  .fx-dock .fx-msn__set.fx-tagbox { align-content: space-evenly; gap: 2px; min-width: 0; padding: 8px 4px 2px; border-width: 2px; box-shadow: none; }
-  .fx-dock .fx-msn__set > .fx-tagbox__tag { top: -8px; left: 3px; padding: 0 4px; font-family: var(--font-body); font-size: 13px; line-height: 13px; letter-spacing: 0; border-width: 1px; }
-  .fx-dock .fx-msn__left { top: -7px; right: 3px; padding: 0 3px; font-size: 13px; line-height: 12px; background: #140d0a; }
-  .fx-dock .fx-msn__row { gap: 1px 5px; padding: 1px 4px 2px 6px; min-width: 0; }
-  .fx-dock .fx-msn__label { font-size: 14px; line-height: 13px; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fx-dock .fx-msn__bar { height: 6px; border-width: 1px; }
-  .fx-dock .fx-msn__meta { font-size: 13px; line-height: 11px; }
 
   /* ---------- Bottom bar ---------- */
   .fx-shufbar {
@@ -281,11 +269,6 @@
   .at-table .fx-dock .fx-autobuy__btn > span { order: 2; grid-column: 1 / -1; font-family: var(--font-body); font-size: 15px; line-height: 12px; white-space: nowrap; }
   .at-table .fx-dock .fx-autobuy__btn > span::before { content: none; }
   .at-table .fx-dock .fx-autobuy__btn[hidden] { display: none; }
-  .at-table .fx-dock .fx-msn > .fx-msn__body { padding-top: 7px; }
-  .at-table .fx-dock .fx-msn__set.fx-tagbox { gap: 1px; padding: 6px 4px 1px; }
-  .at-table .fx-dock .fx-msn__row { gap: 0 5px; padding: 0 4px 1px 6px; }
-  .at-table .fx-dock .fx-msn__label { line-height: 12px; }
-  .at-table .fx-dock .fx-msn__bar { height: 5px; }
   .at-table .fx-dock .fx-qs__item, .at-table .fx-dock .fx-qs__empty { height: 32px; }
 }
 /* The shortest also leave the lifetime numbers to the floor. */

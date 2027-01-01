@@ -1,14 +1,11 @@
 /**
  * GameRail — the panel beside the stage in the Game tab.
  *
- *   Missions           Daily Hands + Weekly Missions — open once the first
- *                      Floor Manager is hired; collapses itself while you
- *                      sit at a table
  *   Recent Rare Hands  Four of a Kind and up — from every table on the floor,
  *                      or only from the table you're sitting at
  *   Shop note          at a table only: where the other upgrades live
  *
- * Phones show only the missions, in the dock (GamePanel moves `missions` there).
+ * Phones leave it out. Missions are on the Daily tab.
  *
  * Purchases live elsewhere: Multi-Hand / decks / table upgrades in the
  * table header, Auto-Shuffle beside SHUFFLE, everything else in the Shop tab.
@@ -17,18 +14,15 @@ import { FEATURES } from '../game/features';
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
-import { MissionsCard, type MissionsDeps } from './MissionsCard';
 import { RareHandsList } from './RareHandsList';
 
 interface Deps {
   state: GameState;
   purchases: Purchases;
   onOpenShop: () => void;
-  onMissions?: MissionsDeps['onCount'];
 }
 
-export function GameRail({ state, onOpenShop, onMissions }: Deps): { el: HTMLElement; missions: HTMLElement } {
-  const dailyHost = h('div', { class: 'fx-rail__daily' });
+export function GameRail({ state, onOpenShop }: Deps): HTMLElement {
   const recentTitle = h('h3', {}, 'RECENT RARE HANDS');
   const recentSub = h('span', { class: 'fx-rare__sub' }, '4 OF A KIND & UP');
   const recentBody = h('div', { class: 'fx-win__body' });
@@ -42,8 +36,7 @@ export function GameRail({ state, onOpenShop, onMissions }: Deps): { el: HTMLEle
       h('button', { class: 'fx-link', type: 'button', onClick: onOpenShop }, 'Shop tab'),
       '.', manageNote),
   );
-  const root = h('aside', { class: 'fx-rail', aria: { label: 'Missions and rare hands' } },
-    dailyHost,
+  const root = h('aside', { class: 'fx-rail', aria: { label: 'Rare hands' } },
     recentHost,
     note,
   );
@@ -58,10 +51,6 @@ export function GameRail({ state, onOpenShop, onMissions }: Deps): { el: HTMLEle
     const title = tableId === null ? 'RECENT RARE HANDS' : `RARE HANDS · TABLE ${tableId}`;
     if (recentTitle.textContent !== title) recentTitle.textContent = title;
   }
-
-  // Missions (Daily Hands + Weekly Missions) — hidden until the Floor Manager.
-  const daily: HTMLElement = MissionsCard({ state, onCount: onMissions });
-  dailyHost.appendChild(daily);
 
   // Recent rare hands — refreshed at most once a second, or at once when
   // you sit down / stand up.
@@ -84,9 +73,6 @@ export function GameRail({ state, onOpenShop, onMissions }: Deps): { el: HTMLEle
   syncRecent();
   const off = state.events.on('change', () => { sync(); syncRecent(); });
 
-  (root as { __cleanup?: () => void }).__cleanup = () => {
-    off();
-    (daily as { __cleanup?: () => void }).__cleanup?.();
-  };
-  return { el: root, missions: dailyHost };
+  (root as { __cleanup?: () => void }).__cleanup = off;
+  return root;
 }

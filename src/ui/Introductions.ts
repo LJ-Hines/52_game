@@ -141,11 +141,11 @@ const WORDS: Record<IntroId, Intro> = {
       title: 'New: Auto-Shuffle',
       body: 'Your tables shuffle by themselves now. This turns it off and on. Pressing SHUFFLE still adds extra.',
     }, {
-      target: '.fx-prod[data-id="speed"]', view: 'shop', settleMs: 200, padding: 4,
-      title: 'New: Auto Speed',
-      body: 'Each level makes every table shuffle faster.',
+      target: '.fx-prod[data-id="speed"]', view: 'automation', settleMs: 200, padding: 4,
+      title: 'New: Automation Tab',
+      body: 'All that runs by itself is in here. Start with Auto Speed: each level makes every table shuffle faster.',
     }, {
-      target: '.fx-prod[data-id="night_safe"]', view: 'shop', settleMs: 200, padding: 4,
+      target: '.fx-prod[data-id="night_safe"]', view: 'automation', padding: 4,
       title: 'While You\'re Away',
       body: `Close the game and the tables keep going. The Night Safe holds up to ${price(awayCashCap(0))} for you. Upgrade it to hold more.`,
     }, {
@@ -217,7 +217,7 @@ const WORDS: Record<IntroId, Intro> = {
   daily_wanted: {
     back: true,
     steps: () => [{
-      target: '.fx-wanted__top', view: 'challenges', settleMs: 200, padding: 4,
+      target: '.fx-wanted__top', view: 'daily', settleMs: 200, padding: 4,
       title: 'New: The WANTED Board',
       body: `${WANTED_HANDS} poker hands go up here every day. Find them all before midnight for ${price(WANTED.reward)}. Just keep shuffling!`,
     }],
@@ -257,15 +257,15 @@ const WORDS: Record<IntroId, Intro> = {
   daily_push: {
     back: true,
     steps: () => [{
-      target: '.fx-push__missions', view: 'challenges', settleMs: 200, padding: 4,
+      target: '.fx-push__missions', view: 'daily', settleMs: 200, padding: 4,
       title: 'New: Today\'s Push',
       body: `${PUSH.tables} tables! Let's chase 52! together, every day. These three missions take about 10 minutes.`,
     }, {
-      target: '.fx-push__shelf > .fx-tagbox--green', view: 'challenges', padding: 4,
+      target: '.fx-push__shelf > .fx-tagbox--green', view: 'daily', padding: 4,
       title: 'The Whole Casino Races',
       body: `Finish all three and your tables shuffle ${PUSH.boost}× as fast for 24 hours, even while you're away.`,
     }, {
-      target: '.fx-push__shelf > .fx-tagbox--mint', view: 'challenges', padding: 4,
+      target: '.fx-push__shelf > .fx-tagbox--mint', view: 'daily', padding: 4,
       title: 'Come Back Tomorrow',
       body: 'Every day you finish makes you 1% faster for good. New missions come at midnight, and a missed day costs nothing.',
     }],
@@ -305,7 +305,7 @@ const WORDS: Record<IntroId, Intro> = {
   },
   automation: {
     steps: (s) => [{
-      target: '.fx-auto-desk', view: 'manage', office: 'talents', settleMs: 200, padding: 6,
+      target: '.fx-auto-desk--staff', view: 'automation', settleMs: 200, padding: 6,
       title: 'New: Automation',
       // Tip Runs usually comes first, long before anything that buys.
       body: (autoOwned(s, 'tips') ? 'Full tip jars empty themselves now. ' : 'Your staff do this job for you now. ') +

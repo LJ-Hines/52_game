@@ -1,5 +1,5 @@
 /* =====================================================================
-   Today's Push for 52! (ui/TodaysPush.ts): its page on the Challenges tab,
+   Today's Push for 52! (ui/TodaysPush.ts): its page on the Daily tab,
    its windows and its lamp.
    ===================================================================== */
 .fx-push__shelf, .fx-push__body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }

@@ -677,14 +677,6 @@ body.fx-body .fx-main > .fx-game {
 .fx-rail .history-list .gain { color: var(--fx-brass); margin-left: auto; }
 .fx-rail .history-list .time { width: 100%; color: var(--text-faint); font-size: 15px; }
 .fx-rail .empty-state { color: var(--text-dim); font-size: 17px; }
-/* Daily Hands keeps its own markup; give it the window frame. */
-.fx-rail__daily > * {
-  background: var(--fx-glass) !important;
-  border: 3px solid var(--fx-wood-edge) !important;
-  border-radius: 0 !important;
-  box-shadow: var(--fx-frame-sm) !important;
-  padding: 12px 14px !important;
-}
 
 /* ---------- Other tabs: every panel in the same window skin ---------- */
 body.fx-body .fx-main--pane > .view {
@@ -2948,32 +2940,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-rare__empty b { font-family: var(--font-title); font-size: 9px; font-weight: normal; color: var(--fx-brass); }
 
 /* =====================================================================
-   Side rail: Missions — Daily Hands + Weekly Missions (MissionsCard.ts)
+   Daily tab: Missions — Daily Hands + Weekly Missions (MissionsCard.ts)
    ===================================================================== */
-.fx-msn .fx-win__bar { display: flex; align-items: center; gap: 8px; }
-.fx-msn__count {
-  margin-left: auto;
-  padding: 3px 6px 2px;
-  font-family: var(--font-title);
-  font-size: 8px;
-  color: var(--fx-ink);
-  background: var(--fx-brass);
-  border: 2px solid var(--fx-wood-edge);
-}
-.fx-msn__count.is-done { background: #8fe0b0; }
-.fx-msn__toggle {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  cursor: pointer;
-  font-family: var(--font-title);
-  font-size: 10px;
-  color: var(--fx-ink);
-  background: var(--fx-mint);
-  border: 2px solid var(--fx-wood-edge);
-}
-.fx-msn.is-minimized .fx-msn__body { display: none; }
-.fx-msn__body { display: grid; gap: 12px; }
 .fx-msn__set { display: grid; gap: 7px; }
 .fx-msn__left { margin-left: auto; font-size: 14px; color: var(--text-faint); }
 .fx-msn__row {
@@ -3025,10 +2993,8 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   80%  { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -50%) rotate(-4deg) scale(1); }
 }
-.fx-msn.is-flash .fx-msn__count { animation: fx-msn-count .45s steps(1) 4; }
-@keyframes fx-msn-count { 50% { background: #fff1c4; box-shadow: 0 0 10px #f0c674; } }
 @media (prefers-reduced-motion: reduce) {
-  .fx-msn__row.is-flash::after, .fx-msn.is-flash .fx-msn__count { animation: none; }
+  .fx-msn__row.is-flash::after { animation: none; }
   .fx-msn__row.is-flash .fx-msn__stamp { animation-duration: 2.6s; transform: translate(-50%, -50%) rotate(-4deg); }
 }
 

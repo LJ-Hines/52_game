@@ -57,12 +57,12 @@ function floorSteps(): TutorialStep[] {
     {
       id: 'fm-missions',
       target: '.fx-msn',
-      placement: 'left',
-      scene: 'floor',
-      settleMs: 700,
+      placement: 'auto',
+      view: 'daily',
+      settleMs: 300,
       padding: 4,
-      title: 'New: Missions',
-      body: 'Three a day, and three tougher ones a week. Finish one for a cash bonus.',
+      title: 'New: Daily Tab',
+      body: 'Three missions a day, and three tougher ones a week. Finish one for a cash bonus.',
     },
     {
       id: 'fm-next',
