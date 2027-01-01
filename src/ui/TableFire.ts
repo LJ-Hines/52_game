@@ -8,13 +8,13 @@
  * reduced motion the flames stand still.
  */
 import { h } from '../utils/dom';
+import { onFlicker, reduced } from './flicker';
 
 /** Css px to one fire pixel. */
 const PX = 2;
 /** How far the canvas reaches past the stage's inside edge (css px): over its
  *  wooden frame, and into the gap above it, where the top flames stand. */
 const OUT = { top: 14, side: 7, bottom: 3 };
-const STEP_MS = 85;
 const COLOURS: [number, string][] = [[0.14, '#fff3b0'], [0.42, '#ffd23a'], [0.76, '#ff7a1e'], [2, '#d8361e']];
 
 export interface TableFire {
@@ -30,9 +30,8 @@ export function attachTableFire(stage: HTMLElement): TableFire {
   // Over the felt, under the decks and buttons.
   stage.querySelector('.fx-tableview')!.before(canvas);
   const g = canvas.getContext('2d')!;
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let heat = 0;
-  let timer = 0;
+  let still: (() => void) | null = null;
 
   /** One tongue, `tall` px high and `wide` at the foot. `k` sets its rhythm. */
   function tongue(cx: number, base: number, tall: number, wide: number, k: number, now: number): void {
@@ -80,7 +79,7 @@ export function attachTableFire(stage: HTMLElement): TableFire {
     canvas.style.height = `${canvas.height * PX}px`;
     if (heat) draw();
   });
-  const stop = (): void => { ro.disconnect(); window.clearInterval(timer); timer = 0; };
+  const stop = (): void => { ro.disconnect(); still?.(); still = null; };
 
   return {
     set(to) {
@@ -92,7 +91,7 @@ export function attachTableFire(stage: HTMLElement): TableFire {
       if (!was) {
         // (Observing also sizes the canvas and draws the first frame.)
         ro.observe(stage);
-        if (!reduced) timer = window.setInterval(draw, STEP_MS);
+        if (!reduced) still = onFlicker(draw);
       } else if (reduced) draw();
     },
     destroy() { stop(); canvas.remove(); },

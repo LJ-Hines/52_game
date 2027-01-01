@@ -16,8 +16,8 @@
  */
 import { AchievementEngine } from './achievementEngine';
 import {
-  GOALS, HEAD_STARTS, BOOST, OFFER_KEEP_MS, REWARD, bonusStartHands, boostOn, dealOffer, goalProgress, validPicks,
-  type BonusCounts, type BonusPicks, type BonusRun,
+  GOALS, HEAD_STARTS, BOOST, OFFER_KEEP_MS, REWARD, bonusStartHands, boostOn, dealOffer, goalProgress, recordRun, validPicks,
+  type BonusCounts, type BonusPicks, type BonusRun, type NewBest,
 } from './bonusRun';
 import { collectionSize } from './dailyHands';
 import { allHandTypeCodes } from './handCollection';
@@ -25,6 +25,7 @@ import { INTRO_IDS } from './intros';
 import { rollTarget, type LuckyCharm } from './luckyCharms';
 import { resetPay } from './offers';
 import { awayBuyer } from './prestigePerks';
+import { emptyPush } from './dailyPush';
 import { Purchases } from './purchase';
 import { ShuffleEngine } from './shuffle';
 import { GameState, makeTable, type StateSnapshot, type Stats } from './state';
@@ -55,6 +56,7 @@ function makeFresh(s: GameState): void {
   s.rush.startedAt = s.rush.until = 0;
   s.challengesOpen = false;
   s.wanted = null;
+  s.push = emptyPush();
   s.missionsUnlocked = false;
   s.collectionPartyDue = false;
   s.visitorIntroDone = true;
@@ -261,6 +263,8 @@ export interface HomeComing {
   hands: number;
   charm: LuckyCharm | null;
   cash: number;
+  /** The fastest win at its goal so far. */
+  best: NewBest | null;
 }
 
 /** What the real casino has done since the run began. */
@@ -310,23 +314,22 @@ export function goHome(state: GameState): HomeComing | null {
   const snap = copy(real.toJSON());
   thaw(snap, r.playedMs);
   const bestChain = Math.max(real.combo.bestChain, state.combo.bestChain);
+  const bestHold = Math.max(real.combo.bestHold, state.combo.bestHold);
   home = null;
   state.home = null;
   state.bonusRun = null;
   state.loadFromJSON(snap);
   state.combo.bestChain = bestChain;
+  state.combo.bestHold = bestHold;
   settleScreen(state);
 
   const won = r.done === 'won';
+  const out: HomeComing = { won, ...news, charm: null, cash: 0, best: null };
   if (won || r.playedMs >= OFFER_KEEP_MS) {
-    state.bonus.played += 1;
+    out.best = recordRun(state.bonus, r);
     state.bonus.offer = null;
   }
-  const out: HomeComing = { won, ...news, charm: null, cash: 0 };
-  if (won) {
-    state.bonus.won += 1;
-    payReward(state, r, out);
-  }
+  if (won) payReward(state, r, out);
   state.events.emit('bonusRun', { phase: 'home' });
   state.markChanged();
   return out;

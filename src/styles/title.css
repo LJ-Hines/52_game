@@ -1,15 +1,19 @@
 /* The title screen: a lit marquee over a card table (ui/TitleScreen.ts).
    It shows before the game's own theme variables are on the page, so the
-   colours are written out here. Sizes follow --u, one hundredth of the
-   smaller of a comfortable width and the screen. */
+   colours are written out here. The sign and cards are above the table's edge,
+   the words and button below it. Sizes follow --u, picked so that the sign
+   and cards (about 76u) fit above the edge. */
 .title-screen {
-  --u: min(1vw, 1.02vh, 7.4px);
+  --h: calc(100dvh / var(--ui-zoom, 1));
+  --table: max(calc(var(--h) * .4), 278px);
+  --fit: calc((var(--h) - var(--table)) / 76);
+  --u: min(1vw, var(--fit), 7.4px);
   --edge: #1a0e06;
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
-  place-items: center;
+  justify-items: center;
   overflow: auto;
   background: #1a0b14;
 }
@@ -24,7 +28,7 @@
 /* The table's edge runs right across the bottom of the screen. */
 .title-screen__table {
   bottom: 0;
-  height: 40%;
+  height: var(--table);
   border-top: 6px solid var(--edge);
   background: radial-gradient(ellipse 60% 90% at 50% 0, #2c7a62, #1d5a4a 45%, #0e2a22);
   box-shadow: inset 0 5px 0 #e2a15a, inset 0 15px 0 #a0652f, inset 0 21px 0 #5a3416, inset 0 26px 0 var(--edge), inset 0 46px 26px -14px rgba(0, 0, 0, .5);
@@ -32,10 +36,12 @@
 
 .title-screen__inner {
   position: relative;
+  box-sizing: border-box;
+  height: var(--h);
   display: grid;
-  justify-items: center;
-  gap: calc(var(--u) * 3);
-  padding: 16px;
+  grid-template-rows: minmax(0, 1fr) auto var(--table);
+  place-items: center;
+  padding: 0 16px;
   text-align: center;
 }
 
@@ -82,7 +88,10 @@
 .title-screen__pip { position: absolute; right: calc(var(--u) * 1.4); bottom: calc(var(--u) * 1); font-size: calc(var(--u) * 11); line-height: 1; }
 @keyframes title-deal { from { opacity: 0; transform: translateY(60vh) rotate(-30deg); } }
 
+/* (The table's edge is 32px deep, and the cards hang over it a little.) */
+.title-screen__felt { align-self: stretch; box-sizing: border-box; display: grid; justify-items: center; align-content: center; gap: 14px; padding: 42px 0 10px; }
 .title-screen__line { margin: 0; max-width: 34ch; font-family: var(--font-body); font-size: max(20px, calc(var(--u) * 3.6)); line-height: 1.15; color: #fff3e0; text-shadow: 2px 2px 0 #000; }
+.title-screen__line--goal { color: var(--fx-brass, #f0c674); }
 .title-screen__actions { display: grid; justify-items: center; gap: 14px; }
 .title-screen__play {
   min-width: 240px;
@@ -102,6 +111,6 @@
 
 @media (prefers-reduced-motion: reduce) { .title-screen__card { animation: none; } }
 @media (max-width: 600px) {
-  .title-screen { --u: min(1.24vw, 1.02vh); }
+  .title-screen { --u: min(1.24vw, var(--fit)); }
   .title-screen .title-screen__sign { padding-inline: calc(var(--u) * 3 + 11px); }
 }

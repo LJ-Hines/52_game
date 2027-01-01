@@ -16,6 +16,7 @@ import { TWO_ROUND_CASH_OUTS, perkLevel, tableUpgradesOpen } from './angelPresti
 import { bountiesOpen } from './bounties';
 import { keepTableOwned } from './keptTable';
 import { houseRulesOpen } from './houseRules';
+import { POOL_MIN_OWN } from './milestones';
 import { AUTO_KINDS, autoBuys, autoOwned, forgeOwned } from './prestigePerks';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
@@ -24,9 +25,9 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'bonus_runs', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'daily_wanted',
+  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -91,6 +92,9 @@ export const INTROS: Record<IntroId, IntroDef> = {
   },
   // Its own id: the board was something else until it went daily.
   daily_wanted: { name: 'The WANTED board', due: (s) => s.wanted !== null, met: () => false },
+  // The opening tour says it first; this is once the player has a real share.
+  // New in January 2027, so older saves are shown it as well.
+  shared_goal: { name: 'Everyone\'s goal: 52!', due: (s) => !s.bonusRun && s.shuffleArchive.uniqueCount >= POOL_MIN_OWN, met: () => false },
   two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
   house_rules: {
     name: 'House Rules',
@@ -108,8 +112,11 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && cashOuts(s) < TWO_ROUND_CASH_OUTS && s.runComplete,
     met: (s) => cashOuts(s) > 1,
   },
-  // Comes with the 12th table, and the player just bought it.
-  bonus_runs: { name: 'Bonus Runs', prompt: true, due: (s) => s.bonus.open, met: () => false },
+  // Comes with the 12th table, and the player just bought it. New in January
+  // 2027, so older saves are shown it as well.
+  daily_push: { name: 'Today\'s Push for 52!', prompt: true, due: (s) => s.push.open, met: () => false },
+  // Opens with the same table, so it waits for a quiet moment after that one.
+  bonus_runs: { name: 'Bonus Runs', due: (s) => s.bonus.open, met: () => false },
   // Comes with the 8th table, and the player just bought it.
   challenges: { name: 'Challenges', prompt: true, due: (s) => s.challengesOpen },
 };

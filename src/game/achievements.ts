@@ -3,6 +3,7 @@ import { FEATURES } from './features';
 import type { Suit } from '../core/types';
 import type { GameState } from './state';
 import { SET_IDS, SET_TUNING } from './sets';
+import { chainSpeed, chainStepText } from './combo';
 import { bonusText, flushMasterDollars } from './achievementBonuses';
 
 export interface AchievementProgress {
@@ -164,6 +165,23 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
       return `Reach a ${tiers[t]!}-shuffle manual combo`;
     },
     rewardHint: (t) => t === 0 ? 'Combo ribbon in HUD' : `+${5 * t}% manual combo cap`,
+  },
+  chain_keeper: {
+    id: 'chain_keeper',
+    name: 'Chain Keeper',
+    emblem: '⛓',
+    group: 'general',
+    accent: 'var(--accent-crimson)',
+    metric: 'seconds at max',
+    // Seconds, in one go (state.combo.bestHold).
+    tiers: [60, 120, 300],
+    describe: (t) => {
+      const tiers = ACHIEVEMENTS.chain_keeper.tiers;
+      if (t >= tiers.length) return 'Mastered — the chain never breaks.';
+      const min = tiers[t]! / 60;
+      return `Hold your shuffle chain at its max for ${min} minute${min === 1 ? '' : 's'} without letting it fall`;
+    },
+    rewardHint: (t) => `Shuffle chain grows ${chainSpeed(t)}× as fast (+${chainStepText(chainSpeed(t))} per shuffle)`,
   },
   /**
    * Table-upgrade milestones — tier ladder makes table types pay more.
@@ -588,6 +606,8 @@ export interface ProgressInputs {
   uniqueShuffles?: number;
   /** Best manual combo this player has hit. */
   bestCombo?: number;
+  /** Longest time the shuffle chain was kept at its cap, in ms (state.combo.bestHold). */
+  bestHold?: number;
   /** Per-moment lifetime trigger counts (state.momentCounts). */
   momentCounts?: Record<string, number>;
   /** Whether the player has bought the Auto-Shuffle upgrade (for daily_grind). */
@@ -671,6 +691,7 @@ export function progressFor(
     case 'rich_player':    current = inputs.lifetimeMoney; break;
     case 'unique_finder':  current = inputs.uniqueShuffles ?? 0; break;
     case 'combo_chainer':  current = inputs.bestCombo ?? 0; break;
+    case 'chain_keeper':   current = Math.floor((inputs.bestHold ?? 0) / 1000); break;
     case 'cashed_out':     current = inputs.cashOuts ?? 0; break;
     case 'daily_grind':    current = inputs.autoShuffleUnlocked ? 1 : 0; break;
     case 'casino_owner':   current = inputs.casinosOwned ?? 0; break;

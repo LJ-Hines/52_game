@@ -39,8 +39,8 @@ import { TablePicker } from '../TablePicker';
 import { BuyAllButton } from '../BuyAllButton';
 import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
-import { compactCards, cardInfo, mysteryCard } from '../paneKit';
-import { windowArt } from '../art/cardArt';
+import { compactCards } from '../paneKit';
+import { productCard, syncSaving } from '../productCard';
 import { phonePager } from '../phonePager';
 
 interface Deps {
@@ -62,9 +62,6 @@ function loadPrefs(): { filter: Filter; hideSold: boolean } {
 function savePrefs(p: { filter: Filter; hideSold: boolean }): void {
   try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ }
 }
-
-const priceText = (n: number, cur: 'cash' | 'chips'): string =>
-  cur === 'chips' ? `♟ ${n.toLocaleString()}` : formatMoney(n);
 
 export function ShopPanel(deps: Deps): HTMLElement {
   const { state, purchases } = deps;
@@ -197,49 +194,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
   let flashId: string | null = null;
   const buyAll = BuyAllButton(state, purchases);
 
-  function card(it: Item): HTMLElement {
-    if (it.mystery) return mysteryCard(it.id, it.lockReason ?? '');
-    const sold = it.state === 'owned' || it.state === 'maxed';
-    const price = priceText(it.price, it.currency);
-    const pips = it.pips
-      ? h('div', { class: 'fx-prod__pips', aria: { label: `Tier ${it.pips.current} of ${it.pips.max}` } },
-          ...Array.from({ length: it.pips.max }, (_, i) => h('span', { class: i < it.pips!.current ? 'on' : '' })))
-      : null;
-
-    let foot: HTMLElement;
-    if (it.state === 'locked') {
-      foot = h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), it.lockReason ?? 'Locked');
-    } else if (sold) {
-      foot = h('div', { class: 'fx-prod__sold' }, it.state === 'owned' ? '✓ IN YOUR COLLECTION' : '★ FULLY UPGRADED');
-    } else if (it.state === 'buy') {
-      foot = h('button', { class: 'fx-prod__buy', type: 'button', dataset: { buy: it.id } },
-        h('b', {}, it.buyLabel ?? 'BUY'), h('span', {}, price));
-    } else {
-      foot = h('div', { class: 'fx-prod__save', dataset: { save: it.id } },
-        h('span', { class: 'fx-prod__save-bar' }, h('span', { class: 'fx-prod__save-fill' })),
-        h('span', { class: 'fx-prod__save-text' }, ''));
-    }
-
-    return h('article', {
-      class: `fx-prod is-${it.state}${flashId === it.id ? ' is-bought' : ''}`,
-      dataset: { id: it.id },
-      aria: { label: `${it.title}, ${sold ? (it.state === 'owned' ? 'owned' : 'maxed') : price}` },
-    },
-      h('div', { class: 'fx-prod__window' },
-        ...windowArt(it.id, it.icon),
-        pips,
-        !sold ? h('span', { class: 'fx-prod__tag' }, price) : null,
-        it.state === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,
-        sold ? h('span', { class: 'fx-prod__stamp' }, it.state === 'owned' ? 'SOLD' : 'MAXED') : null,
-        it.stack ? h('span', { class: 'fx-prod__stack' }, `×${it.stack}`) : null,
-      ),
-      cardInfo(it.title,
-        it.effect ? h('p', { class: 'fx-prod__effect' }, it.effect) : null,
-        h('p', { class: 'fx-prod__desc' }, it.desc),
-        it.note ? h('p', { class: 'fx-prod__note' }, it.note) : null),
-      foot,
-    );
-  }
+  const card = (it: Item): HTMLElement => productCard(it, { flash: flashId === it.id });
 
   function render(shelves: Shelf[]): void {
     const prevScroll = root.scrollTop;
@@ -289,12 +244,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
       if (it.state !== 'poor') continue;
       const el = shelvesEl.querySelector<HTMLElement>(`[data-save="${it.id}"]`);
       if (!el) continue;
-      const have = it.currency === 'chips' ? state.chipShop.chips : state.cash;
-      const pct = Math.max(0, Math.min(1, have / Math.max(1, it.price)));
-      (el.firstElementChild!.firstElementChild as HTMLElement).style.width = `${Math.floor(pct * 100)}%`;
-      const text = `${Math.floor(pct * 100)}% · ${priceText(Math.max(0, it.price - have), it.currency)} more`;
-      const t = el.lastElementChild as HTMLElement;
-      if (t.textContent !== text) t.textContent = text;
+      syncSaving(el, it, it.currency === 'chips' ? state.chipShop.chips : state.cash);
     }
   }
 

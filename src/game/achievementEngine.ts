@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS, progressFor, ProgressInputs, handInputs, staffInputs, setInputs } from './achievements';
 import { SET_IDS, SET_TUNING } from './sets';
+import { chainSpeed } from './combo';
 import { bonusText, flushMasterDollars } from './achievementBonuses';
 
 const pct = (mult: number): number => Math.round((mult - 1) * 100);
@@ -49,6 +50,7 @@ export class AchievementEngine {
       lifetimeMoney: s.stats.lifetimeMoney,
       uniqueShuffles: s.shuffleArchive.uniqueCount,
       bestCombo: s.combo.bestChain,
+      bestHold: s.combo.bestHold,
       momentCounts: s.momentCounts,
       autoShuffleUnlocked: s.shop.autoShuffleUnlocked,
       casinosOwned: s.totalCharms(),
@@ -114,6 +116,9 @@ export class AchievementEngine {
           s.stats.lifetimeMoney += 1_000_000;
           this._toast(`ROYAL FLUSH! +$1,000,000 bounty`);
         }
+        break;
+      case 'chain_keeper':
+        this._toast(`CHAIN KEEPER TIER ${tier} — your shuffle chain now grows ${chainSpeed(tier)}× as fast`);
         break;
       case 'money_bags':
         this._toast(`MONEY BAGS — $10M lifetime`);

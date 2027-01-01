@@ -15,10 +15,12 @@
  * TAPS=n[,m] taps SHUFFLE n times a second until Auto-Shuffle, m (default n) after it,
  * building the Shuffle Chain; without it the bot stops tapping at Auto-Shuffle.
  * CHAIN_MIN=n stops pressing for PAUSE seconds (default 15) every n minutes, so the Shuffle Chain slides (default: never dropped).
+ * KEEPER=n starts with that many Chain Keeper tiers (the bot's clicks aren't timed, so it never earns them).
  * LEAD=n prints, for every n minutes of a run, how often each hand type earned the most
  * in a shuffle (the colour LAST SHUFFLE shows), and what the floor looked like.
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
- * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one.
+ * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one,
+ * at 300K and 600K shuffles, and at every cash-out.
  * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
@@ -40,7 +42,7 @@ import { DECKS_PER_ROUND, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_TUNING, tableU
 import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
 import { BOOST_HANDS, boostShare } from '../src/game/boosts';
 import { MASTERY_MAX, finishLap, masterHand, masteryOf, masteryPicks } from '../src/game/laps';
-import { addPayPoint, paySteps, setPayCut } from '../src/game/payTables';
+import { PAY_MAX, paySteps, setPaySteps } from '../src/game/payTables';
 import { ANGEL_UPGRADES, tableUpgradesOpen } from '../src/game/angelPrestige';
 import {
   GAMBLE, PRIZE, STAFF_ROLES, RideTheBus, feeFor, flipCoin, hireStaff, openRole, payWager, pickRandomVisitor,
@@ -51,6 +53,7 @@ import {
   recentPay, spinShuffler, startFortune, startInvestment, tickOffers,
 } from '../src/game/offers';
 import { tickBounties } from '../src/game/bounties';
+import { chainSpeedOf } from '../src/game/comboLapse';
 import { TIPS, addTips, collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
@@ -80,6 +83,7 @@ const fmt = (n: number): string => n >= 1e12 ? `$${(n / 1e12).toFixed(1)}T` : n 
 type Eng = { shuffleAll(o: object): void; _snap(): Record<string, number>; _applyScaled(a: object, b: object, h: object, x: number): void; hitTallies: object[] };
 
 const st = new GameState();
+if (process.env.KEEPER) st.achievementTiers['chain_keeper'] = Number(process.env.KEEPER);
 const eng = new ShuffleEngine(st) as unknown as Eng;
 const pur = new Purchases(st);
 const ach = new AchievementEngine(st);
@@ -121,8 +125,8 @@ function tunePayTables(): void {
   if (!st.payTablesOpen) return;
   for (const tb of st.tables) {
     const pick = BOOST_HANDS[(tb.id - 1) % 6]!; // One Pair to Full House
-    for (const x of BOOST_HANDS) if (x !== pick && paySteps(st, tb.id, x) === 0) setPayCut(st, tb.id, x, true);
-    while (addPayPoint(st, tb.id, pick).ok) { /* until it's full */ }
+    for (const x of BOOST_HANDS) if (x !== pick && paySteps(st, tb.id, x) === 0) setPaySteps(st, tb.id, x, -1);
+    setPaySteps(st, tb.id, pick, PAY_MAX);
   }
 }
 
@@ -177,7 +181,7 @@ function step(dt: number): void {
   // Only a few of the step's shuffles are really played: count the rest here,
   // half before and half after, so the chain is as long as the taps make it.
   const chained = st.shop.comboUnlocked && ticks > real ? byHand * (ticks - real) / 2 : 0;
-  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo); chainFrom = t; }
+  if (t - chainFrom >= CHAIN_S) { pauseChain(st.combo, chainSpeedOf(st)); chainFrom = t; }
   st.combo.count += chained;
   for (let i = 0; i < real; i++) {
     const manual = Math.random() < byHand;
@@ -430,6 +434,9 @@ if (process.env.LOAD) {
   st.angel.angelsBanked = bank;
   spendPlatinum();
 }
+/** ROUNDS: every table's decks and Multi-Hand, and shuffle counts already printed. */
+const floorLine = (): string => `decks ${st.tables.map((x) => x.lines.length).join('/')} (cap ${st.maxLines + 1}), Multi-Hand ${st.tables.map((x) => x.multiHand).join('/')}, earned ${fmt(st.stats.runMoney)}`;
+const floorAt = new Set<number>();
 eng.shuffleAll({ silent: true, manual: false });
 console.log(`Cash-out pattern: ${PATTERN.join(', ')} rounds a run · priority: ${PRIORITY.join(' > ')}`);
 console.log('run  length  all hands (tables)  casino mgr  plat  total  1st full  1st upgrade  upgrades  bought');
@@ -443,6 +450,10 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
     for (let n = 2; n <= st.tables.length; n++) if (!runLog.opened[n]) {
       runLog.opened[n] = t;
       if (process.env.ROUNDS && run === firstRun) console.log(`     table ${n} at ${fmtT(t - runStart)}: decks ${st.tables.map((x) => x.lines.length).join('/')} (cap ${st.maxLines + 1}), Multi-Hand ${st.tables.map((x) => x.multiHand).join('/')}, ${fmt(rate)}/s, ${fmt(st.stats.totalShuffles)} shuffles`);
+    }
+    if (process.env.ROUNDS && run === firstRun) for (const n of [300_000, 600_000]) if (st.stats.totalShuffles >= n && !floorAt.has(n)) {
+      floorAt.add(n);
+      console.log(`     ${fmt(n).slice(1)} shuffles at ${fmtT(t - runStart)}: ${floorLine()}`);
     }
     if (st.tables.some((x) => x.lines.length >= TABLE_DECK_COUNT)) runLog.full ??= t;
     if (st.staff.casino && hiredAt === null) { hiredAt = t; }
@@ -462,6 +473,7 @@ for (let run = firstRun; run <= MAX_RUNS; run++) {
   }
   if (process.env.RULE && run === RULE_RUN) console.log(`under ${RULES[st.house.active!].name}: ${fmtT(t - runStart)}, ${st.tables.length} tables, ${st.totalLines()} decks, earned ${fmt(st.stats.runMoney)}, pays ${st.platinumPending}`);
   if (process.env.RULE && run === RULE_RUN - 1) st.house.next = RULE_IDS.find((id) => id === process.env.RULE) as RuleId;
+  if (process.env.ROUNDS) console.log(`     cash-out ${run} at ${fmtT(t - runStart)}: ${floorLine()}, ${fmt(st.stats.totalShuffles).slice(1)} shuffles, cash ${fmt(st.cash)}`);
   const plat = st.platinumPending;
   const tipLine = `tips ${Math.round((tipped / st.stats.runMoney) * 100)}% of the run's money, ${st.tipJarsCollected} jars emptied so far`;
   tipped = 0;

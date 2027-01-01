@@ -5,7 +5,7 @@ import { SaveSystem } from '../game/saveSystem';
 import { h, clearNode, replaceChildren, teardownTree } from '../utils/dom';
 import { Hud } from './Hud';
 import { TABS } from './Tabs';
-import { onStepAside } from './helpFirst';
+import { helpOpen, onStepAside } from './helpFirst';
 import { TOUR_EVENT, type TourEventDetail } from './Tutorial';
 import { VISITOR_SHOW_EVENT } from '../game/visitors';
 import { CASH_DEMO_EVENT } from './CashBox';
@@ -15,10 +15,13 @@ import { AchievementsPanel } from './panels/AchievementsPanel';
 import { HandUpgradesPanel } from './panels/HandUpgradesPanel';
 import { HandsPanel } from './panels/HandsPanel';
 import { ArchivePanel } from './panels/ArchivePanel';
-import { LeaderboardPanel } from './panels/LeaderboardPanel';
+import { LeaderboardPanel, openBoard } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel, openOfficePage } from './panels/ManagePanel';
+import { BonusPanel } from './panels/BonusPanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
+import { DailyPanel } from './panels/DailyPanel';
+import { AutomationPanel } from './panels/AutomationPanel';
 import { attachToastManager } from './Toast';
 import { attachRoyalFlushCelebration } from './RoyalFlushCelebration';
 import { attachCollectionFinish } from './CollectionFinish';
@@ -27,6 +30,7 @@ import { attachGuideFinish } from './StepsModal';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { attachBonusRuns } from './BonusRuns';
+import { attachTodaysPush } from './TodaysPush';
 import { settleCombo } from '../game/comboLapse';
 import { holdChain } from '../game/combo';
 import { HOLDS_CHAIN } from './helpFirst';
@@ -36,7 +40,9 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
 
-const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'manage', 'leaderboard', 'archive']);
+const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'daily', 'manage', 'leaderboard', 'archive']);
+/** Tabs that open during play and say NEW until they've been looked at. */
+const WEARS_NEW: ReadonlySet<ViewId> = new Set<ViewId>(['daily', 'automation', 'bonus']);
 
 interface AppDeps {
   state: GameState;
@@ -73,6 +79,7 @@ export class App {
     attachMilestones(this.state);
     attachGuideFinish(this.state, this.purchases);
     this.bonusBar = attachBonusRuns(this.state, () => this._casinoChanged());
+    attachTodaysPush(this.state);
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();
     this.render();
@@ -91,10 +98,21 @@ export class App {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
       // (The Game tab clears this itself, but isn't there if a tour ends elsewhere.)
       if (d.end) this.state.floorTour = false;
+      // The Casino Manager walks in to give the opening tour, and out after it.
+      if (d.host) this.state.tourHost = { phase: 'arriving', at: performance.now() };
+      else if (d.end && this.state.tourHost) this.state.tourHost = { phase: 'leaving', at: performance.now() };
       if (d.view) {
         if (d.office) openOfficePage(d.office);
+        if (d.board) openBoard(d.board);
         this.setView(d.view);
-      } else if (d.start || d.scene) this.setView('game');
+      } else if (d.start || d.scene) {
+        const back = this.state.currentView !== 'game';
+        this.setView('game');
+        // The Game tab was only just drawn, so it missed this: once it's laid out, tell it.
+        if (back && !d.start) requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (this.state.currentView === 'game' && helpOpen()) document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: d }));
+        }));
+      }
     });
     onStepAside(() => this._setMenuOpen(false));
     // A visitor walking in from the dev button: show the Game tab.
@@ -139,9 +157,8 @@ export class App {
     if (!find) { window.scrollTo(0, 0); return; }
     const look = (): HTMLElement | null => this.viewHost.querySelector<HTMLElement>(find);
     if (!look()) {
-      // Folded away or filtered out: put it back on show.
-      if (to.view === 'game') this.viewHost.querySelector<HTMLElement>('.fx-msn.is-minimized .fx-msn__toggle')?.click();
-      else this.renderView();
+      // Filtered out: put it back on show.
+      if (to.view !== 'game') this.renderView();
     }
     // Two frames: the phone pager lays a new tab out on the first.
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -173,6 +190,13 @@ export class App {
     this.hud = new Hud({
       state: this.state,
       onOpenAchievements: () => this.setView('achievements'),
+      onOpenRoad: () => {
+        if (!this._tabOpen('leaderboard')) return;
+        this._setMenuOpen(false);
+        openBoard('road');
+        this.setView('leaderboard');
+      },
+      onOpenPush: () => this._goTo({ view: 'daily', find: '.fx-push__missions' }),
       onOpenSound: () => {
         this.setView('stats');
         const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');
@@ -305,8 +329,9 @@ export class App {
 
   /** Whether platinum was unlocked when the Manage tab was last checked. */
   private managePlat = false;
-  /** Manage is hidden until the Pit Boss (charms) or the first full
-   *  collection (platinum) opens it; each shows a NEW badge until the tab is opened.
+  /** Daily is hidden until the Floor Manager (missions), Automation until
+   *  Auto-Shuffle and Bonus Runs until the 12th table. Manage is hidden until the Pit Boss (charms) or the first
+   *  full collection (platinum) opens it; each shows a NEW badge until the tab is opened.
    *  Leaves the tab if it locked again. */
   private _syncLockedTabs(): void {
     const st = this.state;
@@ -316,12 +341,13 @@ export class App {
       const id = tab.dataset.tab as ViewId;
       const shut = !this._tabOpen(id);
       if (id !== 'manage' && tab.hidden !== shut) tab.hidden = shut;
+      if (WEARS_NEW.has(id)) tab.classList.toggle('is-new', !shut && !st.tabsSeen.includes(id));
     }
     const open = this._tabOpen('manage');
     if (btn.hidden === open) btn.hidden = !open;
     btn.classList.toggle('is-new', open && (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)));
     // Carry the NEW badge onto the collapsed phone button.
-    this.tabsToggle.classList.toggle('is-new', btn.classList.contains('is-new'));
+    this.tabsToggle.classList.toggle('is-new', this.tabsEl.querySelector('.fx-tab.is-new') !== null);
     if (!open && st.currentView === 'manage') this.setView('game');
     // Its pages are laid out when it opens: lay them out again if the last
     // hand is found (or platinum opens some other way) while it's showing.
@@ -344,6 +370,9 @@ export class App {
   /** Tabs about the real casino are closed during a bonus run. */
   private _tabOpen(id: ViewId): boolean {
     if (this.state.bonusRun && AT_HOME.has(id)) return false;
+    if (id === 'daily') return this.state.dailyUnlocked;
+    if (id === 'automation') return this.state.automationUnlocked;
+    if (id === 'bonus') return this.state.bonus.open;
     return id !== 'manage' || this.state.manageUnlocked;
   }
 
@@ -356,6 +385,12 @@ export class App {
         if (st.platinumUnlocked) st.platinumSeen = true;
         st.markChanged();
       }
+    }
+    if (WEARS_NEW.has(id) && !this.state.tabsSeen.includes(id)) {
+      this.state.tabsSeen.push(id);
+      // (Opened during a bonus run: the real casino's save is the one that stays.)
+      if (this.state.home && !this.state.home.tabsSeen.includes(id)) this.state.home.tabsSeen.push(id);
+      this.state.markChanged();
     }
     if (id === this.state.currentView) { this._syncLockedTabs(); return; }
     this.state.currentView = id;
@@ -395,6 +430,15 @@ export class App {
         break;
       case 'challenges':
         view = ChallengesPanel(this.state);
+        break;
+      case 'bonus':
+        view = BonusPanel(this.state);
+        break;
+      case 'daily':
+        view = DailyPanel(this.state);
+        break;
+      case 'automation':
+        view = AutomationPanel({ state: this.state, purchases: this.purchases });
         break;
       case 'stats':
         view = StatsPanel({

@@ -4,18 +4,23 @@
  * Same spotlight tour as the opening one (Tutorial.ts), in the manager's
  * voice, showing what the hire just unlocked:
  *   Floor Manager (2 tables): tip jars, growing every table, missions.
- *     He teaches the rest later, as more tables open (see playLesson).
+ *     He teaches the rest later, as more tables open (playLesson): hot tables
+ *     (3), popularity (4), and visitors (4, after the first Rush Hour).
  *   Pit Boss (6 tables): Lucky Charms in the Manage tab, challenges.
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
-import { LESSONS, TIPS, type Lesson } from '../game/floorManager';
+import { HOT, LESSONS, TIPS, type Lesson } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
 import { LUCKY_SLOTS } from '../game/challenges';
-import { STAFF_ROLES } from '../game/visitors';
-import { FMLessonModal } from './FMLesson';
+import { STAFF_ROLES, introVisitor } from '../game/visitors';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, TOUR_EVENT, type TourEventDetail, type TutorialStep } from './Tutorial';
+
+/** The floor, with the popup under it. */
+const FLOOR: Omit<TutorialStep, 'id' | 'title' | 'body'> = {
+  target: '.fx-stage', showTop: true, placement: 'bottom', view: 'game', scene: 'floor', action: 'fit', settleMs: 900, padding: 4,
+};
 
 function floorSteps(): TutorialStep[] {
   return [
@@ -27,10 +32,7 @@ function floorSteps(): TutorialStep[] {
       action: 'fit',
       settleMs: 600,
       title: 'Your Floor Manager',
-      body:
-        '"Thanks for the job, boss. I\'ll be at my post in the top-left corner ' +
-        'of the floor. I\'ve opened a few new things for you. Let me show you ' +
-        'around."',
+      body: 'Thanks for the job, boss! I\'ll be in the top-left corner of the floor. Here\'s what I\'ve opened for you.',
     },
     {
       id: 'fm-tips',
@@ -40,12 +42,7 @@ function floorSteps(): TutorialStep[] {
       settleMs: 900,
       padding: 6,
       title: 'New: Tip Jars',
-      body:
-        `Every table has a tip jar now. It fills in ${TIPS.fillMs / 60_000} minutes of dealing with a ` +
-        'share of what the casino makes, on top of your payout, so keep ' +
-        'shuffling for a bigger one. Sit at a table and tap TIP JAR to empty it ' +
-        'into your cash. When a jar is full it glows, and I\'ll wave at you from ' +
-        'the floor.',
+      body: `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. Tap it when it glows. I'll wave!`,
     },
     {
       id: 'fm-grow',
@@ -55,25 +52,17 @@ function floorSteps(): TutorialStep[] {
       settleMs: 900,
       padding: 4,
       title: 'Grow Every Table',
-      body:
-        'Each table earns from its decks and its Multi-Hand (hands per deck), ' +
-        'and every table buys its own. Kit out each new table the same way: ' +
-        'pick it with ◀ TABLE ▶ here in the Quick Shop, and with cash to ' +
-        'spare BUY ALL gets its decks and Multi-Hand in one go. At ' +
-        `${STAFF_ROLES.pit.tablesNeeded} tables a Pit Boss applies, and he ` +
-        'knows what some of those ? upgrades in the Shop are.',
+      body: 'Every table buys its own decks and Multi-Hand. Pick one with ◀ TABLE ▶, then press BUY ALL.',
     },
     {
       id: 'fm-missions',
       target: '.fx-msn',
-      placement: 'left',
-      scene: 'floor',
-      settleMs: 700,
+      placement: 'auto',
+      view: 'daily',
+      settleMs: 300,
       padding: 4,
-      title: 'New: Missions',
-      body:
-        'I\'ll hand you three daily missions and three tougher weekly ones. ' +
-        'They live in this window. Finish one for a cash bonus.',
+      title: 'New: Daily Tab',
+      body: 'Three missions a day, and three tougher ones a week. Finish one for a cash bonus.',
     },
     {
       id: 'fm-next',
@@ -81,10 +70,7 @@ function floorSteps(): TutorialStep[] {
       placement: 'center',
       scene: 'floor',
       title: 'More Soon',
-      body:
-        `"I'll have something new to show you when you open Table ${LESSONS.hot}, and ` +
-        `again at Table ${LESSONS.popularity}. Click me on the floor any time for a ` +
-        'refresher. Now, back to work!"',
+      body: `I'll have more for you at Table ${LESSONS.hot} and Table ${LESSONS.popularity}. At ${STAFF_ROLES.pit.tablesNeeded}, a Pit Boss will come asking for a job. Click me any time!`,
     },
   ];
 }
@@ -99,10 +85,15 @@ function pitSteps(): TutorialStep[] {
       action: 'fit',
       settleMs: 600,
       title: 'Your Pit Boss',
-      body:
-        `"${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious. ` +
-        'I\'ll be under the 52 FACTORIAL sign. I\'ve brought a few things with me. ' +
-        'Let me walk you through them."',
+      body: `${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious! I'll be under the 52 FACTORIAL sign.`,
+    },
+    {
+      id: 'pb-next',
+      target: null,
+      placement: 'center',
+      scene: 'floor',
+      title: 'New: Pit Boss Jobs',
+      body: 'Click me for a job at one of your tables. Beat the clock and you win a reward box. Any box can hold the jackpot!',
     },
     {
       id: 'pb-charms',
@@ -112,58 +103,37 @@ function pitSteps(): TutorialStep[] {
       settleMs: 700,
       padding: 4,
       title: 'New: Lucky Charms',
-      body:
-        'Finish my jobs and you win reward boxes with Lucky Charms inside. ' +
-        'Each one makes one hand or one suit pay more on the table you put it ' +
-        'on. Put them on in the new ' +
-        `MANAGE tab. Each table holds ${LUCKY_SLOTS}; Lucky Slots in the Shop ` +
-        'add more.',
+      body: `They come in my boxes. Each makes one hand or suit pay more at a table. Put them on in MANAGE, ${LUCKY_SLOTS} a table.`,
       phone: { target: '.fx-tabs__toggle' },
-    },
-    {
-      id: 'pb-next',
-      target: null,
-      placement: 'center',
-      scene: 'floor',
-      title: 'New: Pit Boss Jobs',
-      body:
-        '"Click me on the floor and I\'ll offer three jobs, each on one ' +
-        'of your tables. Hit the goal before the clock runs out. I also run ' +
-        'the jackpot: it builds from every shuffle and can drop from any ' +
-        'reward box. Good luck, boss."',
     },
   ];
 }
 
-/** Popularity, taught as Table 4 opens. */
-function popularitySteps(): TutorialStep[] {
+/** What the Floor Manager teaches as more tables open. */
+function lessonSteps(lesson: Lesson): TutorialStep[] {
+  if (lesson === 'hot') {
+    return [{
+      ...FLOOR,
+      id: 'hot',
+      title: 'New: Hot Tables',
+      body: `Some tables run hot now, and I'll shout which. Sit down there within ${HOT.callMs / 1000} seconds and it pays ×${HOT.mult} for ${HOT.boostMs / 1000} seconds.`,
+    }];
+  }
+  if (lesson === 'visitors') {
+    return [{
+      ...FLOOR,
+      id: 'visitors',
+      title: 'New: Visitors',
+      body: 'Word\'s getting around, and guests drop by now. Click one to hear their offer, but be quick. Here comes the first!',
+    }];
+  }
   return [
     {
-      id: 'pop-hello',
-      target: null,
-      placement: 'center',
-      scene: 'floor',
-      action: 'fit',
-      settleMs: 600,
-      title: 'New: Popularity',
-      body:
-        `"${LESSONS.popularity} tables, boss! People are starting to talk about this place. ` +
-        'Let me show you what that\'s worth."',
-    },
-    {
+      ...FLOOR,
       id: 'pop-meter',
-      target: '.fx-stage',
-      showTop: true,
-      placement: 'bottom',
-      scene: 'floor',
       action: 'wall',
-      settleMs: 900,
-      padding: 4,
-      title: 'Fill It for a Rush Hour',
-      body:
-        'The bar on the back wall fills while you keep shuffling. When it\'s ' +
-        `full it's RUSH HOUR: a crowd pours in and every table pays ×${1 + RUSH.bonus} ` +
-        `for ${RUSH.durationMs / 1000} seconds.`,
+      title: 'New: Popularity',
+      body: `People are talking about us! Shuffling fills this bar. When it's full it's RUSH HOUR: every table pays ×${1 + RUSH.bonus} for ${RUSH.durationMs / 1000} seconds.`,
     },
     {
       id: 'pop-shop',
@@ -172,33 +142,33 @@ function popularitySteps(): TutorialStep[] {
       settleMs: 200,
       padding: 4,
       title: 'New in the Shop',
-      body:
-        `Three upgrades for the crowd are on sale now. ${RUSH_UPGRADES.boost.name} makes Rush ` +
-        `Hour pay more, ${RUSH_UPGRADES.length.name} makes it last longer, and ${RUSH_UPGRADES.buzz.name} ` +
-        'fills the popularity bar faster.',
+      body: `Three upgrades for the crowd: ${RUSH_UPGRADES.boost.name}, ${RUSH_UPGRADES.length.name} and ${RUSH_UPGRADES.buzz.name}.`,
     },
   ];
 }
 
-/** The Floor Manager teaches a new duty: a window, or a walkthrough when
- *  there's something to point at. */
+/** The Floor Manager teaches a new duty. Hearing it switches the feature on. */
 export function playLesson(state: GameState, lesson: Lesson): void {
-  if (lesson !== 'popularity') { document.body.appendChild(FMLessonModal({ state, lesson })); return; }
+  const learn = (): void => { state.fmLessons[lesson] = true; state.markChanged(); };
   // Open from the first step, so the bar and the Shop show it unlocked.
-  state.fmLessons.popularity = true;
-  state.markChanged();
-  new Tutorial(popularitySteps(), null, () => {
-    document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
-  }).start();
+  if (lesson === 'popularity') learn();
+  new Tutorial(lessonSteps(lesson), 'floor', { onDone: () => {
+    learn();
+    if (lesson === 'popularity') document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail: { view: 'game' } }));
+    // The first guest walks in as he says so.
+    if (lesson === 'visitors' && introVisitor(state)) {
+      state.events.emit('toast', { message: '🎩 A GUEST HAS ARRIVED · click them on the floor to hear their offer', variant: 'info' });
+    }
+  } }).start();
 }
 
 /** Start the Floor Manager's walkthrough (no-op if this browser saw it, unless `replay`). */
 export function startFloorManagerTour(replay = false): void {
-  const tour = new Tutorial(floorSteps(), FM_TOUR_FLAG_KEY);
+  const tour = new Tutorial(floorSteps(), 'floor', { flagKey: FM_TOUR_FLAG_KEY });
   if (replay) tour.forceStart(); else tour.start();
 }
 /** Start the Pit Boss's walkthrough (no-op if this browser saw it, unless `replay`). */
 export function startPitBossTour(replay = false): void {
-  const tour = new Tutorial(pitSteps(), PB_TOUR_FLAG_KEY);
+  const tour = new Tutorial(pitSteps(), 'pit', { flagKey: PB_TOUR_FLAG_KEY });
   if (replay) tour.forceStart(); else tour.start();
 }

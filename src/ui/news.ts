@@ -11,6 +11,8 @@
  */
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { ACHIEVEMENTS } from '../game/achievements';
+import { chainAt } from '../game/combo';
+import { chainCap, chainSpeedOf } from '../game/comboLapse';
 import { cue, hushed } from '../game/gameAudio';
 import { currentGuideStep, type GuideView } from '../game/guide';
 import { decodeHand } from '../game/handCollection';
@@ -25,6 +27,7 @@ import { TABLE_DECK_COUNT } from '../game/tables';
 import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
 import { RULES } from '../game/houseRules';
 import { TRIALS, roman } from '../game/trials';
+import { PUSH, PUSH_MISSIONS, pushCount } from '../game/dailyPush';
 import { WANTED_HANDS } from '../game/wanted';
 import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
@@ -71,6 +74,18 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     });
   }));
 
+  // The first time the shuffle chain reaches its cap: there's a trophy in staying there.
+  offs.push(events.on('comboChange', ({ count }) => {
+    const c = state.combo;
+    if (c.bestHold > 0 || c.slidAt || count !== chainAt(chainCap(state), chainSpeedOf(state))) return;
+    say({
+      tag: 'MAX SHUFFLE CHAIN', tone: 'red', icon: '⛓', rank: 2, go: 'TROPHIES',
+      text: 'Now hold it there!',
+      sub: 'Keep shuffling for 1 minute to earn Chain Keeper',
+      to: { view: 'achievements', find: card('chain_keeper') },
+    });
+  }));
+
   offs.push(events.on('dailyComplete', ({ id, reward, kind = 'daily' }) => {
     const set = kind === 'weekly' ? state.weekly : state.daily;
     say({
@@ -78,13 +93,13 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       icon: '✓', rank: 3, go: 'MISSIONS',
       text: set.objectives.find((o) => o.id === id)?.label ?? 'Mission complete',
       sub: `+${formatMoney(reward)}`,
-      to: { view: 'game', table: null, find: `.fx-msn__set--${kind} .fx-msn__row[data-id="${id}"]` },
+      to: { view: 'daily', find: `.fx-msn__set--${kind} .fx-msn__row[data-id="${id}"]` },
     });
   }));
 
   let wantedAt = -Infinity;
   offs.push(events.on('wanted', ({ type, index, left, reward }) => {
-    const to: Destination = { view: 'challenges', find: '.fx-wanted__top' };
+    const to: Destination = { view: 'daily', find: '.fx-wanted__top' };
     if (left === 0) {
       say({
         tag: 'WANTED BOARD CLEARED', tone: 'gold', icon: '!', rank: 4, go: 'WANTED',
@@ -98,6 +113,19 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       tag: 'WANTED HAND FOUND', tone: 'gold', icon: '!', rank: 2, go: 'WANTED',
       text: handCards(index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
       sub: `${type} · ${left} left today`, to,
+    });
+  }));
+
+  // The third one has a window of its own.
+  offs.push(events.on('push', (e) => {
+    if (e.phase === 'done') return;
+    const to: Destination = { view: 'daily', find: '.fx-push__missions' };
+    say(e.phase === 'new' ? {
+      tag: 'TODAY\'S PUSH FOR 52!', tone: 'gold', icon: '★', rank: 3, go: 'SEE THEM',
+      text: 'Three new missions', sub: `For ${PUSH.boost}× shuffle speed, all day`, to,
+    } : {
+      tag: 'PUSH MISSION DONE', tone: 'gold', icon: PUSH_MISSIONS[e.id].icon, rank: 3, go: 'PUSH',
+      text: PUSH_MISSIONS[e.id].label, sub: `${pushCount(state)} of ${state.push.missions.length} done today`, to,
     });
   }));
 

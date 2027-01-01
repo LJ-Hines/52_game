@@ -31,6 +31,7 @@ import { type BonusRun, type BonusState, bonusStartDecks, bonusStartHands, empty
 import { type HouseState, type RuleId, emptyHouse, loadHouse, fitTable, ruleBlocksMultiHand, ruleChips, ruleDeckCap, ruleTableCap, startMultiHand, turnRules } from './houseRules';
 import { type ComboState, emptyCombo } from './combo';
 import { ANGEL_UPGRADES, CASH_OUT_TABLES, TABLE_CAP_BASE, TABLE_CAP_STEP, tableCapAt, oldRunTimeChips, platinumForRounds, roundChips, roundsNeeded, perkLevel, talentsWorth, SEED_MONEY, HEAD_START_DECKS, handKeep, JACKPOT_SEED_PER_LEVEL } from './angelPrestige';
+import { type PushId, type PushState, emptyPush, freshPush, loadPush, openPush } from './dailyPush';
 import { type WantedBoard, freshWanted, loadWanted } from './wanted';
 import { type DailyProgress, emptyDaily, dailyExpired, weeklyExpired, freshMissions, guessPace } from './dailyHands';
 import { type PlayerProfile, newProfile } from './profile';
@@ -300,7 +301,10 @@ export type ViewId =
   | 'leaderboard'
   | 'stats'
   | 'manage'
-  | 'challenges';
+  | 'challenges'
+  | 'bonus'
+  | 'daily'
+  | 'automation';
 
 /** Coin-flip minigame stats (persisted). */
 export interface CasinoStats {
@@ -341,6 +345,7 @@ export interface StateSnapshot {
   /** Hired managers (run-scoped, like tables). */
   staff?: Partial<StaffState>;
   manageSeen?: boolean;
+  tabsSeen?: unknown;
   platinumSeen?: boolean;
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
@@ -394,13 +399,15 @@ export interface StateSnapshot {
   /** stats.totalShuffles when this run began. */
   runShufflesFrom?: number;
   /** Persistent best combo (we track lifetime best). */
-  combo?: { bestChain: number };
+  combo?: { bestChain: number; bestHold?: number };
   /** Today's daily-hands progress + the seeded objectives. */
   daily?: DailyProgress;
   /** This week's missions (same shape, keyed by week). */
   weekly?: DailyProgress;
   /** How fast this casino deals lately (sizes the missions). */
   dealPace?: number;
+  /** Today's Push. Optional — opened on load for a floor that earned it. */
+  push?: unknown;
   /** Today's WANTED board. (Before Dec 2026: a list of hands.) */
   wanted?: unknown;
   /** Counts of each moment ever triggered (lifetime). */
@@ -464,6 +471,8 @@ export type GameEvents = {
   dailyComplete: { id: string; reward: number; kind?: 'daily' | 'weekly' };
   /** A hand on today's WANTED board was found; `reward` came with the last one. */
   wanted: { type: HandType; index: number; left: number; reward: number };
+  /** Today's Push: one of its missions was done, or the last one, which pays. */
+  push: { phase: 'mission'; id: PushId } | { phase: 'done' } | { phase: 'new' };
   tipsCollected: { tableId: number; amount: number };
   /** Rush Hour started or ended, or its popularity meter passed a warm-up mark. */
   rushHour: { phase: 'start' | 'end' | 'warm' };
@@ -512,6 +521,9 @@ export class GameState {
   floorOpenTableId: number | null = null;
   /** UI only: set while the guided tour is driving the Game tab. */
   floorTour = false;
+  /** UI only (not persisted): the Casino Manager, on the floor to show a new
+   *  owner round (openingTour.ts). `at` is performance.now() of the phase. */
+  tourHost: { phase: 'arriving' | 'leaving'; at: number } | null = null;
   /** UI only (not persisted): the NPC currently on the floor, if any. */
   visitor: Visitor | null = null;
   /** Hired managers. Run-scoped like tables: reset on prestige. */
@@ -574,6 +586,17 @@ export class GameState {
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
+  /** Daily and Automation: opened since they unlocked (clears their NEW badge). */
+  tabsSeen: ViewId[] = [];
+  /** The Daily tab: opens with the first thing in it, for good. */
+  get dailyUnlocked(): boolean {
+    return this.missionsUnlocked || this.push.open || this.wanted !== null;
+  }
+  /** The Automation tab: opens with Auto-Shuffle, and stays open through
+   *  cash-outs (nobody gets to one without it, and talents run from the start). */
+  get automationUnlocked(): boolean {
+    return this.shop.autoShuffleUnlocked || (this.angel.cashOuts ?? 0) > 0 || (this.introsSeen?.includes('auto_shuffle') ?? false);
+  }
   /** Missions (daily + weekly) open when the first Floor Manager is hired; kept for good. */
   missionsUnlocked = false;
   /** The Floor Manager has walked in the first example visitor. */
@@ -776,6 +799,8 @@ export class GameState {
   dealPace = 0;
   /** Today's 52 hands to find (wanted.ts). Null until it opens; lasts through cash-outs. */
   wanted: WantedBoard | null = null;
+  /** Today's Push for 52! (dailyPush.ts). Lasts through cash-outs. */
+  push: PushState = emptyPush();
   /** Per-moment lifetime trigger counts. */
   momentCounts: Record<string, number> = {};
 
@@ -938,7 +963,8 @@ export class GameState {
     let rolled = false;
     if (dailyExpired(this.daily)) { this.daily = freshMissions('daily', this); rolled = true; }
     if (weeklyExpired(this.weekly)) { this.weekly = freshMissions('weekly', this); rolled = true; }
-    return freshWanted(this) || rolled;
+    const pushed = freshPush(this);
+    return freshWanted(this) || pushed || rolled;
   }
 
   /** Hands each deck on a table scores: 1 + that table's Multi-Hand tiers
@@ -999,6 +1025,7 @@ export class GameState {
       pinnedAchievementId: this.pinnedAchievementId,
       staff: { ...this.staff },
       manageSeen: this.manageSeen,
+      tabsSeen: this.tabsSeen,
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
@@ -1031,11 +1058,12 @@ export class GameState {
       shuffleArchive: this.shuffleArchive,
       milestonesSeen: { ...this.milestonesSeen },
       runShufflesFrom: this.runShufflesFrom,
-      combo: { bestChain: this.combo.bestChain },
+      combo: { bestChain: this.combo.bestChain, bestHold: this.combo.bestHold },
       daily: this.daily,
       weekly: this.weekly,
       dealPace: this.dealPace,
       wanted: this.wanted,
+      push: this.push,
       challengesOpen: this.challengesOpen,
       guideDone: [...this.guideDone],
       guidePaid: this.guidePaid,
@@ -1120,6 +1148,7 @@ export class GameState {
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
     this.manageSeen = snap.manageSeen === true;
+    this.tabsSeen = (['daily', 'automation', 'bonus'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
     // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);
@@ -1157,7 +1186,7 @@ export class GameState {
       ? snap.runShufflesFrom
       : this.angel.cashOuts > 0 ? this.stats.totalShuffles : 0;
     if (snap.combo) {
-      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0 };
+      this.combo = { ...emptyCombo(), bestChain: snap.combo.bestChain ?? 0, bestHold: snap.combo.bestHold ?? 0 };
     }
     if (snap.daily) this.daily = snap.daily;
     if (snap.weekly && typeof snap.weekly.dateKey === 'string' && Array.isArray(snap.weekly.objectives)) this.weekly = snap.weekly;
@@ -1344,6 +1373,12 @@ export class GameState {
     this.challengesOpen = (this.tables.length >= CHALLENGE_TABLES && !this.bonusRun) || (snap.challengesOpen
       ?? (this.introsSeen?.some((id) => id === 'challenges' || id === 'bounties') === true || this.trials.attempts > 0 || this.wanted !== null
         || !!this.house.active || !!this.house.next || this.house.done.length > 0));
+
+    // Last: its missions depend on the floor. Saves from before it (Jan 2027)
+    // that have opened 12 tables get it now.
+    this.push = loadPush(snap.push);
+    if (this.bonus.open) openPush(this);
+    freshPush(this);
 
     this.guidePaid = snap.guidePaid === true;
     this.guideDone = new Set(Array.isArray(snap.guideDone) ? snap.guideDone.filter((id) => typeof id === 'string') : []);

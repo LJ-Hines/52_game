@@ -45,6 +45,11 @@ export function makeDefaultName(seed = ''): string {
   return `Shuffler-${out}`;
 }
 
+/** Still on the name the game gave them? */
+export function hasDefaultName(p: PlayerProfile): boolean {
+  return /^Shuffler-[A-Z2-9]{4}$/.test(p.displayName);
+}
+
 export function newProfile(): PlayerProfile {
   const clientId = uuidv4();
   return {

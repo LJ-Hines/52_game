@@ -22,7 +22,8 @@
  * one that can. With nothing left to do, the card shows the run's own goal, finding
  * every hand and cashing out, so the path never runs out.
  */
-import { CHAIN_STEP_TEXT, COMBO_CONFIG } from './combo';
+import { COMBO_CONFIG } from './combo';
+import { chainStepOf } from './comboLapse';
 import { ECONOMY } from './economy';
 import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
@@ -52,6 +53,9 @@ export interface GuideStep {
   link: GuideLink;
   /** The talent a 'talents' link opens at. */
   talent?: string;
+  /** What `pct` measures, where the text doesn't say it: cash saved up, or a count. */
+  cost?: number;
+  count?: [have: number, goal: number];
 }
 
 export interface GuideView extends GuideStep {
@@ -116,7 +120,7 @@ function deckView(s: GameState, p: Purchases, index: number, goal: number, hint:
     return {
       text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
       hint: `Table ${t.id} is at its deck cap (${have} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
-      pct: need ? s.stats.totalShuffles / need : 1, link: 'achievements',
+      pct: need ? s.stats.totalShuffles / need : 1, link: 'achievements', count: [s.stats.totalShuffles, need],
     };
   }
   return {
@@ -258,7 +262,7 @@ function steps(s: GameState): StepDef[] {
     const cost = ECONOMY.comboUnlockPrice;
     return {
       text: `Unlock the Shuffle Chain (${formatMoney(cost)})`,
-      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${CHAIN_STEP_TEXT} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
+      hint: `Shuffle again within 3 seconds and each shuffle in a row pays ${chainStepOf(st)} more, up to ×${COMBO_CONFIG.BASE_CAP}. Stop and it slides back down.`,
       pct: cashPct(st, cost), link: 'shop',
     };
   });
@@ -282,7 +286,7 @@ function steps(s: GameState): StepDef[] {
     return {
       text: `Max out Multi-Hand on Table 1 (${t1(st).multiHand}/5)`,
       hint: `Six hands per deck before you go idle. Next tier: ${formatMoney(cost)}.`,
-      pct: cashPct(st, cost), link: 'shop',
+      pct: cashPct(st, cost), link: 'shop', cost,
     };
   });
   out.push({ id: 'auto', done: (st) => taught(st) || st.shop.autoShuffleUnlocked, view: (st) => {
@@ -345,13 +349,13 @@ function steps(s: GameState): StepDef[] {
     out.push({ id: `round_${n}`, done: (st) => taught(st) || st.tables.length > n || (st.tables.length === n && t1(st).lines.length >= goal),
       view: (st, p) => deckView(st, p, 0, goal, n === 2
         ? 'Decks come in rounds of 5. The price jumps with each new round, so one round goes with each new table. '
-        : `Back to your first table: this round of 5 goes with Table ${n}. `) });
+        : `Back to your first table for a round of 5. Decks on your newer tables cost far less, so fill those up as you go. `) });
   };
   /** One more tier with every table, as their prices climb together. */
   const autoSpeed = (tier: number): void => {
     out.push({ id: `speed_${tier}`, done: (st) => taught(st) || st.shop.autoShuffleSpeedTier >= tier, view: (st, p) => {
       const cost = p.canBuySpeed().cost;
-      return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop' };
+      return { text: `Auto Speed ${roman(st.shop.autoShuffleSpeedTier + 1)} (${st.shop.autoShuffleSpeedTier}/${tier})`, hint: `Faster shuffles on every table. Next tier: ${formatMoney(cost)}.`, pct: cashPct(st, cost), link: 'shop', cost };
     } });
   };
   /** Everything that comes with table `n`, before the next one: its Multi-Hand
@@ -400,7 +404,7 @@ function steps(s: GameState): StepDef[] {
   const casinoAt = STAFF_ROLES.casino.tablesNeeded;
   const laterTable = (n: number): void => {
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
-      ? `At ${casinoAt} tables a Casino Manager applies. Hire them to find out what they do.`
+      ? `At ${casinoAt} tables the Casino Manager applies for a job. Hire them to find out what they do.`
       : n === PAYOUT_TABLES && !payoutsKnown(s) ? 'Something new opens in the Shop with this one.'
       : n === CHALLENGE_TABLES && !s.challengesOpen ? 'It unlocks the Challenges tab, for good.'
         : 'Every table you add earns on every shuffle. Give it decks and Multi-Hand.');
@@ -506,6 +510,30 @@ export function currentGuideStep(s: GameState, p: Purchases): GuideView {
   }
   const v = s.tables.length < (d.needs ?? 0) ? rebuildView(s, p, rebuildGoal(d), rebuildText(d.id)) : d.view(s, p);
   return { id: d.id, ...v, pct: clamp01(v.pct), n, label: `STEP ${n} OF ${list.length}` };
+}
+
+/** A step for the card: its text without the numbers, which go on the bar. */
+export interface StepOnCard {
+  text: string;
+  /** null: there's nothing to measure. */
+  meter: { have: string; goal: string } | null;
+  /** The bar measures cash, so a full one means it can be bought. */
+  buy: boolean;
+}
+export function stepOnCard(v: Pick<GuideStep, 'text' | 'cost' | 'count'>, cash: number): StepOnCard {
+  const cut = (re: RegExp): [string, RegExpExecArray | null] => [v.text.replace(re, ''), re.exec(v.text)];
+  const [noPrice, price] = cut(/\s*\((\$[^)]+)\)/);
+  if (price || v.cost !== undefined) {
+    return { text: noPrice, meter: { have: formatMoney(cash), goal: price?.[1] ?? formatMoney(v.cost!) }, buy: true };
+  }
+  if (v.count) return { text: v.text, meter: { have: v.count[0].toLocaleString('en-US'), goal: v.count[1].toLocaleString('en-US') }, buy: false };
+  const [noTables, tables] = cut(/\s*\((\d+) of (\d+) tables open\)/);
+  if (tables) return { text: noTables, meter: { have: tables[1]!, goal: `${tables[2]} tables` }, buy: false };
+  const [noCount, count] = cut(/\s*\(([\d,]+)\/([\d,]+)\)/);
+  if (count) return { text: noCount, meter: { have: count[1]!, goal: count[2]! }, buy: false };
+  const [noShare, share] = cut(/\s*\(([\d.]+%|[\d,]+ left)\)/);
+  if (share) return { text: noShare, meter: { have: share[1]!, goal: '100%' }, buy: false };
+  return { text: v.text, meter: null, buy: false };
 }
 
 // ── The whole path, for the pane behind the card (ui/StepsModal.ts) ──────

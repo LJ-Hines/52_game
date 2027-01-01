@@ -9,6 +9,8 @@ import { readFileSync } from 'node:fs';
 import { ANGEL_UPGRADES, talentsWorth } from '../src/game/angelPrestige';
 import { currentOffer, startBonusRun } from '../src/game/bonusSession';
 import { offeredGoals, offeredHandicaps, offeredRewards } from '../src/game/bonusRun';
+import { autoOn, tickAutomation } from '../src/game/prestigePerks';
+import { TIPS, tipsFull } from '../src/game/floorManager';
 import { Purchases } from '../src/game/purchase';
 import { ShuffleEngine } from '../src/game/shuffle';
 import { ECONOMY } from '../src/game/economy';
@@ -30,12 +32,12 @@ const learn = (p: Purchases): void => { while (Object.keys(ANGEL_UPGRADES).some(
 const bank = (snap: any, n: number): void => { snap.angel = { angelsBanked: n, angelsLifetime: n, levels: {}, talentsPaid: 0, cashOuts: 9 }; };
 
 { // Everything learned, reset with an empty bank, learned again.
-  const { s, p } = load((x) => bank(x, 252)); learn(p);
-  ok('whole ledger costs 252 and empties the bank', s.angel.angelsBanked === 0 && s.angel.talentsPaid === 252 && talentsWorth(s.angel.levels) === 252, s.angel);
+  const { s, p } = load((x) => bank(x, 250)); learn(p);
+  ok('whole ledger costs 250 and empties the bank', s.angel.angelsBanked === 0 && s.angel.talentsPaid === 250 && talentsWorth(s.angel.levels) === 250, s.angel);
   const floor = JSON.stringify(s.tables.map((t) => [t.id, t.lines.length, t.charms]));
   const saved = again(s);
-  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === 251 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
-  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === 252);
+  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === 249 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
+  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === 250);
   ok('all 12 tables stay as they are', JSON.stringify(saved.s.tables.map((t) => [t.id, t.lines.length, t.charms])) === floor && saved.s.tables.length === 12);
   ok('and after another load', again(saved.s).s.tables.length === 12);
   ok('no more tables can be bought meanwhile', !saved.p.canBuyTable().ok);
@@ -79,6 +81,23 @@ for (const [what, angel, refund] of [
   ok('and hands level up', row(s) !== was);
   was = row(s); p.resetTalents(); shuffles(s);
   ok('a reset rests them and keeps the tiers', !handUpgradesOn(s) && row(s) === was);
+}
+{ // Tip Runs: 1 chip from More Tables 1, so it can be learned at the second cash-out.
+  const { s, p } = load((x) => { bank(x, 1); x.angel.cashOuts = 1; });
+  ok('Tip Runs waits for More Tables', !p.canBuyAngelUpgrade('auto_tips').ok && !!p.canBuyAngelUpgrade('auto_tips').locked);
+  p.buyAngelUpgrade('more_tables');
+  ok('the first chip is gone on More Tables', !p.canBuyAngelUpgrade('auto_tips').locked && !p.canBuyAngelUpgrade('auto_tips').ok);
+  s.angel.cashOuts = 2; s.angel.angelsBanked = 1;
+  ok('the second cash-out buys Tip Runs', p.buyAngelUpgrade('auto_tips') && autoOn(s, 'tips') && s.angel.angelsBanked === 0);
+  s.staff.floor = true;
+  for (const t of s.tables) { t.tips = 1000; t.tipMs = TIPS.fillMs; }
+  const full = s.tables.filter(tipsFull).length;
+  const cash = s.cash; tickAutomation(s, p);
+  ok('and every full jar is emptied', full === 12 && s.cash > cash && !s.tables.some(tipsFull), [full, s.cash - cash]);
+}
+{ // Bought at the old price and place, with Pit Boss Runs under it: both kept, all of it refunded.
+  const { s, p } = load((x) => { bank(x, 0); x.angel.angelsLifetime = 30; x.angel.talentsPaid = 26; x.angel.levels = { more_tables: 3, house_edge: 5, seed_money: 1, staff_contracts: 1, auto_tips: 1, auto_pit: 1 }; });
+  ok('owned Tip Runs and Pit Boss Runs stay', autoOn(s, 'tips') && autoOn(s, 'pit') && p.canResetTalents().refund === 26, s.angel);
 }
 for (const [what, cashOuts, tier, on] of [['cashed out before', 2, 0, true], ['first run with tiers', 0, 2, true], ['first run without', 0, 0, false]] as const) {
   const { s, p } = load((x) => {

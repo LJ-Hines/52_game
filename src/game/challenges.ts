@@ -18,7 +18,7 @@
  * DOM-free: the floor, the table view and the modals read this state.
  */
 import type { GameState, TableState } from './state';
-import { autoIntervalMs } from './trials';
+import { baseIntervalMs } from './trials';
 import { RARITY_ORDER, charmFit, charmsOn, loadTarget, rollTarget, type LuckyCharm, type Rarity } from './luckyCharms';
 
 // ── Lucky Slots (the charms themselves are in luckyCharms.ts) ───────────
@@ -150,7 +150,7 @@ export function emptyPit(): PitState {
 /** Shuffles a second the player is likely to manage (auto, else clicking). */
 function shufflesPerSec(s: GameState): number {
   if (s.shop.autoShuffleUnlocked && s.shop.autoShuffleEnabled) {
-    return 1000 / autoIntervalMs(s);
+    return 1000 / baseIntervalMs(s);
   }
   return 1;
 }

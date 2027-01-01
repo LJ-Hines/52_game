@@ -63,12 +63,12 @@ export function OfferChip(state: GameState): { el: HTMLElement; timed: HTMLEleme
       } else if (was && now - was.at < RESULT_MS) {
         const { fee, extra } = was.r;
         boxes[kind].show(`+${formatMoney(extra)} EXTRA`, `YOU PAID ${formatMoney(fee)}`, 0, extra >= fee ? 'win' : 'lose');
-      } else boxes[kind].el.hidden = true;
+      } else if (!boxes[kind].el.hidden) boxes[kind].el.hidden = true;
     }
     // Once he's back, the "IS HERE" sign takes over.
     const v = state.offers.invest;
     if (v && v.backAt > now) invest.show(`$${formatShort(v.paid)} OUT`, `BACK IN ${clock(v.backAt - now)}`, 1 - (v.backAt - now) / INVESTOR.awayMs);
-    else invest.el.hidden = true;
+    else if (!invest.el.hidden) invest.el.hidden = true;
   }
 
   const offs = [

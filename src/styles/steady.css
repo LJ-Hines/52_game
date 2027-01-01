@@ -70,3 +70,53 @@
   .fx-compact .fx-prod:not(.fx-pop) .fx-prod__save { min-height: 0; }
   .fx-compact .fx-shop__shelves .fx-prod.is-buy:not(.fx-pop)::after { content: ''; display: block; height: 7px; }
 }
+
+/* ---------- Top bar: the lamps and everyone's goal take turns (GoalTurns.ts) ----------
+   The goal lies over the lamps' box and never changes its size. Only a
+   change of turn is animated, once. */
+.fx-hud__turns { position: relative; margin-left: auto; min-width: 0; overflow: hidden; overflow: clip; overflow-clip-margin: 3px; }
+.fx-hud__turns > .fx-hud__pills { margin: 0; }
+.fx-hud__turns > * { transition: transform .35s steps(7), visibility .35s; }
+.fx-hud__turns:not(.is-goal) > .fx-ours { transform: translateY(115%); visibility: hidden; }
+.fx-hud__turns.is-goal > .fx-hud__pills { transform: translateY(-115%); visibility: hidden; }
+/* The box is the bar: the hairline on its left is where we are. */
+.fx-ours {
+  position: absolute; inset: 7px 1px 1px; box-sizing: border-box; container-type: inline-size;
+  display: grid; align-items: center; padding: 6px 6px 0; cursor: pointer;
+  font-family: var(--font-title); letter-spacing: .5px; white-space: nowrap;
+  background: linear-gradient(90deg, var(--fx-brass-hi) 2px, transparent 2px) #0b0d14;
+  border: 2px solid var(--fx-brass); border-radius: 0; box-shadow: 0 0 0 1px #000;
+}
+.fx-ours:focus-visible { outline: 2px solid var(--fx-brass-hi); outline-offset: -5px; }
+.fx-ours > :is(.fx-ours__name, .fx-ours__count) {
+  position: absolute; top: -8px; padding: 3px 6px 2px;
+  font-size: 9px; font-weight: normal; line-height: 1.1; color: #1a0e06; border: 1px solid #000;
+}
+.fx-ours > .fx-ours__name { left: 5px; background: var(--fx-brass); }
+.fx-ours > .fx-ours__count { right: 5px; background: var(--fx-mint); }
+/* One line, however many zeros: letters of the body font are .4em wide. */
+.fx-ours__share {
+  overflow: hidden; text-align: center; font-family: var(--font-body); letter-spacing: 0; line-height: 1;
+  font-size: min(20px, calc(100cqw / var(--n, 60) / .41)); color: #8d7f6c;
+}
+.fx-ours__share > b { font-weight: normal; color: var(--fx-brass-hi); }
+@media (min-width: 601px) { .fx-hud__turns { display: grid; align-items: center; min-height: 44px; } }
+@media (min-width: 1101px) {
+  .fx-hud > .fx-hud__turns { flex: 1 1 0; }
+  .fx-hud__turns { min-height: 58px; }
+  .fx-ours { left: auto; width: min(460px, 100% - 2px); }
+}
+@media (max-width: 860px) { .fx-hud__turns { margin-left: 0; } }
+@media (max-width: 600px) {
+  .fx-hud__turns { grid-column: 1 / -1; }
+  .fx-ours { padding-inline: 4px; }
+  .fx-ours > :is(.fx-ours__name, .fx-ours__count) { font-size: 7px; }
+  /* At a table the lamps are one row: no room for the bar, just what it says. */
+  .app-table .fx-ours { inset: 0; padding: 0 3px; }
+  .app-table .fx-ours > :is(.fx-ours__name, .fx-ours__count) { position: static; padding: 0 4px; border: 0; background: none; }
+  .app-table .fx-ours { grid-template-columns: 1fr auto; }
+  .app-table .fx-ours > .fx-ours__name { color: var(--fx-brass); text-align: left; }
+  .app-table .fx-ours > .fx-ours__count { color: var(--fx-brass-hi); }
+  .app-table .fx-ours__share { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-hud__turns > * { transition: none; } }

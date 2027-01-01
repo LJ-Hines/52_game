@@ -11,12 +11,14 @@
  * re-runs after the player wipes their save.
  */
 
-import type { ViewId } from '../game/state';
+import type { GameState, ViewId } from '../game/state';
+import { STAFF_ROLES, type StaffRole } from '../game/visitors';
+import { HOST_WALK_MS, staffPortrait } from './CasinoFloor';
 import { stepAside } from './helpFirst';
 import { turnToPageWith } from './phonePager';
 import { uiZoom } from './uiScale';
 
-const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
+export const TUTORIAL_FLAG_KEY = '52game:tutorial-seen-v1';
 /** The staff walkthroughs (StaffTours.ts), each once per browser. */
 export const FM_TOUR_FLAG_KEY = '52game:fm-tour-seen-v1';
 export const PB_TOUR_FLAG_KEY = '52game:pb-tour-seen-v1';
@@ -50,13 +52,19 @@ export interface TutorialStep {
    *  when the step opens. */
   scene?: 'floor' | 'table';
   /** One-off action when the step opens: zoom to the back wall, fit the
-   *  floor, or press SHUFFLE. */
-  action?: 'wall' | 'fit' | 'shuffle';
+   *  floor, press SHUFFLE, or look at the tour's Casino Manager. */
+  action?: 'wall' | 'fit' | 'shuffle' | 'host';
   /** Table 1's pay table window is open for this step. */
   payTable?: boolean;
   /** The player can use the highlighted thing during this step. The tour
    *  moves on by itself when this turns true (Next works too). */
   tryIt?: () => boolean;
+  /** Leaderboard steps: which of its boards to open. */
+  board?: 'ranks' | 'road';
+  /** A text box in the popup. Saved on Next; Skip and Back leave it. */
+  field?: { label: string; maxLength: number; placeholder: string; value: () => string; save: (text: string) => void };
+  /** Hold everyone's goal, 52!, up in the top bar (GoalTurns.ts). */
+  goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
   /** Phones: what's different about this step there. */
@@ -68,12 +76,35 @@ export interface TourEventDetail {
   start?: boolean;
   end?: boolean;
   scene?: 'floor' | 'table';
-  action?: 'wall' | 'fit' | 'shuffle';
+  action?: 'wall' | 'fit' | 'shuffle' | 'host';
   view?: ViewId;
   office?: OfficePage;
   payTable?: boolean;
+  goal?: boolean;
+  board?: 'ranks' | 'road';
+  /** The Casino Manager walks in to give this tour. */
+  host?: boolean;
 }
 export const TOUR_EVENT = 'fx:tour';
+
+/** Who gives a tour. Someone the player hasn't met yet isn't shown (or named):
+ *  the Casino Manager, who gave the opening tour, stands in for them. */
+export const teacher = (state: GameState, role: StaffRole): StaffRole => (state.staffMet[role] ? role : 'casino');
+
+/** Steps on any tab but Game: that tab's button is lit too, and the popup is a
+ *  slim one at the top of the window, over the header, so the whole page shows.
+ *  It has to end above the page on a 360 px phone: three lines of words. */
+const onTab = (step: TutorialStep): boolean => !!step.view && step.view !== 'game';
+
+interface TutorialOptions {
+  /** localStorage key that marks this tour as seen. None: whoever starts it
+   *  keeps track (Introductions.ts). */
+  flagKey?: string;
+  /** After the last step, or Skip. */
+  onDone?: () => void;
+  /** The Casino Manager walks in first (the opening tour). */
+  walksIn?: boolean;
+}
 /** Presses this soon after a tour opens were meant for something else. */
 const PRESS_GUARD_MS = 600;
 /** At this width and under, panels stack below the stage. */
@@ -83,214 +114,6 @@ const DOCK_MQ = '(max-width: 600px)';
 function tourEvent(detail: TourEventDetail): void {
   document.dispatchEvent(new CustomEvent<TourEventDetail>(TOUR_EVENT, { detail }));
 }
-
-/**
- * The opening tour. Starts on the casino floor, walks the screen, then zooms into Table 1
- * to show a deck, a real shuffle and how scoring works. Body text is
- * plain text (no HTML).
- */
-export const TUTORIAL_STEPS: TutorialStep[] = [
-  {
-    id: 'welcome',
-    target: null,
-    placement: 'center',
-    scene: 'floor',
-    action: 'fit',
-    settleMs: 900,
-    title: 'Welcome to 52 Factorial',
-    body:
-      'This is your casino floor. Quick tour of the screen first, then we\'ll ' +
-      'sit down at your first table and deal a hand. Use Next / Back or the ' +
-      'arrow keys; Esc skips at any time.',
-  },
-  {
-    id: 'floor',
-    target: '.fx-stage',
-    placement: 'top',
-    scene: 'floor',
-    action: 'fit',
-    settleMs: 600,
-    padding: 4,
-    title: 'The Casino Floor',
-    body:
-      'Every table you own lives here, showing its best hand from the last ' +
-      'shuffle and the cash it just paid. Drag or click the floor to look ' +
-      'around, scroll to zoom, click a table to sit at it. You start with ' +
-      'Table 1; the dashed spots are where new tables go.',
-    phone: {
-      body:
-        'Every table you own lives here, showing its best hand from the last ' +
-        'shuffle and the cash it just paid. Tap a table to sit at it. You start ' +
-        'with Table 1; the dashed spots are where new tables go, and with more ' +
-        'of them you swipe up and down the floor.',
-    },
-  },
-  {
-    id: 'scoreboards',
-    target: '.fx-stage',
-    placement: 'bottom',
-    scene: 'floor',
-    action: 'wall',
-    settleMs: 900,
-    padding: 4,
-    title: 'The Scoreboards',
-    body:
-      'The boards on the back wall track your LIFETIME EARNINGS, every ' +
-      'UNIQUE SHUFFLE you have ever made and your BEST SCORING SHUFFLE. A deck ' +
-      'can be ordered about 8×10^67 ways, so nearly every shuffle is one nobody ' +
-      'has ever seen. Click a board to open its tab.',
-  },
-  {
-    id: 'hud',
-    target: '.fx-hud',
-    placement: 'bottom',
-    scene: 'floor',
-    action: 'fit',
-    padding: 6,
-    title: 'The Top Bar',
-    body:
-      'The gold coin is your CASH. Below it: what the last shuffle paid, ' +
-      'lifetime earnings and unique shuffles. The tags on the right show ' +
-      'where you are, auto-shuffle speed and when the game last saved.',
-  },
-  {
-    id: 'pinned',
-    target: '.fx-pinned',
-    placement: 'top',
-    scene: 'floor',
-    padding: 4,
-    title: 'Pinned Achievement',
-    body:
-      'One achievement is pinned here so you can watch its progress while you ' +
-      'play. Click it to open Achievements; press ☆ on any card to pin another.',
-  },
-  {
-    id: 'goal',
-    target: '.fx-goal',
-    placement: 'top',
-    scene: 'floor',
-    padding: 4,
-    title: 'Your Next Step',
-    body:
-      'This card walks you through the casino one step at a time, with a ' +
-      'progress bar: your first decks, Auto-Shuffle, new upgrades and on to ' +
-      'the Pit Boss. Click it to see every step, done and still to come.',
-  },
-  {
-    id: 'rail',
-    target: '.fx-rail',
-    placement: 'left',
-    scene: 'floor',
-    padding: 4,
-    title: 'The Side Panel',
-    body:
-      'Your latest rare hands (Four of a Kind and up) show here. Hire a Floor ' +
-      'Manager later on and something new appears here too. Decks are bought ' +
-      'at each table.',
-    phone: {
-      target: '.fx-dock',
-      placement: 'top',
-      title: 'Goals and Quick Shop',
-      body:
-        'These tabs switch what this box shows: your goals, or the Quick Shop ' +
-        'with the next upgrades to buy. The number on QUICK SHOP is how many ' +
-        'you can afford right now.',
-    },
-  },
-  {
-    id: 'tabs',
-    target: '.fx-tabs',
-    placement: 'bottom',
-    scene: 'floor',
-    padding: 4,
-    title: 'The Tabs',
-    body:
-      'SHOP has everything for sale; a ? is something you have yet to unlock. ' +
-      'ACHIEVEMENTS unlock shop items and more decks. HANDS is your collection. CHALLENGES and UPGRADES open later. ' +
-      'LEADERBOARD, ARCHIVE (your best shuffles) and STATS round it out. ' +
-      'Hire staff as the casino grows and more opens up.',
-  },
-  {
-    id: 'sit',
-    target: '.fx-stage',
-    placement: 'top',
-    scene: 'table',
-    settleMs: 900,
-    padding: 4,
-    title: 'Take a Seat at Table 1',
-    body:
-      'Clicking a table zooms in to its card view. Up close you see every deck ' +
-      'on the table, the hands each one scored and what they paid.',
-  },
-  {
-    id: 'deck',
-    target: '.fx-ln',
-    placement: 'bottom',
-    scene: 'table',
-    settleMs: 300,
-    padding: 6,
-    title: 'One Deck',
-    body:
-      'Each row is a full 52-card deck. After every shuffle the game slides a ' +
-      '5-card window along it and picks out the best poker hands. You start ' +
-      'scoring one hand per deck.',
-  },
-  {
-    id: 'shuffle',
-    target: '.fx-shuffle',
-    placement: 'top',
-    scene: 'table',
-    action: 'shuffle',
-    settleMs: 400,
-    padding: 8,
-    title: 'Shuffle!',
-    body:
-      'We just pressed SHUFFLE for you. Every deck on every table reshuffles ' +
-      'at once and pays out. Press it yourself or hit SPACE. The AUTO button ' +
-      'beside it is bought once and then shuffles for you.',
-  },
-  {
-    id: 'scoring',
-    target: '.fx-ln',
-    placement: 'bottom',
-    scene: 'table',
-    padding: 6,
-    title: 'How Scoring Works',
-    body:
-      'Outlined cards are the hands that scored, coloured by hand type. The ' +
-      'tags name each hand and what it paid, and the deck total is on the ' +
-      'right. A Pair pays a little, Straights and Flushes more, a Royal Flush ' +
-      'a fortune.',
-  },
-  {
-    id: 'table-head',
-    target: '.fx-tv__head',
-    placement: 'bottom',
-    scene: 'table',
-    padding: 6,
-    title: 'Grow the Table',
-    body:
-      'The title shows the table and its level. BUY DECK adds decks here. ' +
-      'A table holds up to 52 of them. ◀ FLOOR takes you back to the casino floor.',
-    phone: {
-      body:
-        'The title shows the table and its level. Buy decks for it from QUICK ' +
-        'SHOP below; a table holds up to 52, and ▶ flicks through them. ' +
-        '◀ FLOOR takes you back to the casino floor.',
-    },
-  },
-  {
-    id: 'done',
-    target: null,
-    placement: 'center',
-    scene: 'table',
-    title: "You're Ready",
-    body:
-      'Shuffle to earn, buy decks, and work toward Auto-Shuffle: it shuffles ' +
-      'for you and opens up more of the casino. The ? ' +
-      'button shows you this again any time, along with everything you unlock later. Good luck!',
-  },
-];
 
 /** The first match that's on show (some buttons are drawn twice, one per layout). */
 function visible(selector: string | null): HTMLElement | null {
@@ -306,25 +129,36 @@ export class Tutorial {
   private active = false;
   private timers: number[] = [];
   private startedAt = 0;
+  private field: HTMLInputElement | null = null;
+  private tabRing: HTMLDivElement | null = null;
+  private dim: HTMLDivElement | null = null;
+  /** Set while the Casino Manager is still walking in: nothing is said yet. */
+  private entering = 0;
 
   private readonly resizeHandler = (): void => this.reposition();
   private readonly keyHandler = (e: KeyboardEvent): void => {
     if (!this.active) return;
     if (e.key === 'Escape') { e.preventDefault(); this.finish(); }
+    else if (e.key.startsWith('Arrow') && e.target instanceof HTMLInputElement) return;
     else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); this.next(); }
+    // (In the popup's text box or on a slider, the arrows belong to that.)
     else if (e.key === 'ArrowLeft') { e.preventDefault(); this.back(); }
   };
 
-  /** @param flagKey localStorage key that marks this tour as seen (the
-   *  opening tour by default; mini-tours such as the Floor Manager's pass
-   *  their own). */
+  private readonly flagKey: string | undefined;
+  private readonly onDone: (() => void) | undefined;
+  private readonly walksIn: boolean;
+
   constructor(
     private steps: TutorialStep[],
-    /** Null: whoever starts it keeps track (Introductions.ts). */
-    private readonly flagKey: string | null = TUTORIAL_FLAG_KEY,
-    /** After the last step, or Skip. */
-    private readonly onDone?: () => void,
-  ) {}
+    /** The manager giving it: their face and name are on every popup. */
+    private readonly by: StaffRole,
+    { flagKey, onDone, walksIn = false }: TutorialOptions = {},
+  ) {
+    this.flagKey = flagKey;
+    this.onDone = onDone;
+    this.walksIn = walksIn;
+  }
 
   private seen(): boolean {
     if (!this.flagKey) return false;
@@ -377,9 +211,13 @@ export class Tutorial {
     this.mark('0');
     stepAside();
     const { view } = this.steps[0]!;
-    tourEvent({ start: true, ...(view ? { view } : {}) });
+    tourEvent({ start: true, ...(this.walksIn ? { host: true } : {}), ...(view ? { view } : {}) });
     this.startedAt = performance.now();
     this.mount();
+    if (this.walksIn && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.overlay?.classList.add('is-entering');
+      this.entering = window.setTimeout(() => this.arrived(), HOST_WALK_MS + 150);
+    }
     this.active = true;
     this.render();
     window.addEventListener('resize', this.resizeHandler);
@@ -387,8 +225,20 @@ export class Tutorial {
     window.addEventListener('keydown', this.keyHandler);
   }
 
+  /** The Casino Manager is here (or the player pressed to get on with it). */
+  private arrived(): void {
+    if (!this.entering) return;
+    window.clearTimeout(this.entering);
+    this.entering = 0;
+    this.overlay?.classList.remove('is-entering');
+    this.startedAt = performance.now();
+    this.render();
+  }
+
   next(): void {
     if (!this.active) return;
+    if (this.entering) { this.arrived(); return; }
+    if (this.field) this.steps[this.idx]?.field?.save(this.field.value);
     this.idx += 1;
     if (this.idx >= this.steps.length) { this.finish(); return; }
     this.render();
@@ -405,6 +255,8 @@ export class Tutorial {
     this.mark('1');
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    window.clearTimeout(this.entering);
+    this.entering = 0;
     this.unmount();
     this.active = false;
     tourEvent({ end: true });
@@ -429,7 +281,17 @@ export class Tutorial {
     // otherwise be a tempting place to attach "click anywhere to advance").
     this.popup.addEventListener('click', (e) => e.stopPropagation());
 
-    this.overlay.appendChild(this.spotlight);
+    // Holds the dark around the spotlight, so a second hole can be cut in it.
+    this.dim = document.createElement('div');
+    this.dim.className = 'tut-dim';
+    this.dim.appendChild(this.spotlight);
+    this.tabRing = document.createElement('div');
+    this.tabRing.className = 'tut-tabring';
+    this.tabRing.hidden = true;
+    this.overlay.addEventListener('click', () => this.arrived());
+
+    this.overlay.appendChild(this.dim);
+    this.overlay.appendChild(this.tabRing);
     this.overlay.appendChild(this.popup);
     document.body.appendChild(this.overlay);
   }
@@ -438,6 +300,8 @@ export class Tutorial {
     this.overlay?.remove();
     this.overlay = null;
     this.spotlight = null;
+    this.dim = null;
+    this.tabRing = null;
     this.popup = null;
   }
 
@@ -450,8 +314,8 @@ export class Tutorial {
 
     // Drive the Game tab into the scene this step needs, then re-measure
     // once the camera / fade has settled.
-    if (step.scene || step.action || step.view || step.payTable) {
-      tourEvent({ ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
+    if (step.scene || step.action || step.view || step.payTable || step.goal) {
+      tourEvent({ ...(step.goal ? { goal: true } : {}), ...(step.board ? { board: step.board } : {}), ...(step.payTable ? { payTable: true } : {}), ...(step.view ? { view: step.view } : {}), ...(step.office ? { office: step.office } : {}), ...(step.scene ? { scene: step.scene } : {}), ...(step.action ? { action: step.action } : {}) });
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
@@ -475,11 +339,12 @@ export class Tutorial {
     if (step.scene || step.payTable || step.view) this.timers.push(window.setTimeout(() => { this.reveal(step); this.reposition(); }, settle + 350));
 
     // Build popup content
+    this.popup.classList.toggle('tut-popup--slim', onTab(step));
     this.popup.innerHTML = '';
 
     const counter = document.createElement('div');
     counter.className = 'tut-popup__counter';
-    counter.textContent = `Step ${this.idx + 1} of ${this.steps.length}`;
+    counter.textContent = `${this.idx + 1} / ${this.steps.length}`;
     counter.hidden = this.steps.length === 1;
 
     const title = document.createElement('div');
@@ -522,13 +387,34 @@ export class Tutorial {
     actions.appendChild(backBtn);
     actions.appendChild(nextBtn);
 
-    this.popup.appendChild(counter);
-    this.popup.appendChild(title);
-    this.popup.appendChild(body);
+    const says = document.createElement('div');
+    says.className = 'tut-popup__says';
+    const who = document.createElement('div');
+    who.className = 'tut-popup__who';
+    who.append(STAFF_ROLES[this.by].title, counter);
+    const words = document.createElement('div');
+    words.append(who, body);
+    says.append(staffPortrait(this.by), words);
+    this.popup.append(title, says);
+    this.field = null;
+    if (step.field) {
+      const input = this.field = document.createElement('input');
+      input.type = 'text';
+      input.className = 'fx-paper__input';
+      input.maxLength = step.field.maxLength;
+      input.placeholder = step.field.placeholder;
+      input.value = step.field.value();
+      input.autocomplete = 'off';
+      input.enterKeyHint = 'done';
+      input.setAttribute('aria-label', step.field.label);
+      (onTab(step) ? words : this.popup).appendChild(input);
+    }
     this.popup.appendChild(actions);
 
     // Focus the Next button so Enter/Space work immediately
-    requestAnimationFrame(() => nextBtn.focus());
+    // (or the text box, except on phones, where that brings the keyboard up).
+    const first = this.field && !window.matchMedia('(pointer: coarse)').matches ? this.field : nextBtn;
+    requestAnimationFrame(() => first.focus());
 
     this.reposition();
   }
@@ -564,6 +450,27 @@ export class Tutorial {
     } else if (r.bottom > window.innerHeight || r.top < 0) tgt.scrollIntoView({ block: 'center' });
   }
 
+  /** Cut the step's tab button out of the dark too, with a ring round it. */
+  private lightTab(step: TutorialStep): void {
+    const tab = onTab(step)
+      ? visible(`.fx-tab[data-tab="${step.view}"]`) ?? visible('.fx-tabs__toggle') : null;
+    this.tabRing!.hidden = !tab;
+    this.dim!.style.clipPath = '';
+    if (!tab) return;
+    const z = uiZoom();
+    const { left, top, right, bottom } = tab.getBoundingClientRect();
+    const [l, t, r, b] = [left / z, top / z, right / z, bottom / z];
+    this.dim!.style.clipPath =
+      `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${l}px ${t}px, ${r}px ${t}px, ${r}px ${b}px, ${l}px ${b}px, ${l}px ${t}px)`;
+    Object.assign(this.tabRing!.style, { left: `${l - 4}px`, top: `${t - 4}px`, width: `${r - l + 8}px`, height: `${b - t + 8}px` });
+  }
+
+  private putOnTop(): void {
+    const z = uiZoom();
+    this.popup!.style.left = `${(window.innerWidth - this.popup!.getBoundingClientRect().width) / 2 / z}px`;
+    this.popup!.style.top = `${4 / z}px`;
+  }
+
   private reposition(): void {
     if (!this.popup || !this.spotlight || !this.overlay || !this.active) return;
     const step = this.steps[this.idx];
@@ -575,12 +482,14 @@ export class Tutorial {
 
     // Centered (no spotlight) when target is missing or placement is 'center'
     this.overlay.style.clipPath = '';
+    this.lightTab(step);
     if (!target || step.placement === 'center') {
       this.spotlight.style.display = 'none';
       this.overlay.classList.add('tut-overlay--full');
-      this.popup.classList.add('tut-popup--center');
+      this.popup.classList.toggle('tut-popup--center', !onTab(step));
       this.popup.style.left = '';
       this.popup.style.top = '';
+      if (onTab(step)) this.putOnTop();
       return;
     }
 
@@ -660,6 +569,7 @@ export class Tutorial {
         if (other.hides < at.hides) at = other;
       }
     }
+    if (onTab(step)) { this.putOnTop(); return; }
     this.popup.style.left = `${at.left / z}px`;
     this.popup.style.top  = `${at.top / z}px`;
   }

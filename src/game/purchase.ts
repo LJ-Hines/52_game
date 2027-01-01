@@ -5,14 +5,14 @@
 import { STAFF_ROLES, VALET, staffRuledOut, valetCost, visitorsOpen } from './visitors';
 import { ruleBlocksMultiHand, ruleDeckPrice, ruleOn, ruleReason, ruleTableCap, startMultiHand } from './houseRules';
 import { BONUS_TABLES, bonusPrice, bonusStartHands, handicapOn } from './bonusRun';
-import { submitScores } from './onlineLeaderboard';
+import { submitRunEnd } from './onlineLeaderboard';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './challenges';
 import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
 import { noteGuideSteps } from './guide';
 import { claimHot } from './floorManager';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
-import { CHAIN_STEP_TEXT } from './combo';
+import { chainStepOf } from './comboLapse';
 import { GameState } from './state';
 import {
   ECONOMY,
@@ -58,11 +58,13 @@ import {
   newTableCost,
   tableDeckPrice,
   tableDeckPriceMult,
+  tableHandPriceMult,
   PAYOUT_LEVELS, TABLE_TUNING,
   CHALLENGE_TABLES,
 } from './tables';
 import { Deck } from '../core/Deck';
 import { makeTable, payoutMult, type TableDoubler } from './state';
+import { PUSH, openPush } from './dailyPush';
 
 /** Which shop unlock gates each payout upgrade. */
 export const DOUBLER_GATE: Record<TableDoubler, 'flush_2x' | 'straight_2x' | 'full_house_2x'> = {
@@ -95,7 +97,7 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length) * tableDeckPriceMult(0, t.charms.length)
+    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length, !st.bonusRun) * tableDeckPriceMult(0, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 
@@ -141,7 +143,7 @@ export class Purchases {
   /** Multi-Hand is per table: each table buys its own tiers. */
   multiHandCostFor(tableId: number = this.state.activeTableId, tier?: number): number {
     const t = this.state.tableById(tableId) ?? this.state.activeTable;
-    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableDeckPriceMult(this.ordinal(t.id), 0));
+    return Math.ceil(multiHandCost(tier ?? t.multiHand) * tableHandPriceMult(this.ordinal(t.id), !this.state.bonusRun));
   }
   canBuyMultiHand(tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
@@ -343,7 +345,7 @@ export class Purchases {
     this.state.cash -= c.cost;
     this.state.shop.comboUnlocked = true;
     this.state.events.emit('purchase', { kind: 'combo_unlock', cost: c.cost });
-    this.state.events.emit('toast', { message: `⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +${CHAIN_STEP_TEXT} a shuffle`, variant: 'success' });
+    this.state.events.emit('toast', { message: `⚡ SHUFFLE CHAIN UNLOCKED · shuffle within 3s for +${chainStepOf(this.state)} a shuffle`, variant: 'success' });
     this.state.markChanged();
     return true;
   }
@@ -382,6 +384,7 @@ export class Purchases {
       st.bonus.open = true;
       st.events.emit('bonusRun', { phase: 'open' });
     }
+    if (st.tables.length >= PUSH.tables) openPush(st);
     st.activeTableId = id;
     st.events.emit('purchase', { kind: 'table', cost: check.cost, tableId: id });
     st.events.emit('toast', { message: `TABLE ${id} OPENS ON THE FLOOR`, variant: 'success' });
@@ -678,7 +681,7 @@ export class Purchases {
     // Jackpot Seed starts the next run from a share of this run's best.
     st.angel.lastJackpotPeak = st.pit.runPeak;
     // The run's final money, for the weekly board (it is about to be reset).
-    void submitScores(st, { gapMs: 0 });
+    submitRunEnd(st);
     const rule = st.house.active;
     st.resetRun();
     st.events.emit('cashout', { angelsGained: c.angels });

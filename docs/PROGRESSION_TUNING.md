@@ -1238,3 +1238,80 @@ as before.
 The talent's text and the Talent Ledger said -8% Auto-Shuffle wait a level, but the game took off 3.5%. All four levels now
 cut the wait by 28% (was 13%), which is about a fifth more shuffles a minute. Both read `FASTER_DEALS_CUT` (economy.ts), and
 `scripts/check-talents.ts` checks it.
+
+## v37: Chain Keeper (Dec 2026)
+
+A trophy for holding the shuffle chain at its cap for 1, 2 and 5 minutes in one go. Each tier doubles how fast the chain
+grows, on top of the last: ×2, ×4, ×8, so +0.2%, +0.4% and +0.8% a shuffle (v31's 0.1% before the first).
+
+- **Holding** runs from press to press (`state.combo.held`). Letting the chain slide starts it over; a walkthrough or party
+  that pauses the chain adds nothing. The best is saved (`bestHold`). The meter's tag counts it: MAX 0:42.
+- **The chain still counts presses**, so best chains, Combo King's 2,000 and the leaderboard are unchanged. The cap and the
+  slide (0.05 off the multiplier a second) are unchanged too.
+
+| Presses to the cap | Tier 0 | Tier 1 | Tier 2 | Tier 3 |
+|---|---:|---:|---:|---:|
+| ×2.2 (no talents, Combo Chainer done) | 1,201 | 601 | 301 | 151 |
+| ×7.2 (every talent) | 6,201 | 3,101 | 1,551 | 776 |
+
+The most it can do to pacing, with all three tiers from the first shuffle of a new save (`KEEPER=3 CHAIN_MIN=10 VISITORS=1
+SHOP=1 ROTATE=1 TAPS=1.5,0.3`, two playthroughs each):
+
+| Run | Without | All three tiers |
+|---|---:|---:|
+| 1 | 3.5 h | 2.9 to 3.2 h |
+| 2 | 2.6 h | 2.2 to 2.4 h |
+| 3 | 2.4 to 2.5 h | 1.9 to 2.2 h |
+| 4 | 2.9 h | 2.6 to 2.8 h |
+
+`npx tsx scripts/check-chain.ts` checks the timing and the speeds.
+
+## v38: Cheaper decks and Multi-Hand on every table after the first (Dec 2026)
+
+With 6 tables open and nearly 300K shuffles (Shuffle Master's step from 27 to 32 decks a table), only Table 1 was near its
+cap: the others sat at 11 decks, where the dear rounds start. The aim is most tables close to 27 at that point.
+
+- **Tables 2 and up pay 30%** for decks and Multi-Hand (`newerTableShare`). Opening a table costs the same as before.
+- **Their decks 12 to 27 drop further**, by half on Table 2 and by another 40% for each table after it up to the 6th
+  (`newerRoundShare`, `newerRoundStep`). That wears off from deck 27 and is gone at deck 52.
+- Table 1's prices, payout upgrades and table upgrades are unchanged. Multi-Hand levels still cost x2.4 each.
+- **Bonus casinos keep the old prices.** With the new ones they earned about twice as much by 45 minutes, and the goals
+  are sized for the old ones.
+
+Decks 12 to 27 together: Table 2 $53M to $8M, Table 3 $101M to $9M, Table 4 $201M to $11M, Table 5 $421M to $14M,
+Table 6 $809M to $23M.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 ROUNDS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 1`, typical of four or
+more playthroughs each:
+
+| Decks on tables 1 to 6 | At 300K shuffles | At 600K shuffles | At the first cash-out |
+|---|---|---|---|
+| Before | 28/11/11/11/11/11 | 32/26/21/15/11/11 | 36/29/25/19/14/14 |
+| 30% on everything, nothing further | 27/22/17/12/11/11 | 32/31/27/22/17/17 | 36/34/31/28/26/21 |
+| Now | 27/26/25/22/21/14 | 32/32/31/31/29/28 | 36/37/36/34/32/31 |
+
+Run 1 takes 3.0 to 3.4 h (was 3.3 to 3.5 h), and table 6 opens at 2.1 to 2.4 h (was 2.4 to 2.5 h). In two playthroughs of
+four runs each, runs 2 to 4 came out about 5 to 25% shorter. Table 1's third round of decks no longer has to come before
+Table 2's: the newer tables' rounds are far cheaper, and the NEXT STEP hint says so.
+
+## v39: Tip Runs from the second cash-out (Dec 2026)
+
+After Auto Speed nothing new was automated for over 16 hours, and emptying tip jars is the most repetitive job there is.
+Tip Runs was 3 chips below Staff Contracts. It's now 1 chip, opened by More Tables 1, so the second cash-out can buy it.
+
+- **Pit Boss Runs** took its old place, straight below Staff Contracts. Still 3 chips.
+- The whole ledger costs 250 (was 252). Levels already owned stay, and a reset still refunds what was really paid.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 5`, two playthroughs each. The bot
+always empties every jar the moment it's full, so this shows only what the chip delays, not what Tip Runs earns.
+
+| | Tip Runs learned at | Run 3 | Run 4 | Casino Manager first hired |
+|---|---:|---:|---:|---|
+| 1 round in run 2, More Tables 2 first | 9.5 to 9.8 h | 3.6 to 3.8 h | 2.8 to 3.0 h | run 4 |
+| 1 round in run 2, Tip Runs first | 5.9 to 6.3 h | 3.6 h | 2.9 h | run 4 |
+| 2 rounds in run 2, More Tables 2 first | 7.1 to 10.4 h | 2.9 to 3.0 h | 2.5 to 2.6 h | run 3 |
+| 2 rounds in run 2, Tip Runs first | 7.1 to 7.3 h | 2.9 to 3.0 h | 2.4 to 2.5 h | run 3 |
+
+Taking it before More Tables 2 costs nothing in run 3 at these prices: that run doesn't get past 8 tables either way.
+With the cheaper decks of v38 one of two playthroughs that took More Tables 2 opened a 9th, near the end of the run.
+Taking it instead of Hand Upgrades does cost something: the Casino Manager was hired in run 4, not run 3.

@@ -1,8 +1,8 @@
 /**
  * helpFirst — help goes before everything else that pops up by itself.
  *
- * "Help" is a walkthrough (Tutorial.ts), a Floor Manager lesson or a job
- * applicant's window. While one is open, or about to open, the news bubbles,
+ * "Help" is a walkthrough (Tutorial.ts) or a job applicant's
+ * window. While one is open, or about to open, the news bubbles,
  * milestone parties, Royal Flush party and the rest hold back. One that is
  * already up when help starts steps aside, and comes back afterwards if the
  * player hadn't had long enough to enjoy it.
@@ -13,7 +13,7 @@
  */
 const OPEN = '.tut-overlay, .fx-hire:not(.fx-brief, .fx-paytable, .fx-pit)';
 /** What the game opens by itself and stops play: the shuffle chain waits for it. */
-export const HOLDS_CHAIN = `${OPEN}, .fx-lesson, .fx-mastery, .rf-cel`;
+export const HOLDS_CHAIN = `${OPEN}, .fx-mastery, .rf-cel, .fx-push`;
 const STEP_ASIDE = 'fx:step-aside';
 const CHECK_MS = 200;
 

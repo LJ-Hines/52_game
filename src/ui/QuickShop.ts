@@ -15,6 +15,8 @@
  * - Rows you can't afford yet are greyed out with a savings bar; the moment
  *   one becomes affordable it lights up, pulses, and counts in "N READY".
  * - Clicking a lit row buys it.
+ * - Pointing at any row, or holding a finger on it, shows its card from the
+ *   Shop tab (ItemTip.ts). Letting go after a hold never buys.
  * - Phones (PhoneDock.ts): two rows of four small tiles, no title bar.
  */
 import { FEATURES } from '../game/features';
@@ -24,6 +26,7 @@ import { h } from '../utils/dom';
 import { formatMoney } from '../utils/format';
 import { liveRender } from './paneKit';
 import { cashShelves, type Item } from './shopItems';
+import { ItemTip } from './ItemTip';
 import { TablePicker } from './TablePicker';
 import { BuyAllButton } from './BuyAllButton';
 import { AutoBuyRow } from './AutoBuySwitch';
@@ -81,6 +84,9 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
   let lastTable: number | null = null;
   let flashId: string | null = null;
 
+  /** Which shelf each item came from, for its colour. */
+  const shelfOf = new Map<string, string>();
+
   const all = (): Item[] => [...tableItems, ...globalItems];
   const rowKey = (it: Item, table: boolean): string => (table ? `${state.activeTableId}:${it.id}` : it.id);
 
@@ -90,6 +96,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     const open = (i: Item): boolean => i.state === 'buy' || i.state === 'poor' || (i.state === 'locked' && i.id === 'line');
     const byPrice = (a: Item, b: Item): number => a.price - b.price;
     const shelves = cashShelves(state, purchases, actions);
+    for (const s of shelves) for (const i of s.items) shelfOf.set(i.id, s.slug);
     const shelf = (slug: string): Item[] => (shelves.find((s) => s.slug === slug)?.items ?? []).filter(open);
     tableItems = shelf('tables').sort(byPrice);
     // Phones buy decks and Multi-Hand here only (the table has no buttons for
@@ -131,10 +138,9 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     return h('button', {
       class: `fx-qs__item is-${it.state}${pulse ? ' is-new' : ''}${flashId === it.id ? ' is-bought' : ''}`,
       type: 'button',
-      disabled: !buy,
       dataset: { buy: it.id },
-      title: `${it.title}: ${it.effect ?? it.desc}`,
-      aria: { label: `${it.title}, ${locked ? it.lockReason ?? 'locked' : `${formatMoney(it.price)}${buy ? ', buy' : ', not enough cash yet'}`}` },
+      // Not `disabled`: a greyed row can still be pointed at to read about it.
+      aria: { ...(buy ? {} : { disabled: 'true' }), description: `${it.effect ? `${it.effect}. ` : ''}${it.desc}`, label: `${it.title}, ${locked ? it.lockReason ?? 'locked' : `${formatMoney(it.price)}${buy ? ', buy' : ', not enough cash yet'}`}` },
     },
       h('span', { class: 'fx-qs__icon', aria: { hidden: 'true' } }, it.icon),
       // ("Full House Payout" is too long for a phone's tile.)
@@ -167,12 +173,21 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     if (count.textContent !== txt) count.textContent = txt;
     root.classList.toggle('has-ready', n > 0);
     onReady?.(n, !auto.el.hidden);
+    tip.sync();
     for (const it of all()) {
       if (it.state !== 'poor') continue;
       const fill = list.querySelector<HTMLElement>(`[data-buy="${it.id}"] .fx-qs__bar > span`);
       if (fill) fill.style.width = `${Math.floor(Math.max(0, Math.min(1, state.cash / Math.max(1, it.price))) * 100)}%`;
     }
   }
+
+  const tip = ItemTip({
+    list,
+    panel: root,
+    item: (id) => all().find((i) => i.id === id),
+    shelf: (id) => shelfOf.get(id) ?? 'tables',
+    cash: () => state.cash,
+  });
 
   const lr = liveRender({
     state,
@@ -196,7 +211,8 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
 
   list.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-buy]');
-    if (!b || b.disabled) return;
+    // (Pressed to read it, not to buy it.)
+    if (!b || tip.wasHeld() || b.getAttribute('aria-disabled') === 'true') return;
     const id = b.dataset.buy!;
     const act = actions.get(id);
     if (!act) return;
@@ -208,6 +224,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
 
   (root as { __cleanup?: () => void }).__cleanup = () => {
     lr.off();
+    tip.off();
     tiles.removeEventListener('change', onTiles);
     dock.removeEventListener('change', onTiles);
     window.clearInterval(pulseTimer);

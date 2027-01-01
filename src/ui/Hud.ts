@@ -5,7 +5,7 @@
  * DOM nodes under the player's cursor:
  *   neon 52 FACTORIAL sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
  *   (lifetime / unique / chips† / platinum‡) · indicator
- *   lamps (view, auto, buffs, saved) · ?   (the pinned achievement lives on
+ *   lamps (view, auto, buffs, saved), taking turns with everyone's goal, 52! (GoalTurns.ts) · ?   (the pinned achievement lives on
  *   the Game tab now, above the next-goal card: PinnedTracker.ts)
  * Chasing marquee bulbs run along the top and bottom edges (CSS).
  *   † hidden while FEATURES.chips is off
@@ -19,6 +19,8 @@ import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, ro
 import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
+import { GoalTurns } from './GoalTurns';
+import { pushLamp, pushLampTip } from './TodaysPush';
 import { HelpModal } from './HelpModal';
 import { SoundModal } from './SoundModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
@@ -28,6 +30,7 @@ import { doubleCashOn } from '../game/bonusRun';
 import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
+import { blinker, nowAndThen } from './flicker';
 /** Write text only when it changed (a same-text write still invalidates layout). */
 /** Give a lamp room for `chars` letters, so its text can change without the
  *  lamps beside it moving (steady.css). */
@@ -37,7 +40,10 @@ function hold(el: HTMLElement, chars: number): void {
 }
 
 function setText(el: HTMLElement, text: string): void {
-  if (el.textContent !== text) el.textContent = text;
+  if (el.textContent === text) return;
+  // Edit the text in place: swapping it for a new one lays out more of the page.
+  const only = el.childNodes.length === 1 ? el.firstChild! : null;
+  if (only?.nodeType === Node.TEXT_NODE) only.nodeValue = text; else el.textContent = text;
 }
 
 interface Deps {
@@ -45,6 +51,10 @@ interface Deps {
   onOpenAchievements: () => void;
   /** Stats > Sound, for picking tracks and sounds. */
   onOpenSound: () => void;
+  /** Leaderboard > Road to 52!. */
+  onOpenRoad: () => void;
+  /** Challenges > Today's Push. */
+  onOpenPush: () => void;
 }
 
 export class Hud {
@@ -65,6 +75,7 @@ export class Hud {
   private readonly speedPill: HTMLElement;
   private readonly streakPill: HTMLElement;
   private readonly doublePill: HTMLElement;
+  private readonly pushPill: HTMLElement;
   private readonly platPending: HTMLElement;
   /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
@@ -75,8 +86,11 @@ export class Hud {
   private readonly trialPill: HTMLElement;
   private readonly trialName: HTMLElement;
   private readonly trialScore: HTMLElement;
+  private readonly turns: GoalTurns;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
+  /** Lamps that blink while they're on. */
+  private readonly blink: Record<'rush' | 'trial' | 'twice' | 'speed' | 'streak', (on: boolean) => void>;
 
   constructor(private readonly deps: Deps) {
     const { state } = deps;
@@ -92,11 +106,13 @@ export class Hud {
     this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
-    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'TABLE');
+    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle fx-pill--where' }, 'TABLE');
     this.autoPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    this.pushPill = h('button', { class: 'fx-pill fx-pill--push', type: 'button', hidden: true, onClick: () => deps.onOpenPush() }, '');
+    hold(this.pushPill, 13);
     hold(this.viewPill, 12);
     hold(this.autoPill, 11);
     hold(this.speedPill, 14);
@@ -127,6 +143,13 @@ export class Hud {
     }, '♪');
     this.buttons = h('div', { class: 'fx-hud__btns' }, sound, help);
 
+    this.turns = new GoalTurns({
+      state,
+      lamps: h('div', { class: 'fx-hud__pills' },
+        this.viewPill, this.autoPill, this.rushPill, this.pushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill),
+      busy: () => !this.trialPill.hidden || rushActive(state, Date.now()) || this.savedPill.classList.contains('is-error'),
+      onOpen: deps.onOpenRoad,
+    });
     this.el = h('header', { class: 'fx-hud' },
       h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
         h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', {}, '♠'), h('i', { class: 'r' }, '♥')),
@@ -140,9 +163,7 @@ export class Hud {
         (this.chipsStat = stat('CHIPS', '♟', 'chips', this.chipsEl)),
         (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
       ),
-      h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill,
-      ),
+      this.turns.el,
       this.buttons,
     );
 
@@ -150,8 +171,17 @@ export class Hud {
       h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, this.uniqueBar));
 
     this.offs.push(attachMarquee(this.el));
+    // The sign dips twice, every 7 seconds.
+    this.offs.push(nowAndThen(this.el.querySelector<HTMLElement>('.fx-hud__neon')!, [
+      { opacity: 1 }, { opacity: 0.55, offset: 0.2 }, { opacity: 1, offset: 0.5 }, { opacity: 0.55, offset: 0.8 }, { opacity: 1 },
+    ], 350, 7000));
+    this.blink = {
+      rush: blinker(this.rushPill, 250), trial: blinker(this.trialPill, 400), twice: blinker(this.doublePill, 400),
+      speed: blinker(this.speedPill, 400), streak: blinker(this.streakPill, 400),
+    };
+    this.offs.push(() => { for (const set of Object.values(this.blink)) set(false); });
     this.offs.push(state.events.on('change', () => this.refresh()));
-    this.timer = window.setInterval(() => this.refreshSaved(), 1000);
+    this.timer = window.setInterval(() => { this.refreshSaved(); this.turns.tick(); }, 1000);
     this.refresh();
   }
 
@@ -159,6 +189,7 @@ export class Hud {
     for (const off of this.offs) off();
     window.clearInterval(this.timer);
     this.cashBox.destroy();
+    this.turns.destroy();
   }
 
   refresh(): void {
@@ -231,6 +262,15 @@ export class Hud {
     this.doublePill.hidden = !twice;
     if (twice) setText(this.doublePill, `DOUBLE CASH ${Math.floor(twice / 60)}:${String(twice % 60).padStart(2, '0')}`);
 
+    const push = pushLamp(state);
+    if (this.pushPill.hidden !== (push === null)) this.pushPill.hidden = push === null;
+    this.pushPill.parentElement?.classList.toggle('has-push', push !== null);
+    if (push !== null) {
+      setText(this.pushPill, push);
+      const pushTip = pushLampTip(state);
+      if (this.pushPill.title !== pushTip) this.pushPill.title = pushTip;
+    }
+
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;
     this.trialPill.parentElement?.classList.toggle('has-trial', !!tr);
@@ -245,6 +285,11 @@ export class Hud {
       hold(this.trialScore, 6 + 1 + goal.length + (left ? 3 + String(HAND_TRIAL_SHUFFLES).length + 5 : 0) + 7);
     }
 
+    this.blink.rush(rush);
+    this.blink.trial(!!tr);
+    this.blink.twice(!!twice);
+    this.blink.speed(!this.speedPill.hidden);
+    this.blink.streak(!this.streakPill.hidden);
     this.refreshSaved();
   }
 

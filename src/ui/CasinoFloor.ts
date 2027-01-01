@@ -7,7 +7,7 @@
  *     everything stays crisp at any zoom.
  *   • Each table shows its best hand from the last shuffle (5 tiny cards
  *     that flip), a 52-deck meter, its level (rim colour + a square per upgrade)
- *     and cash popping up after every shuffle.
+ *     the Lucky Charms on it, and cash popping up after every shuffle.
  *   • Drag / click empty floor to scroll, wheel or +/- to zoom, click a
  *     table to sit at it (opens the existing card view), click the
  *     "TABLE FOR SALE" spot to buy the next table.
@@ -26,19 +26,21 @@ import type { HandType, Suit } from '../core/types';
 import type { Card } from '../core/Card';
 import { tableUpgradesOpen } from '../game/angelPrestige';
 import { TYPE_BMP } from './typeEmblem';
-import { CASINO_BONUSES, tableTypeColor } from '../game/casinos';
+import { CASINO_BONUSES, tableTypeColor, type CasinoBonusType } from '../game/casinos';
 import { TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from '../game/tables';
 import { formatShort } from '../utils/format';
 import { NEWS_LINES } from '../data/news';
 import { staffRuledOut,
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
-import { pitMode, fmtGoal } from '../game/challenges';
+import { pitMode, fmtGoal, luckySlots } from '../game/challenges';
+import { RARITIES, RARITY_ORDER, charmColor, type CharmTarget, type LuckyCharm } from '../game/luckyCharms';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
 import { WinMeter } from './winMeter';
 import { h } from '../utils/dom';
+import { uiZoom } from './uiScale';
 
 // ---------- World layout ----------
 // Two rooms share all the drawing code:
@@ -46,7 +48,7 @@ import { h } from '../utils/dom';
 //   portrait (phones): 288 wide or a little more, scoreboards 2x2 round the sign, the red
 //   aisle down the middle and 6 tables down each side of it.
 // The values below are swapped by applyLayout().
-let TW = 88, TH = 44, FH = 8;
+let TW = 88, TH = 56, FH = 8;
 /** The cards on a table. Phones have bigger tables, so bigger cards too. */
 let CARD_W = 9, CARD_H = 12;
 /** The LED money plates above a table. */
@@ -85,7 +87,7 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   PORTRAIT = portrait;
   SLIM_SPOT = portrait && slim;
   if (!portrait) {
-    TW = 88; TH = 44; FH = 8; CARD_W = 9; CARD_H = 12; PLATE_H = 9; LARGE = false;
+    TW = 88; TH = 56; FH = 8; CARD_W = 9; CARD_H = 12; PLATE_H = 9; LARGE = false;
     W = 640; H = 416; FLOOR_Y = 52; AISLE_X = 320;
     const COLS = [40, 160, 392, 512];
     const ROWS = [84, 182, 280];
@@ -230,6 +232,14 @@ const SUIT_BMP: Record<Suit, number[]> = {
   Diamonds: [0b00100, 0b01110, 0b11111, 0b01110, 0b00100],
   Clubs:    [0b01110, 0b01110, 0b11111, 0b00100, 0b01110],
 };
+/** Each Lucky Charm wears the emblem of the table type for the same hand or
+ *  suit, so a charm that suits its table is easy to spot. */
+const CHARM_EMBLEM: Record<CharmTarget, CasinoBonusType> = {
+  'One Pair': 'one_pair', 'Two Pair': 'two_pair', 'Three of a Kind': 'three_kind_25', Straight: 'straight_10',
+  Flush: 'flush_10', 'Full House': 'full_house', 'Four of a Kind': 'four_kind', 'Straight Flush': 'straight_flush',
+  'Royal Flush': 'royal_flush', All: 'royal_flush',
+  Spades: 'spades', Hearts: 'hearts', Diamonds: 'diamonds', Clubs: 'clubs',
+};
 /** Where a text's 1 px outline is painted, round the text itself. */
 const OUTLINE = [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]] as const;
 const txtW = (s: string, sc = 1): number => (s.length * 4 - 1) * sc;
@@ -330,11 +340,22 @@ const HEAT_BANDS = 9;
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
 
+/** How long the Casino Manager takes to walk in for the opening tour. */
+export const HOST_WALK_MS = 2_600;
+
 /** Visitor path: in through the entrance, up the aisle to his spot. */
 let VISITOR_X = 320;
 let VISITOR_START_Y = 416 - 4;
 let VISITOR_STOP_Y = 306;
 applyLayout(false);
+
+/** Head and shoulders of a manager, for windows they talk in (scale it up with CSS). */
+export function staffPortrait(role: StaffRole): HTMLCanvasElement {
+  const el = h('canvas', { class: 'fx-portrait', width: 15, height: 17, aria: { hidden: 'true' } }) as HTMLCanvasElement;
+  const g = el.getContext('2d');
+  if (g) CasinoFloor.paintPerson(g, 7, 24, OUTFITS[role], 0);
+  return el;
+}
 
 interface Pop {
   tableId: number;
@@ -445,6 +466,7 @@ export class CasinoFloor {
 
     this.el = h('div', { class: 'casino-floor' },
       this.canvas,
+      this.hostSpot,
       h('div', { class: 'casino-floor__hint' }, 'DRAG OR CLICK THE FLOOR TO SCROLL · CLICK A TABLE TO SIT'),
       h('div', { class: 'casino-floor__zoom' },
         zoomBtn('−', 'Zoom out', () => this.zoomStep(-1)),
@@ -566,6 +588,14 @@ export class CasinoFloor {
     if (this.locked()) { this.el.scrollTo({ top: 0, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
     this.cam.tx = W / 2; this.cam.ty = 40; this.cam.tz = Math.max(3, this.fitZoom() + 1);
     this.cam.rate = this.reduced ? 40 : 4;
+    this.clamp();
+  }
+
+  /** Bring the spot where the tour's Casino Manager stands into view. */
+  focusHost(): void {
+    if (this.locked()) { this.el.scrollTo({ top: this.cssH, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
+    this.cam.tx = VISITOR_X; this.cam.ty = VISITOR_STOP_Y; this.cam.tz = this.fitZoom();
+    this.cam.rate = this.reduced ? 40 : 3;
     this.clamp();
   }
 
@@ -1014,14 +1044,16 @@ export class CasinoFloor {
     const used = new Set(st.tables.map((t) => t.slot));
     const next = this.nextSpot();
     for (let s = 0; s < SLOTS.length; s++) if (!used.has(s) && !(SLIM_SPOT && s === next)) this.drawSpot(s, s === next);
+    this.sortCharms();
     const order = st.tables.slice().sort((a, b) => (SLOTS[a.slot]?.y ?? 0) - (SLOTS[b.slot]?.y ?? 0));
     for (const t of order) this.drawTable(t, now);
     // (The sign on the front wall goes over a hot table's flames.)
     if (SLIM_SPOT && next !== null) this.drawSpot(next, true);
-    for (const role of STAFF_ORDER) if (st.staff[role]) this.drawStaff(role, now);
+    for (const role of STAFF_ORDER) if (st.staff[role] && !(role === 'casino' && st.tourHost)) this.drawStaff(role, now);
     this.drawHeatWave();
     this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
+    this.drawHost(now);
     this.drawPops(now);
   }
 
@@ -1295,10 +1327,10 @@ export class CasinoFloor {
     const p = dealt && t.lastShuffleAt && !this.reduced
       ? Math.max(0, Math.min(1, (now - t.lastShuffleAt) / 280))
       : (dealt ? 1 : 0);
-    for (let i = 0; i < 5; i++) this.drawCard(x + TW / 2 - Math.floor((CARD_W * 5 + 8) / 2) + i * (CARD_W + 2), y + (PORTRAIT ? 10 : 9), t.lastBestCards[i], p);
+    for (let i = 0; i < 5; i++) this.drawCard(x + TW / 2 - Math.floor((CARD_W * 5 + 8) / 2) + i * (CARD_W + 2), y + (PORTRAIT ? 8 : 9), t.lastBestCards[i], p);
     const hand = t.lastBestHand;
     const label = hand ? hand.toUpperCase() : 'SHUFFLE TO DEAL';
-    this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + (PORTRAIT ? CARD_H + 14 : 25), (hand && HAND_COLOR[hand]) || '#8fbc9d');
+    this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + (PORTRAIT ? CARD_H + 10 : 24), (hand && HAND_COLOR[hand]) || '#8fbc9d');
 
     // Its type's emblem, printed in both bottom corners of the felt
     if (lastType) {
@@ -1312,10 +1344,12 @@ export class CasinoFloor {
     }
 
     // 52-deck meter
-    const mz = LARGE ? 2 : 1, my = y + TH - (LARGE ? 16 : 11);
+    const mz = LARGE ? 2 : 1, my = y + TH - (LARGE ? 13 : 11);
     g.fillStyle = '#081812'; g.fillRect(x + TW / 2 - 26 * mz - 1, my, 52 * mz + 2, LARGE ? 6 : 4);
     g.fillStyle = t.lines.length >= TABLE_DECK_COUNT ? '#f0c674' : '#c9a14a';
     g.fillRect(x + TW / 2 - 26 * mz, my + 1, Math.min(52, t.lines.length) * mz, LARGE ? 4 : 2);
+
+    this.drawCharms(t, x, y);
 
     // One square per upgrade, in its type's colour
     for (let i = 0; i < Math.min(lv, 8); i++) {
@@ -1471,6 +1505,65 @@ export class CasinoFloor {
     }
   }
 
+  /** The Lucky Charms on each table this frame, best first. */
+  private readonly charmsBy = new Map<number, LuckyCharm[]>();
+  private readonly charmPics = new Map<string, HTMLCanvasElement>();
+  private sortCharms(): void {
+    this.charmsBy.clear();
+    for (const c of this.deps.state.pit.charms) {
+      if (c.tableId === null) continue;
+      const on = this.charmsBy.get(c.tableId);
+      if (on) on.push(c); else this.charmsBy.set(c.tableId, [c]);
+    }
+    for (const on of this.charmsBy.values()) on.sort((a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity) || a.id - b.id);
+  }
+  /** One charm as a badge: its hand or suit's emblem, framed in its rarity's
+   *  colour. Drawn once per kind and size, then copied. */
+  private charmPic(c: LuckyCharm, k: number): HTMLCanvasElement {
+    const key = `${c.target}|${c.rarity}|${k}`;
+    let pic = this.charmPics.get(key);
+    if (pic) return pic;
+    pic = document.createElement('canvas');
+    pic.width = pic.height = k === 2 ? 14 : 11;
+    const g = pic.getContext('2d')!, n = pic.width;
+    // (The big badge has no black edge, so its emblem keeps clear of the frame.)
+    const e = k === 2 ? 0 : 1;
+    if (e) { g.fillStyle = '#000'; g.fillRect(1, 0, n - 2, n); g.fillRect(0, 1, n, n - 2); }
+    g.fillStyle = RARITIES[c.rarity].color; g.fillRect(e, e, n - 2 * e, n - 2 * e);
+    g.fillStyle = '#17121c'; g.fillRect(e + 1, e + 1, n - 2 * e - 2, n - 2 * e - 2);
+    g.fillStyle = charmColor(c.target);
+    const bmp = TYPE_BMP[CHARM_EMBLEM[c.target]], o = (n - 5 * k) / 2;
+    for (let yy = 0; yy < 5; yy++) {
+      for (let xx = 0; xx < 5; xx++) if ((bmp[yy]! >> (4 - xx)) & 1) g.fillRect(o + xx * k, o + yy * k, k, k);
+    }
+    this.charmPics.set(key, pic);
+    return pic;
+  }
+  /** Lucky Charms on the felt, under the hand's name, with a dim socket for
+   *  each empty slot. Nothing shows until you own a charm. */
+  private drawCharms(t: TableState, x: number, y: number): void {
+    const st = this.deps.state;
+    if (!st.pit.charms.length) return;
+    const g = this.g;
+    const on = this.charmsBy.get(t.id) ?? [];
+    const slots = Math.max(on.length, luckySlots(st, t.id));
+    // Twice the pixels on phones, unless a table with many slots runs out of
+    // room (narrow tables: beside the emblems in the corners).
+    const k = PORTRAIT && slots * 15 - 1 <= TW - (LARGE ? 12 : 28) ? 2 : 1;
+    const n = k === 2 ? 14 : 11;
+    const step = Math.min(n + 1, Math.floor((TW - 10 - n) / Math.max(1, slots - 1)));
+    const cx = Math.round(x + TW / 2 - ((slots - 1) * step + n) / 2);
+    const cy = y + (PORTRAIT ? CARD_H + 18 + (k === 2 ? 0 : 1) : 30);
+    for (let i = 0; i < slots; i++) {
+      const c = on[i], px = cx + i * step;
+      if (c) { g.drawImage(this.charmPic(c, k), px, cy); continue; }
+      g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(px + 2, cy + 2, n - 4, n - 4);
+      g.fillStyle = 'rgba(255,255,255,0.13)';
+      g.fillRect(px + 2, cy + 1, n - 4, 1); g.fillRect(px + 2, cy + n - 2, n - 4, 1);
+      g.fillRect(px + 1, cy + 2, 1, n - 4); g.fillRect(px + n - 2, cy + 2, 1, n - 4);
+    }
+  }
+
   private drawSpot(slot: number, next: boolean): void {
     const g = this.g;
     const slim = SLIM_SPOT && next;
@@ -1505,7 +1598,7 @@ export class CasinoFloor {
       else { this.txt(label, lx, ty, labelCol); this.txt(price, lx + lw + 6, ty, priceCol); }
       return;
     }
-    const mid = PORTRAIT ? Math.round((TH + FH) / 2) : 23;
+    const mid = Math.round((TH + FH) / 2) - (PORTRAIT ? 0 : 3);
     this.tableTxt(label, x + TW / 2 - tableTxtW(label) / 2, y + mid - (PORTRAIT ? 9 : 7), labelCol);
     this.tableTxt(price, x + TW / 2 - tableTxtW(price) / 2, y + mid + 2, priceCol);
     if (this.hoverSpot && !secret && !capped) {
@@ -1529,7 +1622,7 @@ export class CasinoFloor {
     const step = walking && !this.reduced ? Math.floor(now / 140) % 2 : 0;
     const bob = walking && !this.reduced ? step : 0;
 
-    this.drawPerson(x, y, OUTFITS[v.kind === 'applicant_floor' || v.kind === 'applicant_pit' || v.kind === 'applicant_casino' ? 'applicant' : v.kind], step);
+    this.drawPerson(x, y, OUTFITS[v.kind === 'applicant_casino' ? 'casino' : v.kind === 'applicant_floor' || v.kind === 'applicant_pit' ? 'applicant' : v.kind], step);
     const by = y - bob;
     g.globalAlpha = 1;
 
@@ -1548,9 +1641,53 @@ export class CasinoFloor {
     }
   }
 
+  /** The Casino Manager showing a new owner round: in through the entrance (or
+   *  down from their post, once they work here) and out again when it's over. */
+  private drawHost(now: number): void {
+    const st = this.deps.state;
+    const host = st.tourHost;
+    this.hostSpot.hidden = !host;
+    if (!host) return;
+    // (Beside a visitor, if one is waiting in the aisle.)
+    const spot = { x: VISITOR_X - (st.visitor ? 16 : 0), y: VISITOR_STOP_Y };
+    const post = STAFF_POST.casino;
+    const path = st.staff.casino ? [post, { x: spot.x, y: post.y }, spot] : [{ x: spot.x, y: VISITOR_START_Y }, spot];
+    if (host.phase === 'leaving') path.reverse();
+    const legs = path.slice(1).map((p, i) => Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y));
+    const total = legs.reduce((a, b) => a + b, 0);
+    let left = this.reduced ? total : Math.min(1, (now - host.at) / HOST_WALK_MS) * total;
+    const walking = left < total;
+    if (!walking && host.phase === 'leaving') { st.tourHost = null; this.hostSpot.hidden = true; if (!this.locked()) this.fit(); return; }
+    let at = path[path.length - 1]!;
+    for (let i = 0; i < legs.length; i++) {
+      if (left <= legs[i]!) {
+        const a = path[i]!, b = path[i + 1]!, f = legs[i] ? left / legs[i]! : 1;
+        at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+        break;
+      }
+      left -= legs[i]!;
+    }
+    const x = Math.round(at.x), y = Math.round(at.y);
+    this.g.globalAlpha = Math.min(1, Math.max(0, (VISITOR_START_Y - y) / 10));
+    this.drawPerson(x, y, OUTFITS.casino, walking ? Math.floor(now / 140) % 2 : 0);
+    this.g.globalAlpha = 1;
+    const label = STAFF_ROLES.casino.title.toUpperCase();
+    this.txtOut(label, x - Math.floor(txtW(label) / 2), y - 32, '#f0c674', '#000');
+    // Keep the tour's spotlight target on them (CSS px, inside the floor box).
+    const s = this.small ? this.cssW / W : this.pxScale() / this.dpr;
+    const z0 = uiZoom();
+    const ox = this.small ? 0 : this.cssW / 2 - this.cam.x * s, oy = this.small ? 0 : this.cssH / 2 - this.cam.y * s;
+    const box = [ox + (x - 32) * s, oy + (y - 34) * s, 65 * s, 38 * s].map((n) => `${Math.round(n / z0)}px`);
+    const css = `left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}`;
+    if (css !== this.hostCss) { this.hostCss = css; this.hostSpot.style.cssText = css; }
+  }
+  /** Laid over the Casino Manager during the opening tour, for its spotlight. */
+  private readonly hostSpot = h('div', { class: 'casino-floor__host', hidden: true });
+  private hostCss = '';
+
   /** One pixel person, feet at (x, y). `step` alternates legs/arms when walking. */
-  private drawPerson(x: number, y: number, o: Outfit, step: number): void {
-    const g = this.g;
+  private drawPerson(x: number, y: number, o: Outfit, step: number): void { CasinoFloor.paintPerson(this.g, x, y, o, step); }
+  static paintPerson(g: CanvasRenderingContext2D, x: number, y: number, o: Outfit, step: number): void {
     const skin = '#e8b48a';
     const by = y - (step ? 1 : 0) * (step % 2);
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x - 5, y - 1, 11, 2); g.fillRect(x - 4, y, 9, 1);

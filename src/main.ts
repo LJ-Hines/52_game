@@ -36,7 +36,10 @@ import './styles/hand-popups.css';
 import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';
+import './styles/goal-cards.css';
 import './styles/bonus.css';
+import './styles/push.css';
+import './styles/daily-automation.css';
 import './styles/steady.css';
 import './styles/title.css';
 
@@ -48,12 +51,13 @@ import { AchievementEngine } from './game/achievementEngine';
 import { App } from './ui/App';
 import { TitleScreen } from './ui/TitleScreen';
 import { WelcomeBackModal } from './ui/WelcomeBackModal';
-import { Tutorial, TUTORIAL_STEPS } from './ui/Tutorial';
+import { Tutorial } from './ui/Tutorial';
+import { startOpeningTour } from './ui/openingTour';
 import { helpOpen, whenHelpDone } from './ui/helpFirst';
 import { ECONOMY, awayCashCap } from './game/economy';
 import { autoIntervalMs } from './game/trials';
 import { h, clearNode } from './utils/dom';
-import { attachGameAudio, setAutomating, setCatchingUp } from './game/gameAudio';
+import { attachGameAudio, isAutomating, setAutomating, setCatchingUp } from './game/gameAudio';
 import { watchTableGlow } from './ui/tableGlow';
 import { startMusic } from './game/music';
 import { signStaffOn, tickVisitors } from './game/visitors';
@@ -165,10 +169,9 @@ function startApp(): void {
   // clears the "seen" flag so the tour re-runs after a wipe.
   // It starts over if the game was closed half way through it.
   if ((!hadSave && !Tutorial.hasSeen()) || Tutorial.cutShort()) {
-    const tutorial = new Tutorial(TUTORIAL_STEPS);
     // One frame delay so the App's DOM is fully laid out before we measure
     // target bounding rects for the spotlight.
-    requestAnimationFrame(() => requestAnimationFrame(() => tutorial.start()));
+    requestAnimationFrame(() => requestAnimationFrame(() => startOpeningTour(state)));
   }
 }
 
@@ -207,7 +210,8 @@ function saveNow(): void {
 // Another tab is taking over: it reads the save as soon as this is done.
 onHandOver(saveNow);
 setInterval(saveNow, AUTO_SAVE_INTERVAL);
-state.events.on('purchase',        saveNow);
+// (What AUTO-BUY buys can wait the two seconds too: it buys every second.)
+state.events.on('purchase',        () => { if (isAutomating()) saveSoon(); else saveNow(); });
 // These two come from shuffling, often several at once. Saving writes the whole
 // game, so doing it on the spot made SHUFFLE hitch: save once, a moment later.
 // (Leaving the page still saves straight away.)
@@ -223,6 +227,7 @@ state.events.on('wanted',          saveSoon);
 state.events.on('bounty',          saveNow);
 state.events.on('houseRule',       saveNow);
 state.events.on('bonusRun',        saveNow);
+state.events.on('push',            saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls

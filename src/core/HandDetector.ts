@@ -1,9 +1,9 @@
 import { Card } from './Card';
+import { cardCodes } from './cardCodes';
 import {
   DetectedDetails,
   HandType,
   HighlightedCard,
-  RANKS,
   ScoredHand,
   ShuffleOutcome,
   Suit,
@@ -56,9 +56,9 @@ export interface DetectOptions {
   globalMultiplier?: number;
 }
 
-const RANK_INDEX: Record<string, number> = Object.fromEntries(
-  RANKS.map((r, i) => [r, i]),
-);
+/** Suit and rank of each card code (cardCodes.ts). */
+const SUIT_OF = Uint8Array.from({ length: 52 }, (_, i) => Math.floor(i / 13));
+const RANK_OF = Uint8Array.from({ length: 52 }, (_, i) => i % 13);
 /** Shared rank-count scratch for `classify` (always left zeroed). */
 const RANK_SCRATCH = new Uint8Array(13);
 
@@ -71,26 +71,30 @@ export class HandDetector {
   /** Classify a 5-card hand. Returns 'Invalid Hand' for wrong length. */
   classify(cards: readonly Card[]): HandType {
     if (cards.length !== 5) return 'Invalid Hand';
+    return this.classifyAt(cardCodes(cards), 0);
+  }
+
+  /** The same for the five cards from `at`, given as card codes. */
+  classifyAt(codes: Uint8Array, at: number): HandType {
     // Allocation-free: this runs 48× per deck per shuffle, so it avoids
     // the maps / sets / sorted arrays it used to build for each window.
-    const c0 = cards[0]!, c1 = cards[1]!, c2 = cards[2]!, c3 = cards[3]!, c4 = cards[4]!;
-    const s0 = c0.suit;
-    const isFlush = c1.suit === s0 && c2.suit === s0 && c3.suit === s0 && c4.suit === s0;
-    const r0 = RANK_INDEX[c0.rank]!, r1 = RANK_INDEX[c1.rank]!, r2 = RANK_INDEX[c2.rank]!,
-      r3 = RANK_INDEX[c3.rank]!, r4 = RANK_INDEX[c4.rank]!;
+    const c0 = codes[at]!, c1 = codes[at + 1]!, c2 = codes[at + 2]!, c3 = codes[at + 3]!, c4 = codes[at + 4]!;
+    const s0 = SUIT_OF[c0]!;
+    const isFlush = SUIT_OF[c1] === s0 && SUIT_OF[c2] === s0 && SUIT_OF[c3] === s0 && SUIT_OF[c4] === s0;
+    const r0 = RANK_OF[c0]!, r1 = RANK_OF[c1]!, r2 = RANK_OF[c2]!, r3 = RANK_OF[c3]!, r4 = RANK_OF[c4]!;
 
     const cnt = RANK_SCRATCH;
     cnt[r0]++; cnt[r1]++; cnt[r2]++; cnt[r3]++; cnt[r4]++;
     // Top two rank counts; zeroing each rank as it's read resets the scratch.
     let top = 0, second = 0, distinct = 0;
-    const take = (r: number): void => {
+    for (let k = 0; k < 5; k++) {
+      const r = RANK_OF[codes[at + k]!]!;
       const n = cnt[r]!;
-      if (n === 0) return;
+      if (n === 0) continue;
       cnt[r] = 0;
       distinct++;
       if (n > top) { second = top; top = n; } else if (n > second) second = n;
-    };
-    take(r0); take(r1); take(r2); take(r3); take(r4);
+    }
 
     let isStraight = false;
     let aceHigh = false;
@@ -153,9 +157,11 @@ export class HandDetector {
       cards: Card[];
     }> = [];
 
+    const codes = cardCodes(cards);
     for (let i = 0; i <= cards.length - 5; i++) {
+      const type = this.classifyAt(codes, i);
+      if (type === 'High Card') continue;
       const slice = cards.slice(i, i + 5);
-      const type = this.classify(slice);
 
       switch (type) {
         case 'Royal Flush': detected.royalFlushes.push(i); break;
@@ -170,7 +176,6 @@ export class HandDetector {
         default: break;
       }
 
-      if (type === 'Invalid Hand' || type === 'High Card') continue;
       if (handFilter && !handFilter(type, slice)) continue;
 
       let score = HAND_VALUES[type];
