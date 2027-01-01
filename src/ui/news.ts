@@ -27,6 +27,7 @@ import { TABLE_DECK_COUNT } from '../game/tables';
 import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
 import { RULES } from '../game/houseRules';
 import { TRIALS, roman } from '../game/trials';
+import { PUSH, PUSH_MISSIONS, pushCount } from '../game/dailyPush';
 import { WANTED_HANDS } from '../game/wanted';
 import { VISITOR_NAMES, applicantRole } from '../game/visitors';
 import { SUIT_SYMBOL } from '../core/types';
@@ -112,6 +113,19 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       tag: 'WANTED HAND FOUND', tone: 'gold', icon: '!', rank: 2, go: 'WANTED',
       text: handCards(index).map((c) => c.rank + SUIT_SYMBOL[c.suit]).join(' '),
       sub: `${type} · ${left} left today`, to,
+    });
+  }));
+
+  // The third one has a window of its own.
+  offs.push(events.on('push', (e) => {
+    if (e.phase === 'done') return;
+    const to: Destination = { view: 'challenges', find: '.fx-push__missions' };
+    say(e.phase === 'new' ? {
+      tag: 'TODAY\'S PUSH FOR 52!', tone: 'gold', icon: '★', rank: 3, go: 'SEE THEM',
+      text: 'Three new missions', sub: `For ${PUSH.boost}× shuffle speed, all day`, to,
+    } : {
+      tag: 'PUSH MISSION DONE', tone: 'gold', icon: PUSH_MISSIONS[e.id].icon, rank: 3, go: 'PUSH',
+      text: PUSH_MISSIONS[e.id].label, sub: `${pushCount(state)} of ${state.push.missions.length} done today`, to,
     });
   }));
 

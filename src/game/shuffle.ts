@@ -26,7 +26,8 @@ import { noteRushShuffle, rushMult } from './rushHour';
 import { handUpgradesOn } from './visitors';
 import { WANTED, WANTED_HANDS, stampWanted, wantedIndices } from './wanted';
 import { activeFortune, boostMult, noteShufflePay, payPerMinute } from './offers';
-import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, autoIntervalMs, trialHand, handTrialWorth } from './trials';
+import { pushTime } from './dailyPush';
+import { trialHandMods, trialTableClosed, trialBlocksAuto, addTrialScore, baseIntervalMs, trialHand, handTrialWorth } from './trials';
 import { ruleHandMods, ruleTableMult } from './houseRules';
 import { bonusPayMult, doubleCashOn, noteBonusRoyals, noteBonusShuffle, rollBonusRoyals, touchMult } from './bonusRun';
 import { boostShare } from './boosts';
@@ -1001,9 +1002,11 @@ export class ShuffleEngine {
     const steps = opts.steps ?? (buyer ? AWAY_BUY_STEPS : 1);
     let time = opts.carry?.ms ?? 0;
     let draws = 0;
+    const cameBack = Date.now();
     for (let i = 0; i < steps; i++) {
-      time += wallMs / steps;
-      const interval = autoIntervalMs(state);
+      // (Double speed from Today's Push may run out part of the way through.)
+      time += pushTime(state, cameBack - (wallMs * (steps - 1 - i)) / steps, wallMs / steps);
+      const interval = baseIntervalMs(state);
       const ticks = Math.floor(time / interval);
       if (ticks > 0) {
         time -= ticks * interval;
@@ -1068,7 +1071,7 @@ export class ShuffleEngine {
     const { state } = this;
     const ctx: TickContext = { ...this._tickContext(), bonus: bonusPayMult(state), rush: 1 };
     const each = state.tables.reduce((sum, t) => sum + this._samplePay(t, ctx, 0, 250) * t.lines.length, 0);
-    return (each * 60_000) / autoIntervalMs(state);
+    return (each * 60_000) / baseIntervalMs(state);
   }
 
   /** What one deck on the first table pays, leaving out the luckiest few. */

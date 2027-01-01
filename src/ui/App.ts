@@ -27,6 +27,7 @@ import { attachGuideFinish } from './StepsModal';
 import { attachMilestones } from './MilestoneParty';
 import { CashFlyManager } from './CashFly';
 import { attachBonusRuns } from './BonusRuns';
+import { attachTodaysPush } from './TodaysPush';
 import { settleCombo } from '../game/comboLapse';
 import { holdChain } from '../game/combo';
 import { HOLDS_CHAIN } from './helpFirst';
@@ -73,6 +74,7 @@ export class App {
     attachMilestones(this.state);
     attachGuideFinish(this.state, this.purchases);
     this.bonusBar = attachBonusRuns(this.state, () => this._casinoChanged());
+    attachTodaysPush(this.state);
     this.state.ensureDailyFresh();
     this.applyPremiumTheme();
     this.render();
@@ -190,6 +192,7 @@ export class App {
         openBoard('road');
         this.setView('leaderboard');
       },
+      onOpenPush: () => this._goTo({ view: 'challenges', find: '.fx-push__missions' }),
       onOpenSound: () => {
         this.setView('stats');
         const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');

@@ -25,6 +25,7 @@ import { INTRO_IDS } from './intros';
 import { rollTarget, type LuckyCharm } from './luckyCharms';
 import { resetPay } from './offers';
 import { awayBuyer } from './prestigePerks';
+import { emptyPush } from './dailyPush';
 import { Purchases } from './purchase';
 import { ShuffleEngine } from './shuffle';
 import { GameState, makeTable, type StateSnapshot, type Stats } from './state';
@@ -55,6 +56,7 @@ function makeFresh(s: GameState): void {
   s.rush.startedAt = s.rush.until = 0;
   s.challengesOpen = false;
   s.wanted = null;
+  s.push = emptyPush();
   s.missionsUnlocked = false;
   s.collectionPartyDue = false;
   s.visitorIntroDone = true;

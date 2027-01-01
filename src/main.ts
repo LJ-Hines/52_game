@@ -38,6 +38,7 @@ import './styles/phone-game.css';
 import './styles/table-strip.css';
 import './styles/goal-cards.css';
 import './styles/bonus.css';
+import './styles/push.css';
 import './styles/steady.css';
 import './styles/title.css';
 
@@ -225,6 +226,7 @@ state.events.on('wanted',          saveSoon);
 state.events.on('bounty',          saveNow);
 state.events.on('houseRule',       saveNow);
 state.events.on('bonusRun',        saveNow);
+state.events.on('push',            saveNow);
 
 // ============ Background tab catch-up ============
 // Browsers throttle timers in hidden tabs, so auto-shuffle income stalls

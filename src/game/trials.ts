@@ -29,6 +29,7 @@ import { handicapOn } from './bonusRun';
 import type { GameState, TableState } from './state';
 import { setRushLengthBonus } from './rushHour';
 import { formatMoney as fmt } from '../utils/format';
+import { PUSH, pushBoosted, pushForGood } from './dailyPush';
 import { computeAutoInterval } from './economy';
 import { BOOST_LOOK, boostShare, type BoostHand } from './boosts';
 import { CASINO_BONUSES } from './casinos';
@@ -348,9 +349,17 @@ export function trialAutoIntervalMult(s: GameState): number {
   return 1 / (1 + TRIAL_REWARD.autoFasterPerTier * s.trials.done.hands_only);
 }
 
-/** The Auto-Shuffle interval with the Hands Only reward applied. */
+/** The Auto-Shuffle interval at the casino's ordinary speed: with the Hands Only
+ *  reward and the finished days of Today's Push, without its 24 hours. Goals and
+ *  time away are worked out from this one. */
+export function baseIntervalMs(s: GameState): number {
+  return Math.max(PUSH.minIntervalMs, Math.round(
+    computeAutoInterval(s.shop.autoShuffleSpeedTier, s.angel.levels['velocity'] ?? 0) * trialAutoIntervalMult(s) / pushForGood(s)));
+}
+/** The Auto-Shuffle interval right now. */
 export function autoIntervalMs(s: GameState): number {
-  return Math.round(computeAutoInterval(s.shop.autoShuffleSpeedTier, s.angel.levels['velocity'] ?? 0) * trialAutoIntervalMult(s));
+  const ms = baseIntervalMs(s);
+  return pushBoosted(s) ? Math.max(PUSH.minIntervalMs, Math.round(ms / PUSH.boost)) : ms;
 }
 
 setRushLengthBonus((s) => TRIAL_REWARD.rushMsPerTier * s.trials.done.skeleton_crew);

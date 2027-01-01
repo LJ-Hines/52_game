@@ -20,6 +20,7 @@ import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHo
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
 import { GoalTurns } from './GoalTurns';
+import { pushLamp, pushLampTip } from './TodaysPush';
 import { HelpModal } from './HelpModal';
 import { SoundModal } from './SoundModal';
 import { ownMilestones, milestoneShort } from '../game/milestones';
@@ -52,6 +53,8 @@ interface Deps {
   onOpenSound: () => void;
   /** Leaderboard > Road to 52!. */
   onOpenRoad: () => void;
+  /** Challenges > Today's Push. */
+  onOpenPush: () => void;
 }
 
 export class Hud {
@@ -72,6 +75,7 @@ export class Hud {
   private readonly speedPill: HTMLElement;
   private readonly streakPill: HTMLElement;
   private readonly doublePill: HTMLElement;
+  private readonly pushPill: HTMLElement;
   private readonly platPending: HTMLElement;
   /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
@@ -102,11 +106,13 @@ export class Hud {
     this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
-    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'TABLE');
+    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle fx-pill--where' }, 'TABLE');
     this.autoPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'AUTO LOCKED');
     this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
     this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
     this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
+    this.pushPill = h('button', { class: 'fx-pill fx-pill--push', type: 'button', hidden: true, onClick: () => deps.onOpenPush() }, '');
+    hold(this.pushPill, 13);
     hold(this.viewPill, 12);
     hold(this.autoPill, 11);
     hold(this.speedPill, 14);
@@ -140,7 +146,7 @@ export class Hud {
     this.turns = new GoalTurns({
       state,
       lamps: h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill),
+        this.viewPill, this.autoPill, this.rushPill, this.pushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill),
       busy: () => !this.trialPill.hidden || rushActive(state, Date.now()) || this.savedPill.classList.contains('is-error'),
       onOpen: deps.onOpenRoad,
     });
@@ -255,6 +261,15 @@ export class Hud {
     const twice = doubleCashOn(state) ? Math.ceil(state.bonus.doubleMs / 1000) : 0;
     this.doublePill.hidden = !twice;
     if (twice) setText(this.doublePill, `DOUBLE CASH ${Math.floor(twice / 60)}:${String(twice % 60).padStart(2, '0')}`);
+
+    const push = pushLamp(state);
+    if (this.pushPill.hidden !== (push === null)) this.pushPill.hidden = push === null;
+    this.pushPill.parentElement?.classList.toggle('has-push', push !== null);
+    if (push !== null) {
+      setText(this.pushPill, push);
+      const pushTip = pushLampTip(state);
+      if (this.pushPill.title !== pushTip) this.pushPill.title = pushTip;
+    }
 
     const tr = activeTrial(state, now);
     this.trialPill.hidden = !tr;

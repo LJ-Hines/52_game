@@ -18,7 +18,10 @@
  * House Rules (game/houseRules.ts) follow once runs need two books: one rule for
  * a whole run, picked here for the next one.
  *
- * Bonus Runs (ui/BonusRuns.ts) go on top once 12 tables have been open, and
+ * Today's Push for 52! (ui/TodaysPush.ts) goes on top once 12 tables have been
+ * open: three missions a day.
+ *
+ * Bonus Runs (ui/BonusRuns.ts) come next, from the same 12 tables, and
  * wait at the bottom as a "???" until then.
  *
  * Run Bounties sit underneath from the first cash-out on: nothing to start,
@@ -45,6 +48,7 @@ import { phonePager } from '../phonePager';
 import { handEl } from '../HandBrowser';
 import { handColor } from '../handColors';
 import { tagBox } from '../tagBox';
+import { pushKey, pushShelf } from '../TodaysPush';
 import { bonusKey, bonusShelf, openBonusPicker } from '../BonusRuns';
 
 export function ChallengesPanel(state: GameState): HTMLElement {
@@ -230,10 +234,10 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     key: () => {
       if (!open()) return `secret ${challengesHint(state)}`;
       const a = activeTrial(state);
-      return JSON.stringify([bonusKey(state), state.wanted && [state.wanted.day, state.wanted.found.length], houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
+      return JSON.stringify([pushKey(state), bonusKey(state), state.wanted && [state.wanted.day, state.wanted.found.length], houseRulesOpen(state) && [state.house, runIsYoung(state)], bountiesOpen(state) && [state.bounties.paid, BOUNTY_IDS.map((id) => BOUNTIES[id].blocked?.(state))], state.trials.done, a?.id ?? null, a?.tier ?? null, rushKnown(state), HAND_TRIAL_IDS.map((id) => trialWorthText(state, id)),
         TRIAL_IDS.map((id) => Math.floor(state.trials.best[id]))]);
     },
-    render: () => !open() ? [shelf({ slug: 'ch-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })] : [...(state.bonus.open ? [bonusShelf(state)] : []), shelf({
+    render: () => !open() ? [shelf({ slug: 'ch-secret', title: MYSTERY_NAME, body: lockedBox(), layout: 'free' })] : [...(state.push.open ? [pushShelf(state)] : []), ...(state.bonus.open ? [bonusShelf(state)] : []), shelf({
       slug: 'trials',
       title: 'Challenges',
       blurb: 'One at a time. The rule applies to every table while the clock runs. Give up whenever you like; nothing is lost.',
@@ -319,7 +323,7 @@ export function ChallengesPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root);
-  const pager = phonePager(root, { id: 'challenges', shelves: { 'ch-secret': [MYSTERY_ICON, MYSTERY_NAME], bonus: state.bonus.open ? ['♜', 'BONUS'] : [MYSTERY_ICON, MYSTERY_NAME], trials: ['⏱', '3 MIN'], wanted: ['!', 'WANTED'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'RULES'], bounties: ['♛', 'BOUNTIES'] } });
+  const pager = phonePager(root, { id: 'challenges', shelves: { 'ch-secret': [MYSTERY_ICON, MYSTERY_NAME], push: ['★', 'PUSH'], bonus: state.bonus.open ? ['♜', 'BONUS'] : [MYSTERY_ICON, MYSTERY_NAME], trials: ['⏱', '3 MIN'], wanted: ['!', 'WANTED'], onetable: ['♠', 'ONE TABLE'], house: ['§', 'RULES'], bounties: ['♛', 'BOUNTIES'] } });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
 }
