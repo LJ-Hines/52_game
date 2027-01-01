@@ -18,6 +18,7 @@ import { ArchivePanel } from './panels/ArchivePanel';
 import { LeaderboardPanel, openBoard } from './panels/LeaderboardPanel';
 import { StatsPanel } from './panels/StatsPanel';
 import { ManagePanel, openOfficePage } from './panels/ManagePanel';
+import { BonusPanel } from './panels/BonusPanel';
 import { ChallengesPanel } from './panels/ChallengesPanel';
 import { DailyPanel } from './panels/DailyPanel';
 import { AutomationPanel } from './panels/AutomationPanel';
@@ -40,6 +41,8 @@ import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
 
 const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'daily', 'manage', 'leaderboard', 'archive']);
+/** Tabs that open during play and say NEW until they've been looked at. */
+const WEARS_NEW: ReadonlySet<ViewId> = new Set<ViewId>(['daily', 'automation', 'bonus']);
 
 interface AppDeps {
   state: GameState;
@@ -326,8 +329,8 @@ export class App {
 
   /** Whether platinum was unlocked when the Manage tab was last checked. */
   private managePlat = false;
-  /** Daily is hidden until the Floor Manager (missions) and Automation until
-   *  Auto-Shuffle. Manage is hidden until the Pit Boss (charms) or the first
+  /** Daily is hidden until the Floor Manager (missions), Automation until
+   *  Auto-Shuffle and Bonus Runs until the 12th table. Manage is hidden until the Pit Boss (charms) or the first
    *  full collection (platinum) opens it; each shows a NEW badge until the tab is opened.
    *  Leaves the tab if it locked again. */
   private _syncLockedTabs(): void {
@@ -338,7 +341,7 @@ export class App {
       const id = tab.dataset.tab as ViewId;
       const shut = !this._tabOpen(id);
       if (id !== 'manage' && tab.hidden !== shut) tab.hidden = shut;
-      if (id === 'daily' || id === 'automation') tab.classList.toggle('is-new', !shut && !st.tabsSeen.includes(id));
+      if (WEARS_NEW.has(id)) tab.classList.toggle('is-new', !shut && !st.tabsSeen.includes(id));
     }
     const open = this._tabOpen('manage');
     if (btn.hidden === open) btn.hidden = !open;
@@ -369,6 +372,7 @@ export class App {
     if (this.state.bonusRun && AT_HOME.has(id)) return false;
     if (id === 'daily') return this.state.dailyUnlocked;
     if (id === 'automation') return this.state.automationUnlocked;
+    if (id === 'bonus') return this.state.bonus.open;
     return id !== 'manage' || this.state.manageUnlocked;
   }
 
@@ -382,8 +386,10 @@ export class App {
         st.markChanged();
       }
     }
-    if ((id === 'daily' || id === 'automation') && !this.state.tabsSeen.includes(id)) {
+    if (WEARS_NEW.has(id) && !this.state.tabsSeen.includes(id)) {
       this.state.tabsSeen.push(id);
+      // (Opened during a bonus run: the real casino's save is the one that stays.)
+      if (this.state.home && !this.state.home.tabsSeen.includes(id)) this.state.home.tabsSeen.push(id);
       this.state.markChanged();
     }
     if (id === this.state.currentView) { this._syncLockedTabs(); return; }
@@ -424,6 +430,9 @@ export class App {
         break;
       case 'challenges':
         view = ChallengesPanel(this.state);
+        break;
+      case 'bonus':
+        view = BonusPanel(this.state);
         break;
       case 'daily':
         view = DailyPanel(this.state);

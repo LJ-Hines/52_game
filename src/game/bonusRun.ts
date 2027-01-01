@@ -187,6 +187,31 @@ export interface BonusPicks { boost: BoostId; handicap: HandicapId; goal: GoalId
 /** Every card in the order it was shuffled. The first three that fit are shown. */
 export interface BonusOffer { boosts: BoostId[]; handicaps: HandicapId[]; goals: GoalId[]; rewards: RewardId[] }
 
+/** How a run ended. */
+export type BonusEnd = 'won' | 'lost' | 'quit';
+/** The quickest win at one goal. What it asked for depends on the run, so that's kept too. */
+export interface BonusBest { ms: number; target: number; boost: BoostId; handicap: HandicapId }
+/** Everything known about one goal. */
+export interface GoalRecord { played: number; won: number; wonMs: number; best: BonusBest | null }
+/** One finished run, for the list of the latest. */
+export interface BonusLog extends BonusPicks { end: BonusEnd; target: number; ms: number; at: number }
+/** Kept since January 2027: runs before that are only in `played` and `won`. */
+export interface BonusRecords {
+  goals: Partial<Record<GoalId, GoalRecord>>;
+  lost: number;
+  quit: number;
+  /** Time in bonus casinos, wins or not, and the longest single run. */
+  playedMs: number;
+  longestMs: number;
+  /** Wins in a row. */
+  streak: number;
+  bestStreak: number;
+  /** Newest first. */
+  log: BonusLog[];
+}
+export const BONUS_LOG = 10;
+export const emptyRecords = (): BonusRecords => ({ goals: {}, lost: 0, quit: 0, playedMs: 0, longestMs: 0, streak: 0, bestStreak: 0, log: [] });
+
 /** Kept by the real casino. */
 export interface BonusState {
   open: boolean;
@@ -197,8 +222,9 @@ export interface BonusState {
   pay: number;
   /** Double Cash left, in time played. */
   doubleMs: number;
+  records: BonusRecords;
 }
-export const emptyBonus = (): BonusState => ({ open: false, offer: null, played: 0, won: 0, pay: 0, doubleMs: 0 });
+export const emptyBonus = (): BonusState => ({ open: false, offer: null, played: 0, won: 0, pay: 0, doubleMs: 0, records: emptyRecords() });
 
 /** Counts that carry over to the real casino when the run ends. */
 export type BonusCounts = Record<string, number>;
@@ -229,6 +255,69 @@ function order<T extends string>(ids: readonly T[], raw: unknown): T[] {
   return [...new Set([...kept, ...ids])];
 }
 
+function loadRecords(raw: unknown): BonusRecords {
+  const out = emptyRecords();
+  if (!raw || typeof raw !== 'object') return out;
+  const r = raw as Partial<BonusRecords>;
+  for (const id of GOAL_IDS) {
+    const g = r.goals?.[id];
+    if (!g || !num(g.played)) continue;
+    const boost = oneOf(BOOST_IDS, g.best?.boost), handicap = oneOf(HANDICAP_IDS, g.best?.handicap);
+    out.goals[id] = {
+      played: Math.floor(num(g.played)), won: Math.floor(num(g.won)), wonMs: num(g.wonMs),
+      best: g.best && boost && handicap && num(g.best.ms) ? { ms: num(g.best.ms), target: num(g.best.target), boost, handicap } : null,
+    };
+  }
+  for (const k of ['lost', 'quit', 'streak', 'bestStreak'] as const) out[k] = Math.floor(num(r[k]));
+  out.playedMs = num(r.playedMs);
+  out.longestMs = num(r.longestMs);
+  for (const x of Array.isArray(r.log) ? r.log : []) {
+    const boost = oneOf(BOOST_IDS, x?.boost), handicap = oneOf(HANDICAP_IDS, x?.handicap);
+    const goal = oneOf(GOAL_IDS, x?.goal), reward = oneOf(REWARD_IDS, x?.reward), end = oneOf(['won', 'lost', 'quit'] as const, x?.end);
+    if (boost && handicap && goal && reward && end) out.log.push({ boost, handicap, goal, reward, end, target: num(x.target), ms: num(x.ms), at: num(x.at) });
+  }
+  out.log.length = Math.min(out.log.length, BONUS_LOG);
+  return out;
+}
+
+/** What a finished run did to the records: `beat` is the old best time it took. */
+export interface NewBest { first: boolean; beat: number | null }
+
+/** A run that counts is over: put it in the books. Says so if it's the fastest win at its goal. */
+export function recordRun(b: BonusState, run: BonusRun, at = Date.now()): NewBest | null {
+  const end = run.done ?? 'quit', won = end === 'won', rec = b.records, ms = run.playedMs;
+  b.played += 1;
+  if (won) b.won += 1;
+  else rec[end] += 1;
+  rec.playedMs += ms;
+  rec.longestMs = Math.max(rec.longestMs, ms);
+  rec.streak = won ? rec.streak + 1 : 0;
+  rec.bestStreak = Math.max(rec.bestStreak, rec.streak);
+  const { boost, handicap, goal, reward, target } = run;
+  rec.log = [{ boost, handicap, goal, reward, end, target, ms, at }, ...rec.log].slice(0, BONUS_LOG);
+  const g = (rec.goals[goal] ??= { played: 0, won: 0, wonMs: 0, best: null });
+  g.played += 1;
+  if (!won) return null;
+  g.won += 1;
+  g.wonMs += ms;
+  const old = g.best;
+  if (old && old.ms <= ms) return null;
+  g.best = { ms, target, boost, handicap };
+  return { first: !old, beat: old?.ms ?? null };
+}
+
+/** Headline numbers. Times cover the wins they were kept for. */
+export function recordTotals(b: BonusState): { timed: number; averageMs: number | null; fastest: (BonusBest & { goal: GoalId }) | null; earlier: number } {
+  let timed = 0, sum = 0, played = 0, fastest: (BonusBest & { goal: GoalId }) | null = null;
+  for (const goal of GOAL_IDS) {
+    const g = b.records.goals[goal];
+    if (!g) continue;
+    played += g.played; timed += g.won; sum += g.wonMs;
+    if (g.best && (!fastest || g.best.ms < fastest.ms)) fastest = { ...g.best, goal };
+  }
+  return { timed, averageMs: timed ? sum / timed : null, fastest, earlier: Math.max(0, b.played - played) };
+}
+
 export function loadBonus(raw: unknown): BonusState {
   const out = emptyBonus();
   if (!raw || typeof raw !== 'object') return out;
@@ -238,6 +327,7 @@ export function loadBonus(raw: unknown): BonusState {
   out.won = Math.floor(num(r.won));
   out.pay = Math.min(REWARD.payMax, num(r.pay));
   out.doubleMs = num(r.doubleMs);
+  out.records = loadRecords(r.records);
   if (r.offer && typeof r.offer === 'object') {
     out.offer = {
       boosts: order(BOOST_IDS, r.offer.boosts), handicaps: order(HANDICAP_IDS, r.offer.handicaps),

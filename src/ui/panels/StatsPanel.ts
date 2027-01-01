@@ -481,8 +481,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             // In a run: win it. Locked: open them. Open: lock them, so the introduction plays again.
             if (state.bonusRun) { state.bonusRun.done = 'won'; state.markChanged(); return; }
             state.bonus.open = !state.bonus.open;
-            if (state.bonus.open) state.challengesOpen = true;
-            else state.introsSeen = (state.introsSeen ?? []).filter((id) => id !== 'bonus_runs');
+            if (!state.bonus.open) state.introsSeen = (state.introsSeen ?? []).filter((id) => id !== 'bonus_runs');
             state.markChanged();
             saveSystem.save();
           },
