@@ -1,14 +1,15 @@
 /**
  * Bonus Runs on screen (game/bonusRun.ts, game/bonusSession.ts):
  *
- *   bonusShelf        their page on the Challenges tab, with PLAY
+ *   bonusShelf        the top of the Bonus Runs tab, with PLAY (panels/BonusPanel.ts)
+ *   bonusMystery      the "???" on the Challenges tab until they open
  *   openBonusPicker   the window where you pick a boost, a handicap, a goal
  *                     and a reward, three cards each, then START
  *   attachBonusRuns   the bar under the tabs while one is played, its details
  *                     window (with GIVE UP), and the window that ends it
  */
 import {
-  BOOSTS, GOALS, HANDICAPS, REWARD, REWARDS, SIZE_NAME, goalProgress, goalTarget, goalText, goalTime, hotStartLeft,
+  BOOSTS, GOALS, HANDICAPS, REWARDS, SIZE_NAME, goalProgress, goalTarget, goalText, goalTime, hotStartLeft,
   offeredBoosts, offeredGoals, offeredHandicaps, offeredRewards, progressText,
   type BonusPicks, type BonusRun, type GoalId,
 } from '../game/bonusRun';
@@ -24,7 +25,7 @@ import { onStepAside } from './helpFirst';
 import { shelf } from './paneKit';
 import { boxTag, tagBox, tagBoxClass, type TagTone } from './tagBox';
 
-const clock = (ms: number): string => {
+export const clock = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(s / 60);
   return `${m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`;
@@ -33,7 +34,6 @@ const clock = (ms: number): string => {
 const goalLine = (r: Pick<BonusRun, 'goal' | 'target'>): string =>
   `${goalText(r)}${GOALS[r.goal].minutes ? ` ${goalTime(r.goal)}` : '. No time limit'}`;
 const setText = (el: HTMLElement, text: string): void => { if (el.textContent !== text) el.textContent = text; };
-const percent = (n: number): string => `${Math.round(n * 100)}%`;
 /** Any window or walkthrough that has the player's attention. */
 const OPEN = '.fx-modal, .modal-backdrop, .tut-overlay, .fx-case, .rf-cel';
 
@@ -160,33 +160,51 @@ export function openBonusPicker(state: GameState): void {
   paint();
 }
 
-// ── Challenges tab ───────────────────────────────────────────────────────
+// ── Their tab (panels/BonusPanel.ts) ─────────────────────────────────────
 
-export function bonusShelf(state: GameState): HTMLElement {
-  const b = state.bonus;
-  if (!b.open) {
-    return shelf({
-      slug: 'bonus', title: MYSTERY_NAME, layout: 'free',
-      body: h('div', { class: 'fx-lucky__locked' },
-        h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
-        h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${bonusRunsHint(state)}`))),
-    });
-  }
-  const why = bonusBlocked(state);
+/** On the Challenges tab until they open: something is coming, and how to get it. */
+export function bonusMystery(state: GameState): HTMLElement {
   return shelf({
-    slug: 'bonus', title: 'Bonus Runs', layout: 'free',
-    blurb: 'A separate casino, played your way. Pick a boost, a handicap, a goal and a reward. Your own casino keeps dealing while you\'re gone.',
-    badge: b.played ? `${b.won}/${b.played} WON` : 'NEW',
-    body: h('div', { class: 'fx-bonus__shelf' },
-      ...PARTS.map((p) => tagBox(PART[p].label, PART[p].tone, h('b', {}, 'Pick 1 of 3'), h('span', {}, PART[p].say))),
-      h('div', { class: 'fx-bonus__go' },
-        why ? h('div', { class: 'fx-prod__lock' }, why)
-          : h('button', { class: 'fx-prod__buy', type: 'button', dataset: { bonusPlay: '1' } }, h('b', {}, 'PLAY'), h('span', {}, 'SEE THE CARDS')),
-        b.pay > 0 ? h('p', {}, `♥ Regulars: every shuffle pays ${percent(b.pay)} more${b.pay >= REWARD.payMax ? ' (the most there is)' : ''}.`) : null,
-        b.doubleMs > 0 ? h('p', {}, '×2 Double Cash is running.') : null)),
+    slug: 'bonus', title: MYSTERY_NAME, layout: 'free',
+    body: h('div', { class: 'fx-lucky__locked' },
+      h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
+      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${bonusRunsHint(state)}`))),
   });
 }
-export const bonusKey = (s: GameState): unknown => [s.bonus.open, s.bonus.played, s.bonus.won, s.bonus.pay, s.bonus.doubleMs > 0, bonusBlocked(s), s.bonus.open || bonusRunsHint(s)];
+
+/** PLAY, or the terms of the run under way. */
+export function bonusShelf(state: GameState): HTMLElement {
+  const b = state.bonus, r = state.bonusRun;
+  const why = bonusBlocked(state);
+  const button = (big: string, small: string, onClick: () => void): HTMLElement =>
+    h('button', { class: 'fx-prod__buy', type: 'button', onClick }, h('b', {}, big), h('span', {}, small));
+  const best = r ? b.records.goals[r.goal]?.best : null;
+  return shelf({
+    slug: 'bonus', title: r ? 'Your Bonus Run' : 'Play', layout: 'free',
+    blurb: r ? 'Your own casino keeps dealing while you\'re here.'
+      : 'A separate casino, played your way. Pick a boost, a handicap, a goal and a reward. Your own casino keeps dealing while you\'re gone.',
+    body: h('div', { class: `fx-bonus__shelf${r ? ' is-live' : ''}` },
+      ...(r ? runTerms(r, best ? `Your fastest: ${clock(best.ms)}` : undefined)
+        : PARTS.map((p) => tagBox(PART[p].label, PART[p].tone, h('b', {}, 'Pick 1 of 3'), h('span', {}, PART[p].say)))),
+      h('div', { class: 'fx-bonus__go' },
+        r ? button('DETAILS', 'OR GIVE UP', () => openDetails(state))
+          : why ? h('div', { class: 'fx-prod__lock' }, why)
+            : button('PLAY', 'SEE THE CARDS', () => openBonusPicker(state)),
+        !r && b.doubleMs > 0 ? h('p', {}, '×2 Double Cash is running.') : null)),
+  });
+}
+export const bonusKey = (s: GameState): unknown => [s.bonus.pay, s.bonus.doubleMs > 0, bonusBlocked(s), s.bonusRun && [s.bonusRun.goal, s.bonusRun.target]];
+
+/** Goal, reward, boost and handicap, a box each. */
+function runTerms(r: BonusRun, goalNote?: string, goalHead?: string): HTMLElement[] {
+  const g = GOALS[r.goal], w = REWARDS[r.reward], b = BOOSTS[r.boost], x = HANDICAPS[r.handicap];
+  return [
+    tagBox('GOAL', 'gold', h('b', {}, `${g.icon} ${goalHead ?? g.name}`), h('span', {}, goalLine(r)), goalNote ? h('span', {}, goalNote) : null),
+    tagBox('REWARD', 'plum', h('b', {}, `${w.icon} ${w.name}`), h('span', {}, w.text(r.size))),
+    tagBox('BOOST', 'green', h('b', {}, `${b.icon} ${b.name}`), h('span', {}, b.text)),
+    tagBox('HANDICAP', 'red', h('b', {}, `${x.icon} ${x.name}`), h('span', {}, x.text)),
+  ];
+}
 
 // ── Playing ──────────────────────────────────────────────────────────────
 
@@ -207,7 +225,7 @@ function newsBox(real: GameState, n: { earned: number; shuffles: number; tiers: 
 function openDetails(state: GameState): void {
   const r = state.bonusRun;
   if (!r || r.done || document.querySelector('.fx-bonus')) return;
-  const b = BOOSTS[r.boost], x = HANDICAPS[r.handicap], w = REWARDS[r.reward];
+  const best = state.bonus.records.goals[r.goal]?.best;
   const quit = no('GIVE UP', () => {
     if (quit.dataset.sure) { win.close(); quitBonusRun(state); return; }
     quit.dataset.sure = '1';
@@ -216,10 +234,7 @@ function openDetails(state: GameState): void {
   const win = openWindow({
     icon: '♜', title: 'YOUR BONUS RUN',
     body: [h('div', { class: 'fx-bonus__sum' },
-      tagBox('GOAL', 'gold', h('b', {}, `${GOALS[r.goal].icon} ${progressText(state)}`), h('span', {}, goalLine(r))),
-      tagBox('REWARD', 'plum', h('b', {}, `${w.icon} ${w.name}`), h('span', {}, w.text(r.size))),
-      tagBox('BOOST', 'green', h('b', {}, `${b.icon} ${b.name}`), h('span', {}, b.text)),
-      tagBox('HANDICAP', 'red', h('b', {}, `${x.icon} ${x.name}`), h('span', {}, x.text)),
+      ...runTerms(r, best ? `Your fastest: ${clock(best.ms)}` : undefined, progressText(state)),
       newsBox(state.home ?? state, homeNews(state)))],
     foot: [quit, yes('KEEP PLAYING', () => win.close())],
   });
@@ -238,6 +253,7 @@ function openResult(state: GameState, run: BonusRun, got: HomeComing): void {
       h('p', { class: 'fx-bonus__say' }, got.won
         ? `${goalText(run)}: done in ${clock(run.playedMs)}. Welcome back to your own casino.`
         : 'No reward this time, but nothing is lost. Welcome back to your own casino.'),
+      got.best ? h('p', { class: 'fx-bonus__best' }, got.best.beat === null ? '★ First time! Your time to beat.' : `★ New fastest time! It was ${clock(got.best.beat)}.`) : null,
       h('div', { class: 'fx-bonus__sum' }, got.won ? tagBox('YOUR REWARD', 'gold', ...prize) : null, newsBox(state, got)),
     ],
     foot: [yes(got.won ? 'COLLECT' : 'CARRY ON', () => win.close())],

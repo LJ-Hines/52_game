@@ -7,7 +7,7 @@
  */
 import './sim-shim';
 import { readFileSync } from 'node:fs';
-import { BOOST_IDS, GOAL_IDS, HANDICAP_IDS, REWARD_IDS, goalTarget, offeredGoals, offeredHandicaps, offeredRewards, dealOffer, type BonusPicks } from '../src/game/bonusRun';
+import { BOOST_IDS, GOAL_IDS, HANDICAP_IDS, REWARD_IDS, goalTarget, offeredGoals, offeredHandicaps, offeredRewards, dealOffer, recordTotals, type BonusPicks } from '../src/game/bonusRun';
 import { bonusPower, currentOffer, goHome, quitBonusRun, resumeBonusRun, startBonusRun, tickBonusRun } from '../src/game/bonusSession';
 import { TRACKED_HANDS, collectionTotals, handsOfType } from '../src/game/handCollection';
 import { Purchases } from '../src/game/purchase';
@@ -66,6 +66,32 @@ for (let i = 0; i < n; i++) for (const end of ['won', 'lost', 'quit'] as const) 
     const paid = { charm: !!got.charm, double: g.bonus.doubleMs > 0, cash: got.cash > 0, boxes: g.pit.boxes > was.boxes, pay: g.bonus.pay > 0, rush: g.rush.until > Date.now(), platinum: g.angel.angelsBanked > was.chips }[picks.reward];
     ok(`${name}: paid`, paid);
   } else ok(`${name}: not paid`, !got.charm && !got.cash && g.bonus.won === 0 && g.angel.angelsBanked === was.chips && g.pit.boxes === was.boxes && g.bonus.pay === 0);
+}
+// Records: what counts, the fastest time, streaks, and the save.
+{
+  const s = fresh();
+  Object.assign(s.bonus, { played: 2, won: 1 }); // from before records were kept
+  const play = (end: 'won' | 'lost' | 'quit', min: number): ReturnType<typeof goHome> => {
+    s.bonus.offer = { boosts: [...BOOST_IDS], handicaps: [...HANDICAP_IDS], goals: [...GOAL_IDS], rewards: [...REWARD_IDS] };
+    const o = currentOffer(s), boost = o.boosts[0]!, handicap = offeredHandicaps(o, boost)[0]!, goal = offeredGoals(o, handicap, boost)[0]!;
+    startBonusRun(s, { boost, handicap, goal, reward: offeredRewards(o, goal, s.bonus)[0]! }, 1e30);
+    s.bonusRun!.playedMs = min * 60_000; s.bonusRun!.done = end;
+    return goHome(s);
+  };
+  const a = play('won', 12), b = play('won', 14), c = play('won', 9);
+  ok('records: first, slower, faster', a!.best?.first === true && b!.best === null && c!.best?.beat === 12 * 60_000, [a!.best, b!.best, c!.best]);
+  play('quit', 2);
+  ok('records: a quick quit leaves no mark', s.bonus.played === 5 && s.bonus.records.streak === 3);
+  play('lost', 15); play('quit', 6);
+  const r = s.bonus.records, t = recordTotals(s.bonus);
+  ok('records: totals', s.bonus.played === 7 && s.bonus.won === 4 && r.lost === 1 && r.quit === 1 && r.streak === 0 && r.bestStreak === 3 && r.playedMs === 56 * 60_000 && r.longestMs === 15 * 60_000, r);
+  ok('records: times', t.fastest?.ms === 9 * 60_000 && Math.round(t.averageMs! / 1000) === 700 && t.earlier === 2, t);
+  for (let i = 0; i < 8; i++) play('won', 10);
+  ok('records: the list stops at ten', s.bonus.records.log.length === 10);
+  const g = new GameState(); g.loadFromJSON(JSON.parse(JSON.stringify(s.saveJSON())));
+  ok('records: save and load', JSON.stringify(g.bonus) === JSON.stringify(s.bonus));
+  s.resetRun();
+  ok('records: kept through a cash-out', s.bonus.records.log.length === 10);
 }
 // A book that fills up during a run: the round counts, and its party waits at home.
 {

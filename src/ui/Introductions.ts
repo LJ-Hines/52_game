@@ -272,11 +272,11 @@ const WORDS: Record<IntroId, Intro> = {
   },
   bonus_runs: {
     steps: () => [{
-      target: '.fx-bonus__shelf', view: 'challenges', settleMs: 200, padding: 4,
+      target: '.fx-bonus__shelf', view: 'bonus', settleMs: 200, padding: 4,
       title: 'New: Bonus Runs',
       body: `${BONUS_TABLES} tables! Take a night off at a second casino. Pick a boost, a handicap, a goal and a reward.`,
     }, {
-      target: '.fx-bonus__go', view: 'challenges', padding: 4,
+      target: '.fx-bonus__go', view: 'bonus', padding: 4,
       title: 'Nothing to Lose',
       body: 'Your own casino keeps dealing while you\'re out. Win, and the reward comes home with you.',
     }],

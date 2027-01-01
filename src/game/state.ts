@@ -302,6 +302,7 @@ export type ViewId =
   | 'stats'
   | 'manage'
   | 'challenges'
+  | 'bonus'
   | 'daily'
   | 'automation';
 
@@ -1147,7 +1148,7 @@ export class GameState {
     this.gameRailTab = snap.gameRailTab ?? 'shop';
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
     this.manageSeen = snap.manageSeen === true;
-    this.tabsSeen = (['daily', 'automation'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
+    this.tabsSeen = (['daily', 'automation', 'bonus'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
     // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);

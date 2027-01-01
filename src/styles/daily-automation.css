@@ -6,8 +6,10 @@
 .fx-front--control { --aw1: #1f5f4a; --aw2: #1c1a24; --sign: #8fe8c0; }
 .fx-front--control .fx-front__awning { --b2: #5dff9a; }
 
-/* Twelve tabs on one row of a laptop screen. */
+/* Thirteen tabs on one row of a laptop screen, next to a scroll bar. */
 @media (min-width: 601px) { .fx-tabs__menu > .fx-tab { padding-inline: 7px; letter-spacing: .5px; } }
+@media (min-width: 601px) and (max-width: 1440px) { .fx-tabs__menu > .fx-tab { padding-inline: 5px; letter-spacing: 0; } }
+@media (min-width: 601px) and (max-width: 1320px) { .fx-tabs__menu > .fx-tab { padding-inline: 4px; } }
 .fx-tab.is-new { text-shadow: none; }
 
 /* Missions: today's and this week's side by side */
