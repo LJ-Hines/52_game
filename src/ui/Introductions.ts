@@ -73,7 +73,7 @@ interface Intro {
 /** Who explains what (Tutorial.ts puts their face on it). The Floor Manager has
  *  the tables, the Pit Boss anything you win, the Casino Manager the rest. */
 const TEACHER: Record<IntroId, StaffRole> = {
-  multi_hand: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
+  multi_hand: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
   first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
@@ -91,6 +91,13 @@ const WORDS: Record<IntroId, Intro> = {
       title: 'Our Goal: 52!',
       body: `Every player is hunting for all 52! orders of a deck. You've found ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')}! This is everyone's total: press it any time.`,
     }, ...(hasDefaultName(s.profile) ? leaderboardSteps(s) : [])],
+  },
+  full_floor: {
+    steps: () => [{
+      target: '.fx-hud__full', placement: 'top', view: 'game', padding: 4,
+      title: 'New: Full-Screen Floor',
+      body: 'Want to watch every table at once? This gives the floor the whole screen. SHUFFLE stays right where it is.',
+    }],
   },
   hand_upgrades: {
     back: true,
@@ -447,6 +454,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
+    intro('full_floor'),
     intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('daily_push'), intro('bonus_runs'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
@@ -461,7 +469,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
   // In a bonus run, only what's on that floor: the rest is back home.
   if (state.bonusRun) {
     const here = ['The basics', 'Scored and found hands', 'Floor Manager', 'Hot tables', 'Popularity and Rush Hour', 'Visitors',
-      ...(['multi_hand', 'chain', 'auto_shuffle'] as const).map((id) => INTROS[id].name)];
+      ...(['multi_hand', 'chain', 'auto_shuffle', 'full_floor'] as const).map((id) => INTROS[id].name)];
     return { helps: all.filter(([open, name]) => open && here.includes(name)).map(([, name, replay]) => ({ name, replay })), more: false };
   }
   const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));

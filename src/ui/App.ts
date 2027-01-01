@@ -39,6 +39,7 @@ import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
+import { setFullFloor } from './fullFloor';
 
 const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'daily', 'manage', 'leaderboard', 'archive']);
 /** Tabs that open during play and say NEW until they've been looked at. */
@@ -197,6 +198,12 @@ export class App {
         this.setView('leaderboard');
       },
       onOpenPush: () => this._goTo({ view: 'daily', find: '.fx-push__missions' }),
+      onFullFloor: () => {
+        this._setMenuOpen(false);
+        if (this.state.floorOpenTableId !== null) this.purchases.openTable(null);
+        setFullFloor(true);
+        this.setView('game');
+      },
       onOpenSound: () => {
         this.setView('stats');
         const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');
@@ -467,6 +474,7 @@ export class App {
     const app = this.viewHost.closest('.fx-app');
     app?.classList.toggle('app-game', this.state.currentView === 'game');
     app?.classList.toggle('app-table', view.classList.contains('at-table'));
+    app?.classList.toggle('app-floor', view.classList.contains('is-fullfloor'));
     app?.classList.toggle('app-paged', view.classList.contains('fx-paged'));
     app?.classList.toggle('app-pager', view.classList.contains('has-pager'));
     app?.classList.remove('app-pop');

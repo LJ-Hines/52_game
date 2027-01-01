@@ -41,6 +41,7 @@ import './styles/bonus.css';
 import './styles/push.css';
 import './styles/daily-automation.css';
 import './styles/steady.css';
+import './styles/full-floor.css';
 import './styles/title.css';
 
 import { GameState } from './game/state';

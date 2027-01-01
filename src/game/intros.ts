@@ -27,7 +27,7 @@ export const INTRO_IDS = [
   // Answers to something the player just did come first.
   'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal',
+  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -95,6 +95,9 @@ export const INTROS: Record<IntroId, IntroDef> = {
   // The opening tour says it first; this is once the player has a real share.
   // New in January 2027, so older saves are shown it as well.
   shared_goal: { name: 'Everyone\'s goal: 52!', due: (s) => !s.bonusRun && s.shuffleArchive.uniqueCount >= POOL_MIN_OWN, met: () => false },
+  // From the third table on there's more floor than fits. New in January 2027,
+  // so older saves are shown it as well.
+  full_floor: { name: 'Full-screen floor', due: (s) => !s.bonusRun && s.tables.length >= 3, met: () => false },
   two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
   house_rules: {
     name: 'House Rules',

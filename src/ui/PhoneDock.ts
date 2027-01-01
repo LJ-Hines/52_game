@@ -11,6 +11,7 @@
  */
 import { h } from '../utils/dom';
 import { onTurnTo } from './phonePager';
+import { setFullFloor } from './fullFloor';
 import { replayClass } from './replayClass';
 
 export type DockTab = 'goals' | 'shop';
@@ -59,7 +60,7 @@ export function PhoneDock(): PhoneDock {
   // Tours and news links open the tab that holds what they point at.
   onTurnTo(el, (target) => {
     const t = TABS.find((x) => slots[x].contains(target));
-    if (t) show(t);
+    if (t) { setFullFloor(false); show(t); }
   });
   paint();
 

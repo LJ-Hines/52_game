@@ -26,6 +26,7 @@ import type { HandType } from '../core/types';
 import type { GameState } from '../game/state';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney, formatShort } from '../utils/format';
+import { fullFloor } from './fullFloor';
 import { handColor } from './handColors';
 import { Reels, reducedMotion } from './Reels';
 import { replayClass } from './replayClass';
@@ -140,7 +141,7 @@ export class CashBox {
     this.size = 1;
     this.fromShuffles = 0;
     this.fromLosses = 0;
-    const show = up && !document.hidden && this.el.isConnected;
+    const show = up && !document.hidden && !fullFloor() && this.el.isConnected;
     this.reels.show(formatShort(cash), show && !reducedMotion());
     if (show && size > 1) this.celebrate(gain, size);
   }

@@ -13,6 +13,7 @@
  */
 import type { GameState } from '../game/state';
 import { CashBox } from './CashBox';
+import { cornersIcon } from './fullFloor';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
@@ -51,6 +52,8 @@ interface Deps {
   onOpenAchievements: () => void;
   /** Stats > Sound, for picking tracks and sounds. */
   onOpenSound: () => void;
+  /** The casino floor on the whole screen. */
+  onFullFloor: () => void;
   /** Leaderboard > Road to 52!. */
   onOpenRoad: () => void;
   /** Challenges > Today's Push. */
@@ -60,7 +63,7 @@ interface Deps {
 export class Hud {
   readonly el: HTMLElement;
   /** Replay-the-tutorial button (App moves it to the page foot on phones). */
-  /** The ? and ♪ buttons. */
+  /** The full-screen floor, ♪ and ? buttons. */
   buttons!: HTMLElement;
   private readonly lifetimeEl: HTMLElement;
   private readonly uniqueEl: HTMLElement;
@@ -141,7 +144,14 @@ export class Hud {
       aria: { label: 'Volume', haspopup: 'dialog' },
       onClick: () => { if (!document.querySelector('.fx-soundbox')) document.body.appendChild(SoundModal({ onMore: this.deps.onOpenSound })); },
     }, '♪');
-    this.buttons = h('div', { class: 'fx-hud__btns' }, sound, help);
+    const full = h('button', {
+      class: 'fx-hud__help fx-hud__full',
+      type: 'button',
+      title: 'Casino floor on the whole screen',
+      aria: { label: 'Full-screen casino floor' },
+      onClick: () => this.deps.onFullFloor(),
+    }, cornersIcon(true));
+    this.buttons = h('div', { class: 'fx-hud__btns' }, full, sound, help);
 
     this.turns = new GoalTurns({
       state,

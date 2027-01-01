@@ -38,6 +38,8 @@ import { CasinoFloor } from '../CasinoFloor';
 import { GameRail } from '../GameRail';
 import { QuickShop } from '../QuickShop';
 import { PhoneDock } from '../PhoneDock';
+import { FloorBar } from '../FloorBar';
+import { fullFloor, onFullFloor, setFullFloor } from '../fullFloor';
 import { buyAllTitle } from '../BuyAllButton';
 import { GLOW_MS, takeTableGlow } from '../tableGlow';
 import { planBuyAll } from '../../game/buyAll';
@@ -661,13 +663,17 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const fire = attachTableFire(stage);
   // Phones: AUTO + SHUFFLE + chain live in a bar at the bottom of the screen.
   const shufBar = h('div', { class: 'fx-shufbar' });
-  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, dock.el, shufBar);
+  // The full-screen floor's own row: cash, zoom and the way back.
+  const floorBar = FloorBar({ state, zoom: (dir) => floor.zoomBy(dir) });
+  const root = h('div', { class: 'view view--game fx-game' }, quickShop, stage, rail, dock.el, floorBar.el, shufBar);
 
   // Where things sit at this width. Phones: in the dock and the bottom bar.
   // Tablets: the goal cards go above the stage so they don't cover the tables.
   const phoneMq = window.matchMedia('(max-width: 600px)');
   const goalsAboveMq = window.matchMedia('(max-width: 860px)');
   const place = (): void => {
+    if (goalsAboveMq.matches) root.insertBefore(floorBar.el, shufBar);
+    else stage.append(floorBar.el);
     if (phoneMq.matches) {
       dock.slots.goals.append(goalStack);
       dock.slots.shop.append(quickShop);
@@ -697,7 +703,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   /** The goals and SHUFFLE get a strip of their own under the decks, and on
    *  a narrow stage under the floor as well (table-strip.css). */
   function syncStrip(): void {
-    stage.classList.toggle('has-strip', !floorShowing() || (stage.clientWidth > 0 && stage.clientWidth <= STRIP_FLOOR_W));
+    stage.classList.toggle('has-strip', !floorShowing() || fullFloor() || (stage.clientWidth > 0 && stage.clientWidth <= STRIP_FLOOR_W));
   }
   const stageSize = new ResizeObserver(syncStrip);
   stageSize.observe(stage);
@@ -712,7 +718,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     // (phone-game.css). App.ts puts the class on when this view is mounted.
     root.classList.toggle('at-table', !showFloor);
     root.closest('.fx-app')?.classList.toggle('app-table', !showFloor);
+    const full = showFloor && fullFloor();
+    root.classList.toggle('is-fullfloor', full);
+    root.closest('.fx-app')?.classList.toggle('app-floor', full);
     syncStrip();
+    if (showFloor) { floorBar.refresh(); floor.setFull(full); }
     if (showFloor !== floorWas) {
       tableview.classList.toggle('is-hidden', showFloor);
       if (showFloor) {
@@ -1239,6 +1249,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     dealNext = false;
   }));
 
+  offs.push(onFullFloor(syncView), () => floorBar.destroy());
+
   const onKey = (e: KeyboardEvent): void => {
     if (!root.isConnected) return;
     const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase() ?? '';
@@ -1250,6 +1262,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (!e.repeat) doShuffle();
     } else if (e.key === 'Escape' && state.floorMode && state.floorOpenTableId !== null) {
       purchases.openTable(null);
+    } else if (e.key === 'Escape' && fullFloor()) {
+      setFullFloor(false);
     } else if ((e.key === '[' || e.key === ']') && state.floorOpenTableId !== null) {
       e.preventDefault();
       stepTable(e.key === '[' ? -1 : 1);

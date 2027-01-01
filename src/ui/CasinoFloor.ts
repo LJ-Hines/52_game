@@ -82,6 +82,11 @@ const ONE_ROW_H = 215;
 /** Where the phone floor was scrolled to (kept while you switch tabs). Null:
  *  not yet, so the first row of tables is brought fully into view. */
 let floorScroll: number | null = null;
+/** Phones, full screen: how far in the floor is zoomed (1: as wide as the
+ *  screen). 0 is all the way out, every table in view. Kept like the scroll. */
+let floorZoom = 1;
+const ZOOMS = [1, 1.5, 2.25];
+const ZOOM_MAX = 3;
 
 function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), width = PORTRAIT_W, slim = false, minH = 0): void {
   PORTRAIT = portrait;
@@ -370,6 +375,9 @@ interface Pop {
 }
 
 
+/** How far apart two fingers are. */
+const spread = (t: TouchList): number => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
+
 export class CasinoFloor {
   readonly el: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
@@ -599,6 +607,32 @@ export class CasinoFloor {
     this.clamp();
   }
 
+  /** The floor has the whole screen, or gives it back (fullFloor.ts). Call it
+   *  once the page has made the room. */
+  setFull(on: boolean): void {
+    if (this.full === on) return;
+    this.full = on;
+    this.listenPinch(on);
+    // The same part of the floor stays at the top.
+    const top = this.cssW ? this.el.scrollTop / (this.cssW / W) : null;
+    this.resize();
+    if (!this.cssW) return;
+    if (!this.locked()) { this.fit(); return; }
+    if (top !== null) this.el.scrollTop = top * (this.cssW / W);
+    this.el.scrollLeft = (this.el.scrollWidth - this.el.clientWidth) / 2;
+  }
+
+  /** A press of the full-screen floor's − or +. */
+  zoomBy(dir: 1 | -1): void {
+    if (!this.locked()) { this.zoomStep(dir); return; }
+    const now = this.zoomNow(), out = this.zoomOut();
+    const steps = [...new Set([out, ...ZOOMS])];
+    const to = dir > 0 ? steps.find((z) => z > now + 0.01) : steps.reverse().find((z) => z < now - 0.01);
+    if (to === undefined) return;
+    const r = this.el.getBoundingClientRect();
+    this.zoomTo(to, r.left + r.width / 2, r.top + r.height / 2);
+  }
+
   /** Back to the whole-floor view (tour). */
   fitView(): void {
     if (this.locked()) this.el.scrollTo({ top: this.homeScroll(), behavior: this.reduced ? 'auto' : 'smooth' });
@@ -615,6 +649,26 @@ export class CasinoFloor {
   // ---------- Camera ----------
 
   private locked(): boolean { return !!this.lockMq?.matches; }
+
+  private full = false;
+  /** Phones, full screen: the zoom that shows the whole room. */
+  private zoomOut(): number {
+    const { clientWidth: w, clientHeight: hh } = this.el;
+    return w && hh ? Math.min(1, (hh * W) / (H * w)) : 1;
+  }
+  private zoomNow(): number { return Math.max(this.zoomOut(), floorZoom); }
+  /** Phones: zoom the full-screen floor, keeping what's at this spot on the
+   *  screen where it is. */
+  private zoomTo(z: number, x: number, y: number): void {
+    const out = this.zoomOut();
+    const a = this.canvas.getBoundingClientRect();
+    const fx = (x - a.left) / a.width, fy = (y - a.top) / a.height;
+    floorZoom = z <= out + 0.01 ? 0 : Math.min(ZOOM_MAX, z);
+    this.resize();
+    const b = this.canvas.getBoundingClientRect();
+    this.el.scrollLeft += b.left + fx * b.width - x;
+    this.el.scrollTop += b.top + fy * b.height - y;
+  }
 
   private fitZoom(): number {
     if (!this.cssW || !this.cssH) return 2;
@@ -688,7 +742,10 @@ export class CasinoFloor {
   private aim(t: TableState, z: number): { x: number; y: number } {
     const c = center(t);
     if (!this.locked()) return c;
-    return { x: c.x, y: c.y + (this.cssH / 2 - this.el.scrollTop - this.el.clientHeight / 2) / z };
+    return {
+      x: c.x + (this.cssW / 2 + this.canvas.offsetLeft - this.el.scrollLeft - this.el.clientWidth / 2) / z,
+      y: c.y + (this.cssH / 2 - this.el.scrollTop - this.el.clientHeight / 2) / z,
+    };
   }
   private focus(t: TableState, rate: number, z = 1): void {
     const c = this.aim(t, z);
@@ -711,6 +768,9 @@ export class CasinoFloor {
   private boxH = 0;
   private resize(): void {
     if (this.locked() && (this.roomWidth() !== W || this.boxH !== this.el.clientHeight)) { this.boxH = this.el.clientHeight; this.useLayout(); }
+    const z = this.full && this.locked() ? this.zoomNow() : 1;
+    const width = z === 1 ? '' : `${z * 100}%`;
+    if (this.canvas.style.width !== width) this.canvas.style.width = width;
     // Phones: the canvas is the whole room, taller than the box it scrolls in.
     const r = (this.locked() ? this.canvas : this.el).getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
@@ -719,19 +779,23 @@ export class CasinoFloor {
       && Math.abs(this.cam.tx - old.x) < 1 && Math.abs(this.cam.ty - old.y) < 1;
     const resized = this.cssW !== r.width || this.cssH !== r.height;
     this.cssW = r.width; this.cssH = r.height;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.sizeCanvas(false);
+    // (Zoomed in, the canvas is bigger already: no need for more pixels as well.)
+    this.dpr = Math.min(window.devicePixelRatio || 1, 3) / Math.max(1, z);
     // Computers: a home view stays one.
     if (atHome && resized) {
       this.fit();
       this.cam.x = this.cam.tx; this.cam.y = this.cam.ty; this.cam.z = this.cam.tz;
     }
     // Phones: keep the whole room in view as the box resizes.
-    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 4) {
+    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 7) {
+      const still = this.cam.z === this.cam.tz;
       this.savedZoom = this.cam.tz = this.fitZoom();
       this.clamp();
+      if (still) { this.cam.z = this.cam.tz; this.cam.x = this.cam.tx; this.cam.y = this.cam.ty; }
     }
     this.syncMore();
+    // Drawn here, not a frame later: a new size leaves the canvas blank.
+    if (this.raf !== null) { this.drawWorld(performance.now()); this.blit(); }
   }
   /** Phones, whole room in view: the canvas is one pixel per art pixel and
    *  the browser scales it up (image-rendering: pixelated), which is about a
@@ -840,6 +904,36 @@ export class CasinoFloor {
   }
 
   // ---------- Input ----------
+
+  /** Phones, full screen: two fingers zoom. Listening only while it can, as a
+   *  listener that may stop a swipe makes the browser check before it scrolls. */
+  private pinch: { gap: number; z: number } | null = null;
+  private readonly onPinchStart = (e: TouchEvent): void => {
+    this.onPinchEnd();
+    if (!this.locked() || this.entering || e.touches.length !== 2) return;
+    e.preventDefault();
+    this.drag = null;
+    this.pinch = { gap: Math.max(20, spread(e.touches)), z: this.zoomNow() };
+    this.el.addEventListener('touchmove', this.onPinchMove, { passive: false });
+  };
+  private readonly onPinchMove = (e: TouchEvent): void => {
+    if (!this.pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    this.drag = null;
+    const a = e.touches[0]!, b = e.touches[1]!;
+    this.zoomTo(this.pinch.z * (spread(e.touches) / this.pinch.gap), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+  };
+  private readonly onPinchEnd = (): void => {
+    this.pinch = null;
+    this.el.removeEventListener('touchmove', this.onPinchMove);
+  };
+  private listenPinch(on: boolean): void {
+    const set = on ? 'addEventListener' : 'removeEventListener';
+    this.el[set]('touchstart', this.onPinchStart as EventListener, { passive: false } as AddEventListenerOptions);
+    this.el[set]('touchend', this.onPinchEnd);
+    this.el[set]('touchcancel', this.onPinchEnd);
+    if (!on) this.onPinchEnd();
+  }
 
   private bindPointer(): void {
     const c = this.canvas;
