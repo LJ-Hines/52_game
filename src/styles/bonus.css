@@ -163,12 +163,22 @@
   .fx-bonus__shelf, .fx-bonus__stats { gap: 12px 8px; padding: 6px 0 0; }
   :is(.fx-bonus__shelf, .fx-bonus__stats) .fx-tagbox { gap: 2px; padding: 12px 8px 6px; }
   .fx-bonus__go { margin: 0; }
-  /* (The bar above is a DETAILS button too.) */
-  .fx-bonus__shelf.is-live > .fx-bonus__go { display: none; }
   .fx-paged .fx-shelf--bonus:has(.is-live) > .fx-shelf__sign { display: none; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-paged .fx-shelf--record > .fx-shelf__sign { display: none; }
   .fx-bonus__shelf, .fx-bonus__stats { gap: 10px 8px; padding: 0; }
   .fx-bonus__stats .fx-tagbox { padding: 11px 8px 4px; }
+}
+/* During a run the bar above takes some of the room, and is a DETAILS button too. */
+@media (max-width: 600px) and (max-height: 820px) {
+  .fx-bonus__shelf.is-live { padding: 6px 0 0; }
+  .fx-bonus__shelf.is-live > .fx-bonus__go { display: none; }
+}
+@media (max-width: 600px) and (max-height: 760px) { .view--bonus.is-live .fx-front__purses { display: none; } }
+@media (max-width: 600px) and (max-height: 650px) {
+  .view--bonus.is-live > .fx-front { display: none; }
+  .view--bonus.is-live > .fx-pane__host { padding-top: 10px; }
+  /* One line each, so a long goal name doesn't push the last boxes off. */
+  .fx-bonus__stats .fx-tagbox span:not(.fx-tagbox__tag) { overflow: hidden; font-size: 15px; letter-spacing: -.2px; white-space: nowrap; text-overflow: ellipsis; }
 }

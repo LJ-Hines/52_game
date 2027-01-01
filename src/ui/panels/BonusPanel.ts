@@ -44,7 +44,8 @@ export function BonusPanel(state: GameState): HTMLElement {
     ],
   });
   const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane view--bonus' }, front.el, host);
+  // (A run starting or ending leaves this tab, so this never changes while it's open.)
+  const root = h('div', { class: `view fx-pane view--bonus${state.bonusRun ? ' is-live' : ''}` }, front.el, host);
 
   function recordShelf(): HTMLElement {
     const b = state.bonus, rec = b.records;
