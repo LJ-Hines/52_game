@@ -8,9 +8,13 @@
  *   AUTO-BUY  TABLE 2 ON · ALL TABLES ON  switches, once automation is learned
  *   New Deck · Multi-Hand · payouts… that table's upgrades
  *   ── ALL TABLES ──
- *   Auto-Shuffle · Chain · Rush…   global upgrades (don't change)
+ *   Auto-Shuffle · Auto Speed · Night Safe
  *
- * - Lists the cheapest few upgrades that are unlocked and not yet owned,
+ * Nothing else goes in here, by request, to keep it short: Rush Hour, Valet
+ * Parking, the Shuffle Chain and new tables are in the Shop tab (a new table
+ * also on the floor's empty spot).
+ *
+ * - Lists the table's cheapest few upgrades that are unlocked and not yet owned,
  *   from the same item list as the Shop tab (shopItems.ts).
  * - Rows you can't afford yet are greyed out with a savings bar; the moment
  *   one becomes affordable it lights up, pulses, and counts in "N READY".
@@ -39,14 +43,13 @@ interface Deps {
   onReady?: (n: number, auto: boolean) => void;
 }
 
-/** Global upgrades that only take spots nothing else wants. */
-const FILLERS = new Set(['night_safe', 'valet']);
+/** The only upgrades for the whole casino in here. */
+const GLOBALS = new Set(['auto', 'speed', 'night_safe']);
 const TABLE_LIMIT = 4;
-const GLOBAL_LIMIT = 3;
-/** Phones show small tiles, three to a row, so two full rows of each fit. */
+/** Phones show small tiles, three to a row, so two full rows fit. */
 const TILE_LIMIT = 6;
 const TILE_MQ = '(max-width: 860px)';
-/** The phone dock has room for one row of each. */
+/** The phone dock has room for one row. */
 const DOCK_LIMIT = 4;
 const ALWAYS = new Set(['line', 'multi', 'table_upgrade']);
 const DOCK_MQ = '(max-width: 600px)';
@@ -104,16 +107,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     // others are.
     tableItems.sort((a, b) => Number(ALWAYS.has(b.id)) - Number(ALWAYS.has(a.id)));
     tableItems = tableItems.slice(0, room(TABLE_LIMIT)).sort(byPrice);
-    // Rush Hour gets one row (its cheapest), or on phones whatever tiles are
-    // left, so it doesn't crowd out Auto-Shuffle and new tables.
-    // The Night Safe and Valet Parking only fill spare spots: they never push
-    // out an upgrade that earns with every shuffle.
-    const speedAll = shelf('speed');
-    const speed = speedAll.filter((i) => !FILLERS.has(i.id));
-    const limit = room(GLOBAL_LIMIT);
-    const rushRows = tiles.matches ? Math.max(1, limit - speed.length) : 1;
-    globalItems = [...speed, ...shelf('rush').sort(byPrice).slice(0, rushRows)].sort(byPrice).slice(0, limit);
-    globalItems.push(...speedAll.filter((i) => FILLERS.has(i.id)).sort(byPrice).slice(0, limit - globalItems.length));
+    globalItems = shelf('speed').filter((i) => GLOBALS.has(i.id)).sort(byPrice);
 
     const now = Date.now();
     const first = lastTable === null;
@@ -160,7 +154,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
       h('div', { class: 'fx-qs__sect' }, h('span', {}, 'ALL TABLES')),
       globalItems.length
         ? h('div', { class: 'fx-qs__rows' }, ...globalItems.map((it) => row(it, false)))
-        : h('div', { class: 'fx-qs__empty' }, FEATURES.consumables ? 'All caught up. Consumables are in the Shop tab.' : 'All caught up. Nothing more to buy right now.'),
+        : h('div', { class: 'fx-qs__empty' }, FEATURES.consumables ? 'All caught up. Consumables are in the Shop tab.' : 'All caught up. The Shop tab has the rest.'),
     ];
   }
 

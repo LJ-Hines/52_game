@@ -136,8 +136,11 @@ const STEP_ART: readonly [RegExp, string][] = [
 ];
 const stepArt = (id: string, link: GuideLink): string => link === 'achievements' ? 'shuffle_master'
   : STEP_ART.find(([re]) => re.test(id))?.[1] ?? '';
+/** Steps about the whole casino open the Shop at their own line. */
+const SHOP_LINE: ReadonlySet<string> = new Set(['auto', 'speed', 'combo', 'table']);
 /** And the line that says where it's done. */
 const stepWhere = (id: string, link: GuideLink): string => id === 'shuffle_25' || link === 'achievements' || link === 'hands' ? 'Keep shuffling'
+  : /^table_\d/.test(id) ? 'Shop or empty spot'
   : link === 'shop' ? 'In the Shop' : link === 'talents' ? 'Talent Ledger' : link === 'cashout' ? 'Cash Out desk' : 'On the casino floor';
 
 /** Up to this width of stage, the goal cards would hide Table 1 on the floor. */
@@ -505,11 +508,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
 
   // ── Current goal (bottom-left) + controls (bottom-right, floor only) ──
   /** Where the current step is done. */
-  function goToStep(link: NonNullable<GuideLink>, talent = 'table_upgrades'): void {
+  function goToStep(link: NonNullable<GuideLink>, step: string, talent = 'table_upgrades'): void {
+    const item = stepArt(step, link);
     if (link === 'achievements') onOpenView?.('achievements');
     else if (link === 'talents') { openOfficePage('talents'); selectTalent(talent); onOpenView?.('manage'); }
     else if (link === 'cashout') { openOfficePage('cash'); onOpenView?.('manage'); }
     else if (link === 'hands') onOpenView?.('hands');
+    else if (onGoTo && SHOP_LINE.has(item)) onGoTo({ view: 'shop', find: `.fx-prod[data-id="${item}"]` });
     else onOpenShop?.();
   }
   const goalTag = h('span', { class: 'fx-tagbox__tag fx-cardtag fx-cardtag--next' }, 'NEXT ', h('br'), 'STEP');

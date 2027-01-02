@@ -163,9 +163,11 @@ export class App {
     }
     // Two frames: the phone pager lays a new tab out on the first.
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      const el = look();
-      if (!el) return;
-      turnToPageWith(el);
+      const hidden = look();
+      if (!hidden) return;
+      turnToPageWith(hidden);
+      // (Opening its section draws the lines again.)
+      const el = look() ?? hidden;
       const phone = window.matchMedia(COMPACT_CARDS_MQ).matches;
       const { top, bottom } = el.getBoundingClientRect();
       const inView = top >= this.tabsEl.getBoundingClientRect().bottom && bottom <= window.innerHeight;
