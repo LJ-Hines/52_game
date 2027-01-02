@@ -461,8 +461,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const linesEl = h('div', { class: 'fx-lines' });
   const tvStrip = h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext);
   const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvStrip);
-  const tvHead = h('div', { class: 'fx-tv__head' }, h('div', { class: 'fx-tv__left' }, backBtn, tvTitles), tvMid, tvActs);
-  // Phones: the deck pages and the buttons go under the decks, near the thumb.
+  const tvLeft = h('div', { class: 'fx-tv__left' }, backBtn, tvTitles);
+  const tvHead = h('div', { class: 'fx-tv__head' }, tvLeft, tvMid, tvActs);
+  // Phones: the table switcher and the buttons go under the decks, near the
+  // thumb, and the deck pages take the switcher's place above them.
   const tvFoot = h('div', { class: 'fx-tv__foot' });
   const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl, tvFoot);
   // Bought something for the table you're at: its edge lights up and fades.
@@ -658,11 +660,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       shufBar.append(autoBtn, shuffleBtn, combo.el);
       // These sit on the table's frame, so they never push the decks down.
       stage.append(chBadge, chOther, hotCallBtn);
-      tvFoot.append(tvStrip, tvActs);
+      tvLeft.append(tvStrip);
+      tvFoot.append(tvTitles, tvActs);
       return;
     }
     root.prepend(quickShop);
     rimHot.append(hotCallBtn);
+    tvLeft.append(tvTitles);
     tvTitles.append(tvStrip);
     tvHead.append(tvActs);
     rimJob.append(chBadge, chOther);
