@@ -1339,3 +1339,34 @@ carried on to run 4:
 
 The bot fills each of Table 1's rounds before the next table, as the NEXT STEP cards say, so cheaper rounds open tables
 sooner. Before, a bot that left decks 12 to 16 until Table 2 was open took 3.0 to 3.1 h.
+
+## v41: Smaller tip jars, and a shop item that grows them (Jan 2027)
+
+A jar now takes 10% of what the whole casino makes while it fills (was 20%), and all jars together at most 40% (was 80%).
+The 2 minutes to fill are unchanged, so there's no more emptying to do. **Bigger Tip Jars** (Shop, CASINO) grows every
+jar on the floor: +50% of a plain jar a level, 4 levels, $250K x10 a level. It comes with the Floor Manager and resets
+with the rest of the cash shop.
+
+| Level | Price | A full jar holds | Against v40 |
+|---|---:|---:|---:|
+| 0 | | 10% | half |
+| 1 | $250K | 15% | three quarters |
+| 2 | $2.5M | 20% | the same |
+| 3 | $25M | 25% | a quarter more |
+| 4 | $250M | 30% | half more |
+
+(Shares for up to 4 tables, before Tip Collector.) Bonus casinos open at level 2, so their goals still fit.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 ROUNDS=1 TAPS=1.5,0.3 npx tsx scripts/sim-campaign.ts 1 4`, 4 playthroughs each.
+The bot empties every jar at once:
+
+| | Before | Now |
+|---|---:|---:|
+| Table 3 | 62 to 73 min | 63 to 73 min |
+| Table 6 | 1.5 to 1.7 h | 1.6 to 1.9 h |
+| Run 1 | 2.6 to 2.7 h | 2.6 to 2.8 h |
+| Runs 2 to 4 together | 7.1 to 7.2 h | 6.9 to 7.7 h |
+| Tips, share of run 1's money | 35 to 38% | 33 to 41% |
+| Level 1 / 2 / 3 bought in run 1 | | 1.0 to 1.8 h / 1.8 to 2.1 h / 2.3 to 2.8 h |
+
+Level 4 first comes in run 4, at 10 tables. A first level at $500K (x8) came at 1.6 to 1.9 h, after the 6th table.

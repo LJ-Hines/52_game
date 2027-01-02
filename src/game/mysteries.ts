@@ -181,6 +181,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'rush_boost':
     case 'rush_length':
     case 'rush_buzz': return rushKnown(s) ? null : lessonHint(s, 'popularity');
+    case 'tip_jar': return staffKnown(s, 'floor') ? null : staffHint(s, 'floor');
     case 'valet': return s.fmLessons.visitors ? null : lessonHint(s, 'visitors');
   }
   if (veteran(s)) return null;

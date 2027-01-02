@@ -21,6 +21,7 @@ import {
 } from './bonusRun';
 import { collectionSize } from './dailyHands';
 import { allHandTypeCodes } from './handCollection';
+import { TIP_JAR } from './floorManager';
 import { INTRO_IDS } from './intros';
 import { rollTarget, type LuckyCharm } from './luckyCharms';
 import { resetPay } from './offers';
@@ -165,6 +166,7 @@ export function openBonusCasino(state: GameState, picks: BonusPicks, target: num
   };
   state.bonusRun = run;
   makeFresh(state);
+  state.shop.tipJarTier = TIP_JAR.bonusLevel;
   if (boostOn(state, 'four_tables')) {
     for (let n = 2; n <= Math.min(BOOST.tables, state.tableCap); n++) {
       const t = makeTable(n, n - 1);

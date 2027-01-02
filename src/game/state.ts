@@ -11,7 +11,7 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
-import { TIPS } from './floorManager';
+import { TIPS, TIP_JAR } from './floorManager';
 import { loadIntrosSeen, type IntroId } from './intros';
 import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
@@ -223,6 +223,8 @@ export interface ShopState {
   nightSafeTier: number;
   /** Valet Parking levels: visitors come sooner. */
   valetTier: number;
+  /** Bigger Tip Jars levels: every jar holds more (run-scoped). */
+  tipJarTier: number;
   /** Retired Dec 2026: the ×2 upgrades are per table (TableState.doubler).
    *  Old saves' global ones are copied onto every table on load. */
   flushUpgradeBought: boolean;
@@ -746,6 +748,7 @@ export class GameState {
     autoShuffleSpeedTier: 0,
     nightSafeTier: 0,
     valetTier: 0,
+    tipJarTier: 0,
     flushUpgradeBought: false,
     straightUpgradeBought: false,
     comboUnlocked: false,
@@ -927,6 +930,7 @@ export class GameState {
       autoShuffleSpeedTier: 0,
       nightSafeTier: 0,
       valetTier: 0,
+      tipJarTier: 0,
       flushUpgradeBought: false,
       straightUpgradeBought: false,
       // The Shuffle Chain is a permanent unlock: it survives cashing out.
@@ -1133,6 +1137,7 @@ export class GameState {
       comboUnlocked: snap.shop.comboUnlocked === true,
       nightSafeTier: Math.max(0, Math.min(ECONOMY.nightSafeMaxTier, Math.floor(Number(snap.shop.nightSafeTier) || 0))),
       valetTier: Math.max(0, Math.min(VALET.max, Math.floor(Number(snap.shop.valetTier) || 0))),
+      tipJarTier: Math.max(0, Math.min(TIP_JAR.max, Math.floor(Number(snap.shop.tipJarTier) || 0))),
     };
     this.angel = snap.angel;
     // Cash-outs weren't counted before the head-start upgrades: anyone who

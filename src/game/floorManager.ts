@@ -9,9 +9,10 @@
  * Tip jars: every table's jar takes TIPS.fillMs of dealing to fill, however
  * fast you shuffle, so there's a jar to empty every couple of minutes rather
  * than every few shuffles. While it fills it takes a share (tipRate) of
- * what the WHOLE casino makes, on top of your pay: a full jar is worth 20%
+ * what the WHOLE casino makes, on top of your pay: a full jar is worth 10%
  * of what you earned in those two minutes, so shuffling hard makes it bigger,
  * not quicker. From 5 tables on the jars split a fixed share between them.
+ * Bigger Tip Jars (shop, per run) raises what every jar holds, up to ×3.
  * Tips only reach your cash when you sit at the table and empty the jar.
  * A full jar simply stops filling — never a penalty.
  *
@@ -30,17 +31,31 @@ export const TIPS = {
   /** Dealing time it takes to fill a jar, at any speed. */
   fillMs: 2 * 60_000,
   /** Share of the casino's pay that goes into each jar (extra, not taken)… */
-  share: 0.2,
+  share: 0.1,
   /** …until all the jars together would take more than this. */
-  floorShare: 0.8,
+  floorShare: 0.4,
   /** A pause between shuffles counts as dealing for up to this long. */
   maxGapMs: 10_000,
 };
+/** Bigger Tip Jars (Pro Shop): each level adds this much of a plain jar to what
+ *  every jar holds. Reset by cashing out, like the rest of the cash shop. Level
+ *  2 is the size every jar had before January 2027; a bonus casino, whose goals
+ *  were sized with those, opens with it. */
+export const TIP_JAR = {
+  perLevel: 0.5,
+  max: 4,
+  base: 250_000,
+  growth: 10,
+  bonusLevel: 2,
+};
+/** Price of the next level (0 → 1, 1 → 2, …). */
+export const tipJarCost = (level: number): number => TIP_JAR.base * Math.pow(TIP_JAR.growth, level);
 /** Tip Collector tiers: each makes every jar's tips 10% bigger. */
 export const TIP_BONUS_PER_TIER = 0.1;
 /** Share of the casino's pay that drops into each table's jar. */
 export function tipRate(state: GameState): number {
   return Math.min(TIPS.share, TIPS.floorShare / Math.max(1, state.tables.length))
+    * (1 + TIP_JAR.perLevel * state.shop.tipJarTier)
     * (1 + TIP_BONUS_PER_TIER * (state.achievementTiers['tip_collector'] ?? 0));
 }
 export const tipPercent = (state: GameState): string => `${Math.round(tipRate(state) * 100)}%`;

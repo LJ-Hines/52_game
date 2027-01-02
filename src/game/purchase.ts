@@ -10,7 +10,8 @@ import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from './ch
 import { maxMultiHandTier } from './sets';
 import { planBuyAll } from './buyAll';
 import { noteGuideSteps } from './guide';
-import { claimHot } from './floorManager';
+import { TIP_JAR, claimHot, tipJarCost } from './floorManager';
+import { markIntroSeen } from './intros';
 import { RUSH_UPGRADES, rushUnlocked, rushUpgradeCost, type RushUpgradeId } from './rushHour';
 import { chainStepOf } from './comboLapse';
 import { GameState } from './state';
@@ -255,6 +256,27 @@ export class Purchases {
     st.cash -= c.cost;
     st.shop.valetTier += 1;
     st.events.emit('purchase', { kind: 'valet', cost: c.cost });
+    st.markChanged();
+    return true;
+  }
+
+  /** Bigger Tip Jars: every table's jar holds more. Comes with the Floor Manager. */
+  canBuyTipJar(): { ok: boolean; cost: number; maxed: boolean; locked: boolean } {
+    const st = this.state;
+    const t = st.shop.tipJarTier;
+    const maxed = t >= TIP_JAR.max;
+    const cost = tipJarCost(Math.min(t, TIP_JAR.max - 1));
+    const locked = !st.staff.floor;
+    return { ok: !locked && !maxed && st.cash >= cost, cost, maxed, locked };
+  }
+  buyTipJar(): boolean {
+    const c = this.canBuyTipJar();
+    if (!c.ok) return false;
+    const st = this.state;
+    st.cash -= c.cost;
+    st.shop.tipJarTier += 1;
+    markIntroSeen(st, 'tip_jar'); // found it without being told
+    st.events.emit('purchase', { kind: 'tip_jar', cost: c.cost });
     st.markChanged();
     return true;
   }
