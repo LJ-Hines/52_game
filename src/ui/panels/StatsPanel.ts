@@ -17,7 +17,8 @@ import { finishLap } from '../../game/laps';
 import { forgetCashOutTour } from '../CollectionFinish';
 import { CASH_DEMO_EVENT, type CashDemo } from '../CashBox';
 import type { WinSize } from '../winMeter';
-import { spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
+import { startPitBossTour } from '../StaffTours';
+import { hireStaff, spawnVisitor, VISITOR_SHOW_EVENT, STAFF_ORDER, STAFF_ROLES } from '../../game/visitors';
 import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
 import { h, replaceChildren } from '../../utils/dom';
@@ -506,6 +507,16 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             location.reload();
           },
         }, 'NEW PUSH DAY (RELOADS)'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          // His whole tour, from the moment he's hired (he joins if he hasn't yet).
+          onClick: () => {
+            if (state.bonusRun) return;
+            hireStaff(state, 'pit');
+            state.introsSeen = (state.introsSeen ?? []).filter((id) => id !== 'jackpot');
+            startPitBossTour(state, true);
+          },
+        }, 'MEET PIT BOSS + JACKPOT'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => { state.introsSeen = [...INTRO_IDS]; state.challengesOpen = true; state.markChanged(); },

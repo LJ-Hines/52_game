@@ -6,15 +6,18 @@
  *   Floor Manager (2 tables): tip jars, growing every table, missions.
  *     He teaches the rest later, as more tables open (playLesson): hot tables
  *     (3), popularity (4), and visitors (4, after the first Rush Hour).
- *   Pit Boss (6 tables): Lucky Charms in the Manage tab, challenges.
+ *   Pit Boss (6 tables): the jackpot (he unveils its board on the back wall),
+ *     his jobs, and Lucky Charms in the Manage tab.
  * The ? button replays them; clicking a manager on the floor
  * gives the same facts as a refresher.
  */
 import { HOT, LESSONS, TIPS, type Lesson } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { RUSH, RUSH_UPGRADES } from '../game/rushHour';
-import { LUCKY_SLOTS } from '../game/challenges';
+import { BOX, LUCKY_SLOTS, jackpotRate } from '../game/challenges';
+import { markIntroSeen } from '../game/intros';
 import { STAFF_ROLES, introVisitor } from '../game/visitors';
+import { UNVEIL_MS } from './CasinoFloor';
 import { Tutorial, FM_TOUR_FLAG_KEY, PB_TOUR_FLAG_KEY, TOUR_EVENT, type TourEventDetail, type TutorialStep } from './Tutorial';
 
 /** The floor, with the popup under it. */
@@ -75,7 +78,40 @@ function floorSteps(): TutorialStep[] {
   ];
 }
 
-function pitSteps(): TutorialStep[] {
+/** The Pit Boss unveils the jackpot, then says how it's won. Part of his tour,
+ *  and an introduction of its own for players who had him before it existed. */
+export function jackpotSteps(state: GameState): TutorialStep[] {
+  const odds = Math.round(1 / BOX.jackpotChance);
+  return [
+    {
+      id: 'jp-board',
+      target: '.casino-floor__host.is-jackpot',
+      placement: 'bottom',
+      view: 'game',
+      scene: 'floor',
+      action: 'jackpot',
+      settleMs: 1_200,
+      showFirst: UNVEIL_MS,
+      padding: 2,
+      title: 'New: The Jackpot',
+      body: `Every shuffle now adds an extra ${Math.round(jackpotRate(state) * 100)}% to this pot. It costs you nothing, and it grows until you win it.`,
+    },
+    {
+      id: 'jp-jobs',
+      target: '.casino-floor__host.is-pit',
+      placement: 'bottom',
+      view: 'game',
+      scene: 'floor',
+      action: 'pit',
+      settleMs: 900,
+      padding: 2,
+      title: 'How You Win It',
+      body: `Click me for a job and beat the clock to win a reward box. 1 box in ${odds} pays out the whole jackpot!`,
+    },
+  ];
+}
+
+function pitSteps(state: GameState): TutorialStep[] {
   return [
     {
       id: 'pb-hello',
@@ -87,14 +123,7 @@ function pitSteps(): TutorialStep[] {
       title: 'Your Pit Boss',
       body: `${STAFF_ROLES.pit.tablesNeeded} tables, boss. Time to get serious! I'll be under the 52 FACTORIAL sign.`,
     },
-    {
-      id: 'pb-next',
-      target: null,
-      placement: 'center',
-      scene: 'floor',
-      title: 'New: Pit Boss Jobs',
-      body: 'Click me for a job at one of your tables. Beat the clock and you win a reward box. Any box can hold the jackpot!',
-    },
+    ...jackpotSteps(state),
     {
       id: 'pb-charms',
       target: '.fx-tab[data-tab="manage"]',
@@ -103,7 +132,7 @@ function pitSteps(): TutorialStep[] {
       settleMs: 700,
       padding: 4,
       title: 'New: Lucky Charms',
-      body: `They come in my boxes. Each makes one hand or suit pay more at a table. Put them on in MANAGE, ${LUCKY_SLOTS} a table.`,
+      body: `The other boxes hold these. Each makes one hand or suit pay more at a table. Put them on in MANAGE, ${LUCKY_SLOTS} a table.`,
       phone: { target: '.fx-tabs__toggle' },
     },
   ];
@@ -168,7 +197,7 @@ export function startFloorManagerTour(replay = false): void {
   if (replay) tour.forceStart(); else tour.start();
 }
 /** Start the Pit Boss's walkthrough (no-op if this browser saw it, unless `replay`). */
-export function startPitBossTour(replay = false): void {
-  const tour = new Tutorial(pitSteps(), 'pit', { flagKey: PB_TOUR_FLAG_KEY });
+export function startPitBossTour(state: GameState, replay = false): void {
+  const tour = new Tutorial(pitSteps(state), 'pit', { flagKey: PB_TOUR_FLAG_KEY, onDone: () => markIntroSeen(state, 'jackpot') });
   if (replay) tour.forceStart(); else tour.start();
 }
