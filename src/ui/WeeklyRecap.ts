@@ -15,7 +15,8 @@ import type { GameState } from '../game/state';
 import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney } from '../utils/format';
-import { podium, rankRow, type Ranked } from './podium';
+import { rankRow, type Ranked } from './podium';
+import { beams, bulbStage, winners } from './WinnersStage';
 import { startConfetti } from './RoyalFlushCelebration';
 import { boxTag, tagBox, tagBoxClass, type TagTone } from './tagBox';
 
@@ -49,6 +50,13 @@ export function showWeeklyRecap(snap: WeeklySnapshot, myId: string | null): void
   if (finished && !week.key.startsWith('sample')) setWeeklySeen(week.key);
 
   const mine: { tag: string; rank: number; value: string }[] = [];
+  const offs: (() => void)[] = [];
+  const stage = (top: Ranked[]): HTMLElement => {
+    const s = bulbStage('wk-stage');
+    s.act.append(beams(), winners(top));
+    offs.push(s.off);
+    return s.el;
+  };
   const boards = BOARDS.map(({ id, tag, tone, show }) => {
     const list = ranking(week, id);
     const at = myId ? list.findIndex((p) => p.id === myId) : -1;
@@ -56,7 +64,7 @@ export function showWeeklyRecap(snap: WeeklySnapshot, myId: string | null): void
     const rows: Ranked[] = list.slice(0, SHOWN).map((p) => ({ name: p.name, value: show(p[id]), me: p.id === myId }));
     return h('section', { class: `${tagBoxClass(tone)} wk-board` },
       boxTag(tag, 'h3'),
-      rows.length ? podium(rows) : h('p', { class: 'wk-none' }, 'Nobody yet. It could be you!'),
+      rows.length ? stage(rows) : h('p', { class: 'wk-none' }, 'Nobody yet. It could be you!'),
       rows.length > 3 ? h('ol', { class: 'fx-ranks', start: 4 }, ...rows.slice(3).map((r, i) => rankRow(r, i + 4))) : null,
     );
   });
@@ -100,7 +108,7 @@ export function showWeeklyRecap(snap: WeeklySnapshot, myId: string | null): void
     window.clearTimeout(timer);
     window.removeEventListener('keydown', onKey);
     root.classList.add('is-leaving');
-    window.setTimeout(() => { cancelAnimationFrame(raf); root.remove(); }, 160);
+    window.setTimeout(() => { cancelAnimationFrame(raf); offs.forEach((off) => off()); root.remove(); }, 160);
   }
   window.addEventListener('keydown', onKey);
   document.body.appendChild(root);

@@ -12,6 +12,7 @@ import type { HandType, ScoredHand } from '../core/types';
 import { type ShuffleRecord, decodeDeck } from '../game/uniqueShuffle';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
+import { showText } from './Ask';
 import { handColor } from './handColors';
 import { popWindow } from './paneKit';
 import { boxTag, tagBox } from './tagBox';
@@ -105,7 +106,7 @@ export function openShuffleModal(rec: ShuffleRecord, emblem: string, art: HTMLEl
         copy.textContent = 'COPIED!';
         setTimeout(() => { copy.textContent = 'COPY CODE'; }, 1600);
       } catch {
-        prompt('Shuffle code:', rec.encoded);
+        void showText('SHUFFLE CODE', 'Copy this code to keep or share the shuffle.', rec.encoded);
       }
     },
   }, 'COPY CODE');

@@ -1,0 +1,15 @@
+/* The game's own yes/no, message and paste windows (ui/Ask.ts). */
+.fx-ask { z-index: 210; }
+.fx-ask > .fx-modal__card { max-width: 480px; max-height: 100%; overflow-y: auto; padding-bottom: 9px; outline: none; }
+.fx-ask__body { display: grid; gap: 12px; padding: 2px 12px 0; }
+.fx-ask__body > p { font-size: 20px; line-height: 1.1; }
+.fx-ask__body > .fx-tagbox { margin-top: 8px; }
+.fx-ask__body > .fx-tagbox p { font-size: 19px; line-height: 1.1; }
+.fx-ask__text { box-sizing: border-box; width: 100%; resize: none; overflow-wrap: anywhere; }
+.fx-hire__yes.is-danger { color: #fff3e0; background: #a8424f; box-shadow: inset 0 3px 0 #d06a77, inset 0 -4px 0 #6a1c26, 2px 2px 0 rgba(0, 0, 0, .5); }
+@media (max-width: 600px) {
+  .fx-ask > .fx-modal__card { max-width: 360px; gap: 12px; padding-bottom: 6px; }
+  .fx-ask__body { gap: 10px; padding-inline: 8px; }
+  .fx-ask .fx-hire__foot { flex-direction: row; padding-inline: 8px; }
+  .fx-ask .fx-hire__foot > * { padding-inline: 6px; letter-spacing: 0; }
+}

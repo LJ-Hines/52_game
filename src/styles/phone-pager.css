@@ -178,27 +178,24 @@
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays :is(small, span) { display: none; }
 
   /* Progress boards */
-  .fx-paged :is(.fx-cprog, .fx-uprog) { gap: 10px; padding: 9px; }
+  .fx-paged :is(.fx-cprog, .fx-uprog).fx-tagbox { gap: 10px; margin-top: 5px; padding: 17px 10px 10px; }
   .fx-paged :is(.fx-cprog__found, .fx-uprog__tiers) { font-size: 34px; }
-  .fx-paged .fx-uprog { gap: 7px; padding: 7px 9px; }
+  .fx-paged .fx-uprog.fx-tagbox { gap: 7px; padding: 16px 10px 9px; }
   .fx-paged .fx-uprog__count { grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; }
   .fx-paged .fx-uprog__count small { grid-column: 1 / -1; }
   .fx-paged .fx-uprog__tiers { font-size: 26px; }
   .fx-paged .fx-uprog__badges { gap: 4px; }
   .fx-paged :is(.fx-cprog__stones, .fx-cprog__track, .fx-uprog__mid) { gap: 5px; }
+  .fx-paged .fx-cprog__stone { padding-inline: 4px; } /* two rows */
 
   /* Hall of Fame */
-  .fx-paged .fx-podium__step--1 .fx-podium__block { height: 54px; }
-  .fx-paged .fx-podium__step--2 .fx-podium__block { height: 40px; }
-  .fx-paged .fx-podium__step--3 .fx-podium__block { height: 28px; }
 
   .fx-paged .fx-podium { gap: 6px; }
-  .fx-paged .fx-podium__medal { width: 30px; height: 30px; font-size: 15px; border-width: 2px; }
-  .fx-paged .fx-podium__step { gap: 2px; }
   .fx-paged .fx-ranks__row { padding-block: 3px; }
 
   /* Back Office */
-  .fx-paged .fx-desk { gap: 8px; padding: 9px; }
+  .fx-paged .fx-desk { gap: 8px; padding: 9px 0 0; }
+  .fx-paged .fx-desk__main.fx-tagbox { padding: 14px 10px 10px; }
   .fx-paged .fx-desk__main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; }
   .fx-paged .fx-board { gap: 7px; padding: 7px 8px; }
   .fx-paged .fx-board.fx-pool { gap: 3px; }
@@ -396,12 +393,7 @@
   .fx-paged .fx-board.fx-pool { padding-top: 11px; }
   .fx-paged .fx-board .fx-pool__value { font-size: 20px; }
   .fx-paged .fx-board .fx-pool__label { font-size: 17px; line-height: 1; }
-  .fx-paged .fx-board .fx-podium__medal { width: 24px; height: 24px; font-size: 13px; }
-  .fx-paged .fx-board .fx-podium__block { font-size: 12px; }
-  .fx-paged .fx-board .fx-podium__step--1 .fx-podium__block { height: 38px; }
-  .fx-paged .fx-board .fx-podium__step--2 .fx-podium__block { height: 30px; }
-  .fx-paged .fx-board .fx-podium__step--3 .fx-podium__block { height: 22px; }
-  .fx-paged .fx-desk { gap: 6px; padding: 7px; }
+  .fx-paged .fx-desk { gap: 6px; padding: 8px 0 0; }
   /* Ten tables or more: shorter tiles, so all twelve share the page. */
   .fx-paged .fx-lucky__grid:has(> :nth-child(10)) { row-gap: 9px; }
   .fx-lucky__grid:has(> :nth-child(10)) .fx-ltable__mini:not(.is-many) > span { height: 26px; }

@@ -31,6 +31,7 @@ import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
 import { boxTag, tagBox } from '../tagBox';
+import { ask } from '../Ask';
 import { formatMoney, formatShort } from '../../utils/format';
 import {
   ANGEL_CONFIG,
@@ -320,7 +321,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
     const after = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime + p);
-    const main = h('div', { class: 'fx-desk__main' },
+    const main = h('div', { class: 'fx-desk__main fx-tagbox fx-tagbox--silver' },
+        boxTag('THIS RUN'),
         h('div', { class: 'fx-desk__chip', aria: { hidden: 'true' } }, '♛'),
         h('div', { class: 'fx-desk__copy' },
           h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : state.handsComplete ? `${formatShort(state.platinumEarned)} PLATINUM WAITING` : 'NOTHING TO CASH OUT YET'),
@@ -460,7 +462,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       return;
     }
     if (t.closest('[data-cash-tour]')) { startCashOutTour(state, true); return; }
-    const go = t.closest<HTMLElement>('[data-page]');
+    // Buttons only: on phones the pager names the page on the tab's own root.
+    const go = t.closest<HTMLElement>('button[data-page]');
     if (go) { openOfficePage(go.dataset.page as OfficePage); return; }
     const pick = t.closest<HTMLElement>('[data-talent]');
     if (pick) {
@@ -491,37 +494,46 @@ export function ManagePanel(deps: Deps): HTMLElement {
     if (rs && !rs.disabled) {
       const c = purchases.canResetTalents();
       const again = talentsWorth(state.angel.levels);
-      if (c.ok && confirm(
-        `Reset all your talents for ${TALENT_RESET_FEE} platinum?\n\n` +
-        `Every talent is unlearned and you get back the ${c.refund} platinum you paid for them. After the ${TALENT_RESET_FEE} platinum fee you'll have ${c.after} to spend.\n` +
-        (again > c.refund ? `You got some of them cheaper: learning them all again costs ${again}.\n` : '') +
-        (state.tables.length > TABLE_CAP_BASE ? `\nYour ${state.tables.length} tables stay open for this run. Learn ${ANGEL_UPGRADES.more_tables!.name} again to have room for them in the next one.\n` : '') +
-        '\nYour bonus for platinum earned stays too.',
-      ) && purchases.resetTalents()) {
+      if (!c.ok) return;
+      void ask({
+        title: 'RESET TALENTS', icon: '♛', yes: `RESET · ${TALENT_RESET_FEE} ♛`, no: 'KEEP THEM', danger: true,
+        body: [
+          `Every talent is unlearned and you get back the ${c.refund} platinum you paid for them. After the ${TALENT_RESET_FEE} platinum fee you'll have ${c.after} to spend.`,
+          again > c.refund ? tagBox('COSTS MORE NOW', 'red', h('p', {}, `You got some of them cheaper: learning them all again costs ${again}.`)) : null,
+          tagBox('YOU KEEP', 'green', h('p', {}, `Your bonus for platinum earned${state.tables.length > TABLE_CAP_BASE ? `, and your ${state.tables.length} tables for this run. Learn ${ANGEL_UPGRADES.more_tables!.name} again to have room for them in the next one` : ''}.`)),
+        ],
+      }).then((yes) => {
+        if (!yes || !purchases.resetTalents()) return;
         selectTalent('more_tables');
         view.refresh();
         saveSystem.save();
-      }
+      });
       return;
     }
     const co = t.closest<HTMLButtonElement>('[data-cashout]');
     if (co && !co.disabled) {
       const p = pending();
-      if (p > 0 && confirm(
-        `Cash out for ${p} platinum chip${p === 1 ? '' : 's'}?\n\n` +
-        (state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.\n\n` : '') +
-        'This resets your run (cash, tables, decks, shop upgrades), and the Hands book starts again from empty.\n' +
-        (handTiersAtStake(state) ? `Hand Upgrades drop to ${keepPct()}% of their tiers.\n` : '') +
-        (tenTablesHint(state) ? `\n${tenTablesHint(state)}\n\n` : '') +
-        (movingTable(state) ? `Table ${chosenTable(state).id} comes with you.\n` : '') +
-        'Platinum, talents, achievements and lifetime stats are kept.' +
-        (state.house.next ? `\n\nYour next run is played under a House Rule: ${RULES[state.house.next].name}.` : ''),
-      )) {
+      if (p <= 0) return;
+      const before = [
+        state.offers.invest ? `The Investor still has ${formatMoney(state.offers.invest.stake)} of yours. Cash out now and you won't get it back.` : null,
+        tenTablesHint(state),
+      ].filter((x) => x !== null);
+      void ask({
+        title: 'CASH OUT?', icon: '♛', yes: `CASH OUT · +${formatShort(p)}`,
+        body: [
+          `You get ${formatShort(p)} platinum chip${p === 1 ? '' : 's'} and a new run begins.`,
+          before.length ? tagBox('BEFORE YOU GO', 'gold', ...before.map((x) => h('p', {}, x))) : null,
+          tagBox('RESETS', 'red', h('p', {}, `Cash, tables, decks, shop upgrades and the Hands book.${handTiersAtStake(state) ? ` Hand Upgrades drop to ${keepPct()}% of their tiers.` : ''}`)),
+          tagBox('YOU KEEP', 'green', h('p', {}, `${movingTable(state) ? `Table ${chosenTable(state).id}, platinum` : 'Platinum'}, talents, achievements and lifetime stats.`)),
+          state.house.next ? tagBox('NEXT RUN', 'plum', h('p', {}, `Played under a House Rule: ${RULES[state.house.next].name}.`)) : null,
+        ],
+      }).then((yes) => {
+        if (!yes || pending() <= 0) return;
         purchases.cashOut();
         saveSystem.save();
         // Straight to the ledger: there are chips to spend.
         openOfficePage('talents');
-      }
+      });
     }
   });
 

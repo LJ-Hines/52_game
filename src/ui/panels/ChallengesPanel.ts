@@ -35,6 +35,8 @@ import {
 import { collectionTotals } from '../../game/handCollection';
 import { MYSTERY_ICON, MYSTERY_NAME, bonusRunsHint, challengesHint, openMoreTables, rushKnown, trialReward, trialWorthText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
+import { ask } from '../Ask';
+import { tagBox } from '../tagBox';
 import { PaneFront, shelf, liveRender, compactCards, cardInfo } from '../paneKit';
 import { windowArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
@@ -272,11 +274,23 @@ export function ChallengesPanel(state: GameState): HTMLElement {
     const now = el.closest<HTMLElement>('[data-start-rule]');
     if (now) {
       const id = now.dataset.startRule as RuleId;
-      if (confirm(`Play this run under ${RULES[id].name}?\n\n${RULES[id].rule}\n\nAnything the rule forbids comes off the floor now, ${id === 'no_staff' ? 'your managers leave' : 'your managers leave until you have the tables for them'}, and the Hands book starts again from empty. You keep your cash.`)) startRuleNow(state, id);
+      void ask({
+        title: RULES[id].name.toUpperCase(), icon: RULES[id].icon, yes: 'PLAY THIS RUN',
+        body: [
+          tagBox('THE RULE', 'plum', h('p', {}, RULES[id].rule)),
+          tagBox('RIGHT NOW', 'red', h('p', {}, `Anything the rule forbids comes off the floor, ${id === 'no_staff' ? 'your managers leave' : 'your managers leave until you have the tables for them'}, and the Hands book starts again from empty.`)),
+          tagBox('YOU KEEP', 'green', h('p', {}, 'Your cash.')),
+        ],
+      }).then((yes) => { if (yes) startRuleNow(state, id); });
       return;
     }
     const drop = el.closest<HTMLElement>('[data-drop-rule]');
-    if (drop && confirm(`Drop ${RULES[drop.dataset.dropRule as RuleId].name}?\n\nThis run carries on as a normal one and won't beat the rule. You can't put the rule back on this run.`)) dropRule(state);
+    if (!drop) return;
+    const id = drop.dataset.dropRule as RuleId;
+    void ask({
+      title: `DROP ${RULES[id].name.toUpperCase()}?`, icon: RULES[id].icon, yes: 'DROP IT', no: 'KEEP IT', danger: true,
+      body: ['This run carries on as a normal one and won\'t beat the rule. You can\'t put the rule back on this run.'],
+    }).then((yes) => { if (yes && state.house.active === id) dropRule(state); });
   });
 
   const offCompact = compactCards(root);

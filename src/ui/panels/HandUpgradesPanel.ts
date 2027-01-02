@@ -29,6 +29,7 @@ import { charmMult } from '../../game/tables';
 import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from '../../game/achievementBonuses';
 import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
+import { boxTag } from '../tagBox';
 import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { handArt } from '../art/cardArt';
@@ -194,7 +195,8 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
 
   // ── Workshop Progress board ─────────────────────────────────────────
   function board(): HTMLElement {
-    return h('div', { class: 'fx-uprog' },
+    return h('div', { class: 'fx-uprog fx-tagbox' },
+      boxTag('TIERS'),
       h('div', { class: 'fx-uprog__count' },
         h('small', {}, 'TOTAL TIERS'),
         h('b', { class: 'fx-uprog__tiers' }, '0'),
