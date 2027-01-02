@@ -37,7 +37,7 @@ import { ShuffleEngine, FLOOR_SAMPLE_THRESHOLD, FLOOR_SAMPLE_DECKS } from '../sr
 import { Purchases } from '../src/game/purchase';
 import { ACHIEVEMENTS } from '../src/game/achievements';
 import { AchievementEngine } from '../src/game/achievementEngine';
-import { ECONOMY, computeAutoInterval } from '../src/game/economy';
+import { ECONOMY } from '../src/game/economy';
 import { DECKS_PER_ROUND, ROTATION_ROUND, TABLE_DECK_COUNT, TABLE_TUNING, tableUpgradeCost } from '../src/game/tables';
 import { CASINO_BONUSES, CASINO_BONUS_IDS, type CasinoBonusType } from '../src/game/casinos';
 import { BOOST_HANDS, boostShare } from '../src/game/boosts';
@@ -57,8 +57,10 @@ import { chainSpeedOf } from '../src/game/comboLapse';
 import { TIPS, addTips, collectTips, tipsFull } from '../src/game/floorManager';
 import { HAND_TOTALS, TRACKED_HANDS } from '../src/game/handCollection';
 import { RULE_IDS, RULES, type RuleId } from '../src/game/houseRules';
-import { RUSH_UPGRADES, RUSH_UPGRADE_IDS, rushBonus, rushBuildMs, rushDurationMs } from '../src/game/rushHour';
-import { computeAngelEffects } from '../src/game/angelPrestige';
+import { RUSH_UPGRADES, RUSH_UPGRADE_IDS, openHouse, rushBonus, rushBuildMs, rushDurationMs } from '../src/game/rushHour';
+import { KING_IDS, TALENTS_2027, computeAngelEffects, perkLevel } from '../src/game/angelPrestige';
+import { TALENT, interestPerMinute, tablePace, kingsLearned, pickKing, type KingId } from '../src/game/talentFx';
+import { autoIntervalMs } from '../src/game/trials';
 
 const CHIPS_TARGET = Number(process.argv[2] ?? 2) || 2;
 const MAX_RUNS = Number(process.argv[3] ?? 80) || 80;
@@ -68,11 +70,14 @@ const CLICKS_PER_SEC = 0.7;
 const REAL_TICKS = 4;
 const TAPS = process.env.TAPS?.split(',').map(Number);
 
-// PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2).
+// PRIORITY=a:2,b puts those talents first (`:2` = only up to level 2), with whatever
+// is on the way to them. KING=id works every run from the one after it is learned.
 const PRIORITY = [
   ...(process.env.PRIORITY ?? '').split(',').filter(Boolean),
   'more_tables:2', 'hand_upgrades', 'more_tables', 'table_upgrades', 'house_edge', 'seed_money', 'head_start', 'table_deeds', 'marketing', 'operations', 'velocity', 'staff_contracts',
   'auto_decks:1', 'keep_table', 'auto_tables:1', 'auto_shop:1', 'auto_upgrades:1', 'auto_tips', 'auto_pit', 'combo_unlock', 'combo_amp', 'jackpot_seed', 'hot_streak', 'charm_forge', 'hand_memory',
+  'overdue', 'so_close', 'all_or_nothing', 'lucky_777', 'royal_treatment', 'star_hand', 'good_neighbours', 'big_tippers', 'double_act', 'full_floor',
+  'payout_plan', 'charm_album', 'ripples', 'gold_reserve',
   // Level 2 buys while away, which this bot never is.
   'auto_decks', 'auto_tables', 'auto_shop', 'auto_upgrades',
 ];
@@ -131,14 +136,15 @@ function tunePayTables(): void {
 }
 
 const sps = (): number => st.shop.autoShuffleUnlocked && st.shop.autoShuffleEnabled
-  ? 1000 / computeAutoInterval(st.shop.autoShuffleSpeedTier, st.angel.levels['velocity'] ?? 0) : 0;
+  ? 1000 / autoIntervalMs(st) : 0;
 /** The player's own shuffles a second, on top of Auto-Shuffle. */
 const taps = (): number => sps() ? TAPS?.[1] ?? TAPS?.[0] ?? 0 : TAPS?.[0] || CLICKS_PER_SEC;
 /** Decks whose hands reach the collection each tick (rest are sampled). */
 function ingestedDecks(): number {
   const total = st.totalLines();
-  if (total <= FLOOR_SAMPLE_THRESHOLD) return total;
-  return st.tables.reduce((n, tb) => n + (tb.id === st.activeTableId ? tb.lines.length : Math.min(tb.lines.length, FLOOR_SAMPLE_DECKS)), 0);
+  const pace = tablePace(st, st.tables[0]!, false);
+  if (total <= FLOOR_SAMPLE_THRESHOLD) return total * pace;
+  return pace * st.tables.reduce((n, tb) => n + (tb.id === st.activeTableId ? tb.lines.length : Math.min(tb.lines.length, FLOOR_SAMPLE_DECKS)), 0);
 }
 
 /** LEAD: shuffles each hand type led since the last line was printed. */
@@ -195,10 +201,14 @@ function step(dt: number): void {
   if (ticks > real) eng._applyScaled(before, eng._snap(), tally, (ticks - real) / real);
   if (SHOP && st.tables.length >= RUSH_TABLES) {
     const on = rushDurationMs(st);
-    st.cash += (st.cash - cash0) * rushBonus(st) * on / (on + rushBuildMs(st));
+    // (With Open House the bonus is in every shuffle already.)
+    const again = perkLevel(st.angel.levels, 'encore') ? 1 / (1 - TALENT.encoreChance) : 1;
+    if (!openHouse(st)) st.cash += (st.cash - cash0) * rushBonus(st) * on * again / (on * again + rushBuildMs(st));
   }
   // Jars fill by the clock, so the whole step goes in at once.
   st.tables.forEach((tb, i) => { [tb.tips, tb.tipMs] = jars[i]!; if (st.staff.floor) addTips(tb, st.cash - cash0, dt * 1000, st); });
+  const interest = interestPerMinute(st) * dt / 60;
+  st.cash += interest; st.stats.runMoney += interest;
   rate = Math.max(1e-9, (st.cash - cash0) / dt);
   if (VISITORS) tickVisits();
   ach.checkAll();
@@ -244,8 +254,8 @@ function visit(kind: VisitorKind): void {
   if (!(minute > 0)) return;
   /** Stake a share of cash, and get `payout` times what's riding on it. */
   const wager = (what: string, share: number, payout: number): void => {
-    const stake = stakeFor(st, share);
-    if (placeStake(st, stake.paid)) logVisit(what, (payWager(st, stake, payout) - stake.paid) / minute);
+    const stake = stakeFor(st, share, kind);
+    if (placeStake(st, stake.paid, kind)) logVisit(what, (payWager(st, stake, payout) - stake.paid) / minute);
   };
   if (kind === 'gambler') {
     if (Math.random() < 0.5) wager('High Roller, coin at 50%', 0.5, flipCoin() === 'heads' ? GAMBLE.coinPayout : 0);
@@ -261,11 +271,11 @@ function visit(kind: VisitorKind): void {
     const fee = feeFor(st, FORTUNE.feeFraction);
     const card = dealFortunes()[0]!;
     fortuneMinute = minute;
-    if (placeStake(st, fee)) startFortune(st, card, cardMult(card), fee);
+    if (placeStake(st, fee, kind)) startFortune(st, card, cardMult(card), fee);
   } else if (kind === 'investor') {
-    const stake = stakeFor(st, INVESTOR.stakeFractions[2]);
+    const stake = stakeFor(st, INVESTOR.stakeFractions[2], kind);
     investMinute = minute;
-    if (placeStake(st, stake.paid)) startInvestment(st, stake);
+    if (placeStake(st, stake.paid, kind)) startInvestment(st, stake);
   }
 }
 st.events.on('offerDone', (o) => { if (o.kind === 'fortune') logVisit('Fortune Teller, Auto only', (o.extra - o.fee) / fortuneMinute); });
@@ -399,16 +409,23 @@ function buyAll(): void {
   }
 }
 const allMaxed = (): boolean => Object.values(ANGEL_UPGRADES).every((d) => (st.angel.levels[d.id] ?? 0) >= d.maxLevel);
+/** What's left once the list is done: everything else, cheapest first. */
+const REST = Object.values(ANGEL_UPGRADES).filter((d) => !PRIORITY.some((p) => p.split(':')[0] === d.id)).sort((a, b) => (a.costs?.[0] ?? a.baseCost) - (b.costs?.[0] ?? b.baseCost)).map((d) => d.id);
 function spendPlatinum(): string[] {
   const got: string[] = [];
   for (let again = true; again;) {
     again = false;
-    for (const p of PRIORITY) {
+    for (const p of [...PRIORITY, ...REST]) {
       const [id, upTo] = p.split(':') as [string, string?];
       if (upTo && (st.angel.levels[id] ?? 0) >= Number(upTo)) continue;
-      if (pur.buyAngelUpgrade(id)) { got.push(id); again = true; break; }
+      if ((st.angel.levels[id] ?? 0) >= ANGEL_UPGRADES[id]!.maxLevel) continue;
+      // Far away: one step closer.
+      const next = [id, pur.talentWay(id)?.path[0]].find((x) => x && pur.buyAngelUpgrade(x));
+      if (next) { got.push(next); again = true; break; }
     }
   }
+  const king = (process.env.KING ?? KING_IDS.find((k) => k === 'all_or_nothing')) as KingId;
+  if (kingsLearned(st).includes(king)) pickKing(st, king);
   return got;
 }
 
@@ -427,6 +444,14 @@ for (const kv of process.argv.slice(2).filter((a) => a.includes('='))) {
 if (process.env.CM_AT) STAFF_ROLES.casino.tablesNeeded = Number(process.env.CM_AT);
 let firstRun = 1;
 const RULE_RUN = Number(process.env.RULE_RUN ?? 4);
+// ALL: start with the whole map learned (ALL=old: only the talents from before the map), to see late runs.
+if (process.env.ALL) {
+  for (const d of Object.values(ANGEL_UPGRADES)) if (process.env.ALL !== 'old' || !TALENTS_2027.has(d.id)) st.angel.levels[d.id] = d.maxLevel;
+  st.angel.cashOuts = 9;
+  st.kings.next = process.env.ALL === 'old' ? null : ((process.env.KING ?? 'all_or_nothing') as KingId);
+  st.staffMet.floor = st.staffMet.pit = st.staffMet.casino = true;
+  st.resetRun();
+}
 if (process.env.LOAD) {
   const { snap, at, bank } = JSON.parse(readFileSync(process.env.LOAD, 'utf8'));
   t = at; firstRun = 2;

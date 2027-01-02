@@ -1,5 +1,5 @@
 /**
- * One-time clean slate (January 2027, PR #76): everyone starts from scratch.
+ * One-time clean slate (2 January 2027, PR #153; before that PR #76): everyone starts from scratch.
  *
  * Imported first by main.ts, so it runs before anything reads storage. The
  * first time this build loads in a browser it deletes everything the game has
@@ -14,7 +14,7 @@
  *
  * To force another wipe in a future build, change WIPE_FLAG and those three.
  */
-const WIPE_FLAG = '52game:clean-slate:2027-01';
+const WIPE_FLAG = '52game:clean-slate:2027-01-02';
 /** Settings, not progress. */
 const KEEP = ['52game:sfx', '52game:music', '52game:ui-scale', '52game:popup', '52game.shopfilter'];
 

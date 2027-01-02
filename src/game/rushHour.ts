@@ -114,6 +114,23 @@ export function loadRush(raw: unknown): RushState {
 let extraLengthMs: (s: GameState) => number = () => 0;
 export function setRushLengthBonus(fn: (s: GameState) => number): void { extraLengthMs = fn; }
 
+/** What the talents do to it (set by talentFx.ts, so this module imports nothing that leads back here). */
+export interface RushTalents {
+  /** How many times as fast the meter fills. */
+  faster: (s: GameState) => number;
+  /** Open House: this share of the bonus is always on and there are no rushes. 0: it isn't. */
+  openShare: (s: GameState) => number;
+  /** Is this rush followed by another? */
+  encore: (s: GameState) => boolean;
+  started: (s: GameState) => void;
+}
+let talents: RushTalents = { faster: () => 1, openShare: () => 0, encore: () => false, started: () => {} };
+export function setRushTalents(t: RushTalents): void { talents = t; }
+/** Open House is on: no meter, a smaller bonus all the time. */
+export const openHouse = (s: GameState): boolean => talents.openShare(s) > 0 && rushUnlocked(s);
+/** What Open House pays, e.g. 1.375. */
+export const openHouseMult = (s: GameState): number => 1 + rushBonus(s) * talents.openShare(s);
+
 export function rushBonus(s: GameState): number {
   return RUSH.bonus + RUSH_PER_LEVEL.boost * s.rush.levels.boost;
 }
@@ -121,7 +138,7 @@ export function rushDurationMs(s: GameState): number {
   return RUSH.durationMs + RUSH_PER_LEVEL.length * s.rush.levels.length + extraLengthMs(s);
 }
 export function rushBuildMs(s: GameState): number {
-  return RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz;
+  return (RUSH.buildMs - RUSH_PER_LEVEL.buzz * s.rush.levels.buzz) / talents.faster(s);
 }
 
 /** Popularity starts once the Floor Manager has taught it, at RUSH.tables
@@ -142,7 +159,7 @@ export function rushMeter(s: GameState, now = Date.now()): number {
 
 /** Payout multiplier every table gets from a running rush. */
 export function rushMult(s: GameState, now = Date.now()): number {
-  return rushActive(s, now) ? 1 + rushBonus(s) : 1;
+  return rushActive(s, now) ? 1 + rushBonus(s) : openHouse(s) ? openHouseMult(s) : 1;
 }
 
 export function rushUpgradeCost(id: RushUpgradeId, level: number): number {
@@ -180,6 +197,7 @@ export function startRush(s: GameState, now = Date.now()): void {
     variant: 'success',
   });
   s.events.emit('rushHour', { phase: 'start' });
+  talents.started(s);
   s.markChanged();
 }
 
@@ -197,12 +215,17 @@ export function tickRush(s: GameState, now = Date.now(), visible = true): void {
     endedFor = r.startedAt;
     // (A rush that ended while the game was closed just ends quietly.)
     if (now - r.until < 10_000) {
+      if (!openHouse(s) && rushUnlocked(s) && talents.encore(s)) {
+        s.events.emit('toast', { message: '♪ ENCORE! The crowd wants more', variant: 'success' });
+        startRush(s, now);
+        return;
+      }
       s.events.emit('rushHour', { phase: 'end' });
       s.events.emit('toast', { message: 'The Rush Hour crowd heads home. Keep shuffling to build popularity again.', variant: 'info' });
     }
     s.markChanged();
   }
-  if (!rushUnlocked(s)) return;
+  if (!rushUnlocked(s) || openHouse(s)) return;
   const growing = rushGrowing(now);
   if (growing !== wasGrowing) { wasGrowing = growing; s.markChanged(); }
   // The part of this tick that fell inside the window.

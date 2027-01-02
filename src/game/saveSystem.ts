@@ -2,14 +2,15 @@ import { mayWrite } from '../oneTab';
 import { GameState, SAVE_VERSION, StateSnapshot } from './state';
 import { slimArchive } from './uniqueShuffle';
 
-const STORAGE_KEY = '52game:save:v4';
-const BACKUP_KEY = '52game:save:v4.backup';
+const STORAGE_KEY = '52game:save:v5';
+const BACKUP_KEY = '52game:save:v5.backup';
 /** Saves from before a clean slate (cleanSlate.ts), cleared on every load: a
  *  tab left open on an old version can still write one. */
 const LEGACY_KEYS = [
   '52game:save:v1', '52game:save:v1.backup',
   '52game:save:v2', '52game:save:v2.backup',
   '52game:save:v3', '52game:save:v3.backup',
+  '52game:save:v4', '52game:save:v4.backup',
 ] as const;
 
 /** Browsers allow roughly 5M characters of localStorage per site. Keep a

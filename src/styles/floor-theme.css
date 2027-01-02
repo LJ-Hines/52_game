@@ -1570,8 +1570,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
   box-shadow: inset 0 0 0 3px var(--fx-wood-dk), var(--fx-frame-sm);
 }
 .fx-front--office   { --aw1: #6d7884; --aw2: #e8eef2; --sign: #e8eef2; }
-.fx-front--fame     { --aw1: #8a1c2c; --aw2: #f0c674; --sign: #f0c674; }
-.fx-front--ledger   { --aw1: #2f4a2a; --aw2: #efe6cc; --sign: #efe6cc; }
 .fx-front__awning {
   height: 38px;
   background: repeating-linear-gradient(90deg, var(--aw1) 0 28px, var(--aw2) 28px 56px);
@@ -1652,8 +1650,7 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-shelf--album-mid       { --acc: #6fb0a6; }
 .fx-shelf--album-volume    { --acc: #c8c2bc; }
 .fx-shelf--office          { --acc: #c8d0d8; }
-.fx-shelf--fame            { --acc: #e85d75; }
-.fx-shelf--ledger, .fx-shelf--sound { --acc: #c9b98a; }
+.fx-shelf--sound { --acc: #c9b98a; }
 .fx-shelf--dev             { --acc: #e85d75; }
 
 /* Card extras (achievements, upgrades, hands, archive, platinum) */
@@ -1946,8 +1943,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 /* Each room's accent bulbs */
 .fx-shop.is-chip .fx-shop__awning   { --b2: #d7b8f5; }
 .fx-front--office   .fx-front__awning { --b1: #ffffff; --b2: #c8d0d8; }
-.fx-front--fame     .fx-front__awning { --b2: #ff5a6e; }
-.fx-front--ledger   .fx-front__awning { --b2: #c8e6a0; }
 
 @media (prefers-reduced-motion: reduce) {
   .fx-front__awning::before,

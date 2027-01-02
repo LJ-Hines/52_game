@@ -84,7 +84,7 @@ function steps(state: GameState): TutorialStep[] {
       settleMs: 200,
       padding: 2,
       title: 'New: The Talent Ledger',
-      body: 'Spend chips here. Each circle is a talent you keep for good, so every run goes faster than the last.',
+      body: 'Spend chips here. Each card is a talent you keep for good, and it opens the way to the ones beside it.',
     },
     {
       ...manage,
@@ -93,7 +93,7 @@ function steps(state: GameState): TutorialStep[] {
       office: 'talents',
       padding: 10,
       title: 'Start With More Tables',
-      body: `It costs 1 chip and makes room for ${TABLE_CAP_STEP} more tables. Its second level opens the rest of the page.`,
+      body: `It costs 1 chip and makes room for ${TABLE_CAP_STEP} more tables. Its second level opens the way to every suit.`,
     },
     {
       ...manage,

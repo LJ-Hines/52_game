@@ -29,11 +29,12 @@ import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
-import { ACHIEVEMENTS } from './achievements';
+import { ACHIEVEMENTS, achievementInputs } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
 import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT } from './tables';
 import { RULES, RULE_CHIPS, ruleBlocksMultiHand, ruleOn } from './houseRules';
+import { payoutTables } from './talentFx';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded } from './visitors';
 import { timesText } from './casinos';
 import { MYSTERY_NAME, andTables, multiHandKnown, newTablesKnown, openMoreTables, payoutsKnown, staffKnown, tableUpgradeKnown } from './mysteries';
@@ -120,7 +121,7 @@ function deckView(s: GameState, p: Purchases, index: number, goal: number, hint:
     return {
       text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
       hint: `Table ${t.id} is at its deck cap (${have} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
-      pct: need ? s.stats.totalShuffles / need : 1, link: 'achievements', count: [s.stats.totalShuffles, need],
+      pct: need ? achievementInputs(s).totalShuffles / need : 1, link: 'achievements', count: [achievementInputs(s).totalShuffles, need],
     };
   }
   return {
@@ -235,10 +236,11 @@ function steps(s: GameState): StepDef[] {
   });
   early('sm_1', (st) => (st.achievementTiers['shuffle_master'] ?? 0) >= 1, (st) => {
     const need = ACHIEVEMENTS.shuffle_master!.tiers[0]!;
+    const have = achievementInputs(st).totalShuffles;
     return {
-      text: `Shuffle ${need} times to raise the deck cap (${Math.min(need, st.stats.totalShuffles)}/${need})`,
+      text: `Shuffle ${need} times to raise the deck cap (${Math.min(need, have)}/${need})`,
       hint: 'Shuffle Master achievements let each table hold more decks.',
-      pct: st.stats.totalShuffles / need, link: 'achievements',
+      pct: have / need, link: 'achievements',
     };
   });
   early('lc_1', (st) => (st.achievementTiers['line_collector'] ?? 0) >= 1, (st, p) => {
@@ -391,7 +393,7 @@ function steps(s: GameState): StepDef[] {
   }) });
   /** The first payout upgrade, on Table 1 where it's cheapest. */
   const firstPayout = (): void => {
-    out.push({ id: 'doubler', needs: PAYOUT_TABLES, blocked: (st) => PAYOUT_TABLES > st.tableCap, done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
+    out.push({ id: 'doubler', needs: payoutTables(s), blocked: (st) => payoutTables(st) > st.tableCap, done: (st) => st.tables.some((t) => t.doubler), view: (st, p) => {
       const cost = p.doublerCostFor('Full House', t1(st).id);
       return {
         text: `Buy a payout upgrade for Table 1 (${formatMoney(cost)})`,
@@ -401,7 +403,7 @@ function steps(s: GameState): StepDef[] {
     } });
   };
   // ── Later runs: tables 7 to 10 and the Casino Manager ──
-  const casinoAt = STAFF_ROLES.casino.tablesNeeded;
+  const casinoAt = staffTablesNeeded(s, 'casino');
   const laterTable = (n: number): void => {
     openTable(n, n === casinoAt && !staffRuledOut(s, 'casino')
       ? `At ${casinoAt} tables the Casino Manager applies for a job. Hire them to find out what they do.`
@@ -590,7 +592,7 @@ function rowName(s: GameState, id: string): [name: string, secretUntil: string |
     case 'pit_win': return ['Finish a job for the Pit Boss', !staffKnown(s, 'pit') && 'Open Table 6 to find out'];
     case 'hand_talent': return [`Talent: ${ANGEL_UPGRADES.hand_upgrades!.name}`, cash];
     case 'table_talent': return [`Talent: ${ANGEL_UPGRADES.table_upgrades!.name}`, cash];
-    case 'doubler': return ['Buy a payout upgrade', !payoutsKnown(s) && `Open Table ${PAYOUT_TABLES} to find out`];
+    case 'doubler': return ['Buy a payout upgrade', !payoutsKnown(s) && `Open Table ${payoutTables(s)} to find out`];
     case 'fill_52': return [`Fill a table to ${TABLE_DECK_COUNT} decks`, tables];
     case 'upgrade_1': return ['Upgrade a table', !tableUpgradeKnown(s) && 'Finish your first run to find out'];
     case 'casino_mgr': return ['Hire the Casino Manager', !staffKnown(s, 'casino') && 'Open Table 10 to find out'];

@@ -27,7 +27,7 @@ import { getStore } from '@netlify/blobs';
 import { addStarts, shareStarts, type StartsRow } from '../lib/starts.mts';
 import { scoreWeek, weekAt, type Week, type WeekRow } from '../lib/weekly.mts';
 
-const SEASON = 2;
+const SEASON = 3;
 const STORE = `leaderboard-${SEASON}`;
 const MAX_BODY = 8_000;
 const MAX_VALUE = 1e300;

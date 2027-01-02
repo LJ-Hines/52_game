@@ -138,6 +138,8 @@ export function slideChain(
   now = Date.now(),
   windowMs = COMBO_CONFIG.WINDOW_MS,
   speed = 1,
+  /** Warm Hands: the slide stops at the chain that pays this. */
+  floorMult = 1,
 ): 'alive' | 'started' | 'sliding' | 'ended' {
   const out = state.lastClickAt + windowMs;
   if (state.count === 0 || (!state.slidAt && now <= out)) return 'alive';
@@ -147,7 +149,9 @@ export function slideChain(
     state.slidAt = out;
     state.held = 0;
   }
+  const floor = floorMult > 1 ? Math.min(state.count, chainAt(floorMult, speed)) : 0;
   state.count -= (Math.max(0, now - state.slidAt) / 1000) * rate * (COMBO_CONFIG.SLIDE / (COMBO_CONFIG.STEP * speed));
+  state.count = Math.max(floor, state.count);
   state.slidAt = now;
   if (state.count >= 1) return started ? 'started' : 'sliding';
   state.count = state.slidAt = state.streak = 0;

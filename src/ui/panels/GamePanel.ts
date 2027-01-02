@@ -45,7 +45,8 @@ import { GamblerModal } from '../GamblerModal';
 import { CasinoBonusPicker } from '../CasinoBonusPicker';
 import { autoIntervalMs } from '../../game/trials';
 import { attachTableFire } from '../TableFire';
-import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
+import { openHouse, openHouseMult, rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
+import { TALENT, ribbonOn, rushJobOn } from '../../game/talentFx';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
 import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
@@ -57,7 +58,7 @@ import { CHALLENGES, fmtGoal, restartClock, tickChallenges } from '../../game/ch
 import { ComboMeter } from '../ComboMeter';
 import { GoalCard } from '../GoalCard';
 import { PinnedTracker } from '../PinnedTracker';
-import { collectTips, tipFill, tipsFull, tipPercent, TIPS, HOT, hotBoostMs } from '../../game/floorManager';
+import { collectTips, tipFill, tipsFull, tipPercent, TIPS, hotMult, hotBoostMs } from '../../game/floorManager';
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
@@ -306,7 +307,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (r.earn.textContent !== e) r.earn.textContent = e;
       const tg: [string, string][] = [];
       if (call === t.id) tg.push(['is-hot', '🔥 HOT']);
-      if (t.boostUntil > now) tg.push(['is-boost', `×${HOT.mult}`]);
+      if (t.boostUntil > now) tg.push(['is-boost', `×${hotMult(state)}`]);
+      if (ribbonOn(state, t, now)) tg.push(['is-boost', `NEW ×${TALENT.ribbonMult}`]);
       if (rushActive(state, now)) tg.push(['is-boost', `RUSH ×${(1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '')}`]);
       if (state.staff.floor && tipsFull(t)) tg.push(['is-tips', 'TIPS FULL']);
       if (t.lines.length >= TABLE_DECK_COUNT) tg.push(['is-up', 'FULL']);
@@ -429,9 +431,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const callFlames = flameRow('fx-fire', 5, 'tuft');
   const hotTime = h('b', { class: 'fx-tv__hot-time' }, '');
   const hotFill = h('i', {});
+  const hotTag = h('small', { class: 'fx-tagbox__tag' }, `HOT TABLE · ×${hotMult(state)}`);
   const hotBadge = h('div', { class: 'fx-tv__hot', hidden: true, role: 'status' },
     hotFlames.el,
-    h('small', { class: 'fx-tagbox__tag' }, `HOT TABLE · ×${HOT.mult}`),
+    hotTag,
     h('div', { class: 'fx-tv__hot-txt' }, hotTime),
     h('span', { class: 'fx-tv__hot-bar', aria: { hidden: 'true' } }, hotFill),
   );
@@ -813,12 +816,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     // The flames die down over the last few seconds.
     fire.set(phoneHot && here ? Math.min(1, 0.4 + left * 0.1) : 0);
     if (phoneHot) {
-      const ct = `HOT ×${HOT.mult} · ${left}S`;
+      const ct = `HOT ×${hotMult(state)} · ${left}S`;
       if (hotChip.textContent !== ct) hotChip.textContent = ct;
       hotChip.classList.toggle('is-ending', left <= 5);
     }
     tvMid.classList.toggle('is-hot', left > 0);
     hotFlames.set(here && !hotBadge.hidden);
+    write(hotTag, `HOT TABLE · ×${hotMult(state)}`);
     if (left > 0) {
       const ht = `${left}S LEFT`;
       if (hotTime.textContent !== ht) hotTime.textContent = ht;
@@ -842,10 +846,14 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         rushFill.style.transform = `scaleX(${Math.max(0, Math.min(1, rMs / rushDurationMs(state))).toFixed(3)})`;
         tvValue.classList.toggle('is-ending', rLeft <= 5);
         tvValue.title = `Rush Hour: this table pays ${x} for ${rLeft} more seconds`;
-      } else if (tvValue.title !== 'What this table made on its last shuffle') {
-        tvValue.title = 'What this table made on its last shuffle';
-        tvValueLabel.textContent = 'SHUFFLE VALUE';
-        tvValue.classList.remove('is-ending');
+      } else {
+        // What else is boosting this table, in the same words' place.
+        const lbl = ribbonOn(state, t, now) ? `NEW TABLE ×${TALENT.ribbonMult} · ${Math.ceil((t.ribbonUntil! - now) / 1000)}S`
+          : rushJobOn(state, t, now) ? `RUSH JOB · ${Math.ceil((t.rushJobAt! + TALENT.rushJobMs - now) / 1000)}S`
+          : openHouse(state) ? `OPEN HOUSE ×${openHouseMult(state).toFixed(2).replace(/\.?0+$/, '')}` : 'SHUFFLE VALUE';
+        write(tvValueLabel, lbl);
+        const tip = 'What this table made on its last shuffle';
+        if (tvValue.title !== tip) { tvValue.title = tip; tvValue.classList.remove('is-ending'); }
       }
     }
     // Pit Boss challenge
@@ -883,7 +891,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       const txt = `TABLE ${call.tableId} IS HOT! ${Math.ceil((call.until - Date.now()) / 1000)}S`;
       const sp = hotCallBtn.querySelector('span:last-child')!;
       if (sp.textContent !== txt) sp.textContent = txt;
-      hotCallBtn.title = `Jump to Table ${call.tableId} for ×${HOT.mult} payouts`;
+      hotCallBtn.title = `Jump to Table ${call.tableId} for ×${hotMult(state)} payouts`;
     }
 
     // Felt print shows this table
@@ -963,7 +971,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       if (!hc.isFirst || (only && hc !== only)) continue;
       // `score` is one card's share of what the hand paid.
       // (Phones: the deck's total is right beside it, so the hand's name will do.)
-      const name = only ? hc.handType.replace(/^(Three|Four) of/, (w) => (w[0] === 'T' ? '3 of' : '4 of')) : hc.handType;
+      const name = hc.near ? 'So Close' : only ? hc.handType.replace(/^(Three|Four) of/, (w) => (w[0] === 'T' ? '3 of' : '4 of')) : hc.handType;
       const tag = (p.tags.children[n++] ?? p.tags.appendChild(h('span', { class: 'fx-tag' }))) as HTMLElement;
       const colour = handColor(hc.handType);
       if (tag.style.getPropertyValue('--hc') !== colour) tag.style.setProperty('--hc', colour);

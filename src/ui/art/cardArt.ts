@@ -385,6 +385,18 @@ const SCENES: Record<string, Scene> = {
     p.pile(136, 55, 3); p.coin(150, 53, 5, ''); p.coin(126, 54, 4, '');
     twinkles(p, [42, 16], [134, 18], [158, 32]);
   },
+  be_back_soon: (p) => {
+    p.night();
+    p.sprite((q) => { q.disc(54, 20, 12, C.goldHi); q.disc(60, 16, 10, '#201f4a'); });
+    p.skyline('#0e1026', '#ffd84a');
+    p.rail();
+    p.sprite((q) => { // the sign on the door, and its string
+      q.line(84, 22, 100, 8, C.woodDk, 2); q.line(116, 22, 100, 8, C.woodDk, 2);
+      q.rect(66, 20, 68, 24, C.red); q.rect(69, 23, 62, 18, C.cream);
+      q.text('BACK', 74, 29, C.red); q.text('SOON', 103, 29, C.red);
+    });
+    p.pile(146, 54, 5); p.coin(58, 51, 5, '');
+  },
   unique_finder: (p) => {
     p.rays('#1c5d5d', '#236e6c');
     p.rail();

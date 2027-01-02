@@ -41,7 +41,8 @@ import {
 } from '../../game/angelPrestige';
 import { compactCards, liveRender } from '../paneKit';
 import { startCashOutTour } from '../CashOutTour';
-import { TalentLedger, holdTreeScroll, talentLedgerKey, talentLevels, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
+import { kingNext, kingNow, kingsLearned, pickKing, type KingId } from '../../game/talentFx';
+import { TalentLedger, talentLedgerKey, talentLevels, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { LUCKY_SLOTS, luckySlots, assignCharm, autoPlaceCharms } from '../../game/challenges';
@@ -279,12 +280,18 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const { active, next } = state.house;
     const rules = houseRulesOpen(state);
     const pick = chosenTable(state);
+    const kings = kingsLearned(state);
     const facts = [
       keepTableOwned(state) ? h('div', { class: 'fx-fact is-blue fx-desk__move' }, h('small', {}, 'BRING A TABLE'),
         h('div', {},
           h('select', { class: 'fx-charm__pick', dataset: { keepTable: '1' }, aria: { label: 'Table to bring into the next run' } },
             ...state.tables.map((t) => h('option', { value: String(t.id), selected: t.id === pick.id }, tableLine(t)))),
           h('span', {}, movingTable(state) ? 'Opens your next run as Table 1.' : `Comes along if you cash out ♛ ${KEEP_TABLE_CHIPS} or more.`))) : null,
+      kings.length ? h('div', { class: 'fx-fact is-blue fx-desk__move' }, h('small', {}, 'NEXT KING'),
+        h('div', {},
+          h('select', { class: 'fx-charm__pick', dataset: { kingNext: '1' }, aria: { label: 'King at work in the next run' } },
+            ...[...kings, null].map((id) => h('option', { value: id ?? 'none', selected: id === kingNext(state) }, id ? ANGEL_UPGRADES[id]!.name : 'Nobody'))),
+          h('span', {}, `${kingNow(state) ? `${ANGEL_UPGRADES[kingNow(state)!]!.name} works` : 'No King works'} this run.`))) : null,
       rules && active ? fact('HOUSE RULE', 'plum', h('span', {}, `${RULES[active].name}. Cash out to beat it: +${RULE_CHIPS} ♛, and for good: ${RULES[active].reward}.`)) : null,
       rules && next ? fact('NEXT RUN', 'plum', h('span', {}, `${RULES[next].name}. ${RULES[next].rule}`)) : null,
       // Reasons to keep this run going.
@@ -390,7 +397,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
           storeSection({ slug: 'mg-secret', title: MYSTERY_NAME, open: store.open() === 'mg-secret', body: lockedOffice() })];
       }
       const ledger = TalentLedger({ state, purchases });
-      if (open('talents')) requestAnimationFrame(() => holdTreeScroll(ledger));
       return [cashSection(open('cash')), tablesSection(open('tables')), charmsSection(open('charms')),
         storeSection({ slug: slugOf('talents'), title: 'Talent Ledger', open: open('talents'), body: ledger }),
         keepSection(open('keep'))];
@@ -417,6 +423,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
   host.addEventListener('change', (e) => {
     const keep = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-keep-table]');
     if (keep) { state.keepTableId = Number(keep.value); state.markChanged(); return; }
+    const king = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-king-next]');
+    if (king) { pickKing(state, king.value as KingId | 'none'); king.blur(); return; }
     const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-assign]');
     const add = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-add-to]');
     const picked = sel ?? add;
@@ -447,7 +455,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const pick = t.closest<HTMLElement>('[data-talent]');
     if (pick) {
       const id = pick.dataset.talent!;
-      selectTalent(id);
+      selectTalent(id, true);
       view.refresh();
       // The page was redrawn: keep keyboard focus on the same talent.
       host.querySelector<HTMLElement>(`[data-talent="${id}"]`)?.focus({ preventScroll: true });
@@ -462,13 +470,16 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const learn = t.closest<HTMLButtonElement>('[data-learn]');
     if (learn && !learn.disabled) {
       const id = learn.dataset.learn!;
-      if (purchases.buyAngelUpgrade(id)) {
-        host.querySelector(`[data-talent="${id}"]`)?.classList.add('is-flash');
+      const way = purchases.talentWay(id)?.path ?? [id];
+      if (purchases.buyAngelUpgrade(id) || purchases.learnWay(id)) {
+        for (const x of way) host.querySelector(`[data-talent="${x}"]`)?.classList.add('is-flash');
         // LEARN is drawn twice (page and phone slip): focus the one showing.
         [...host.querySelectorAll<HTMLElement>('[data-learn]:not(:disabled)')].find((b) => b.offsetParent)?.focus({ preventScroll: true });
       }
       return;
     }
+    const king = t.closest<HTMLButtonElement>('[data-king]');
+    if (king) { pickKing(state, king.dataset.king as KingId | 'none'); view.refresh(); return; }
     const rs = t.closest<HTMLButtonElement>('[data-talent-reset]');
     if (rs && !rs.disabled) {
       const c = purchases.canResetTalents();

@@ -44,6 +44,7 @@ import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
 import { jackpotSteps, playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { kingsLearned } from '../game/talentFx';
 import { selectTalent } from './TalentLedger';
 import { leaderboardSteps, startOpeningTour } from './openingTour';
 import {
@@ -77,7 +78,7 @@ const TEACHER: Record<IntroId, StaffRole> = {
   jackpot: 'pit', first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
-  stay_or_go: 'casino', two_books: 'casino', talent_reset: 'casino', automation: 'casino', moving_day: 'casino',
+  stay_or_go: 'casino', two_books: 'casino', talent_reset: 'casino', talent_map: 'casino', kings: 'casino', automation: 'casino', moving_day: 'casino',
 };
 
 const price = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
@@ -194,13 +195,35 @@ const WORDS: Record<IntroId, Intro> = {
       body: 'The table goes back to 1 deck but keeps its other upgrades. Fill it again to upgrade it again.',
     }],
   },
+  talent_map: {
+    before: () => { selectTalent('more_tables'); },
+    back: true,
+    steps: () => [{
+      target: '.fx-tl__view', view: 'manage', office: 'talents', settleMs: 200, padding: 4,
+      title: 'New: The Talent Map',
+      body: '52 talents, one for every card in the deck. Drag to look around, and pinch or scroll to zoom. The suits up top jump to each corner.',
+    }, {
+      target: '.fx-tl__entry', view: 'manage', office: 'talents', padding: 4,
+      title: 'Pick Anything',
+      body: 'Tap a card, even a far one. This shows the cheapest way to it, and LEARN takes you all the way there.',
+    }],
+  },
+  kings: {
+    before: (s) => { selectTalent(kingsLearned(s)[0] ?? 'conductor'); },
+    back: true,
+    steps: () => [{
+      target: '.fx-tl__entry', view: 'manage', office: 'talents', settleMs: 200, padding: 4,
+      title: 'Your First King',
+      body: 'Kings change the rules, and each has a catch. Only one works at a time. Pick who works next, here or on the Cash Out page, and they swap when you cash out.',
+    }],
+  },
   first_chip: {
     before: () => { selectTalent('more_tables'); },
     back: true,
     steps: (s) => [{
       target: '.fx-tl__node[data-talent="more_tables"]', view: 'manage', office: 'talents', settleMs: 200, padding: 10,
       title: 'Spend Your First Chip',
-      body: 'New run, and you have platinum to spend! Each circle is a talent. Start with this one.',
+      body: 'New run, and you have platinum to spend! Each card is a talent. Start with this one.',
     }, {
       target: '.fx-tl__learn[data-learn="more_tables"]', view: 'manage', office: 'talents', padding: 6,
       tryIt: () => perkLevel(s.angel.levels, 'more_tables') > 0,
@@ -209,7 +232,7 @@ const WORDS: Record<IntroId, Intro> = {
     }, {
       target: '.fx-tl__book', view: 'manage', office: 'talents', padding: 2,
       title: 'Talents Are for Good',
-      body: 'No cash-out takes them away. Come back with every chip you earn!',
+      body: 'No cash-out takes them away. Drag the map to look ahead, and tap any card to see the way to it.',
     }],
   },
   bounties: {
@@ -471,7 +494,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     intro('first_charm'),
     intro('payouts'),
     [state.platinumUnlocked, 'Cashing out and the talent tree', () => startCashOutTour(state, true)],
-    intro('talent_reset'),
+    intro('talent_map'), intro('kings'), intro('talent_reset'),
     intro('bounties'), intro('stay_or_go'), intro('two_books'), intro('house_rules'), intro('table_types'),
     [payTablesUnlocked(state), 'Pay tables', () => startPayTableTour(state, true)],
     intro('automation'), intro('auto_buy'), intro('moving_day'), intro('charm_forge'),

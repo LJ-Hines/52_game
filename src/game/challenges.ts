@@ -21,6 +21,7 @@ import type { GameState, TableState } from './state';
 import { ACHIEVEMENTS } from './achievements';
 import { baseIntervalMs } from './trials';
 import { RARITY_ORDER, charmFit, charmsOn, loadTarget, rollTarget, type LuckyCharm, type Rarity } from './luckyCharms';
+import { onJackpot } from './talentFx';
 
 // ── Lucky Slots (the charms themselves are in luckyCharms.ts) ───────────
 /** Charms each table holds before any Lucky Slot upgrades. */
@@ -321,6 +322,7 @@ export function openBox(s: GameState, rnd = Math.random): BoxResult | null {
     s.stats.lifetimeMoney += amount;
     s.pit.jackpotWins += 1;
     s.pit.jackpotBest = Math.max(s.pit.jackpotBest, amount);
+    onJackpot(s);
     s.events.emit('purchase', { kind: 'jackpot', cost: 0 });
     s.markChanged();
     return { kind: 'jackpot', amount };

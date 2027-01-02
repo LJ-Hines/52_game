@@ -24,7 +24,7 @@ import { SaveSystem } from '../../game/saveSystem';
 import { h, replaceChildren } from '../../utils/dom';
 import { boxTag } from '../tagBox';
 import { ask, askText, showText, tell } from '../Ask';
-import { formatMoney, formatFull, formatShort } from '../../utils/format';
+import { formatMoney, formatFull } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { previewCue, sampleSfx } from '../../game/gameAudio';
 import { MYSTERY_NAME, sfxMystery } from '../../game/mysteries';
@@ -34,8 +34,10 @@ import { TRACKS, isMusicOn, isTrackOn, onMusicChange, playingTrack, setMusicOn, 
 import { UI_SCALE_OPTIONS, getUiScalePref, setUiScalePref, uiZoom, maxZoom, onUiZoomChange } from '../uiScale';
 import { ACHIEVEMENTS } from '../../game/achievements';
 import { RANDOM_VISITORS, VISITOR_NAMES } from '../../game/visitors';
-import { PaneFront, shelf } from '../paneKit';
-import { phonePager } from '../phonePager';
+import { Storefront, storeSection, type SectionSign } from '../storefront';
+import { sectionPages } from '../sectionPages';
+import { handArt } from '../art/cardArt';
+import { officeArt } from '../art/officeArt';
 import { VolumeSliders } from '../VolumeSliders';
 import { Tutorial } from '../Tutorial';
 import { INTRO_IDS } from '../../game/intros';
@@ -51,25 +53,15 @@ interface Deps {
 const HANDS_LEFT = 52;
 
 /**
- * StatsPanel — "The Ledger": the lifetime numbers as an accounts book,
- * then the player's paperwork (profile, sound, save data, dev tools).
+ * StatsPanel: the lifetime numbers, then the player's sound, settings and save,
+ * in the signs-and-lines frame the Shop has (ui/storefront.ts). Phones cut a
+ * section that is too tall into pages (ui/sectionPages.ts).
  *
  * Built once. Numbers and save status update in place on every change,
  * so the display-name box keeps focus while you type and buttons are
  * never swapped out under the cursor.
  */
 export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
-  const front = PaneFront({
-    theme: 'ledger',
-    title: 'THE LEDGER',
-    sub: 'Every number the house keeps on you, plus your profile, sound and save data.',
-    purses: [
-      { label: 'UNIQUE SHUFFLES', icon: '✦', tone: 'blue' },
-      { label: 'RUN SHUFFLES', icon: '♠', tone: 'mint' },
-      { label: 'LIFETIME EARNED', icon: '$', tone: 'gold' },
-    ],
-  });
-
   // ── The books ──────────────────────────────────────────────────────
   type Line = { label: string; get: () => string; full?: () => string };
   /** For good, so not the bonus casino's (state.home). */
@@ -77,21 +69,21 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const s = (): typeof state.stats => state.stats;
   const groups: { title: string; lines: Line[] }[] = [
     { title: 'MONEY & PLAY', lines: [
-      { label: 'Unique shuffles, all time', get: () => formatFull(real().shuffleArchive.uniqueCount) },
+      { label: 'Unique shuffles', get: () => formatFull(real().shuffleArchive.uniqueCount) },
       { label: 'Run shuffles', get: () => formatFull(state.runShuffles) },
       { label: 'Lifetime $ earned', get: () => formatMoney(real().stats.lifetimeMoney), full: () => formatFull(real().stats.lifetimeMoney) },
       { label: 'This-run $ earned', get: () => formatMoney(s().runMoney), full: () => formatFull(s().runMoney) },
       { label: 'Decks bought', get: () => formatFull(s().totalLinesBought) },
     ] },
     { title: 'HANDS FOUND', lines: [
-      { label: 'Pairs found', get: () => formatFull(s().totalPairs) },
-      { label: 'Two pairs found', get: () => formatFull(s().twoPairsFound) },
-      { label: 'Three of a kinds found', get: () => formatFull(s().threeOfAKindsFound) },
-      { label: 'Straights found', get: () => formatFull(s().straightsFound) },
-      { label: 'Full houses found', get: () => formatFull(s().fullHousesFound) },
-      { label: 'Four of a kinds found', get: () => formatFull(s().fourOfAKindsFound) },
-      { label: 'Straight flushes found', get: () => formatFull(s().straightFlushesFound) },
-      { label: 'Royal flushes found', get: () => formatFull(s().royalFlushesFound) },
+      { label: 'Pairs', get: () => formatFull(s().totalPairs) },
+      { label: 'Two pairs', get: () => formatFull(s().twoPairsFound) },
+      { label: 'Three of a kinds', get: () => formatFull(s().threeOfAKindsFound) },
+      { label: 'Straights', get: () => formatFull(s().straightsFound) },
+      { label: 'Full houses', get: () => formatFull(s().fullHousesFound) },
+      { label: 'Four of a kinds', get: () => formatFull(s().fourOfAKindsFound) },
+      { label: 'Straight flushes', get: () => formatFull(s().straightFlushesFound) },
+      { label: 'Royal flushes', get: () => formatFull(s().royalFlushesFound) },
     ] },
     { title: 'FLUSHES FOUND BY SUIT', lines: [
       { label: 'Spades ♠', get: () => formatFull(s().flushesBySuit.Spades) },
@@ -101,16 +93,14 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     ] },
   ];
   const cells: { line: Line; el: HTMLElement }[] = [];
-  const books = h('div', { class: 'fx-ledger' },
-    ...groups.map((g) => h('div', { class: 'fx-ledger__page fx-tagbox' },
-      boxTag(g.title, 'h4'),
-      ...g.lines.map((line) => {
-        const el = h('b', {}, '');
-        cells.push({ line, el });
-        return h('div', { class: 'fx-ledger__line' }, h('span', {}, line.label), h('i', { aria: { hidden: 'true' } }), el);
-      }),
-    )),
-  );
+  const books = groups.map((g) => h('div', { class: 'fx-ledger__page fx-tagbox' },
+    boxTag(g.title, 'h4'),
+    ...g.lines.map((line) => {
+      const el = h('b', {}, '');
+      cells.push({ line, el });
+      return h('div', { class: 'fx-ledger__line' }, h('span', {}, line.label), h('i', { aria: { hidden: 'true' } }), el);
+    }),
+  ));
 
   // ── Paperwork ──────────────────────────────────────────────────────
   const paper = (title: string, ...children: (Node | null)[]): HTMLElement =>
@@ -145,7 +135,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   }) as HTMLInputElement;
   const sfxCount = h('p', { class: 'fx-paper__fine' }, '');
   const audio = paper('SOUND EFFECTS',
-    h('p', { class: 'fx-paper__tip' }, 'Every sound has its own switch in the lists. Ticking one plays it.'),
+    h('p', {}, 'Every sound has its own switch in the lists. Ticking one plays it.'),
     h('label', { class: 'fx-paper__toggle' }, sfx, h('span', {}, 'Sound effects')),
     h('div', { class: 'fx-paper__btns' },
       h('button', { class: 'fx-paper__btn', type: 'button', onClick: () => setAllSfx(true) }, 'TICK ALL'),
@@ -179,6 +169,8 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     if (sfxCount.textContent !== text) sfxCount.textContent = text;
   };
   let sfxKey = '';
+  /** Cut the open section into pages again. */
+  let relay = (): void => {};
   /** List every sound whose moment the player knows about. The rest stay a
    *  "???" with how to unlock them, one line per hint. */
   const listSfx = (): void => {
@@ -194,6 +186,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         ...[...secrets].map((t) => h('p', { class: 'fx-paper__secret' }, h('b', {}, MYSTERY_NAME), ' ', t)));
     }
     syncSfx();
+    relay();
   };
   listSfx();
 
@@ -211,7 +204,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   });
   const trackList = h('div', { class: 'fx-paper__tracks', role: 'group', aria: { label: 'Tracks' } }, ...trackRows.map((r) => r.el));
   const music = paper('MUSIC',
-    h('p', { class: 'fx-paper__tip' }, 'Tick one track to loop it, or a few to have them take turns.'),
+    h('p', {}, 'Tick one track to loop it, or a few to have them take turns.'),
     h('label', { class: 'fx-paper__toggle' }, musicSwitch, h('span', {}, 'Music')),
     trackList,
   );
@@ -235,7 +228,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       }),
       h('span', {}, label));
   const popups = paper('POP-UPS',
-    h('p', {}, 'The weekly recap is always in the Hall of Fame too.'),
+    h('p', { class: 'fx-paper__aside' }, 'The weekly recap is always on the Leaderboard too.'),
     popupToggle('news', 'Bubbles for achievements, rare hands and more'),
     popupToggle('weekly', 'Weekly recap, every Monday'),
     popupToggle('pool', 'Shared shuffle milestones'),
@@ -324,7 +317,7 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
           onClick: () => {
             setDevTools(false);
             syncDev();
-            pager.show('paperwork');
+            store.show('save');
           },
         }, 'HIDE THESE BUTTONS'),
         h('button', {
@@ -343,6 +336,16 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
             saveSystem.save();
           },
         }, '+$10Qi CASH'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
+            state.angel.angelsBanked += 100;
+            state.angel.angelsLifetime += 100;
+            state.events.emit('toast', { message: 'TEST · 100 platinum for the Talent Ledger', variant: 'info' });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, '+100 PLATINUM'),
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
@@ -646,28 +649,43 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     codeInput.blur(); // puts the phone keyboard away
     setDevTools(true);
     syncDev();
-    pager.show('dev');
-    // On phones the pager has already turned to it.
-    if (!root.classList.contains('has-pager')) devShelf.scrollIntoView({ block: 'start' });
+    store.show('dev');
   });
   const code = paper('ENTER CODE', codeForm, codeNote);
 
-  const paperwork = shelf({ slug: 'ledger', page: 'paperwork', title: 'Paperwork', body: [profile, code, popups, display, save], layout: 'free' });
-  const sounds = shelf({ slug: 'sound', title: 'Sound', body: [volume, audio, music, ...sfxBoxes], layout: 'free' });
-  const devShelf = shelf({ slug: 'dev', title: 'Back Room', body: [soundCheck, dev], layout: 'free' });
-  /** Put the Back Room on the page, or take it off (the phone pager follows). */
-  const syncDev = (): void => {
-    if (devToolsOn()) sounds.after(devShelf);
-    else devShelf.remove();
-  };
-
-  const root = h('div', { class: 'view fx-pane view--stats' },
-    front.el,
-    shelf({ slug: 'ledger', page: 'books', title: 'The Books', blurb: 'Lifetime totals across every run.', body: books, layout: 'free' }),
-    paperwork,
-    sounds,
-  );
-  syncDev();
+  // ── The signs, and what's behind each ──────────────────────────────
+  const SECTIONS: (SectionSign & { title: string; boxes: HTMLElement[] })[] = [
+    { slug: 'me', name: 'YOU', title: 'You', boxes: [profile, books[0]!], art: () => [officeArt('card')] },
+    { slug: 'found', name: 'HANDS', title: 'Hands found', boxes: [books[1]!, books[2]!], art: () => [handArt('Full House')] },
+    { slug: 'sound', name: 'SOUND', title: 'Sound', boxes: [volume, audio, music], art: () => [officeArt('speaker')] },
+    { slug: 'effects', name: 'EFFECTS', label: 'A switch for every sound', title: 'Sound effects', boxes: sfxBoxes, art: () => [officeArt('list')] },
+    { slug: 'settings', name: 'SETTINGS', title: 'Settings', boxes: [popups, display], art: () => [officeArt('sliders')] },
+    { slug: 'save', name: 'SAVE', title: 'Save data', boxes: [save, code], art: () => [officeArt('disk')] },
+    { slug: 'dev', name: 'TESTS', title: 'Back Room', boxes: [soundCheck, dev], art: () => [officeArt('wrench')] },
+  ];
+  const store = Storefront({
+    id: 'stats', cls: 'fx-pane view--stats', title: 'THE LEDGER', label: 'Numbers and settings',
+    onOpen: () => syncSections(),
+  });
+  const { root, counter } = store;
+  const rooms = new Map(SECTIONS.map((x) => [x.slug, storeSection({
+    slug: x.slug, title: x.title, open: false, body: h('div', { class: 'fx-shelf__free' }, ...x.boxes),
+  })]));
+  const pages = sectionPages(root, counter, { items: '.fx-shelf__free > *' });
+  /** Show the open section. The Back Room is only there once its code is in. */
+  function syncSections(): void {
+    const on = SECTIONS.filter((x) => x.slug !== 'dev' || devToolsOn());
+    store.setSigns(on.map(({ slug, name, label, title, art }) => ({ slug, name, label: label ?? title, art })));
+    for (const [slug, el] of rooms) {
+      el.hidden = slug !== store.open();
+      if (!on.some((x) => x.slug === slug)) el.remove();
+      else if (!el.isConnected && !counter.contains(el)) counter.append(el);
+    }
+    requestAnimationFrame(pages.lay);
+  }
+  const syncDev = syncSections;
+  relay = () => requestAnimationFrame(pages.lay);
+  syncSections();
 
   function sync(): void {
     for (const { line, el } of cells) {
@@ -676,9 +694,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
       const t = line.full?.() ?? '';
       if (el.title !== t) el.title = t;
     }
-    front.setPurse(0, formatShort(real().shuffleArchive.uniqueCount), formatFull(real().shuffleArchive.uniqueCount));
-    front.setPurse(1, formatShort(state.runShuffles), formatFull(state.runShuffles));
-    front.setPurse(2, formatMoney(real().stats.lifetimeMoney));
     const ls = `Last saved: ${state.lastSaveAt ? new Date(state.lastSaveAt).toLocaleString() : 'never'}.`;
     if (lastSaved.textContent !== ls) lastSaved.textContent = ls;
     const err = state.lastSaveError;
@@ -694,10 +709,6 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
   const offScale = onUiZoomChange(syncScale);
   const offMusic = onMusicChange(syncMusic);
   const offSfx = onSfxChange(syncSfx);
-  const pager = phonePager(root, {
-    id: 'stats',
-    shelves: { books: ['▤', 'THE BOOKS'], paperwork: ['✎', 'SETTINGS'], sound: ['♪', 'SOUND'], dev: ['⚙', 'BACK ROOM'] },
-  });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); offSfx(); sliders.off(); pager.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offScale(); offMusic(); offSfx(); sliders.off(); pages.off(); store.off(); };
   return root;
 }

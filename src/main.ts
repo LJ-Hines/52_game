@@ -50,6 +50,7 @@ import './styles/fame.css';
 import './styles/shop.css';
 import './styles/trophies-hands.css';
 import './styles/vault-workshop.css';
+import './styles/ledger.css';
 import './styles/back-room.css';
 import './styles/back-office.css';
 import './styles/job-board.css';
@@ -79,6 +80,7 @@ import { signStaffOn, tickVisitors } from './game/visitors';
 import { awayBuyer, tickAutomation } from './game/prestigePerks';
 import { tickFloorManager } from './game/floorManager';
 import { tickOffers } from './game/offers';
+import { tickTalents } from './game/talentFx';
 import { tickRush } from './game/rushHour';
 import { tickTrials } from './game/trials';
 import { tickBounties } from './game/bounties';
@@ -325,6 +327,7 @@ setInterval(() => {
   // Rush Hour: the popularity meter only fills while the game is on
   // screen, for 20 s after the last shuffle.
   tickRush(state, Date.now(), !document.hidden);
+  if (!document.hidden && !state.bonusRun) tickTalents(state);
   // Challenges: end one whose 3 minutes are up.
   tickTrials(state);
   if (!state.bonusRun) tickBounties(state);

@@ -4,7 +4,7 @@
  * Click it to open Achievements; pin a different one with ☆ on any card there.
  */
 import type { GameState } from '../game/state';
-import { ACHIEVEMENTS, progressFor, handInputs, staffInputs, setInputs } from '../game/achievements';
+import { ACHIEVEMENTS, achievementInputs, progressFor } from '../game/achievements';
 import { MYSTERY_NAME, achievementMystery, rewardText } from '../game/mysteries';
 import { h } from '../utils/dom';
 import { formatMoney, formatShort } from '../utils/format';
@@ -39,21 +39,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       card.paint({ ...none, icon: '?', name: MYSTERY_NAME, text: mystery.split('. ')[0]!, title: `${mystery}\n${none.title}` });
       return;
     }
-    const prog = progressFor(def, {
-      totalShuffles: state.stats.totalShuffles,
-      totalLinesBought: state.stats.totalLinesBought,
-      ...handInputs(state),
-      lifetimeMoney: state.stats.lifetimeMoney,
-      uniqueShuffles: state.shuffleArchive.uniqueCount,
-      bestCombo: state.combo.bestChain,
-      bestHold: state.combo.bestHold,
-      momentCounts: state.momentCounts,
-      autoShuffleUnlocked: state.shop.autoShuffleUnlocked,
-      casinosOwned: state.totalCharms(),
-      ...staffInputs(state),
-      ...setInputs(state),
-      claimedTiers: state.achievementTiers,
-    });
+    const prog = progressFor(def, { ...achievementInputs(state), claimedTiers: state.achievementTiers });
     const look = { art: def.id, icon: def.emblem ?? '★', name: def.name };
     if (prog.complete) {
       card.paint({
@@ -63,7 +49,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       });
       return;
     }
-    const num = def.metric === 'lifetime $' ? formatMoney : formatShort;
+    const num = /^lifetime \$|^cash while/.test(def.metric ?? '') ? formatMoney : formatShort;
     const text = def.describe(prog.tier);
     const reward = rewardText(state, def, prog.tier + 1);
     card.paint({

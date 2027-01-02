@@ -56,9 +56,11 @@ import {
   loadChipShop,
 } from './chipShop';
 import { CHALLENGE_TABLES, PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
+import { emptyAway, forgetRunHolds, loadAway, type AwayHold } from './awayHold';
 import { movingTable, moveTable } from './keptTable';
 import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
+import { TALENT, emptyKings, kingNow, loadKings, noteCharms, planPayout, swapKings, type KingState } from './talentFx';
 
 export interface LineState {
   id: number; // 0 = main line; 1..N = auto lines
@@ -112,6 +114,12 @@ export interface TableState {
   kept?: boolean;
   /** Automatic buying is switched off for this table. */
   autoOff?: boolean;
+  /** Cash spent on the decks on it (Full House Rebate). */
+  deckSpend?: number;
+  /** Ribbon Cutting pays until then (Date.now()). */
+  ribbonUntil?: number;
+  /** Transient: when its last Rush Job began (Date.now()). */
+  rushJobAt?: number;
 }
 
 /** Hands a table's payout upgrade can raise to ×2 (one per table). */
@@ -159,6 +167,8 @@ export interface TableSnapshot {
   luckySlots?: number;
   kept?: boolean;
   autoOff?: boolean;
+  deckSpend?: number;
+  ribbonUntil?: number;
 }
 
 /** Automation Desk switches (each only acts once its upgrade is bought). */
@@ -327,6 +337,10 @@ export type ShopSubTab = 'cash' | 'chip';
 
 export interface StateSnapshot {
   version: number;
+  kings?: KingState;
+  charmAlbum?: string[];
+  visitorDeals?: Record<string, number>;
+  ripplesUntil?: number;
   /** Saved since upgrading tables became a talent (see loadFromJSON). */
   tableUpgradeTalent?: boolean;
   /** Saved since Hand Upgrades became a talent (see loadFromJSON). */
@@ -355,6 +369,7 @@ export interface StateSnapshot {
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
   tipJarsCollected?: number;
+  away?: unknown;
   hotSprees?: number;
   rush?: unknown;
   offers?: unknown;
@@ -461,6 +476,8 @@ export type GameEvents = {
   /** `tableId`: the table it was bought for, if it belongs to one. */
   purchase: { kind: string; cost: number; tableId?: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
+  /** A talent just did something worth telling (news.ts shows it). */
+  talent: { id: string; text: string; sub: string; tableId?: number };
   achievement: { id: string; tier: number };
   cashout: { angelsGained: number };
   /** Hand-Upgrade row tier-up event. */
@@ -509,7 +526,7 @@ export type GameEvents = {
 
 /** Save format version. v3 adds: shuffle archive, combo, daily, moments,
  *  profile, runStartedAt for the unique-shuffle pillar + leaderboard. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export class GameState {
   readonly events = new EventBus<GameEvents>();
@@ -539,6 +556,10 @@ export class GameState {
   platinumSeen = false;
   /** Tip jars emptied, ever (Tip Collector). */
   tipJarsCollected = 0;
+  /** Cash made while away, and what achievements don't count yet (awayHold.ts). */
+  away: AwayHold = emptyAway();
+  /** No achievement is claimed right now: a trip away is being worked out. Not saved. */
+  achievementsWait = false;
   /** 10-second manual shuffle sprees at a hot table, ever (Hot Hands). */
   hotSprees = 0;
   /** Rush Hour: popularity meter, the current rush, shop levels. */
@@ -561,6 +582,16 @@ export class GameState {
   parkedBonus: StateSnapshot | null = null;
   /** On/off switches for the Automation Desk upgrades the player owns. */
   autoDesk: AutoDesk = { tips: true, decks: true, pit: true, tables: true, shop: true, upgrades: true };
+  /** Who sits in the king's seat (talentFx.ts). */
+  kings: KingState = emptyKings();
+  /** Lucky Charms ever collected, as "rarity:target" (Charm Album). */
+  charmAlbum = new Set<string>();
+  /** Deals made with each kind of visitor, ever (Familiar Faces). */
+  visitorDeals: Record<string, number> = {};
+  /** Ripples: every table pays double until then. */
+  ripplesUntil = 0;
+  /** Transient: when Royal Treatment last paid. */
+  royalAt = 0;
   /** Times the whole Hands collection was found (laps.ts). Kept for good. */
   collectionLaps = 0;
   /** The table picked to come along at the next cash-out (Moving Day); null = the strongest. */
@@ -671,7 +702,8 @@ export class GameState {
 
   /** Most tables the floor holds this run: 6, raised by the More Tables talent. */
   get tableCap(): number {
-    return Math.min(ruleTableCap(this), tableCapAt(perkLevel(this.angel.levels, 'more_tables')));
+    return Math.min(ruleTableCap(this), tableCapAt(perkLevel(this.angel.levels, 'more_tables')),
+      kingNow(this) === 'the_boutique' ? TALENT.boutique.tables : Infinity);
   }
   /** Platinum, cashing out and the Talent Ledger: from the first time every
    *  hand is found, for good. */
@@ -884,6 +916,10 @@ export class GameState {
   startingDecks(): number {
     return Math.max(0, Math.min(Math.max(bonusStartDecks(this), HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0), this.maxLines));
   }
+  /** The hand Payout Plan starts a table's payout upgrade on. */
+  planHand(tableId: number): TableDoubler {
+    return autoDoubler(tableId);
+  }
   /** Put a new table's Head Start decks on it. */
   fillStartingDecks(t: TableState): void {
     this.addDecks(t, 1 + this.startingDecks() - t.lines.length);
@@ -894,6 +930,8 @@ export class GameState {
     const moving = movingTable(this);
     // The run's House Rule is beaten, and the one picked for this run begins.
     turnRules(this);
+    swapKings(this);
+    this.ripplesUntil = 0;
     // Tables + charms are run-bound (like Casinos were): back to one table,
     // plus any Table Deeds, each opening with its Head Start decks.
     this.tables = Array.from({ length: Math.min(this.tableCap, 1 + Math.min(4, lv('table_deeds'))) }, (_, i) => makeTable(i + 1, i));
@@ -901,7 +939,7 @@ export class GameState {
     // Moving Day: one table comes along and opens the run as Table 1.
     if (moving) this.tables[0] = moveTable(this, moving);
     this.keepTableId = null;
-    for (const t of this.tables) { fitTable(this, t); this.fillStartingDecks(t); }
+    for (const t of this.tables) { fitTable(this, t); this.fillStartingDecks(t); planPayout(this, t); }
     this.staff = { floor: false, pit: false, casino: false };
     // Every run fills its own book: finding them all is what ends a run.
     this.handsBanked += collectionTotals(this.handCollection).discovered;
@@ -923,6 +961,7 @@ export class GameState {
     this.stats.runMoney = 0;
     this.runShufflesFrom = this.stats.totalShuffles;
     this.stats.totalLinesBought = 0;
+    forgetRunHolds(this);
     // Achievements + unique-shuffle archive persist.
     // maxLines is derived from achievementTiers['shuffle_master'] — survives
     // prestige automatically because the achievement does.
@@ -936,7 +975,7 @@ export class GameState {
       autoShuffleUnlocked: lv('head_start') >= 1,
       autoShuffleEnabled: lv('head_start') >= 1,
       autoShuffleSpeedTier: 0,
-      nightSafeTier: 0,
+      nightSafeTier: lv('night_shift') ? this.shop.nightSafeTier : 0,
       valetTier: 0,
       tipJarTier: 0,
       flushUpgradeBought: false,
@@ -1044,6 +1083,7 @@ export class GameState {
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
+      away: { cash: this.away.cash, held: { ...this.away.held } },
       hotSprees: this.hotSprees,
       rush: this.rush,
       offers: this.offers,
@@ -1054,6 +1094,10 @@ export class GameState {
       ...(this.bonusRun ? { bonusRun: this.bonusRun } : {}),
       ...(this.parkedBonus ? { bonusCasino: this.parkedBonus } : {}),
       autoDesk: { ...this.autoDesk },
+      kings: { ...this.kings },
+      charmAlbum: (noteCharms(this), [...this.charmAlbum]),
+      visitorDeals: this.visitorDeals,
+      ...(this.ripplesUntil > Date.now() ? { ripplesUntil: this.ripplesUntil } : {}),
       payTables: this.payTables,
       collectionLaps: this.collectionLaps,
       handsBanked: this.handsBanked,
@@ -1120,6 +1164,8 @@ export class GameState {
         luckySlots: t.luckySlots,
         ...(t.kept ? { kept: true } : {}),
         ...(t.autoOff ? { autoOff: true } : {}),
+        ...(t.deckSpend ? { deckSpend: t.deckSpend } : {}),
+        ...((t.ribbonUntil ?? 0) > Date.now() ? { ribbonUntil: t.ribbonUntil } : {}),
       })),
       keepTableId: this.keepTableId,
       activeTableId: this.activeTableId,
@@ -1173,6 +1219,7 @@ export class GameState {
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);
     this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
+    this.away = loadAway(snap.away);
     this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
     this.rush = loadRush(snap.rush);
     this.offers = loadOffers(snap.offers);
@@ -1184,6 +1231,10 @@ export class GameState {
     this.bounties = loadBounties(snap.bounties, this.stats.royalFlushesFound, this.pit.completed);
     const ad = snap.autoDesk ?? {};
     this.autoDesk = { tips: ad.tips !== false, decks: ad.decks !== false, pit: ad.pit !== false, tables: ad.tables !== false, shop: ad.shop !== false, upgrades: ad.upgrades !== false };
+    this.kings = loadKings(snap.kings);
+    this.charmAlbum = new Set(ids(snap.charmAlbum) ?? []);
+    this.visitorDeals = Object.fromEntries(Object.entries(snap.visitorDeals ?? {}).map(([k, n]) => [k, Math.max(0, Math.floor(Number(n) || 0))]));
+    this.ripplesUntil = Math.max(0, Number(snap.ripplesUntil) || 0);
     this.payTables = loadPayTables(snap.payTables);
     this.missionsUnlocked = snap.missionsUnlocked === true || snap.staff?.floor === true;
     this.visitorIntroDone = snap.visitorIntroDone === true;
@@ -1329,6 +1380,8 @@ export class GameState {
         luckySlots: typeof t.luckySlots === 'number' && t.luckySlots > 0 ? Math.floor(t.luckySlots) : 0,
         kept: t.kept === true,
         autoOff: t.autoOff === true,
+        deckSpend: Math.max(0, Number(t.deckSpend) || 0),
+        ribbonUntil: Math.max(0, Number(t.ribbonUntil) || 0),
       }));
     } else {
       // Migration from pre-floor saves: in-progress lines become Table 1,

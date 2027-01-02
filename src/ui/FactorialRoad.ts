@@ -74,7 +74,7 @@ function barBox(total: number): HTMLElement {
   const pct = percentFound(total);
   // The zeros are dimmed so the digits that count can be found at all.
   const lead = /^[0.]*/.exec(pct)![0];
-  return h('div', { class: 'fx-tagbox fx-road fx-trip__far fx-part' },
+  return h('div', { class: 'fx-tagbox fx-road fx-trip__far' },
     boxTag('HOW FAR WE\'VE GOT', 'small'),
     h('b', { class: 'fx-pool__value' }, total.toLocaleString('en-US')),
     h('span', { class: 'fx-trip__label' }, 'different decks found, out of'),
@@ -96,7 +96,7 @@ function squaresBox(total: number): HTMLElement {
   const at = roadPosition(total);
   const full = Math.floor(at);
   const marks = new Map(LANDMARKS.map((m) => [landmarkSquare(m.at), m]));
-  return h('div', { class: 'fx-tagbox fx-trip__digits fx-part' },
+  return h('div', { class: 'fx-tagbox fx-trip__digits' },
     boxTag(`${full} OF ${ROAD_SQUARES} SQUARES`, 'small'),
     h('span', { class: 'fx-trip__label' }, full < ROAD_SQUARES ? `Each is ×10 the last. Next: ${bigNumber(nextSquareAt(total))}` : 'Every square is full.'),
     h('div', {

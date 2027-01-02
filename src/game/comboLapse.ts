@@ -5,10 +5,11 @@
  */
 import { computeAngelEffects } from './angelPrestige';
 import { INSURANCE_SLOWS } from './chipShop';
-import { COMBO_CONFIG, chainSpeed, chainStepText, effectiveComboCap, slideChain } from './combo';
+import { COMBO_CONFIG, chainAt, chainSpeed, computeMultiplier, chainStepText, effectiveComboCap, slideChain } from './combo';
 import { HOT_STREAK_COMBO_WINDOW_MS, isHotStreakActive } from './consumables';
 import { SET_IDS, SET_TUNING, hasSet } from './sets';
 import type { GameState } from './state';
+import { TALENT, has, kingSlide } from './talentFx';
 
 /** The chain's cap: ×2, raised by platinum talents and Combo Chainer tiers. */
 export const chainCap = (state: GameState): number => effectiveComboCap(
@@ -24,11 +25,20 @@ export const chainStepOf = (state: GameState): string => chainStepText(chainSpee
 
 /** How fast this player's chain slides: 1, or less with Combo King and Combo Insurance. */
 export const slideRate = (state: GameState): number =>
-  (hasSet(state, SET_IDS.comboKing) ? SET_TUNING.comboKingSlide : 1) * (1 - INSURANCE_SLOWS * state.chipShop.comboInsurance);
+  kingSlide(state) * (hasSet(state, SET_IDS.comboKing) ? SET_TUNING.comboKingSlide : 1) * (1 - INSURANCE_SLOWS * state.chipShop.comboInsurance);
+
+/** Warm Hands: where the slide stops (1: all the way down). */
+export const warmFloor = (state: GameState): number => (has(state, 'warm_hands') ? TALENT.warmMult : 1);
+/** The chain has slid as far as it goes, and waits for the player. */
+export const chainWaiting = (state: GameState): boolean =>
+  state.combo.slidAt > 0 && warmFloor(state) > 1 && state.combo.count <= chainAt(warmFloor(state), chainSpeedOf(state));
+/** What the chain is worth right now, sliding or not. */
+export const chainMult = (state: GameState): number =>
+  computeMultiplier(Math.floor(state.combo.count), chainCap(state), chainSpeedOf(state));
 
 export function settleCombo(state: GameState): void {
   if (state.combo.count === 0) return;
   const windowMs = isHotStreakActive(state.consumables) ? HOT_STREAK_COMBO_WINDOW_MS : COMBO_CONFIG.WINDOW_MS;
-  const result = slideChain(state.combo, slideRate(state), chainCap(state), Date.now(), windowMs, chainSpeedOf(state));
+  const result = slideChain(state.combo, slideRate(state), chainCap(state), Date.now(), windowMs, chainSpeedOf(state), warmFloor(state));
   if (result === 'started' || result === 'ended') state.events.emit('comboChange', { count: state.combo.count, multiplier: 1 });
 }

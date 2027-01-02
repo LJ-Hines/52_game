@@ -47,6 +47,6 @@ export function moveTable(s: GameState, t: TableState): TableState {
   }
   return {
     ...t, id: 1, slot: 0, kept: true, autoOff: false, tips: 0, tipMs: 0, earned: 0, boostUntil: 0,
-    lastShuffleGain: 0, bestShuffleGain: 0, lastTopHand: null, lastBestHand: null, lastBestCards: [], lastShuffleAt: 0,
+    lastShuffleGain: 0, bestShuffleGain: 0, lastTopHand: null, lastBestHand: null, lastBestCards: [], lastShuffleAt: 0, ribbonUntil: 0, rushJobAt: 0,
   };
 }

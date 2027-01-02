@@ -81,11 +81,11 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
   let fraction: number = GAMBLE.stakeFractions[0];
 
   function intro(): void {
-    const stake = stakeFor(state, fraction);
-    const broke = stakeFor(state, GAMBLE.stakeFractions[GAMBLE.stakeFractions.length - 1]!).paid < GAMBLE.minStake;
+    const stake = stakeFor(state, fraction, 'gambler');
+    const broke = stakeFor(state, GAMBLE.stakeFractions[GAMBLE.stakeFractions.length - 1]!, 'gambler').paid < GAMBLE.minStake;
     const stakes = h('div', { class: 'fx-gamble__stakes', role: 'radiogroup', aria: { label: 'Stake' } },
       ...GAMBLE.stakeFractions.map((f) => {
-        const amt = stakeFor(state, f).paid;
+        const amt = stakeFor(state, f, 'gambler').paid;
         const b = btn('', () => { fraction = f; intro(); }, 'fx-gamble__stake');
         b.setAttribute('role', 'radio');
         b.setAttribute('aria-checked', String(f === fraction));
@@ -146,7 +146,7 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
     const prompt = h('p', { class: 'fx-gamble__prompt' }, `${formatMoney(stake.value)} ON THE TABLE · CALL IT`);
     const call = (side: CoinSide) => async () => {
       if (mode !== 'open') return;
-      if (!placeStake(state, stake.paid)) { intro(); return; }
+      if (!placeStake(state, stake.paid, 'gambler')) { intro(); return; }
       mode = 'playing';
       picks.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
       const result = flipCoin();
@@ -167,7 +167,7 @@ export function GamblerModal({ state, onClose }: Deps): HTMLElement {
 
   // ── Ride the Bus ────────────────────────────────────────────────────
   function startBus(stake: Stake): void {
-    if (!placeStake(state, stake.paid)) { intro(); return; }
+    if (!placeStake(state, stake.paid, 'gambler')) { intro(); return; }
     mode = 'playing';
     const game = new RideTheBus();
     const slots = game.cards.map((c, i) => {

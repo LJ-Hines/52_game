@@ -25,6 +25,7 @@
  */
 import type { Card } from '../core/Card';
 import type { HandType } from '../core/types';
+import { stepSpeed } from './angelPrestige';
 import { handicapOn } from './bonusRun';
 import type { GameState, TableState } from './state';
 import { setRushLengthBonus } from './rushHour';
@@ -354,7 +355,7 @@ export function trialAutoIntervalMult(s: GameState): number {
  *  time away are worked out from this one. */
 export function baseIntervalMs(s: GameState): number {
   return Math.max(PUSH.minIntervalMs, Math.round(
-    computeAutoInterval(s.shop.autoShuffleSpeedTier, s.angel.levels['velocity'] ?? 0) * trialAutoIntervalMult(s) / pushForGood(s)));
+    computeAutoInterval(s.shop.autoShuffleSpeedTier, s.angel.levels['velocity'] ?? 0, undefined, stepSpeed(s.angel.levels)) * trialAutoIntervalMult(s) / pushForGood(s)));
 }
 /** The Auto-Shuffle interval right now. */
 export function autoIntervalMs(s: GameState): number {

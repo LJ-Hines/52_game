@@ -1,7 +1,7 @@
 /* =====================================================================
    Talent Ledger — the Casino Manager's open book (TalentLedger.ts).
-   Cream pages with a red margin, bound in leather, lying on an office desk under a lamp. The tree is inked
-   on the left page; the right page is the entry for the talent you picked.
+   Cream pages bound in leather, lying on an office desk under a lamp. The map of talents
+   (TalentMap.ts) lies on the left page; the right page is the entry for the one you picked.
    ===================================================================== */
 .fx-tl {
   --ink: #2c2618;
@@ -13,7 +13,6 @@
   --paper: #efe6cc;
   --rule: 28px;
   --ring: 76px;
-  --tier-h: 136px;
   position: relative;
   max-width: 1320px; width: 100%;
   margin: 0 auto;
@@ -76,9 +75,9 @@
   /* The edges of the pages underneath */
   box-shadow: 0 3px 0 #d8cba6, 0 5px 0 #a8986e, 0 7px 0 #d8cba6;
 }
-/* Pages dip into the spine */
-.fx-tl__page::after { content: ''; position: absolute; top: 0; bottom: 0; width: 46px; pointer-events: none; }
-.fx-tl__page.is-left::after { right: 0; background: linear-gradient(90deg, transparent, rgba(60, 40, 10, .12) 55%, rgba(40, 25, 5, .42)); }
+/* The right page dips into the spine */
+.fx-tl__page.is-right::after { content: ''; position: absolute; top: 0; bottom: 0; width: 46px; pointer-events: none; }
+.fx-tl__page.is-left { padding: 12px; background: var(--paper); }
 .fx-tl__page.is-right::after { left: 0; background: linear-gradient(270deg, transparent, rgba(60, 40, 10, .1) 55%, rgba(40, 25, 5, .36)); }
 .fx-tl__page.is-right { padding-left: 62px; background-position: 22px 0, 0 0; }
 .fx-pane .fx-tl__title {
@@ -87,26 +86,93 @@
   color: #2f4a2a;
 }
 
-/* ---------- The tree ---------- */
-.fx-tl__tree { position: relative; height: calc(var(--tiers) * var(--tier-h)); }
-.fx-tl__ink, .fx-tl__ink svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.fx-tl__ink path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 5px; }
-.fx-tl__ink path.is-locked { stroke: #b9ac8a; stroke-width: 3px; stroke-dasharray: 6 6; }
-.fx-tl__ink path.is-open { stroke: #7f9cc9; }
-.fx-tl__ink path.is-done { stroke: var(--ink-green); stroke-width: 6px; }
-
-.fx-tl__node {
-  position: absolute;
-  /* The circle's centre sits 34% down its tier (RING_Y in TalentLedger.ts). */
-  top: calc((var(--tier) + .34) * var(--tier-h) - var(--ring) / 2);
-  left: calc(var(--col) * 100% / var(--cols));
-  width: calc(100% / var(--cols));
-  display: grid; justify-items: center; gap: 9px;
-  padding: 0; border: 0; background: none;
-  color: inherit;
-  cursor: pointer;
+/* ---------- The map ----------
+   Laid out in map units, and moved and scaled as one sheet. */
+.fx-tl__map { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; border: 3px solid #1b1512; background: #0d2417; }
+.fx-tl__nav { display: flex; gap: 6px; padding: 6px; border-bottom: 3px solid #1b1512; }
+.fx-tl__nav button {
+  width: 44px; min-height: 38px; padding: 0;
+  font-family: Georgia, serif !important; font-size: 24px !important; line-height: 1;
+  color: #1b1512 !important; background: #fbf3e2; border: 3px solid #000; box-shadow: 2px 2px 0 rgba(0, 0, 0, .55); cursor: pointer;
 }
-.fx-tl__pic { position: relative; }
+.fx-tl__nav .is-red { color: #c22a40 !important; }
+.fx-tl__nav .is-wide { width: auto; padding: 2px 10px 0; font-family: var(--font-title) !important; font-size: 9px !important; }
+.fx-tl__nav .is-zoom { font-family: var(--font-title) !important; font-size: 14px !important; }
+.fx-tl__nav .is-wide ~ .is-zoom { margin-left: auto; }
+.fx-tl__nav .is-zoom ~ .is-zoom { margin-left: 0; }
+.fx-tl__nav button:hover { background: #fff; }
+.fx-tl__nav button:active { transform: translateY(2px); box-shadow: none; }
+.fx-tl__view {
+  position: relative; flex: 1 1 0; min-height: 0; overflow: clip;
+  touch-action: none; cursor: grab;
+  background: repeating-conic-gradient(#17412a 0 25%, #153c27 0 50%) 0 0 / 8px 8px;
+}
+.fx-tl__view:active { cursor: grabbing; }
+.fx-tl__sheet { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.fx-tl__view.is-moving .fx-tl__sheet { will-change: transform; }
+.fx-tl__sheet > svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; max-width: none; overflow: visible; pointer-events: none; }
+.fx-tl__suits { fill: #0f2f1e; stroke: #235c3c; stroke-width: 8; }
+.fx-tl__sheet line { stroke: #3f7656; stroke-width: 7; }
+.fx-tl__sheet line.is-near { stroke: #8fbf9f; stroke-width: 9; }
+.fx-tl__sheet line.is-on { stroke: #f0c674; stroke-width: 13; }
+.fx-tl__sheet line.is-way { stroke: #6db4e8; stroke-width: 13; stroke-dasharray: 18 12; }
+/* A suit's name, for when the cards are too small to read */
+.fx-tl__arm { position: absolute; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; pointer-events: none; visibility: hidden; color: #fbf3e2; }
+.fx-tl__arm b { display: block; font-family: var(--font-title); font-size: 68px; font-weight: normal; line-height: 1.3; text-shadow: 6px 6px 0 #000; }
+.fx-tl__arm span { font-size: 96px; line-height: 1; color: #cfe6d4; text-shadow: 5px 5px 0 #000; }
+.is-far .fx-tl__arm { visibility: visible; }
+.is-far .fx-tl__node b { visibility: hidden; }
+
+.fx-tl__node { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; background: none; color: #fbf3e2; cursor: pointer; }
+/* Small steps: a counter with its suit on it */
+.fx-tl__node.is-step { display: grid; place-items: center; width: 88px; height: 88px; }
+.fx-tl__node.is-step i {
+  display: grid; place-items: center; width: 42px; height: 42px; border: 5px solid #000; border-radius: 50%;
+  font: normal 26px/1 Georgia, serif; color: #12331f; background: #cfc4a8;
+}
+.fx-tl__node.is-step.is-locked i { background: #4a6b58; }
+.fx-tl__node.is-step.is-owned i { background: #f0c674; box-shadow: 0 0 0 5px #7a5416; }
+/* Talents: playing cards */
+.fx-tl__card {
+  position: relative; display: block; width: 88px; height: 116px;
+  color: #1b1512; background: #fbf3e2; border: 5px solid #000; border-radius: 9px; box-shadow: 5px 6px 0 rgba(0, 0, 0, .45);
+}
+.is-red .fx-tl__card { color: #c22a40; }
+.fx-tl__card u { position: absolute; left: 6px; top: 4px; text-decoration: none; font: 700 23px/1 Georgia, serif; text-align: center; }
+.fx-tl__card .fx-tl__art, .fx-tl__card s { position: absolute; left: 50%; top: 31px; width: 60px; height: 60px; margin-left: -30px; text-decoration: none; font-size: 46px; line-height: 60px; text-align: center; }
+.fx-tl__card em {
+  position: absolute; right: -15px; top: -16px; padding: 2px 9px 3px;
+  font-style: normal; font-size: 30px; line-height: 26px; color: #1b1512; background: #b9b19b; border: 4px solid #000;
+}
+.fx-tl__card q { quotes: none; position: absolute; left: 5px; right: 5px; bottom: 5px; display: flex; gap: 3px; height: 9px; }
+.fx-tl__card q i { flex: 1; background: #d2c5a5; }
+.fx-tl__card q i.is-on { background: #2f9e5b; }
+.fx-tl__card small { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: 8px; padding: 2px 8px 3px; font-size: 26px; line-height: 24px; white-space: nowrap; color: #fff; background: #1f7a3e; border: 4px solid #000; }
+.fx-tl__node b {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); width: 176px; margin-top: 8px;
+  font-weight: normal; font-size: 30px; line-height: .88; text-align: center; text-shadow: 3px 3px 0 #000, -2px 0 0 #000, 0 -2px 0 #000;
+}
+.is-court .fx-tl__card { width: 98px; height: 130px; }
+.is-court .fx-tl__card .fx-tl__art { top: 34px; width: 72px; height: 72px; margin-left: -36px; }
+.is-king .fx-tl__card { width: 112px; height: 146px; background: #ffe9a8; }
+.is-king .fx-tl__card .fx-tl__art { top: 37px; width: 84px; height: 84px; margin-left: -42px; }
+.is-king .fx-tl__card u { font-size: 28px; }
+.fx-tl__node.is-locked .fx-tl__card { background: #8fa396; }
+.fx-tl__node.is-locked.is-king .fx-tl__card { background: #b7a566; }
+.fx-tl__node.is-locked .fx-tl__art { opacity: .72; }
+.fx-tl__node.is-ready em { background: #ffcf33; }
+.fx-tl__node.is-owned .fx-tl__card { border-color: #f0c674; box-shadow: 0 0 0 5px #000, 6px 8px 0 5px rgba(0, 0, 0, .45); }
+.fx-tl__node.is-way :is(.fx-tl__card, i) { box-shadow: 0 0 0 6px #6db4e8; }
+.fx-tl__node.is-way .fx-tl__card i, .fx-tl__node.is-way .fx-tl__card { box-shadow: 0 0 0 6px #6db4e8; }
+.fx-tl__node.is-way .fx-tl__card q i { box-shadow: none; }
+.fx-tl__node[aria-pressed='true'] .fx-tl__card, .fx-tl__node.is-step[aria-pressed='true'] i { outline: 8px solid #fff; outline-offset: 7px; }
+.fx-app .fx-tl__node:focus-visible { outline: none; }
+.fx-app .fx-tl__node:focus-visible .fx-tl__card, .fx-app .fx-tl__node.is-step:focus-visible i { outline: 10px solid #fff; outline-offset: 7px; }
+@media (hover: hover) { .fx-tl__node:hover .fx-tl__card { translate: 0 -4px; } }
+.fx-tl__node.is-flash .fx-tl__card, .fx-tl__node.is-step.is-flash i { animation: fx-tl-flash .5s ease-out; }
+@keyframes fx-tl-flash { 0% { transform: scale(1.35) rotate(6deg); } 100% { transform: none; } }
+
+/* ---------- A talent's picture in the entry ---------- */
 /* The edge of a casino chip: one slice per level, filled as you learn. */
 .fx-tl__ring {
   --c: var(--ink-blue);
@@ -128,43 +194,10 @@
 }
 .fx-tl__face i { font-style: normal; font-size: calc(var(--ring) * .45); line-height: 1; }
 .fx-tl__art { display: block; width: calc(var(--ring) * .6); height: calc(var(--ring) * .6); image-rendering: pixelated; }
-/* Level count on the bottom edge */
-.fx-tl__pic em {
-  position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
-  min-width: 30px; padding: 1px 5px;
-  font-style: normal; font-size: 18px; line-height: 15px; text-align: center; white-space: nowrap;
-  color: #fff; background: var(--ink-blue); border: 2px solid #1b1512;
-}
-/* Price of the next level, a tag on the top right */
-.fx-tl__pic small {
-  position: absolute; right: -14px; top: -4px;
-  padding: 1px 5px;
-  font-size: 18px; line-height: 16px; white-space: nowrap;
-  color: #5c5038; background: #e2d7b4; border: 2px solid #1b1512;
-}
-.fx-tl__node b {
-  max-width: 100%; padding: 0 3px;
-  font-weight: normal; font-size: 20px; line-height: .95; text-align: center;
-  background: var(--paper);
-}
-:is(.fx-tl__node, .fx-tl__entry).is-full .fx-tl__ring { --c: #3ba863; }
-.fx-tl__node.is-full em { background: var(--ink-green); }
-.fx-tl__node.is-full .fx-tl__face { background: #e3f0d6; }
-.fx-tl__node.is-locked { color: #6b6149; }
-:is(.fx-tl__node, .fx-tl__entry).is-locked .fx-tl__ring { background: #e6dcbf; border: 3px dashed #a0957a; box-shadow: none; }
-:is(.fx-tl__node, .fx-tl__entry).is-locked .fx-tl__face { background: none; border-color: transparent; }
-:is(.fx-tl__node, .fx-tl__entry).is-locked .fx-tl__art { filter: grayscale(1); opacity: .5; }
-/* You can afford it now: gold ring, gold price */
-.fx-tl__node.is-ready .fx-tl__ring { box-shadow: 0 0 0 4px #ffcf33, 0 0 0 6px #1b1512, 2px 4px 0 6px rgba(40, 25, 5, .35); }
-.fx-tl__node.is-ready small { color: #1b1512; background: #ffcf33; }
-.fx-tl__node:hover .fx-tl__pic { transform: translateY(-3px); }
-/* The picked talent: a red pencil circle and its name in red ink */
-.fx-tl__node[aria-pressed='true'] .fx-tl__ring { outline: 3px solid var(--ink-red); outline-offset: 9px; }
-.fx-tl__node[aria-pressed='true'] b { color: #fff; background: var(--ink-red); }
-.fx-app .fx-tl__node:focus-visible { outline: none; }
-.fx-app .fx-tl__node:focus-visible .fx-tl__ring { outline: 4px solid var(--ink); outline-offset: 8px; }
-.fx-tl__node.is-flash .fx-tl__pic { animation: fx-tl-flash .5s ease-out; }
-@keyframes fx-tl-flash { 0% { transform: scale(1.35) rotate(6deg); } 100% { transform: none; } }
+.fx-tl__entry.is-full .fx-tl__ring { --c: #3ba863; }
+.fx-tl__entry.is-locked .fx-tl__ring { background: #e6dcbf; border: 3px dashed #a0957a; box-shadow: none; }
+.fx-tl__entry.is-locked .fx-tl__face { background: none; border-color: transparent; }
+.fx-tl__entry.is-locked .fx-tl__art { filter: grayscale(1); opacity: .5; }
 
 /* ---------- The right page: account + entry ---------- */
 /* The entry slides down the page as you scroll. */
@@ -206,6 +239,10 @@
 .fx-tl__fx dd { margin: 0; color: var(--ink); }
 .fx-tl__fx .is-next dd { color: var(--ink-green); }
 .fx-tl__fx .is-opens dd { color: var(--ink-blue); }
+.fx-tl__fx .is-catch dd { color: var(--ink-red); }
+/* A learned king: when it works, and the button that changes it */
+.fx-tl__king { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 8px 10px; font-size: 21px; line-height: 1; background: #ffe9a8; border: 3px solid #1b1512; }
+.fx-tl__king button { flex: none; padding: 9px 9px 7px; font-family: var(--font-title) !important; font-size: 9px !important; color: #1b1512 !important; background: #f0c674; border: 3px solid #000; box-shadow: inset 0 3px 0 #fff1c4, inset 0 -3px 0 #a8742a; cursor: pointer; }
 .fx-tl__say { margin-top: 12px; font-size: 22px; line-height: var(--rule); color: var(--ink-red); }
 .fx-tl__stamp {
   justify-self: start; margin: 10px 0 0 6px; padding: 9px 12px 7px;
@@ -249,10 +286,11 @@
   .fx-tl__page.is-left { order: 1; }
   /* Collapsed: just the summary line. The arrow opens the description. */
   .fx-tl__bar { display: flex; align-items: center; gap: 8px; }
-  .fx-tl__entry > :not(.fx-tl__bar, p, .fx-tl__fx) { display: none; }
+  .fx-tl__entry > :not(.fx-tl__bar, p, .fx-tl__fx, .fx-tl__king) { display: none; }
   .fx-tl__entry:not(.is-expanded) > :not(.fx-tl__bar) { display: none; }
   .fx-pane .fx-tl__entry > p { margin: 0; padding-inline: 4px; }
   .fx-tl__fx { margin: 2px 0 0; border-width: 2px; }
+  .fx-tl__king { margin: 2px 0 0; border-width: 2px; }
   .fx-tl__more {
     flex: 1; min-width: 0; min-height: 44px;
     display: flex; align-items: center; gap: 10px;
@@ -264,13 +302,12 @@
   .fx-tl__more > span:last-child { min-width: 0; display: grid; gap: 4px; }
   .fx-tl__more b { font-weight: normal; font-size: 20px; line-height: 1; color: var(--ink-red); }
   .fx-tl__more small { margin-left: 8px; font-size: 18px; color: var(--ink-soft); }
-  .fx-tl__more em { font-style: normal; font-size: 19px; line-height: 1; color: var(--ink-blue); }
+  .fx-tl__more em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-style: normal; font-size: 19px; line-height: 1; color: var(--ink-blue); }
   /* Opened, Now / Next below says it in full. */
   .fx-tl__entry.is-expanded:not(.is-locked) .fx-tl__more em { display: none; }
   .fx-tl__entry.is-locked .fx-tl__more em { color: var(--ink-soft); }
   .fx-tl__bar .fx-tl__learn { flex: 0 0 auto; display: grid; gap: 4px; margin: 0; padding: 8px 10px 9px; font-size: 9px !important; text-align: center; }
   .fx-tl__done { flex: 0 0 auto; padding: 0 6px; font-family: var(--font-title); font-size: 9px; color: var(--ink-green); }
-  .fx-tl__page.is-left::after { display: none; }
   /* The account is one line above the tree. */
   .fx-tl__account { display: flex; align-items: center; gap: 14px; margin: 0; padding: 10px 14px; background: #e2d7b4; border-bottom: 3px solid #1b1512; }
   .fx-tl__account .fx-tl__title, .fx-tl__page.is-left .fx-tl__title, .fx-tl__funds span:last-child { display: none; }
@@ -289,7 +326,7 @@
   }
 }
 @media (max-width: 600px) {
-  .fx-tl { --ring: 48px; --tier-h: 100px; margin-inline: -8px; width: auto; padding: 14px 8px 12px; background-size: calc(100% - 8px) calc(100% - 12px), auto, auto, auto; background-position: 4px 6px, 0 0, 0 0, 0 0; }
+  .fx-tl { --ring: 48px; margin-inline: -8px; width: auto; padding: 14px 8px 12px; background-size: calc(100% - 8px) calc(100% - 12px), auto, auto, auto; background-position: 4px 6px, 0 0, 0 0, 0 0; }
   /* No room for ornaments: the tree starts at the top. */
   .fx-tl__pen, .fx-tl__chips { display: none; }
   .fx-tl__book { padding: 7px 7px 9px; }
@@ -297,28 +334,25 @@
   .fx-tl__account { gap: 10px; padding: 8px; }
   .fx-tl__got span, .fx-tl__reset span { display: none; }
   .fx-tl__got { display: grid; }
-  .fx-tl__got b::after { content: ' levels'; color: var(--ink-soft); }
+  .fx-tl__got b { white-space: nowrap; }
+  .fx-tl__king { display: grid; justify-items: start; gap: 7px; padding: 6px 8px; font-size: 19px; }
+  .fx-tl__king button { justify-self: stretch; }
+  .fx-tl__fx div { grid-template-columns: 46px 1fr; padding: 4px 8px; }
   .fx-tl__reset { padding: 12px 8px 10px; font-size: 9px !important; }
   .fx-tl__ring { border-width: 2px; }
-  /* The whole cell (circle, count and name) is the button. */
-  .fx-tl__node { height: calc(var(--tier-h) - 4px); align-content: start; gap: 7px; }
-  .fx-tl__pic em { bottom: -6px; min-width: 24px; padding: 0 3px; font-size: 15px; line-height: 12px; }
-  .fx-tl__pic small { right: -11px; top: -4px; padding: 0 3px; font-size: 15px; line-height: 13px; }
-  .fx-tl__node b { font-size: 15px; padding: 0 4px; }
-  .fx-tl__node.is-ready .fx-tl__ring { box-shadow: 0 0 0 3px #ffcf33, 0 0 0 4px #1b1512; }
-  .fx-tl__node[aria-pressed='true'] .fx-tl__ring { outline-width: 2px; outline-offset: 5px; }
-  .fx-tl__ink path, .fx-tl__ink path.is-done { stroke-width: 4px; }
-  .fx-tl__ink path.is-locked { stroke-width: 2px; stroke-dasharray: 4 4; }
+  .fx-tl__nav { gap: 5px; padding: 4px; }
+  .fx-tl__nav button { min-height: 40px; }
+  .fx-tl__nav .is-wide { flex: 1; }
+  /* Two fingers do this here. */
+  .fx-tl__nav .is-zoom { display: none; }
   .fx-tl__entry { --rule: 20px; }
   .fx-pane .fx-tl__entry p, .fx-tl__fx div { font-size: 19px; }
 }
 @media (max-width: 390px) {
-  .fx-tl__got b::after { content: none; }
   .fx-tl__more small { display: none; }
   .fx-tl__more { --ring: 40px; gap: 7px; }
-  .fx-tl__node b { padding: 0 1px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fx-tl__node.is-flash .fx-tl__pic { animation: none; }
-  .fx-tl__node:hover .fx-tl__pic { transform: none; }
+  .fx-tl__node.is-flash .fx-tl__card, .fx-tl__node.is-step.is-flash i { animation: none; }
+  .fx-tl__node:hover .fx-tl__card { translate: none; }
 }

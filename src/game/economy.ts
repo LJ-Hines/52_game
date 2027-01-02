@@ -125,9 +125,11 @@ export function computeAutoInterval(
   speedTier: number,
   angelVelocityLevels: number = 0,
   angelVelocityCut: number = FASTER_DEALS_CUT,
+  /** How many times as fast the talent map's small steps make it. */
+  stepSpeed = 1,
 ): number {
   let ms = ECONOMY.autoShuffleBaseIntervalMs;
   for (let i = 0; i < speedTier; i++) ms *= ECONOMY.autoShuffleSpeedCutPerTier;
   for (let i = 0; i < angelVelocityLevels; i++) ms *= (1 - angelVelocityCut);
-  return Math.max(ECONOMY.autoShuffleMinIntervalMs, Math.round(ms));
+  return Math.max(ECONOMY.autoShuffleMinIntervalMs, Math.round(ms / stepSpeed));
 }

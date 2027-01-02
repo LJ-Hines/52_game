@@ -34,6 +34,7 @@ import { HOUSE, investmentBack, payPerMinute } from './offers';
 import { Deck } from '../core/Deck';
 import type { Card } from '../core/Card';
 import type { Suit } from '../core/types';
+import { TALENT, faceMult, kingNow, noteDealt } from './talentFx';
 
 export type VisitorKind = 'gambler' | 'shuffler' | 'prize' | 'shark' | 'fortune' | 'investor' | 'applicant_floor' | 'applicant_pit' | 'applicant_casino';
 
@@ -124,10 +125,11 @@ export const APPLICANT_RETRY_MS = 3 * 60_000;
 const nextApplicantAt: Record<StaffRole, number> = { floor: 0, pit: 0, casino: 0 };
 
 /** Tables a role needs: fewer for the Floor Manager and Pit Boss with
- *  Staff Contracts (the Casino Manager always needs 10). */
+ *  Staff Contracts (the Casino Manager needs 10, or 6 in The Boutique). */
 export function staffTablesNeeded(state: GameState, role: StaffRole): number {
   const extra = Math.max(0, state.angel.levels['staff_contracts'] ?? 0);
-  const base = STAFF_ROLES[role].tablesNeeded;
+  // (The Boutique is small, and has all three.)
+  const base = Math.min(STAFF_ROLES[role].tablesNeeded, kingNow(state) === 'the_boutique' ? TALENT.boutique.tables : Infinity);
   if (role === 'floor') return extra > 0 ? 1 : base;
   if (role === 'pit') return Math.max(1, base - extra);
   return base;
@@ -340,17 +342,19 @@ export interface Stake { paid: number; value: number }
 
 /** A share of the player's cash, played as a share of at least HOUSE.minMinutes
  *  of the casino's pay (and at most HOUSE.maxMinutes, cash and all). */
-export function stakeFor(state: GameState, fraction: number): Stake {
+export function stakeFor(state: GameState, fraction: number, kind: VisitorKind): Stake {
   const minute = payPerMinute(state);
   const most = minute > 0 ? minute * HOUSE.maxMinutes : Infinity;
   const paid = Math.max(0, Math.floor(Math.min(state.cash, most) * fraction));
-  return { paid, value: Math.max(paid, Math.floor(minute * HOUSE.minMinutes * fraction)) };
+  // (A familiar face tops it up once more.)
+  return { paid, value: Math.floor(Math.max(paid, Math.floor(minute * HOUSE.minMinutes * fraction)) * faceMult(state, kind)) };
 }
 
 /** Take the stake up front. Returns false if the player can't cover it. */
-export function placeStake(state: GameState, paid: number): boolean {
+export function placeStake(state: GameState, paid: number, kind: VisitorKind): boolean {
   if (!(paid >= GAMBLE.minStake) || paid > state.cash) return false;
   state.cash -= paid;
+  noteDealt(state, kind);
   state.markChanged();
   return true;
 }

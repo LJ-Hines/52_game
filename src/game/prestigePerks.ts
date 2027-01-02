@@ -15,6 +15,7 @@ import { CHARM_TARGETS, RARITIES, RARITY_ORDER, charmText, type LuckyCharm, type
 import { Deck } from '../core/Deck';
 import { ANGEL_UPGRADES } from './angelPrestige';
 import { formatMoney } from '../utils/format';
+import { noteCharms, onDecksBought } from './talentFx';
 
 export type AutoKind = 'tips' | 'decks' | 'pit' | 'tables' | 'shop' | 'upgrades';
 export const AUTO_KINDS: AutoKind[] = ['tables', 'shop', 'upgrades', 'decks', 'tips', 'pit'];
@@ -180,6 +181,7 @@ function autoBuyPass(s: GameState, purchases: Purchases, runs: (kind: AutoKind) 
       const deck = new Deck();
       deck.shuffle();
       best.t.lines.push({ id: best.t.lines.length, deck, highlighted: {}, lastScore: 0 });
+      onDecksBought(s, best.t, best.cost);
       changed = true;
     }
   }
@@ -256,6 +258,7 @@ export function forgeCharms(s: GameState, r: Rarity, rnd = Math.random): LuckyCh
   if (!forgeOwned(s) || !next) return null;
   const melt = forgeable(s, r).slice(0, FORGE_COST);
   if (melt.length < FORGE_COST) return null;
+  noteCharms(s); // the album keeps them
   const gone = new Set(melt.map((c) => c.id));
   s.pit.charms = s.pit.charms.filter((c) => !gone.has(c.id));
   const target = melt[Math.floor(rnd() * melt.length)]!.target;

@@ -113,4 +113,5 @@ Raise `SEASON` in `netlify/functions/leaderboard.mts` and in
 scores and the six-card starts move to an empty Blobs store
 (`leaderboard-<season>`), and posts from games still open on an older version are
 ignored. The old store is left alone; delete it in Netlify when nobody needs it.
-Season 2 began with the clean slate in PR #76 (see `src/cleanSlate.ts`).
+Season 2 began with the clean slate in PR #76, season 3 with the one in PR #153
+(see `src/cleanSlate.ts`).

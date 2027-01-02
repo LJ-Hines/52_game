@@ -23,7 +23,7 @@ import {
 } from './economy';
 import {
   ANGEL_UPGRADES,
-  talentOpen,
+  talentOpen, talentRoute, perkLevel, stepDeckPrice, type TalentRoute,
   TALENT_RESET_FEE,
   talentNeeds,
   angelUpgradeCost,
@@ -64,8 +64,9 @@ import {
   CHALLENGE_TABLES,
 } from './tables';
 import { Deck } from '../core/Deck';
-import { makeTable, payoutMult, type TableDoubler } from './state';
+import { makeTable, payoutMult, type TableDoubler, type TableState } from './state';
 import { PUSH, openPush } from './dailyPush';
+import { TALENT, has, onDecksBought, onLearned, planPayout } from './talentFx';
 
 /** Which shop unlock gates each payout upgrade. */
 export const DOUBLER_GATE: Record<TableDoubler, 'flush_2x' | 'straight_2x' | 'full_house_2x'> = {
@@ -99,7 +100,7 @@ export class Purchases {
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
     return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length, !st.bonusRun, !st.shop.autoShuffleUnlocked) * tableDeckPriceMult(0, t.charms.length)
-      * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
+      * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * stepDeckPrice(st.angel.levels) * ruleDeckPrice(st));
   }
 
   buyLine(): boolean {
@@ -109,6 +110,7 @@ export class Purchases {
     st.cash -= check.cost;
     st.stats.totalLinesBought += 1;
     st.addLine();
+    onDecksBought(st, st.activeTable, check.cost);
     st.events.emit('purchase', { kind: 'line', cost: check.cost, tableId: st.activeTableId });
     st.markChanged();
     return true;
@@ -292,6 +294,8 @@ export class Purchases {
   canBuyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): { ok: boolean; cost: number; reason?: string; locked?: boolean } {
     const st = this.state;
     const t = st.tableById(tableId) ?? st.activeTable;
+    // Payout Plan's free level can still move to another hand.
+    if (this.canSwitchPayout(t, hand)) return { ok: true, cost: 0 };
     if (t.doubler && t.doubler !== hand) return { ok: false, cost: 0, reason: `Table ${t.id} raises its ${t.doubler} payout` };
     if (t.doublerLevel >= PAYOUT_LEVELS) return { ok: false, cost: 0, reason: 'Max level' };
     const cost = this.doublerCostFor(hand, t.id);
@@ -300,14 +304,18 @@ export class Purchases {
     if (st.cash < cost) return { ok: false, cost, reason: 'Not enough cash' };
     return { ok: true, cost };
   }
+  canSwitchPayout(t: TableState, hand: TableDoubler): boolean {
+    return has(this.state, 'payout_plan') && t.doublerLevel === 1 && t.doubler !== null && t.doubler !== hand
+      && shopUnlockState(this.state, DOUBLER_GATE[hand]).ok;
+  }
   buyDoubler(hand: TableDoubler, tableId: number = this.state.activeTableId): boolean {
     const c = this.canBuyDoubler(hand, tableId);
     if (!c.ok) return false;
     const st = this.state;
     const t = st.tableById(tableId) ?? st.activeTable;
     st.cash -= c.cost;
+    if (!t.doubler || t.doubler === hand) t.doublerLevel += 1;
     t.doubler = hand;
-    t.doublerLevel += 1;
     st.events.emit('purchase', { kind: DOUBLER_GATE[hand], cost: c.cost, tableId: t.id });
     st.events.emit('toast', { message: `TABLE ${t.id} · ${hand.toUpperCase()} PAYS ${timesText(payoutMult(t, hand))}`, variant: 'success' });
     st.markChanged();
@@ -344,10 +352,14 @@ export class Purchases {
     const t = st.tableById(tableId) ?? st.activeTable;
     const plan = planBuyAll(st, this, t.id);
     if (!plan.count) return false;
+    const have = t.lines.length;
+    let decksCost = 0;
+    for (let i = 0; i < plan.decks; i++) decksCost += this.deckCost(t.id, have + i);
     st.cash -= plan.cost;
     st.addDecks(t, plan.decks);
     st.stats.totalLinesBought += plan.decks;
     t.multiHand += plan.multiHand;
+    if (plan.decks) onDecksBought(st, t, decksCost);
     st.events.emit('purchase', { kind: 'buy_all', cost: plan.cost, tableId: t.id });
     st.markChanged();
     return true;
@@ -396,7 +408,10 @@ export class Purchases {
     while (used.has(slot)) slot++;
     const id = Math.max(...st.tables.map((t) => t.id)) + 1;
     const table = makeTable(id, slot);
-    table.multiHand = Math.max(startMultiHand(st), bonusStartHands(st));
+    const newest = st.tables[st.tables.length - 1]!;
+    table.multiHand = Math.max(startMultiHand(st), bonusStartHands(st), has(st, 'hand_me_downs') && !ruleBlocksMultiHand(st) ? Math.floor(newest.multiHand / 2) : 0);
+    planPayout(st, table);
+    if (has(st, 'ribbon_cutting')) table.ribbonUntil = Date.now() + TALENT.ribbonMs;
     st.fillStartingDecks(table);
     // Auto-buy off everywhere stays off: the player is saving up.
     table.autoOff = st.tables.every((t) => t.autoOff);
@@ -445,6 +460,7 @@ export class Purchases {
     const fresh = new Deck();
     fresh.shuffle();
     t.lines = [{ id: 0, deck: fresh, highlighted: {}, lastScore: 0 }];
+    t.deckSpend = 0;
     t.lastBestHand = null;
     t.lastBestCards = [];
     st.events.emit('purchase', { kind: `table_upgrade_${bonus}`, cost: check.cost, tableId: t.id });
@@ -723,6 +739,7 @@ export class Purchases {
     if (!talentOpen(st.angel.levels, def)) {
       return { ok: false, cost: angelUpgradeCost(def, lvl), reason: `Needs ${talentNeeds(def)}`, locked: true };
     }
+    if (st.bonusRun) return { ok: false, cost: angelUpgradeCost(def, lvl), reason: 'Not during a bonus run', wait: true };
     const cost = angelUpgradeCost(def, lvl);
     if (lvl === 0 && def.needsStaff && !st.staffMet[def.needsStaff]) {
       return { ok: false, cost, reason: `Hire the ${STAFF_ROLES[def.needsStaff].title} first`, locked: true };
@@ -732,16 +749,36 @@ export class Purchases {
     if (st.angel.angelsBanked < cost) return { ok: false, cost, reason: 'Not enough platinum chips' };
     return { ok: true, cost };
   }
-  buyAngelUpgrade(id: string): boolean {
+  /** `quiet`: part of a longer way, which says so once at the end. */
+  buyAngelUpgrade(id: string, quiet = false): boolean {
     const c = this.canBuyAngelUpgrade(id);
     if (!c.ok) return false;
     const st = this.state;
     st.angel.angelsBanked -= c.cost;
     st.angel.levels[id] = (st.angel.levels[id] ?? 0) + 1;
     st.angel.talentsPaid = (st.angel.talentsPaid ?? 0) + c.cost;
+    onLearned(st, id);
+    if (quiet) return true;
     st.events.emit('purchase', { kind: `angel_${id}`, cost: c.cost });
     st.markChanged();
     return true;
+  }
+
+  /** The cheapest way to a talent the player can't learn yet, or null. `ok`: they can pay for it. */
+  talentWay(id: string): (TalentRoute & { ok: boolean }) | null {
+    const st = this.state;
+    if (st.bonusRun || perkLevel(st.angel.levels, id) > 0) return null;
+    const way = talentRoute(st.angel.levels, id, (x, level) => {
+      const def = ANGEL_UPGRADES[x]!;
+      return !(def.needsStaff && !st.staffMet[def.needsStaff]) && (st.angel.cashOuts ?? 0) >= (def.cashOuts?.[level] ?? 0);
+    });
+    return way && { ...way, ok: st.angel.angelsBanked >= way.cost };
+  }
+  /** Learn everything on the way to a talent, and the talent. */
+  learnWay(id: string): boolean {
+    const way = this.talentWay(id);
+    if (!way?.ok) return false;
+    return way.path.every((step, i) => this.buyAngelUpgrade(step, i < way.path.length - 1));
   }
 
   /** Unlearn every talent and get back what they cost, less the fee. The fee

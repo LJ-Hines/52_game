@@ -6,10 +6,11 @@
  */
 import './sim-shim';
 import { readFileSync } from 'node:fs';
-import { ANGEL_UPGRADES, talentsWorth } from '../src/game/angelPrestige';
+import { ANGEL_UPGRADES, KING_IDS, perkLevel, talentsWorth } from '../src/game/angelPrestige';
 import { currentOffer, startBonusRun } from '../src/game/bonusSession';
 import { offeredGoals, offeredHandicaps, offeredRewards } from '../src/game/bonusRun';
 import { autoOn, tickAutomation } from '../src/game/prestigePerks';
+import { albumCount, kingNow, pickKing, tablePace } from '../src/game/talentFx';
 import { TIPS, tipsFull } from '../src/game/floorManager';
 import { Purchases } from '../src/game/purchase';
 import { ShuffleEngine } from '../src/game/shuffle';
@@ -29,15 +30,17 @@ const load = (edit: (snap: any) => void = () => {}): { s: GameState; p: Purchase
 const again = (s: GameState): { s: GameState; p: Purchases } => { const t = new GameState(); t.loadFromJSON(JSON.parse(JSON.stringify(s.toJSON()))); return { s: t, p: new Purchases(t) }; };
 /** Learn whatever is affordable until nothing is. */
 const learn = (p: Purchases): void => { while (Object.keys(ANGEL_UPGRADES).some((id) => p.buyAngelUpgrade(id))) { /* again */ } };
+/** What the whole map costs. */
+const ALL = 474;
 const bank = (snap: any, n: number): void => { snap.angel = { angelsBanked: n, angelsLifetime: n, levels: {}, talentsPaid: 0, cashOuts: 9 }; };
 
 { // Everything learned, reset with an empty bank, learned again.
-  const { s, p } = load((x) => bank(x, 250)); learn(p);
-  ok('whole ledger costs 250 and empties the bank', s.angel.angelsBanked === 0 && s.angel.talentsPaid === 250 && talentsWorth(s.angel.levels) === 250, s.angel);
+  const { s, p } = load((x) => bank(x, ALL)); learn(p);
+  ok(`the whole map costs ${ALL} and empties the bank`, s.angel.angelsBanked === 0 && s.angel.talentsPaid === ALL && talentsWorth(s.angel.levels) === ALL, s.angel);
   const floor = JSON.stringify(s.tables.map((t) => [t.id, t.lines.length, t.charms]));
   const saved = again(s);
-  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === 249 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
-  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === 250);
+  ok('reset works with 0 in the bank, after a save and load', saved.p.resetTalents() && saved.s.angel.angelsBanked === ALL - 1 && Object.keys(saved.s.angel.levels).length === 0, saved.s.angel);
+  ok('platinum ever earned is untouched', saved.s.angel.angelsLifetime === ALL);
   ok('all 12 tables stay as they are', JSON.stringify(saved.s.tables.map((t) => [t.id, t.lines.length, t.charms])) === floor && saved.s.tables.length === 12);
   ok('and after another load', again(saved.s).s.tables.length === 12);
   ok('no more tables can be bought meanwhile', !saved.p.canBuyTable().ok);
@@ -118,6 +121,44 @@ for (const [what, cashOuts, tier, on] of [['cashed out before', 2, 0, true], ['f
   const cut = ANGEL_UPGRADES.velocity!.autoIntervalCutPerLevel!;
   const right = [0, 1, 2, 3, 4].every((l) => { s.angel.levels.velocity = l; return Math.abs(autoIntervalMs(s) - ECONOMY.autoShuffleBaseIntervalMs * (1 - cut) ** l) <= 1; });
   ok(`Faster Deals cuts the Auto-Shuffle wait by ${cut * 100}% a level`, right && ANGEL_UPGRADES.velocity!.desc.includes(`${cut * 100}%`), autoIntervalMs(s));
+}
+{ // The map: far talents by their route, kings one at a time, charms and the rest through a cash-out.
+  const { s, p } = load((x) => bank(x, 60));
+  const way = p.talentWay('conductor')!;
+  ok('a far talent is learned with everything on the way', way.path.length > 1 && p.learnWay('conductor') && way.path.every((id) => perkLevel(s.angel.levels, id) > 0) && s.angel.talentsPaid === way.cost && s.angel.angelsBanked === 60 - way.cost, [way, s.angel]);
+  ok('the first king starts at once', kingNow(s) === 'conductor');
+  ok('and a route that costs too much is refused', (() => { s.angel.angelsBanked = 1; return !p.learnWay('the_boutique') && s.angel.angelsBanked === 1; })());
+}
+{
+  const { s, p } = load((x) => { bank(x, ALL); x.kings = undefined; }); learn(p);
+  const first = kingNow(s);
+  ok('one king works at a time', KING_IDS.filter((id) => kingNow(s) === id).length === 1);
+  const next = first === 'the_boutique' ? 'conductor' : 'the_boutique';
+  pickKing(s, next); ok('a pick waits for the cash-out', kingNow(s) === first);
+  const g = again(s); g.s.pit.charms.push({ ...(g.s.pit.charms[0] ?? { id: 900, rarity: 'rare', target: 'Flush', at: 1 }), id: 901 } as any);
+  const charms = g.s.pit.charms.length, album = albumCount(g.s);
+  g.s.resetRun();
+  ok('and starts there, after a save and load', kingNow(g.s) === next, g.s.kings);
+  ok('a cash-out keeps every Lucky Charm and the album', g.s.pit.charms.length === charms && albumCount(g.s) === album && album > 0, [charms, album]);
+  ok('The Boutique holds 6 tables and deals them twice as fast', next !== 'the_boutique' || (g.s.tableCap === 6 && tablePace(g.s, g.s.tables[0]!, false) === 2));
+  ok('Payout Plan starts every table at level 1', g.s.tables.every((t) => t.doublerLevel === 1));
+  const count = g.s.tables[0]!.lines.length, before = g.s.stats.totalShuffles;
+  new ShuffleEngine(g.s).shuffleAll();
+  ok('  …and the count of shuffles says so', g.s.stats.totalShuffles - before >= 2 * count, [count, g.s.stats.totalShuffles - before]);
+  ok('a reset rests the kings', g.p.resetTalents() && kingNow(g.s) === null && g.s.tableCap > 0);
+}
+{ // Second Helping, Good Neighbours, the rebate and Interest.
+  const { s } = load((x) => { x.angel.levels = { second_helping: 1 }; }); const e = new ShuffleEngine(s);
+  const per = s.tables.reduce((n, t) => n + t.lines.length, 0), from = s.stats.totalShuffles;
+  for (let i = 0; i < 10; i++) e.shuffleAll({ manual: true });
+  ok('every tenth press shuffles twice', s.stats.totalShuffles - from === per * 11, [per, s.stats.totalShuffles - from]);
+  const fill = (levels: object): [number, number] => {
+    const r = load((x) => { x.angel.levels = levels; x.cash = 1e15; for (const t of x.tables) t.lines = t.lines.slice(0, 40); });
+    const t = r.s.tables[0]!; r.p.buyAllForTable(t.id);
+    return [1e15 - r.s.cash, t.lines.length];
+  };
+  const [plain, n] = fill({}), [less, m] = fill({ full_house_rebate: 1 });
+  ok('Full House Rebate gives back a quarter at 52 decks', n === 52 && m === 52 && less < plain && less >= plain * 0.75 - 1, [plain, less, n, m]);
 }
 console.log(bad ? `${bad} FAILED` : 'ALL OK');
 process.exit(bad ? 1 : 0);

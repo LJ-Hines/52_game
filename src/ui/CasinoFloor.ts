@@ -19,7 +19,7 @@
  */
 import { GLOW_MS, takeTableGlow } from './tableGlow';
 import { MYSTERY_NAME, newTablesKnown, popularityLock, staffKnown } from '../game/mysteries';
-import { tipFill, tipsFull, HOT } from '../game/floorManager';
+import { tipFill, tipsFull, hotMult } from '../game/floorManager';
 import type { GameState, TableState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import type { HandType, Suit } from '../core/types';
@@ -37,7 +37,8 @@ import { pitMode, fmtGoal, luckySlots } from '../game/challenges';
 import { introSeen } from '../game/intros';
 import { cueNow } from '../game/gameAudio';
 import { RARITIES, RARITY_ORDER, charmColor, type CharmTarget, type LuckyCharm } from '../game/luckyCharms';
-import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
+import { TALENT, ribbonOn } from '../game/talentFx';
+import { openHouse, openHouseMult, rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
 import { trialTableClosed } from '../game/trials';
 import { WinMeter } from './winMeter';
@@ -1720,9 +1721,13 @@ export class CasinoFloor {
         const blink = !this.reduced && Math.floor(now / 220) % 2 === 0;
         // A ring of pixel flames licks around the table (bigger while it's
         // being called out, smaller once the ×2 is running), with embers.
-        const label = called ? 'HOT TABLE!' : `HOT X${HOT.mult} ${Math.ceil((t.boostUntil - wall) / 1000)}S`;
+        const label = called ? 'HOT TABLE!' : `HOT X${hotMult(st)} ${Math.ceil((t.boostUntil - wall) / 1000)}S`;
         labelled = true;
         this.txtOut(label, labelX(label), y - 22, called ? (blink ? '#ffd23a' : '#ff8a3c') : '#ffb347', '#000');
+      } else if (ribbonOn(st, t, wall)) {
+        const label = `NEW X${TALENT.ribbonMult} ${Math.ceil((t.ribbonUntil! - wall) / 1000)}S`;
+        labelled = true;
+        this.txtOut(label, labelX(label), y - 22, '#ffd23a', '#000');
       } else if (rushActive(st, wall)) {
         const label = `RUSH X${(1 + rushBonus(st)).toFixed(2).replace(/\.?0+$/, '')}`;
         labelled = true;
@@ -2198,9 +2203,10 @@ export class CasinoFloor {
     const on = rushActive(st, wall);
     // Locked until the Floor Manager opens it: an empty bar that says how.
     const locked = !on && !rushUnlocked(st);
-    const frac = locked ? 0 : rushMeter(st, wall);
+    const open = !on && openHouse(st);
+    const frac = locked ? 0 : open ? 1 : rushMeter(st, wall);
     // No shuffle for a while: the bar goes grey and asks for one.
-    const paused = !on && !rushGrowing(wall);
+    const paused = !on && !open && !rushGrowing(wall);
     const w = 176, hgt = 9, x0 = Math.round(W / 2 - w / 2), y = FLOOR_Y - 11;
     g.fillStyle = '#000'; g.fillRect(x0 - 2, y - 1, w + 4, hgt + 2);
     g.fillStyle = on ? '#fff1c4' : locked ? '#6e6058' : '#c9a14a'; g.fillRect(x0 - 1, y, w + 2, hgt);
@@ -2232,6 +2238,7 @@ export class CasinoFloor {
     const label = on
       ? `RUSH HOUR!  ${Math.max(0, Math.ceil((st.rush.until - wall) / 1000))}S`
       : locked ? popularityLock(st)
+      : open ? `OPEN HOUSE  X${openHouseMult(st).toFixed(2).replace(/\.?0+$/, '')}`
       : `POPULARITY ${Math.floor(frac * 100)}%${paused ? '  SHUFFLE TO GROW' : ''}`;
     this.txtOut(label, Math.round(W / 2 - txtW(label) / 2), y + 2, on ? '#fff' : locked ? '#b5a596' : '#fff3e0', '#000');
   }

@@ -12,7 +12,7 @@
  */
 import type { GameState } from '../game/state';
 import { computeMultiplier, slideLeft, windowProgress, chainMultText, atCap, COMBO_CONFIG } from '../game/combo';
-import { chainCap, chainSpeedOf, chainStepOf } from '../game/comboLapse';
+import { chainCap, chainWaiting, chainSpeedOf, chainStepOf } from '../game/comboLapse';
 import { isHotStreakActive, HOT_STREAK_COMBO_WINDOW_MS } from '../game/consumables';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { h } from '../utils/dom';
@@ -51,20 +51,21 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     // Hidden until the Shuffle Chain is bought in the Pro Shop.
     el.hidden = !state.shop.comboUnlocked;
     const n = Math.floor(state.combo.count);
-    const sliding = state.combo.slidAt > 0;
+    const waiting = chainWaiting(state);
+    const sliding = state.combo.slidAt > 0 && !waiting;
     const c = chainCap(state);
     const speed = chainSpeedOf(state);
     const step = chainStepOf(state);
     const m = computeMultiplier(n, c, speed);
     const max = atCap(state.combo, c, speed);
     const keeping = max && (state.achievementTiers['chain_keeper'] ?? 0) < ACHIEVEMENTS.chain_keeper!.tiers.length;
-    const tt = sliding ? 'CHAIN FALLING' : keeping ? holdText() : 'SHUFFLE CHAIN';
+    const tt = sliding ? 'CHAIN FALLING' : waiting ? 'WARM HANDS' : keeping ? holdText() : 'SHUFFLE CHAIN';
     if (tag.textContent !== tt) tag.textContent = tt;
     const tip = `Shuffle chain: every SHUFFLE within 3 seconds of the last adds +${step} to the payout. Stop and it slides back down until you shuffle again.`;
     if (el.title !== tip) el.title = tip;
     const mt = chainMultText(m);
     if (mult.textContent !== mt) mult.textContent = mt;
-    const ct = n > 0 ? sliding ? 'SHUFFLE TO CATCH IT' : `CHAIN OF ${n.toLocaleString('en-US')}${max ? ' · MAX' : ''}` : `+${step} PER SHUFFLE · BEST ${state.combo.bestChain.toLocaleString('en-US')}`;
+    const ct = n > 0 ? sliding ? 'SHUFFLE TO CATCH IT' : waiting ? 'YOUR CHAIN WAITS HERE' : `CHAIN OF ${n.toLocaleString('en-US')}${max ? ' · MAX' : ''}` : `+${step} PER SHUFFLE · BEST ${state.combo.bestChain.toLocaleString('en-US')}`;
     if (count.textContent !== ct) count.textContent = ct;
     el.classList.toggle('is-idle', n === 0);
     el.classList.toggle('is-sliding', sliding);
@@ -76,14 +77,14 @@ export function ComboMeter(state: GameState): { el: HTMLElement; destroy: () => 
     }
     lastCount = n;
     // Timer bar: transform only (no layout every frame).
-    const tf = `scaleX(${(Math.round((sliding ? slideLeft(state.combo) : windowProgress(state.combo, Date.now(), windowMs())) * 200) / 200).toFixed(3)})`;
+    const tf = `scaleX(${(Math.round((waiting ? 1 : sliding ? slideLeft(state.combo) : windowProgress(state.combo, Date.now(), windowMs())) * 200) / 200).toFixed(3)})`;
     if (fill.style.transform !== tf) fill.style.transform = tf;
   }
 
   function loop(): void {
     raf = null;
     paint();
-    if (state.combo.count > 0 && el.isConnected) timer = window.setTimeout(loop, BAR_MS);
+    if (state.combo.count > 0 && el.isConnected) timer = window.setTimeout(loop, chainWaiting(state) ? 500 : BAR_MS);
   }
   function kick(): void {
     window.clearTimeout(timer);

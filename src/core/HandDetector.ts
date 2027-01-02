@@ -52,6 +52,10 @@ export interface DetectOptions {
    * (`detected`) still see it. Used by the Challenges' handicaps.
    */
   handFilter?: (handType: HandType, cards: Card[]) => boolean;
+  /** So Close: four cards of a suit and one that spoils it pay like Two Pair. */
+  nearMiss?: boolean;
+  /** Star Hand: the best hand of the deck pays this many times. */
+  bestHandMult?: number;
   /** Global multiplier applied at the end (angel prestige, challenge bonuses, etc.). */
   globalMultiplier?: number;
 }
@@ -61,6 +65,16 @@ const SUIT_OF = Uint8Array.from({ length: 52 }, (_, i) => Math.floor(i / 13));
 const RANK_OF = Uint8Array.from({ length: 52 }, (_, i) => i % 13);
 /** Shared rank-count scratch for `classify` (always left zeroed). */
 const RANK_SCRATCH = new Uint8Array(13);
+
+/** Exactly four of the five cards from `at` share a suit. */
+function fourSuited(codes: Uint8Array, at: number): boolean {
+  const s0 = SUIT_OF[codes[at]!]!, s1 = SUIT_OF[codes[at + 1]!]!, s2 = SUIT_OF[codes[at + 2]!]!;
+  // Four of a kind means the suit of at least two of the first three.
+  const suit = s0 === s1 || s0 === s2 ? s0 : s1;
+  let n = 0;
+  for (let k = 0; k < 5; k++) if (SUIT_OF[codes[at + k]!] === suit) n++;
+  return n === 4;
+}
 
 /**
  * HandDetector — stateless, pure. Single scan per line:
@@ -134,6 +148,8 @@ export class HandDetector {
       handsPerLineLimit,
       improvementMult,
       handFilter,
+      nearMiss = false,
+      bestHandMult = 1,
       globalMultiplier = 1,
     } = opts;
 
@@ -155,15 +171,19 @@ export class HandDetector {
       type: HandType;
       score: number;
       cards: Card[];
+      near?: boolean;
     }> = [];
 
     const codes = cardCodes(cards);
     for (let i = 0; i <= cards.length - 5; i++) {
-      const type = this.classifyAt(codes, i);
-      if (type === 'High Card') continue;
+      const found = this.classifyAt(codes, i);
+      // (It pays like Two Pair; the counts below still go by what it is.)
+      const near = nearMiss && (found === 'High Card' || found === 'One Pair') && fourSuited(codes, i);
+      if (found === 'High Card' && !near) continue;
       const slice = cards.slice(i, i + 5);
+      const type: HandType = near ? 'Two Pair' : found;
 
-      switch (type) {
+      switch (found) {
         case 'Royal Flush': detected.royalFlushes.push(i); break;
         case 'Straight Flush': detected.straightFlushes.push(i); break;
         case 'Four of a Kind': detected.fourOfAKinds.push(i); break;
@@ -193,7 +213,7 @@ export class HandDetector {
         if (Number.isFinite(m) && m > 0) score *= m;
       }
 
-      allHands.push({ start: i, end: i + 4, type, score, cards: slice });
+      allHands.push({ start: i, end: i + 4, type, score, cards: slice, ...(near ? { near } : {}) });
     }
 
     // Highest score first; ties broken by leftmost.
@@ -217,6 +237,8 @@ export class HandDetector {
       }
 
       for (let k = hand.start; k <= hand.end; k++) used.add(k);
+      // (They come best first.)
+      if (handsScored === 0) hand.score *= bestHandMult;
       totalScore += hand.score;
 
       const per = hand.score / 5;
@@ -226,6 +248,7 @@ export class HandDetector {
           handType: hand.type,
           isFirst: k === hand.start,
           cardCount: 5,
+          ...(hand.near ? { near: true } : {}),
         };
       }
 
@@ -235,6 +258,7 @@ export class HandDetector {
         type: hand.type,
         score: hand.score,
         leadSuit: hand.cards[0]!.suit,
+        ...(hand.near ? { near: true } : {}),
       });
 
       handsScored++;

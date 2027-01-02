@@ -22,6 +22,7 @@ import {
 import { gameAudio } from '../game/gameAudio';
 import { formatMoney, formatShort } from '../utils/format';
 import { h } from '../utils/dom';
+import { faceMult } from '../game/talentFx';
 import { boxTag } from './tagBox';
 import { playingCard } from './playingCard';
 import { prizeWheel } from './prizeWheel';
@@ -59,7 +60,7 @@ const tooPoor = (fee: number): boolean => fee < GAMBLE.minStake;
 
 function prize(d: Deal): void {
   const { state, win } = d;
-  const stake = stakeFor(state, PRIZE.feeFraction);
+  const stake = stakeFor(state, PRIZE.feeFraction, 'prize');
   const { paid: fee, value } = stake;
   const broke = tooPoor(fee);
   const best = Math.max(...PRIZE.wheel);
@@ -80,7 +81,7 @@ function prize(d: Deal): void {
 
   async function go(): Promise<void> {
     if (win.mode !== 'open') return;
-    if (!placeStake(state, fee)) { prize(d); return; }
+    if (!placeStake(state, fee, 'prize')) { prize(d); return; }
     win.mode = 'playing';
     spin.remove();
     foot.remove();
@@ -109,7 +110,8 @@ function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
   const bonusLabel = (b: number): string => `+${pct(b)}`;
   const secs = (ms: number): string => (ms < 60_000 ? `${ms / 1000}S` : `${ms / 60_000}M`);
   // Each prize is on the wheel twice, so it spins like a proper wheel.
-  const bonuses = [...SHUFFLER.bonuses, ...SHUFFLER.bonuses];
+  const pays = SHUFFLER.bonuses.map((b) => b * faceMult(state, 'shuffler'));
+  const bonuses = [...pays, ...pays];
   const lengths = [...SHUFFLER.lengthsMs, ...SHUFFLER.lengthsMs];
   const w1 = prizeWheel(bonuses.map(bonusLabel), { top: bonusLabel(Math.max(...bonuses)), small: true, hub: '%' });
   const w2 = prizeWheel(lengths.map(secs), { top: secs(Math.max(...lengths)), small: true, hub: '◷' });
@@ -134,13 +136,13 @@ function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
 
   async function go(): Promise<void> {
     if (win.mode !== 'open') return;
-    if (!placeStake(state, fee)) { shuffler(d, onWon); return; }
+    if (!placeStake(state, fee, 'shuffler')) { shuffler(d, onWon); return; }
     win.mode = 'playing';
     spin.remove();
     foot.remove();
     line.textContent = 'SPINNING…';
     const r = spinShuffler();
-    const bonus = SHUFFLER.bonuses[r.bonus]!;
+    const bonus = pays[r.bonus]!;
     const ms = SHUFFLER.lengthsMs[r.length]!;
     // Land on either of the prize's two slices.
     const either = (i: number, n: number): number => i + (Math.random() < 0.5 ? n : 0);
@@ -167,7 +169,7 @@ function shuffler(d: Deal, onWon: (restart: () => void) => void): void {
 
 function shark(d: Deal): void {
   const { state, win } = d;
-  const stake = stakeFor(state, SHARK.feeFraction);
+  const stake = stakeFor(state, SHARK.feeFraction, 'shark');
   const { paid: fee, value } = stake;
   const broke = tooPoor(fee);
   const { rounds } = SHARK;
@@ -193,7 +195,7 @@ function shark(d: Deal): void {
   const picks = h('div', { class: 'fx-gamble__picks' });
   const deal = win.btn('DEAL ME IN', () => {
     if (win.mode !== 'open') return;
-    if (!placeStake(state, fee)) { shark(d); return; }
+    if (!placeStake(state, fee, 'shark')) { shark(d); return; }
     win.mode = 'playing';
     foot.remove();
     void round(0);
@@ -293,7 +295,7 @@ function fortune(d: Deal, onWon: (restart: () => void) => void): void {
   const fee = feeFor(state, FORTUNE.feeFraction);
   const broke = tooPoor(fee);
   const dealt = dealFortunes();
-  const mults = dealt.map(cardMult);
+  const mults = dealt.map((id) => Math.round(cardMult(id) * faceMult(state, 'fortune') * 2) / 2);
   const cards = dealt.map((id, i) => {
     const c = FORTUNE.cards[id]!;
     return h('button', {
@@ -316,7 +318,7 @@ function fortune(d: Deal, onWon: (restart: () => void) => void): void {
 
   async function turn(i: number): Promise<void> {
     if (win.mode !== 'open') return;
-    if (!placeStake(state, fee)) { fortune(d, onWon); return; }
+    if (!placeStake(state, fee, 'fortune')) { fortune(d, onWon); return; }
     win.mode = 'playing';
     foot.remove();
     cards.forEach((el) => { el.disabled = true; });
@@ -345,15 +347,15 @@ let stakeChoice: number = INVESTOR.stakeFractions[0];
 function investor(d: Deal): void {
   const { state, win } = d;
   if (state.offers.invest) { investorBack(d); return; }
-  const stake = stakeFor(state, stakeChoice);
+  const stake = stakeFor(state, stakeChoice, 'investor');
   const fee = stake.paid;
   const { stakeFractions, returns } = INVESTOR;
-  const broke = tooPoor(stakeFor(state, stakeFractions[stakeFractions.length - 1]!).paid);
+  const broke = tooPoor(stakeFor(state, stakeFractions[stakeFractions.length - 1]!, 'investor').paid);
   const mults = returns.map((r) => r.mult);
   const away = clock(INVESTOR.awayMs).toLowerCase().replace('min', 'minutes');
   const go = win.btn(`HAND OVER ${formatMoney(fee)}`, () => {
     if (win.mode !== 'open') return;
-    if (!placeStake(state, fee)) { investor(d); return; }
+    if (!placeStake(state, fee, 'investor')) { investor(d); return; }
     startInvestment(state, stake);
     win.body.replaceChildren(win.result(true, `${formatMoney(fee)} INVESTED`,
       `"Pleasure doing business." He's back in about ${away}, even if you close the game.`));
@@ -365,7 +367,7 @@ function investor(d: Deal): void {
       : `"I have a sure thing. Well, nearly sure. Give me ${away} with your money." He brings back anything from ×${Math.min(...mults)} to ×${Math.max(...mults)} of the stake, and it's usually a profit.`),
     h('div', { class: 'fx-gamble__stakes', role: 'radiogroup', aria: { label: 'How much to invest' } },
       ...stakeFractions.map((f) => {
-        const amt = stakeFor(state, f).paid;
+        const amt = stakeFor(state, f, 'investor').paid;
         const b = win.btn('', () => { stakeChoice = f; investor(d); }, `fx-gamble__stake${f === stakeChoice ? ' is-on' : ''}`);
         b.setAttribute('role', 'radio');
         b.setAttribute('aria-checked', String(f === stakeChoice));
