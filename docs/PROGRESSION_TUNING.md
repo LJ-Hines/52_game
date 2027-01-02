@@ -1315,3 +1315,27 @@ always empties every jar the moment it's full, so this shows only what the chip 
 Taking it before More Tables 2 costs nothing in run 3 at these prices: that run doesn't get past 8 tables either way.
 With the cheaper decks of v38 one of two playthroughs that took More Tables 2 opened a 9th, near the end of the run.
 Taking it instead of Hand Upgrades does cost something: the Casino Manager was hired in run 4, not run 3.
+
+## v40: Table 1's decks in line with the other tables (Jan 2027)
+
+After v38 Table 1's 12th deck still cost $1.05M against $187K on Table 2, so Table 2 overtook it. From deck 12 on Table 1
+now pays 87.5% of Table 2's price for the same deck (`firstTableShare`): deck 12 $164K, deck 17 $311K, deck 27 $1.12M
+(was $1.05M, $1.25M, $4.50M). Decks 2 to 11 and Multi-Hand are unchanged.
+
+- **Auto-Shuffle still comes first.** Until it's bought, Table 1's 12th deck keeps its $1.05M price (v32), then drops.
+  Without that the bot bought deck 12 first and Auto-Shuffle came about 2 minutes later.
+- **Bonus casinos** keep the old prices, as in v38.
+
+`PATTERN=1,1,2,2 CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 ROUNDS=1 TAPS=1.5,0.3`, 6 playthroughs of run 1 each, two of them
+carried on to run 4:
+
+| | Before | Now |
+|---|---:|---:|
+| Auto-Shuffle | 23 to 24 min | 23 to 24 min |
+| Table 6 | 2.2 to 2.4 h | 1.4 to 1.6 h |
+| Run 1 | 3.1 to 3.3 h | 2.5 to 2.7 h |
+| Runs 2 to 4 together | 7.3 to 8.3 h | 7.2 to 8.2 h |
+| Decks at 300K shuffles | 27/24/22/21/21/11 | 28/27/27/26/25/24 |
+
+The bot fills each of Table 1's rounds before the next table, as the NEXT STEP cards say, so cheaper rounds open tables
+sooner. Before, a bot that left decks 12 to 16 until Table 2 was open took 3.0 to 3.1 h.

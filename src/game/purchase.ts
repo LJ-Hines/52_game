@@ -97,7 +97,7 @@ export class Purchases {
     const st = this.state;
     const ordinal = Math.max(0, st.tables.findIndex((t) => t.id === tableId));
     const t = st.tables[ordinal] ?? st.activeTable;
-    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length, !st.bonusRun) * tableDeckPriceMult(0, t.charms.length)
+    return Math.ceil(tableDeckPrice(ordinal, decks ?? t.lines.length, !st.bonusRun, !st.shop.autoShuffleUnlocked) * tableDeckPriceMult(0, t.charms.length)
       * (tableUpgradesOpen(st.angel.levels) ? TABLE_TUNING.upgradedDeckPrice : 1) * ruleDeckPrice(st));
   }
 
