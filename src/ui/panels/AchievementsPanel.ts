@@ -23,6 +23,7 @@ import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
 import { liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { windowArt } from '../art/cardArt';
+import { NewMarks } from '../newMarks';
 import { Storefront, storeSection, sumBox, setSum } from '../storefront';
 
 /** Short names for the signs. */
@@ -36,6 +37,14 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     onOpen: () => view.refresh(true),
   });
   const { root, counter: host } = store;
+  const news = NewMarks(state, 'achievements');
+  const idsIn = (slug: string): string[] =>
+    Object.values(ACHIEVEMENTS).filter((d) => `trophy-${d.group ?? 'general'}` === slug).map((d) => d.id);
+  // Opened from the menu's count: start on the first group with something new.
+  {
+    const first = ACHIEVEMENT_GROUPS.map((g) => `trophy-${g.id}`).find((slug) => news.count(idsIn(slug)) > 0);
+    if (first && !news.count(idsIn(store.open()))) store.startOn(first);
+  }
 
   function inputs(): Parameters<typeof progressFor>[1] {
     return {
@@ -106,6 +115,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       }, pinned ? '★' : '☆'),
       h('div', { class: 'fx-prod__window' },
         ...windowArt(def.id, def.emblem ?? '★'),
+        news.has(def.id) ? h('span', { class: 'fx-prod__new' }, 'NEW') : null,
         h('div', { class: 'fx-prod__pips', aria: { label: `Tier ${prog.tier} of ${prog.totalTiers}` } },
           ...Array.from({ length: prog.totalTiers }, (_, i) => h('span', { class: i < prog.tier ? 'on' : '' }))),
         h('span', { class: 'fx-prod__badge' }, prog.complete ? '★ MAX' : `T${prog.tier}/${prog.totalTiers}`),
@@ -143,7 +153,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       const face = mine.find((r) => r.mystery === null)?.def;
       pics.push(face?.id ?? '');
       return {
-        slug: `trophy-${g.id}`, name: SIGN[g.id], note: `${done}/${mine.length}`,
+        slug: `trophy-${g.id}`, name: SIGN[g.id], fresh: `trophy-${g.id}` !== store.open() && news.count(mine.map((r) => r.def.id)) > 0, note: `${done}/${mine.length}`,
         label: `${g.title}, ${done} of ${mine.length} mastered`,
         art: () => windowArt(face?.id ?? '', face ? face.emblem ?? '★' : MYSTERY_ICON),
       };
@@ -154,7 +164,8 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     state, root, host,
     key: () => {
       const m = model();
-      return JSON.stringify([state.pinnedAchievementId, m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
+      news.look(store.open(), idsIn(store.open()));
+      return JSON.stringify([state.pinnedAchievementId, news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
     },
     render: () => {
       const m = model();
@@ -208,6 +219,6 @@ export function AchievementsPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root, { through: '.fx-prod__pin' });
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); store.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); news.off(); store.off(); };
   return root;
 }

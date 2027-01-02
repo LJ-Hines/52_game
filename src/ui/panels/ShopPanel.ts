@@ -43,6 +43,7 @@ import { compactCards } from '../paneKit';
 import { productCard, syncSaving } from '../productCard';
 import { Storefront, storeSection } from '../storefront';
 import { windowArt } from '../art/cardArt';
+import { NewMarks } from '../newMarks';
 
 interface Deps {
   state: GameState;
@@ -58,6 +59,8 @@ export function ShopPanel(deps: Deps): HTMLElement {
   // ── Static frame ────────────────────────────────────────────────────
   const store = Storefront({ id: 'shop', cls: 'fx-shop', title: '', label: 'Shop sections', onOpen: () => sync(true) });
   const { root, counter: shelvesEl } = store;
+  const news = NewMarks(state, 'shop');
+  const idsOf = (s?: Shelf): string[] => s?.items.map((i) => i.id) ?? [];
 
   function signOf(s: Shelf): Sign {
     switch (s.slug) {
@@ -170,7 +173,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
         slug: s.slug, title: s.title, open: s.slug === store.open(),
         // Table upgrades: pick which table they're for.
         ...(picks ? { head: [TablePicker(state, purchases).el, buyAll.el] } : { about: s.blurb }),
-        body: h('div', { class: 'fx-store__rows' }, ...items.map((it) => productCard(it, { flash: flashId === it.id }))),
+        body: h('div', { class: 'fx-store__rows' }, ...items.map((it) => productCard(it, { flash: flashId === it.id, fresh: news.has(it.id) }))),
       });
     }));
     if (prevScroll > 0) root.scrollTop = prevScroll;
@@ -181,7 +184,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
     store.setSigns(shelves.map((s) => {
       const [name, art, icon] = signOf(s);
       const ready = s.items.filter((i) => i.state === 'buy').length;
-      return { slug: s.slug, name, art: () => windowArt(art, icon), ready, label: ready ? `${name}, ${ready} you can buy` : name };
+      return { slug: s.slug, name, art: () => windowArt(art, icon), ready, fresh: s.slug !== store.open() && news.count(idsOf(s)) > 0, label: ready ? `${name}, ${ready} you can buy` : name };
     }),
     // Chip shop parked for now (FEATURES.chips).
     () => (FEATURES.chips ? [h('button', { class: 'fx-store__sign fx-store__swap', type: 'button', onClick: () => setTab(chip ? 'cash' : 'chip') },
@@ -211,10 +214,16 @@ export function ShopPanel(deps: Deps): HTMLElement {
     root.classList.toggle('is-chip', chip);
     store.setTitle(chip ? 'THE CHIP EXCHANGE' : 'THE PRO SHOP');
     const shelves = chip ? chipShelves() : cashShelves(state, purchases, actions);
+    // Opened from the menu's count: start on the first section with something new.
+    if (!key) {
+      const first = shelves.find((s) => news.count(idsOf(s)) > 0);
+      if (first && !news.count(idsOf(shelves.find((s) => s.slug === store.open())))) store.startOn(first.slug);
+    }
     renderSigns(shelves);
+    news.look(store.open(), idsOf(shelves.find((s) => s.slug === store.open())));
     sink(shelves);
 
-    const k = JSON.stringify([state.shopSubTab, store.open(), flashId, shelves]);
+    const k = JSON.stringify([state.shopSubTab, store.open(), flashId, news.key(), shelves]);
     if (force || k !== key) {
       key = k;
       render(shelves);
@@ -238,6 +247,6 @@ export function ShopPanel(deps: Deps): HTMLElement {
   sync(true);
   const off = state.events.on('change', () => sync());
   const offCompact = compactCards(root, { through: '.fx-prod__buy' });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); store.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); news.off(); store.off(); };
   return root;
 }
