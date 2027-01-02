@@ -30,9 +30,9 @@
   .fx-stage > .casino-floor::-webkit-scrollbar { display: none; }
   .fx-stage .casino-floor__canvas { position: relative; height: auto; aspect-ratio: var(--floor-ar, 288 / 218); touch-action: pan-y; cursor: pointer; }
   .fx-stage .casino-floor__zoom { display: none; }
-  /* The table switcher's list may hang out over the dock. */
+  /* The table switcher's list opens up over the top bar. */
   .fx-stage:not(.is-floor) { overflow: visible; }
-  .fx-game > .fx-stage.has-menu { z-index: 2; }
+  .fx-game > .fx-stage.has-menu { z-index: 45; }
   .fx-stage:not(.is-floor) > .casino-floor { visibility: hidden; }
   /* More floor below: its bottom edge fades out under a small arrow. */
   .fx-stage.is-floor::after {
