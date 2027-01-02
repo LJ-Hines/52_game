@@ -26,7 +26,7 @@ const ITEMS = [
 ].join(', ');
 const BLOCKS = '.fx-bgoals, .fx-blog, .fx-msn, .fx-auto-desk, .fx-auto-tables, .fx-push__shelf, .fx-laps, .fx-wanted, .fx-lucky__grid, .fx-spares, .fx-desk, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
 /** Shown on a shelf's first part only, so later parts hold more. */
-const FIRST_PART_ONLY = '.fx-podium, .fx-wanted__top';
+const FIRST_PART_ONLY = '.fx-fame__stage, .fx-wanted__top';
 /** Space kept clear under the last tile: frame, padding and a little air. */
 const BOTTOM_GAP = 16;
 
@@ -115,7 +115,8 @@ export function phonePager(root: HTMLElement, opts: {
     const blockOf = (el: HTMLElement): Element => el.closest(BLOCKS) ?? el.parentElement!;
     let room = limit - box(blockOf(items[0]!)).top;
     // The desk is a frame round its boxes: leave room for its lower edge.
-    const desk = items[0]!.closest('.fx-desk');
+    // (And the Hall of Fame has your own box under the list.)
+    const desk = items[0]!.closest('.fx-desk, .fx-fame');
     if (desk) room -= box(desk).bottom - box(items[items.length - 1]!).bottom;
     let block: Element | null = null;
     let heading = 0;

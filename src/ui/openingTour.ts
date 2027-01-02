@@ -145,12 +145,12 @@ export function leaderboardSteps(state: GameState): TutorialStep[] {
   const { profile } = state;
   return [{
     id: 'board',
-    target: '.leaderboard-view :is(.fx-podium, .fx-shelf[data-shelf="board"] .fx-shop__empty)',
+    target: '.leaderboard-view :is(.fx-fame__stage, .fx-shelf[data-shelf="board"] .fx-shop__empty)',
     placement: 'top',
     view: 'leaderboard',
     board: 'ranks',
     settleMs: 500,
-    padding: 8,
+    padding: 4,
     title: 'The Leaderboard',
     body: 'Pick the name every player will see, or keep this one.',
     field: {
