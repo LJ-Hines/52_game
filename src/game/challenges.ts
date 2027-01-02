@@ -91,19 +91,21 @@ interface ChallengeDef {
   /** Hands of this kind found per deck shuffle (measured with the engine). */
   perDeck?: number;
   baseMs: number;
+  /** What's being counted, for under the big number on his job board. */
+  noun: string;
   /** Goal text, e.g. "Land 40 flushes". */
   goal: (n: string) => string;
   needs?: (s: GameState) => boolean;
 }
 
 export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
-  flush:     { id: 'flush', name: 'Flush Frenzy', icon: '♦', metric: 'flush', perDeck: 0.100, baseMs: 4 * 60_000, goal: (n) => `Land ${n} flushes` },
-  fullhouse: { id: 'fullhouse', name: 'Full House Party', icon: '⌂', metric: 'fullHouse', perDeck: 0.070, baseMs: 5 * 60_000, goal: (n) => `Land ${n} full houses` },
-  quads:     { id: 'quads', name: 'Four Play', icon: '4', metric: 'four', perDeck: 0.0109, baseMs: 6 * 60_000, goal: (n) => `Land ${n} four-of-a-kinds` },
-  straights: { id: 'straights', name: 'Straight Shooter', icon: '⇒', metric: 'straight', perDeck: 0.186, baseMs: 4 * 60_000, goal: (n) => `Land ${n} straights` },
-  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
-  cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
-  chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', metric: 'chain', baseMs: 2 * 60_000,
+  flush:     { id: 'flush', name: 'Flush Frenzy', icon: '♦', noun: 'flushes', metric: 'flush', perDeck: 0.100, baseMs: 4 * 60_000, goal: (n) => `Land ${n} flushes` },
+  fullhouse: { id: 'fullhouse', name: 'Full House Party', icon: '⌂', noun: 'full houses', metric: 'fullHouse', perDeck: 0.070, baseMs: 5 * 60_000, goal: (n) => `Land ${n} full houses` },
+  quads:     { id: 'quads', name: 'Four Play', icon: '4', noun: 'four-of-a-kinds', metric: 'four', perDeck: 0.0109, baseMs: 6 * 60_000, goal: (n) => `Land ${n} four-of-a-kinds` },
+  straights: { id: 'straights', name: 'Straight Shooter', icon: '⇒', noun: 'straights', metric: 'straight', perDeck: 0.186, baseMs: 4 * 60_000, goal: (n) => `Land ${n} straights` },
+  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', noun: 'three-of-a-kinds', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
+  cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', noun: 'in cash', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
+  chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', noun: 'shuffles in a row', metric: 'chain', baseMs: 2 * 60_000,
     goal: (n) => `Sit here and press SHUFFLE ${n} times without a 3-second break`, needs: (s) => s.shop.comboUnlocked },
 };
 
