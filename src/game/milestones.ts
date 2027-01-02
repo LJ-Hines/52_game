@@ -47,6 +47,13 @@ export function poolMilestones(count: number): Milestones {
   return between(count, POOL_STEPS[i - 1] ?? 0, POOL_STEPS[i]!);
 }
 
+/** The stops along the pool's ladder: the whole first stretch, then the last two and the next. */
+export function poolStops(count: number): number[] {
+  if (count < BILLION) return [...POOL_STEPS];
+  const { last, next } = poolMilestones(count);
+  return [last - 2 * BILLION, last - BILLION, last, next].filter((n) => n > 0);
+}
+
 /** Milestones the player has already been shown (saved; never goes down). */
 export interface MilestonesSeen {
   own: number;

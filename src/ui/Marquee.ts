@@ -56,8 +56,12 @@ export function attachMarquee(host: HTMLElement): () => void {
   let dpr = 1;
   let lastFrame = '';
 
+  /** Off the page (another tab's page is open): nothing to draw. */
+  let shown = false;
+
   function build(): void {
     const w = Math.round(host.clientWidth), hgt = Math.round(host.clientHeight);
+    shown = w > 0 && hgt > 0;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const key = `${w}x${hgt}@${ratio}`;
     if (!w || !hgt || key === lastKey) return;
@@ -94,6 +98,7 @@ export function attachMarquee(host: HTMLElement): () => void {
   }
 
   function draw(): void {
+    if (!shown) return;
     const now = performance.now();
     const mode = MODES[Math.floor(now / MODE_MS) % MODES.length]!;
     const step = Math.floor(now / STEP_MS[mode]);
