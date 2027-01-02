@@ -1,0 +1,315 @@
+/* =====================================================================
+   back-office.css: the Manage tab (panels/ManagePanel.ts). The frame, the
+   signs and the section boxes are the Shop's (shop.css); this is what goes
+   in them, and the Talent Ledger's book (talents.css) fitted to its section.
+   ===================================================================== */
+.view--manage { --aw1: #3c4654; --aw2: #d5dee4; }
+.fx-shelf--mg-cash { --acc: #d5dee4; }
+.fx-shelf--mg-tables { --acc: #e8b64a; }
+.fx-shelf--mg-charms { --acc: #6fd6a5; }
+.fx-shelf--mg-talents { --acc: #efe6cc; }
+.fx-shelf--mg-keep { --acc: #9cc6ff; }
+.fx-shelf--mg-secret { --acc: #a8937a; }
+.view--manage .fx-store__pic canvas { width: 36px; height: 36px; padding: 0; background: none; border: 0; object-fit: contain; image-rendering: pixelated; }
+.view--manage .fx-store__pic .fx-charmart { width: 48px; height: 28px; }
+/* Apart from the others, at the foot of the column. */
+.view--manage .fx-store__signs::after { content: ''; order: 1; flex: 1 1 14px; min-height: 14px; }
+.view--manage .fx-store__sign.fx-shelf--mg-keep { order: 2; }
+
+/* ---------- Cash out ---------- */
+.fx-desk { flex: 1 0 auto; display: flex; flex-direction: column; gap: 9px; }
+.fx-desk__main { display: grid; gap: 9px; }
+.fx-desk__hero {
+  display: flex; align-items: center; gap: 20px; box-sizing: border-box; min-height: 128px; padding: 14px 20px;
+  background: radial-gradient(circle at 12% 50%, #48535f, #1a1f26 60%); border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 2px #b9c6d0;
+}
+.fx-desk__chip {
+  flex: none; display: grid; place-items: center; box-sizing: border-box; width: 84px; height: 84px; border: 4px solid #000; border-radius: 50%;
+  font-size: 32px; color: #1a1f26; box-shadow: 3px 3px 0 rgba(0, 0, 0, .5);
+  background: radial-gradient(circle, #f1f6f9 0 24px, transparent 24.5px), repeating-conic-gradient(#e8eef2 0 30deg, #7c8894 30deg 60deg);
+}
+.fx-desk__copy { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.fx-desk__copy > span { font-size: 21px; line-height: 1.05; color: #c9d6df; }
+.fx-desk__big { font-family: var(--font-title); font-size: 20px; font-weight: normal; line-height: 1.25; color: #fff; text-shadow: var(--fx-head-shadow); }
+.fx-fact {
+  --c: #b9c6d0;
+  position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; gap: 12px; box-sizing: border-box; min-height: 50px; padding: 5px 14px;
+  background: #120c0a; border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px var(--c);
+}
+.fx-fact.is-gold { --c: #e8b64a; }
+.fx-fact.is-blue { --c: #6fa9ea; }
+.fx-fact.is-plum { --c: #c39bea; }
+.fx-fact > small { position: relative; font-family: var(--font-title); font-size: 10px; line-height: 1.3; color: var(--c); }
+.fx-fact > div { position: relative; font-size: 23px; line-height: 1; color: #fff1c4; font-variant-numeric: tabular-nums; }
+.fx-fact > div > span { font-size: 19px; line-height: 1; color: #e6d9c0; }
+.fx-fact em { font-style: normal; color: #5cf09a; }
+.fx-desk__fill { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: #3a4450; box-shadow: inset 0 1px 0 var(--c), inset 0 -1px 0 var(--c); }
+.fx-desk__move > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.fx-desk__move .fx-charm__pick { flex: 0 1 380px; min-width: 0; width: 100%; font-family: var(--font-body); font-size: 19px; padding: 4px 8px; }
+.fx-desk__btn {
+  flex: none; margin-top: auto; padding: 20px; cursor: pointer; font-family: var(--font-title); font-size: 15px; letter-spacing: 1px;
+  color: #2a3038; background: #e8eef2; border: 3px solid #000; box-shadow: inset 0 3px 0 #fff, inset 0 -5px 0 #8a96a3, var(--fx-drop);
+}
+.fx-desk__btn:not(:disabled):hover { filter: brightness(1.05); }
+.fx-desk__btn:not(:disabled):active { transform: translateY(2px); box-shadow: inset 0 3px 0 #fff, inset 0 -3px 0 #8a96a3; }
+.fx-desk__btn:disabled { cursor: not-allowed; color: var(--text-dim); background: var(--fx-disabled); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .35); }
+
+/* ---------- Keep and lose ---------- */
+.fx-desk__lists { flex: 1 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; align-items: start; gap: 18px 16px; padding-top: 10px; }
+.fx-desk__lists > .fx-tagbox { align-self: stretch; padding: 24px 18px 16px; }
+.fx-desk__lists ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.fx-desk__lists li { display: flex; gap: 10px; font-size: 21px; line-height: 1; color: #e6d9c0; }
+.fx-desk__lists li::before { content: '✓'; flex: none; width: 16px; color: #5cf09a; }
+.fx-desk__lists .is-lose li::before { content: '✕'; color: #ff7d86; }
+.fx-desk__go {
+  grid-column: 1 / -1; align-self: end; justify-self: center; padding: 13px 22px 14px; cursor: pointer;
+  font-family: var(--font-title) !important; font-size: 10px !important; color: var(--fx-ink) !important;
+  background: var(--fx-mint); border: 3px solid #000; box-shadow: inset 0 -3px 0 var(--fx-mint-dk), var(--fx-drop);
+}
+
+/* ---------- Tables ---------- */
+.fx-shelf--mg-tables > .fx-store__head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fx-lucky__boxes, .fx-lucky__auto {
+  box-sizing: border-box; min-height: 42px; padding: 8px 10px; cursor: pointer; text-align: center; font-family: var(--font-title); font-size: 11px; line-height: 1.2;
+  color: #0f2a1a; background: #8fe0b0; border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 -4px 0 #3fae73, 2px 2px 0 rgba(0, 0, 0, .5);
+}
+.fx-lucky__boxes { color: var(--fx-ink); background: var(--fx-brass-hi); box-shadow: inset 0 -4px 0 var(--fx-brass-dk), 2px 2px 0 rgba(0, 0, 0, .5); }
+.fx-lucky__boxes.is-empty { display: grid; place-items: center; cursor: default; font-family: var(--font-body); font-size: 18px; line-height: 1; color: var(--text-dim); background: none; border-style: dashed; border-color: #5a3a20; box-shadow: none; }
+.fx-lucky__auto:disabled { cursor: not-allowed; color: var(--text-dim); background: var(--fx-disabled); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .35); }
+.fx-ltables { flex: 1 1 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(48px, 1fr); gap: 7px 10px; }
+.fx-ltable:not(.fx-pop) { max-height: 74px; }
+.fx-ltable:not(.fx-pop) {
+  display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: stretch; gap: 10px; min-width: 0; box-sizing: border-box; padding: 3px 6px 3px 3px;
+  background: #120c0a; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #6b523a;
+}
+.fx-ltable.is-on:not(.fx-pop) { box-shadow: inset 0 0 0 1px #e8b64a; }
+.fx-ltable:not(.fx-pop) > .fx-tagbox__tag, .fx-ltable.fx-pop > .fx-ltable__n, .fx-ltable__mini { display: none; }
+.fx-ltable__n { display: grid; place-items: center; font-family: var(--font-title); font-size: 13px; font-weight: normal; color: var(--fx-ink); background: #a8937a; }
+.fx-ltable.is-on > .fx-ltable__n { background: #e8b64a; }
+.fx-ltable__head { align-self: center; min-width: 0; font-size: 19px; line-height: 1; color: #8fff9c; }
+.fx-ltable:not(.is-on) .fx-ltable__head { color: var(--text-dim); }
+.fx-ltable__slots { display: flex; align-items: center; gap: 6px; }
+.fx-ltable:not(.fx-pop) .fx-ltable__slots > * { box-sizing: border-box; width: 152px; height: 42px; }
+.fx-ltable:not(.fx-pop) .fx-charm { gap: 5px; padding: 2px 4px; }
+.fx-ltable:not(.fx-pop) .fx-charm .fx-charmart { width: 38px; height: 22px; padding: 1px; }
+.fx-ltable:not(.fx-pop) .fx-charm__txt b { font-size: 16px; line-height: 15px; }
+.fx-ltable:not(.fx-pop) .fx-charm__pct { font-size: 16px; line-height: 14px; }
+.fx-ltable:not(.fx-pop) .fx-charm__pct small { display: none; }
+.fx-ltable__add { padding: 0 8px; cursor: pointer; font-family: var(--font-body); font-size: 17px; color: #8fe0b0; background: #0c0705; border: 2px dashed #3fae73; }
+/* Lucky Slots: three or more charms, as pictures and numbers. */
+.fx-ltable.is-many:not(.fx-pop) .fx-ltable__slots { gap: 3px; }
+.fx-ltable.is-many:not(.fx-pop) .fx-ltable__slots > * { width: 74px; padding-inline: 2px; }
+.fx-ltable.is-many:not(.fx-pop) :is(.fx-charm__txt b, .fx-charm__x) { display: none; }
+.fx-ltable.is-many:not(.fx-pop) .fx-charm .fx-charmart { width: 27px; height: 16px; }
+.fx-ltable.is-many:not(.fx-pop) .fx-ltable__empty { font-size: 0; }
+.fx-ltable.is-many:not(.fx-pop) .fx-ltable__add { appearance: none; text-align: center; }
+/* Taking one off: the whole charm is the button. */
+.fx-ltable.is-many:not(.fx-pop) .fx-charm { position: relative; gap: 3px; }
+.fx-ltable.is-many:not(.fx-pop) .fx-charm__x { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.fx-ltable.is-many:not(.fx-pop) .fx-charm:hover .fx-charm__x { opacity: .92; }
+
+/* ---------- Spare charms and the forge ---------- */
+.fx-srows { --line-h: 54; flex: 1 1 0; min-height: 300px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(54px, 66px); align-content: start; gap: 7px 10px; }
+.fx-srows > .fx-lucky__none { grid-column: 1 / -1; }
+.fx-srow {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 120px; align-items: center; gap: 14px; min-width: 0; box-sizing: border-box; padding: 3px 9px;
+  background: #120c0a; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px var(--rc);
+}
+.fx-srow > * { grid-row: 1; }
+.fx-srow > .fx-charmart { grid-column: 1; }
+.fx-srow > .fx-srow__txt { grid-column: 2; }
+.fx-srow .fx-charmart { padding: 2px; background: color-mix(in srgb, var(--hc) 32%, #0c0705); border: 1px solid var(--hc); }
+.fx-srow__txt { min-width: 0; display: grid; gap: 2px; line-height: 1; }
+.fx-srow__txt b { font-weight: normal; font-size: 20px; color: var(--hc); white-space: nowrap; }
+.fx-srow__txt em { font-style: normal; color: #fff3e0; }
+.fx-srow__txt span { font-size: 18px; color: #fff3e0; white-space: nowrap; }
+.fx-srow__txt small { margin-left: 8px; font-size: 18px; color: var(--rc); }
+.fx-srow__put { grid-area: 1 / 3; padding: 11px 4px 12px; text-align: center; font-family: var(--font-title); font-size: 10px; line-height: 1; color: var(--fx-ink); background: var(--fx-brass); border: 2px solid #000; box-shadow: inset 0 -3px 0 var(--fx-brass-dk); }
+.fx-srow__pick { grid-area: 1 / 3; width: 100%; height: 100%; opacity: 0; font-size: 17px; cursor: pointer; }
+.fx-srow:focus-within { outline: 3px solid var(--fx-brass-hi); }
+.fx-forge { flex: none; display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
+.fx-forge__name { align-self: center; padding-right: 8px; font-family: var(--font-title); font-size: 11px; line-height: 1.3; color: var(--fx-brass); text-shadow: var(--fx-head-shadow); }
+.fx-forge__name span { display: block; margin-top: 3px; font-family: var(--font-body); font-size: 17px; line-height: 1; color: var(--text-dim); text-shadow: none; }
+.fx-forge__btn {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; padding: 6px 10px; cursor: pointer; text-align: left;
+  font-family: var(--font-body); font-size: 18px; line-height: 1; background: #0d1f16; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #5cf09a;
+}
+.fx-forge__btn span { color: var(--rc); }
+.fx-forge__btn b { grid-row: 2; font-weight: normal; color: var(--nc); white-space: nowrap; }
+.fx-forge__btn em { grid-area: 1 / 2 / 3 / 3; font-style: normal; font-family: var(--font-title); font-size: 10px; color: #5cf09a; }
+.fx-forge__btn:not(:disabled):hover { filter: brightness(1.2); }
+.fx-forge__btn:disabled { cursor: not-allowed; opacity: .6; background: #120c0a; box-shadow: inset 0 0 0 1px #6b523a; }
+.fx-forge__btn:disabled em { color: var(--text-dim); }
+
+/* ---------- The Talent Ledger in its section ----------
+   The book is as tall as the room; only the tree scrolls, inside its page. */
+.view--manage .fx-shelf--mg-talents { padding: 3px; }
+.fx-shelf--mg-talents > .fx-tl { flex: 1 1 0; min-height: 540px; box-sizing: border-box; display: flex; max-width: none; padding: 20px 24px 22px; background-position: 9px 8px, 0 0, 0 0, 0 0; background-size: calc(100% - 18px) calc(100% - 16px), auto, auto, auto; border: 0; box-shadow: none; }
+.fx-tl .fx-tl__book { flex: 1; min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.fx-tl .fx-tl__page { min-width: 0; min-height: 0; }
+.fx-tl .fx-tl__page.is-left { display: flex; flex-direction: column; padding-bottom: 6px; }
+.fx-tl .fx-tl__scroll { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a8986e transparent; }
+.fx-tl .fx-tl__page.is-right { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #a8986e transparent; }
+.fx-shelf--mg-talents :is(.fx-tl__pen, .fx-tl__chips) { display: none; }
+
+@media (min-width: 1001px) {
+  .fx-shelf--mg-talents .fx-tl__page.is-right { --rule: 24px; padding-top: 6px; }
+  .fx-shelf--mg-talents .fx-tl__page.is-right .fx-tl__title { padding-top: 8px; }
+  .fx-shelf--mg-talents .fx-tl__account { margin-bottom: 0; }
+  .fx-shelf--mg-talents .fx-tl__head { --ring: 62px; margin-top: 12px; }
+  .fx-shelf--mg-talents .fx-tl__entry { position: static; }
+  /* Always in reach, however long the entry is. */
+  .fx-shelf--mg-talents .fx-tl__entry > .fx-tl__learn { position: sticky; bottom: 4px; }
+}
+@media (min-width: 601px) and (max-height: 820px) {
+  .fx-desk__hero { min-height: 104px; padding-block: 8px; }
+  .fx-fact { min-height: 44px; }
+  .fx-srows { --line-h: 50; grid-auto-rows: minmax(50px, 60px); min-height: 240px; }
+  .fx-shelf--mg-talents > .fx-tl { min-height: 400px; padding: 14px 18px 16px; }
+  .fx-shelf--mg-tables > .fx-store__about { display: none; }
+  .fx-ltables { grid-auto-rows: minmax(42px, 1fr); gap: 5px 10px; }
+  .fx-ltable:not(.fx-pop) { padding-block: 2px; }
+  .fx-ltable:not(.fx-pop) .fx-ltable__head { font-size: 17px; line-height: 14px; }
+  .fx-ltable:not(.fx-pop) .fx-ltable__slots > * { height: 34px; }
+  .fx-lucky__boxes, .fx-lucky__auto { min-height: 36px; }
+}
+/* Short screens: what you have and RESET share a line. */
+@media (min-width: 1001px) and (max-height: 820px) {
+  .fx-shelf--mg-talents .fx-tl__page.is-right { --rule: 20px; padding-bottom: 8px; }
+  .fx-shelf--mg-talents .fx-tl__account { grid-template-columns: 1fr auto; align-items: center; }
+  .fx-shelf--mg-talents .fx-tl__account .fx-tl__title { display: none; }
+  .fx-shelf--mg-talents .fx-tl__got { grid-area: 2 / 1 / 3 / 3; }
+  .fx-shelf--mg-talents .fx-tl__reset { margin: 0; padding: 8px 8px 7px; font-size: 8px !important; }
+  .fx-shelf--mg-talents .fx-tl__reset span { display: none; }
+  .fx-shelf--mg-talents .fx-tl__funds { white-space: nowrap; }
+  .fx-shelf--mg-talents .fx-tl__head { margin-top: 8px; }
+  .fx-shelf--mg-talents .fx-tl__entry p, .fx-shelf--mg-talents .fx-tl__fx div { font-size: 19px; }
+  .fx-shelf--mg-talents .fx-tl__fx { margin-top: 6px; }
+  .fx-shelf--mg-talents .fx-tl__fx div { padding: 3px 8px; }
+  .fx-shelf--mg-talents .fx-tl__learn { margin-top: 8px; padding-block: 10px 9px; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .fx-ltables, .fx-srows { grid-template-columns: minmax(0, 1fr); }
+  .fx-forge { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fx-forge__name { grid-column: 1 / -1; }
+}
+/* The narrow book (talents.css): account on top, the picked talent below. */
+@media (max-width: 1000px) {
+  .fx-tl .fx-tl__page.is-left { flex: 1 1 0; }
+  .fx-tl .fx-tl__entry { position: relative; flex: none; bottom: auto; }
+  .fx-tl .fx-tl__entry.is-expanded { max-height: 62%; box-sizing: border-box; overflow: hidden auto; }
+}
+
+@media (max-width: 600px) {
+  .view--manage .fx-store__pic canvas { width: 100%; height: 100%; max-height: 28px; }
+  .view--manage .fx-store__sign.fx-shelf--mg-keep { min-height: 44px; }
+  /* The tables and charms need the room; the tips explain them. */
+  .view--manage .fx-store__about { display: none; }
+  .fx-desk, .fx-desk__main { gap: 6px; }
+  .fx-desk__hero { min-height: 74px; gap: 10px; padding: 8px; border-width: 2px; }
+  .fx-desk__chip { width: 46px; height: 46px; border-width: 3px; font-size: 18px; background: radial-gradient(circle, #f1f6f9 0 13px, transparent 13.5px), repeating-conic-gradient(#e8eef2 0 30deg, #7c8894 30deg 60deg); }
+  .fx-desk__copy { gap: 4px; }
+  .fx-desk__big { font-size: 13px; }
+  .fx-desk__copy > span { font-size: 16px; line-height: 14px; }
+  .fx-fact { grid-template-columns: 58px minmax(0, 1fr); gap: 7px; min-height: 36px; padding: 4px 7px; border-width: 2px; }
+  .fx-fact > small { font-size: 7px; line-height: 1.35; }
+  .fx-fact > div { font-size: 18px; }
+  .fx-fact > div > span { font-size: 16px; line-height: 14px; }
+  .fx-fact > div:has(> span) { line-height: 14px; }
+  .fx-desk__move .fx-charm__pick { flex: 1 1 100%; font-size: 16px; padding: 3px 4px; }
+  .fx-desk__btn { padding: 15px 8px 16px; font-size: 12px; letter-spacing: 0; }
+
+  .fx-desk__lists { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 16px; padding-top: 8px; }
+  .fx-desk__lists > .fx-tagbox { padding: 15px 9px 9px; }
+  .fx-desk__lists ul { gap: 6px; }
+  .fx-desk__lists li { gap: 6px; font-size: 17px; line-height: 15px; }
+  .fx-desk__lists li::before { width: 13px; }
+  .fx-desk__go { padding: 11px 12px 12px; font-size: 9px !important; }
+
+  .fx-lucky__boxes, .fx-lucky__auto { min-height: 34px; padding: 5px 2px 7px; font-size: 8px; border-width: 2px; }
+  .fx-lucky__boxes.is-empty { font-size: 15px; }
+  .fx-ltables { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; gap: 3px; }
+  .fx-ltable:not(.fx-pop) { grid-template-columns: 27px minmax(0, 1fr) auto; gap: 6px; flex: 1 1 0; min-height: 24px; max-height: 44px; padding: 1px 3px 1px 1px; cursor: pointer; }
+  .fx-ltable__n { font-size: 9px; }
+  .fx-ltable:not(.fx-pop) .fx-ltable__head { overflow: hidden; font-size: 15px; letter-spacing: -.3px; line-height: 12px; max-height: 24px; }
+  .fx-ltable:not(.fx-pop) > .fx-ltable__slots { display: none; }
+  .fx-ltable:not(.fx-pop) > .fx-ltable__mini { display: flex; align-items: stretch; gap: 3px; padding: 1px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .fx-ltable__mini > span { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 1px; width: 66px; padding: 0 2px; overflow: hidden; background: color-mix(in srgb, var(--rc) 20%, #0c0705); border: 2px solid var(--rc); }
+  .fx-ltable__mini .fx-charmart { width: 25px; height: 15px; }
+  .fx-ltable__mini b { font-weight: normal; font-size: 16px; line-height: 1; letter-spacing: -.5px; color: #fff3e0; }
+  .fx-ltable__mini > .is-empty { justify-content: center; font-size: 17px; line-height: 1; color: #8a7a66; background: none; border: 2px dashed #6b523a; }
+  .fx-ltable.is-many .fx-ltable__mini { gap: 2px; }
+  .fx-ltable.is-many .fx-ltable__mini > span { justify-content: center; width: 30px; padding: 0; border-width: 1px; }
+
+  /* A tapped table: its charms in full, and lists to add more. */
+  .fx-compact .fx-ltable.fx-pop {
+    display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 16px;
+    background: #1a1411; border: 3px solid var(--fx-wood-edge); box-shadow: var(--fx-frame), 0 0 0 200vmax rgba(7, 5, 4, .72);
+  }
+  .fx-ltable.fx-pop > .fx-tagbox__tag { position: static; align-self: start; font-size: 11px; padding: 7px 9px 6px; }
+  .fx-ltable.fx-pop .fx-prod__close { top: 10px; right: 10px; }
+  .fx-ltable.fx-pop .fx-ltable__head { align-self: start; font-size: 18px; }
+  .fx-ltable.fx-pop .fx-ltable__slots { flex-direction: column; align-items: stretch; }
+  .fx-ltable.fx-pop .fx-charm__x { width: 34px; height: 34px; font-size: 15px; }
+  /* 16px and up, or an iPhone zooms the page in when a list opens. */
+  .fx-ltable.fx-pop :is(.fx-ltable__add, .fx-ltable__empty) { width: 100%; height: 40px; font-size: 19px; }
+  .fx-ltable.fx-pop .fx-ltable__empty { font-size: 8px; }
+
+  .fx-srows { --line-h: 36; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(36px, 46px); gap: 4px; min-height: 0; }
+  .fx-srow { grid-template-columns: auto minmax(0, 1fr) 62px; gap: 7px; padding: 1px 5px 1px 3px; }
+  .fx-srow .fx-charmart { width: 38px; height: 22px; padding: 1px; }
+  .fx-srow__txt { gap: 0; }
+  .fx-srow__txt b { font-size: 17px; line-height: 15px; }
+  .fx-srow__txt span, .fx-srow__txt small { font-size: 15px; line-height: 13px; }
+  .fx-srow__put { padding: 7px 2px 8px; font-size: 8px; }
+  .fx-srow__pick { grid-area: 1 / 1 / 2 / 4; }
+  .fx-forge { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .fx-forge__name { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; padding: 2px 2px 0; font-size: 8px; }
+  .fx-forge__name span { margin: 0; font-size: 15px; }
+  .fx-forge__btn { gap: 0 4px; padding: 3px 6px; font-size: 15px; line-height: 13px; }
+  .fx-forge__btn em { font-size: 8px; }
+
+  .view--manage .fx-shelf--mg-talents { padding: 3px; }
+  .fx-shelf--mg-talents > .fx-tl { --ring: 42px; --tier-h: 94px; min-height: 0; margin: 0; padding: 5px; background-position: 2px 2px, 0 0, 0 0, 0 0; background-size: calc(100% - 4px) calc(100% - 4px), auto, auto, auto; }
+  .fx-shelf--mg-talents .fx-tl__book { padding: 5px 5px 7px; box-shadow: inset 0 0 0 2px #7d3a26; }
+  .fx-shelf--mg-talents .fx-tl__page.is-left { padding: 2px 2px 0; }
+  .fx-shelf--mg-talents .fx-tl__account { padding: 5px 6px; gap: 7px; }
+  .fx-shelf--mg-talents .fx-tl__reset { padding: 8px 6px 7px; font-size: 8px !important; border-width: 2px; }
+  .fx-shelf--mg-talents .fx-tl__entry { padding: 5px; }
+  .fx-shelf--mg-talents .fx-tl__node b { font-size: 14px; padding: 0; }
+  .fx-shelf--mg-talents .fx-tl__bar .fx-tl__learn { padding: 6px 7px 7px; font-size: 8px !important; }
+  .fx-shelf--mg-talents .fx-tl__more { --ring: 36px; gap: 6px; }
+  .fx-shelf--mg-talents .fx-tl__more b { font-size: 18px; }
+  .fx-shelf--mg-talents .fx-tl__more em { font-size: 16px; line-height: 14px; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .view--manage .fx-store__sign { min-height: 46px; }
+  .fx-desk, .fx-desk__main { gap: 4px; }
+  .fx-desk__hero { min-height: 58px; padding-block: 4px; }
+  .fx-fact { min-height: 31px; padding-block: 2px; }
+  .fx-desk__btn { padding: 10px 8px 11px; }
+  .fx-desk__lists { gap: 14px; }
+  .fx-desk__lists ul { gap: 3px; }
+  .fx-desk__lists > .fx-tagbox { padding: 12px 8px 6px; }
+  .fx-desk__go { padding: 8px 10px 9px; }
+  .fx-ltable:not(.fx-pop) { min-height: 20px; }
+  .fx-srows { --line-h: 32; grid-auto-rows: minmax(32px, 42px); gap: 3px; }
+  .view--manage .fx-vault__pages, .view--manage .fx-vault__pages > * { height: 26px; }
+  .fx-shelf--mg-talents > .fx-tl { --tier-h: 88px; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .fx-ltable:not(.fx-pop) .fx-ltable__head > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 385px) {
+  .fx-ltable__mini > span { width: 60px; }
+  .fx-ltable.is-many .fx-ltable__mini > span { width: 27px; }
+  .fx-lucky__boxes, .fx-lucky__auto { font-size: 7px; }
+  .fx-shelf--mg-talents .fx-tl__got b { font-size: 16px; white-space: nowrap; }
+  .fx-shelf--mg-talents .fx-tl__reset { padding-inline: 4px; letter-spacing: 0; font-size: 7px !important; }
+  .fx-shelf--mg-talents .fx-tl__chip { width: 26px; height: 26px; }
+  .fx-shelf--mg-talents .fx-tl__funds b { font-size: 14px; }
+  .fx-shelf--mg-talents .fx-tl__more { --ring: 30px; gap: 5px; }
+  .fx-shelf--mg-talents .fx-tl__more b { font-size: 16px; }
+  .fx-shelf--mg-talents .fx-tl__more em { font-size: 15px; line-height: 13px; }
+  .fx-shelf--mg-talents .fx-tl__bar { gap: 4px; }
+}

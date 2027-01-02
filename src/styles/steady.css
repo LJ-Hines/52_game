@@ -14,10 +14,6 @@
    doesn't stretch its shelf. */
 :is(.fx-shop, .fx-pane) .fx-prod__save { min-height: 54px; align-content: end; }
 
-/* ---------- Cash Out desk ---------- */
-.fx-desk__count > span { flex: 1 1 auto; }
-.fx-desk__count > .fx-desk__go { margin-left: 0; }
-
 /* ---------- Table view ---------- */
 .fx-tv__value { box-sizing: border-box; width: 178px; padding-inline: 8px; padding-bottom: 6px; }
 .fx-tv__mid.is-rush .fx-tagbox__tag { box-sizing: border-box; min-width: calc(17ch + 14px); }   /* RUSH ×2.25 · 120S */

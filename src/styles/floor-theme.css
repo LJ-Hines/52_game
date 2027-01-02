@@ -1714,44 +1714,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 @media (prefers-reduced-motion: reduce) {
   .fx-prod.is-flash { animation: none; }
 }
-
-/* ---------- Back Office: cash-out desk ---------- */
-.fx-desk {
-  display: grid;
-  gap: 12px;
-}
-.fx-desk__main { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.fx-desk__chip {
-  flex: 0 0 auto;
-  display: grid; place-items: center;
-  width: 74px; height: 74px; border-radius: 50%;
-  font-size: 34px; color: #2a3038;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #c8d0d8 45%, #8a96a3);
-  border: 4px solid #000;
-  box-shadow: inset 0 0 0 5px rgba(255, 255, 255, .4), inset 0 -6px 0 rgba(0, 0, 0, .25), 3px 3px 0 rgba(0, 0, 0, .6);
-}
-.fx-desk__copy { flex: 1 1 280px; display: grid; gap: 6px; min-width: 0; }
-.fx-desk__copy > span { color: var(--text-muted); font-size: 20px; }
-.fx-desk__big { font-family: var(--font-title); font-size: 15px; font-weight: normal; line-height: 1.4; color: #e8eef2; text-shadow: var(--fx-head-shadow); }
-.fx-desk__copy .fx-prod__meter { margin-top: 4px; }
-.fx-desk__copy .fx-prod__meter-fill { background: #c8d0d8; }
-.fx-desk__btn {
-  flex: 0 0 auto;
-  padding: 16px 20px 14px;
-  cursor: pointer;
-  font-family: var(--font-title); font-size: 12px; letter-spacing: 1px;
-  color: #2a3038;
-  background: #e8eef2;
-  border: 4px solid #000;
-  box-shadow: inset 0 3px 0 #ffffff, inset 0 -5px 0 #8a96a3, 0 4px 0 #000, 4px 7px 0 rgba(0, 0, 0, .5);
-}
-.fx-desk__btn:not(:disabled):hover { filter: brightness(1.05); }
-.fx-desk__btn:not(:disabled):active { transform: translateY(4px); box-shadow: inset 0 3px 0 #fff, inset 0 -3px 0 #8a96a3, 0 0 0 #000, 2px 3px 0 rgba(0, 0, 0, .5); }
-.fx-desk__btn:disabled { cursor: not-allowed; color: var(--text-dim); background: var(--fx-disabled); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .35), 0 4px 0 #000; }
-.fx-desk__btn:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 3px; }
-.fx-desk__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
-.fx-desk__lists span { color: var(--text-dim); font-size: 19px; }
-
 /* ---------- Hall of Fame: podium + ranks ---------- */
 .fx-pool { display: grid; gap: 4px; justify-items: center; text-align: center; max-width: 760px; width: 100%; margin: 0 auto; }
 .fx-pool__value { font-family: var(--font-title); font-size: 26px; font-weight: normal; color: var(--fx-brass-hi); text-shadow: var(--fx-head-shadow); font-variant-numeric: tabular-nums; }
@@ -1877,7 +1839,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 
 @media (max-width: 860px) {
   .fx-podium { gap: 6px; }
-  .fx-desk__btn { width: 100%; }
 }
 
 /* =====================================================================

@@ -1,21 +1,18 @@
 /**
- * ManagePanel — "The Back Office".
+ * ManagePanel: "The Back Office", in the signs-and-lines frame the Shop has
+ * (ui/storefront.ts).
  *
- *   Lucky Charms (Pit Boss, 6 tables): reward boxes to open, your charms,
- *     and which table each one is on (luckySlots per table).
- *   Cash out + platinum (the first time every hand is found): locked until then.
+ *   CASH OUT        what the run has earned, and the button
+ *   TABLES          one line per table with its Lucky Charms; boxes to open
+ *   CHARMS          charms not on a table, and the Charm Forge
+ *   TALENT LEDGER   the platinum skill tree in an open book (TalentLedger.ts)
+ *   KEEP & LOSE     apart from the rest, at the bottom: what a cash-out takes
  *
- * After that the office has three pages (header buttons):
- *   CASH OUT       the cash-out desk (progress to the next chips, what
- *                  resets and what you keep)
- *   TALENT LEDGER  the platinum skill tree in an open ledger
- *                  (TalentLedger.ts); what it automates is switched on
- *                  and off in the Control Room
- *   LUCKY CHARMS   the Pit Boss's charms
+ * TABLES and CHARMS come with the Pit Boss (6 tables). The others open the
+ * first time every hand is found; until then a "?" stands in for them.
  *
- * Phones get the same things cut up to fit one screen (phonePager.ts): the
- * charms become a page of tables, a page of spare charms and the forge, and
- * the desk's boxes share as few pages as they fit on.
+ * On phones a table's line opens as a pop-up to change its charms
+ * (compactCards). Look: styles/back-office.css.
  *
  * Rebuilds only when something on screen changes (never mid-click).
  */
@@ -31,6 +28,7 @@ import { Purchases } from '../../game/purchase';
 import { SaveSystem } from '../../game/saveSystem';
 import { h } from '../../utils/dom';
 import { boxTag, tagBox } from '../tagBox';
+import { Storefront, storeSection, type SectionSign } from '../storefront';
 import { ask } from '../Ask';
 import { formatMoney, formatShort } from '../../utils/format';
 import {
@@ -41,10 +39,9 @@ import {
   handKeep,
   ANGEL_UPGRADES, TABLE_CAP_BASE, TALENT_RESET_FEE, talentsWorth,
 } from '../../game/angelPrestige';
-import { COMPACT_CARDS_MQ, PaneFront, compactCards, shelf, segmented, liveRender } from '../paneKit';
+import { compactCards, liveRender } from '../paneKit';
 import { startCashOutTour } from '../CashOutTour';
-import { phonePager } from '../phonePager';
-import { TalentLedger, talentLedgerKey, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
+import { TalentLedger, holdTreeScroll, talentLedgerKey, talentLevels, talentsReady, selectTalent, toggleTalentEntry } from '../TalentLedger';
 import type { OfficePage } from '../Tutorial';
 import { FEATURES } from '../../game/features';
 import { LUCKY_SLOTS, luckySlots, assignCharm, autoPlaceCharms } from '../../game/challenges';
@@ -52,6 +49,8 @@ import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, ch
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import type { TableState } from '../../game/state';
 import { charmArt } from '../art/charmArt';
+import { officeArt } from '../art/officeArt';
+import { talentArt } from '../art/talentArt';
 import { charmChip, sortCharms } from '../charmChip';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST } from '../../game/prestigePerks';
@@ -62,53 +61,34 @@ interface Deps {
   saveSystem: SaveSystem;
 }
 
-/** The page showing (kept while you visit other tabs). */
-let page: OfficePage = 'cash';
+/** The section to open, until the tab is there to open it. */
+let wanted: OfficePage | null = null;
 const PAGE_EVENT = 'fx:office-page';
-/** Turn the office to a page, whether or not the Manage tab is open. */
+/** Turn the office to a section, whether or not the Manage tab is open. */
 export function openOfficePage(to: OfficePage): void {
-  page = to;
+  wanted = to;
   document.dispatchEvent(new Event(PAGE_EVENT));
 }
+/** Sections are named apart from the Shop's, which has a TABLES of its own. */
+const slugOf = (p: OfficePage): string => `mg-${p}`;
 
-const CHARMS_BLURB = `Won from Pit Boss reward boxes. Each makes one hand or one suit pay more on its table. Match them to what a table does best and they multiply. Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one).`;
-const FORGE_HINT = `${FORGE_COST} spare charms → 1 of the next rarity, for the same hand or suit as one of them`;
+const CHARMS_BLURB = 'Each charm makes one hand or one suit pay more on its table. Match them to what a table does best and they multiply.';
 
 export function ManagePanel(deps: Deps): HTMLElement {
   const { state, purchases, saveSystem } = deps;
 
   // Platinum opens once every hand has been found; before that the office only
   // holds the Pit Boss's Lucky Charms.
-  const plat = state.platinumUnlocked;
-  const pages = plat ? segmented<OfficePage>('Back Office pages', [
-    { id: 'cash', label: 'CASH OUT' },
-    { id: 'talents', label: 'TALENT LEDGER' },
-    { id: 'charms', label: 'LUCKY CHARMS' },
-  ], openOfficePage) : null;
-  const front = PaneFront({
-    theme: 'office',
-    tools: [pages?.el ?? null],
-    title: 'THE BACK OFFICE',
-    sub: plat
-      ? 'Put your Lucky Charms on tables, and cash out your run for platinum chips to spend on the Talent Ledger.'
-      : 'Your Lucky Charms from Pit Boss Jobs. Put them on tables to boost their payouts. There is more to this office once you find every poker hand.',
-    purses: plat
-      ? [
-        { label: 'READY TO CASH OUT', icon: '♛', tone: 'silver' },
-        { label: 'PLATINUM BANKED', icon: '♛', tone: 'chip' },
-        { label: 'INCOME BOOST', icon: '×', tone: 'gold' },
-      ]
-      : [
-        { label: 'LUCKY CHARMS', icon: '♣', tone: 'mint' },
-        { label: 'ON TABLES', icon: '▣', tone: 'gold' },
-        { label: 'BOXES TO OPEN', icon: '?', tone: 'chip' },
-      ],
+  const plat = (): boolean => state.platinumUnlocked;
+  const store = Storefront({
+    id: 'manage', cls: 'fx-pane view--manage', title: 'THE BACK OFFICE', label: 'Back Office',
+    onOpen: () => view.refresh(true),
   });
-  const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane view--manage' }, front.el, host);
+  const { root, counter: host } = store;
+  if (wanted) store.startOn(slugOf(wanted));
+  wanted = null;
 
   const pending = (): number => state.platinumPending;
-  const phone = window.matchMedia(COMPACT_CARDS_MQ);
 
   /** Share of this round's book that's filled. */
   function bookShare(): number {
@@ -123,11 +103,9 @@ export function ManagePanel(deps: Deps): HTMLElement {
 
   const spareCharms = (): LuckyCharm[] => state.pit.charms.filter((c) => c.tableId === null).sort(sortCharms);
   const openSlotsAt = (t: TableState): number => Math.max(0, luckySlots(state, t.id) - charmsOn(state, t.id).length);
-  /** AUTO-PLACE BEST, when there is a spare charm and a slot for it. */
-  const autoButton = (): HTMLElement | null => state.pit.charms.some((c) => c.tableId === null) && state.tables.some((t) => openSlotsAt(t) > 0)
-    ? h('button', { class: 'fx-lucky__auto', type: 'button', dataset: { auto: '1' }, title: 'Fill empty slots, each charm on the table where it earns the most' }, 'AUTO-PLACE BEST')
-    : null;
-  const tablePicker = (c: LuckyCharm, cls: string): HTMLElement => h('select', { class: cls, dataset: { assign: String(c.id) }, aria: { label: `Put the ${charmName(c)} on a table` } },
+  /** There is a spare charm and a slot for it. */
+  const canAutoPlace = (): boolean => state.pit.charms.some((c) => c.tableId === null) && state.tables.some((t) => openSlotsAt(t) > 0);
+  const tablePicker = (c: LuckyCharm): HTMLElement => h('select', { class: 'fx-srow__pick', dataset: { assign: String(c.id) }, aria: { label: `Put the ${charmName(c)} on a table` } },
     h('option', { value: '' }, 'PUT ON TABLE…'),
     ...state.tables.map((t) => {
       const full = openSlotsAt(t) === 0;
@@ -136,8 +114,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     }),
   );
 
-  // Phones: tables and spare charms as small tiles, a page each.
-  /** Charms that are exactly alike share a tile. */
+  /** Charms that are exactly alike share a line. */
   function charmStacks(list: LuckyCharm[]): { charm: LuckyCharm; n: number }[] {
     const by = new Map<string, { charm: LuckyCharm; n: number }>();
     for (const c of list) {
@@ -148,112 +125,106 @@ export function ManagePanel(deps: Deps): HTMLElement {
     return [...by.values()];
   }
 
-  /** A table as a tile: its charms at a glance. Tapped, it opens as a pop-up to change them. */
-  function tableTile(t: TableState, spares: { charm: LuckyCharm; n: number }[]): HTMLElement {
+  /** A table's line: its charms, with room for more. Phones show the charms as
+   *  pictures, and a tap opens the line as a pop-up to change them. */
+  function tableRow(t: TableState, spares: { charm: LuckyCharm; n: number }[]): HTMLElement {
     const on = charmsOn(state, t.id).sort(sortCharms);
     const empty = openSlotsAt(t);
     const slots = on.length + empty;
     return h('div', {
-      class: `fx-ltable fx-tagbox${on.length ? ' is-on' : ''}`, dataset: { table: String(t.id) },
+      class: `fx-ltable${on.length ? ' is-on' : ''}${slots > 2 ? ' is-many' : ''}`, dataset: { table: String(t.id) },
     },
       boxTag(`TABLE ${t.id}`),
+      h('b', { class: 'fx-ltable__n', aria: { hidden: 'true' } }, String(t.id)),
+      h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'plain table')),
       h('button', {
-        class: `fx-ltable__mini${slots > 2 ? ' is-many' : ''}${slots === 5 ? ' is-five' : ''}`, type: 'button',
+        class: 'fx-ltable__mini', type: 'button',
         aria: { label: `Table ${t.id}: ${on.length} of ${slots} charm slots used. Open to change them` },
       },
         ...on.map((c) => h('span', { style: { '--rc': RARITIES[c.rarity].color, '--hc': charmColor(c.target) } },
           charmArt(c.target), slots > 2 ? null : h('b', {}, charmPct(c)))),
         ...Array.from({ length: empty }, () => h('span', { class: 'is-empty' }, '+'))),
-      h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'nothing extra yet')),
       h('div', { class: 'fx-ltable__slots' },
         ...on.map((c) => charmChip(c, true)),
         ...Array.from({ length: empty }, () => spares.length
           ? h('select', { class: 'fx-ltable__add', dataset: { addTo: String(t.id) }, aria: { label: `Add a charm to table ${t.id}` } },
-            h('option', { value: '' }, '+ ADD A CHARM'),
+            h('option', { value: '' }, slots > 2 ? '+ ADD' : '+ ADD A CHARM'),
             ...spares.map(({ charm, n }) => h('option', { value: String(charm.id) }, `${charmLabel(charm.target)} ${charmPct(charm)} · ${RARITIES[charm.rarity].label}${n > 1 ? ` (${n})` : ''}`)))
           : h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT'))),
     );
   }
 
-  /** A spare charm as a tile: tapping it opens the phone's own list of tables. */
-  const spareTile = ({ charm: c, n }: { charm: LuckyCharm; n: number }): HTMLElement =>
-    h('div', { class: 'fx-spare', style: { '--rc': RARITIES[c.rarity].color, '--hc': charmColor(c.target) } },
+  /** A spare charm's line: PLACE (phones: the whole line) opens the list of tables. */
+  const spareRow = ({ charm: c, n }: { charm: LuckyCharm; n: number }): HTMLElement =>
+    h('div', { class: 'fx-srow', style: { '--rc': RARITIES[c.rarity].color, '--hc': charmColor(c.target) }, title: charmText(c) },
       charmArt(c.target),
-      h('b', {}, charmPct(c)),
-      h('span', {}, charmLabel(c.target)),
-      n > 1 ? h('em', {}, `×${n}`) : null,
-      tablePicker(c, 'fx-spare__pick'));
+      h('div', { class: 'fx-srow__txt' },
+        h('b', {}, charmLabel(c.target), n > 1 ? h('em', {}, ` ×${n}`) : null),
+        h('span', {}, charmPct(c), h('small', {}, RARITIES[c.rarity].label))),
+      h('span', { class: 'fx-srow__put' }, 'PLACE'),
+      tablePicker(c));
 
-  function phoneCharms(): HTMLElement[] {
+  function tablesSection(open: boolean): HTMLElement {
     const boxes = state.pit.boxes;
     const spares = charmStacks(spareCharms());
-    const auto = autoButton();
-    return [
-      ...(boxes || auto ? [h('div', { class: 'fx-lucky__top' },
-        boxes ? h('button', { class: 'fx-lucky__boxes', type: 'button', dataset: { openBoxes: '1' } }, `OPEN ${boxes} BOX${boxes === 1 ? '' : 'ES'}`) : null,
-        auto)] : []),
-      shelf({
-        slug: 'ltables', title: 'Tables', blurb: `${CHARMS_BLURB} Tap a table to change its charms.`,
-        body: h('div', { class: 'fx-lucky__grid' }, ...state.tables.map((t) => tableTile(t, spares))), layout: 'free',
-      }),
-      shelf({
-        slug: 'lspare', title: 'Spare charms', blurb: `${CHARMS_BLURB} Tap a charm to put it on a table.`,
-        body: spares.length
-          ? h('div', { class: 'fx-spares' }, ...spares.map(spareTile))
-          : h('p', { class: 'fx-lucky__none' }, state.pit.charms.length ? 'Every charm is on a table.' : 'No charms yet. Finish a Pit Boss Job to win a reward box, and open it to get one.'),
-        layout: 'free',
-      }),
-      ...(forgeOwned(state) ? [shelf({ slug: 'lforge', title: 'Charm Forge', blurb: `${FORGE_HINT}.`, body: forgeBar(), layout: 'free' })] : []),
-    ];
+    return storeSection({
+      slug: slugOf('tables'), title: 'Tables', open,
+      head: [
+        boxes
+          ? h('button', { class: 'fx-lucky__boxes', type: 'button', dataset: { openBoxes: '1' } }, `OPEN ${boxes} BOX${boxes === 1 ? '' : 'ES'}`)
+          : h('div', { class: 'fx-lucky__boxes is-empty' }, 'Pit Boss Jobs win boxes'),
+        h('button', {
+          class: 'fx-lucky__auto', type: 'button', dataset: { auto: '1' }, disabled: !canAutoPlace(),
+          title: 'Fill empty slots, each charm on the table where it earns the most',
+        }, 'AUTO-PLACE BEST'),
+      ],
+      body: h('div', { class: 'fx-store__rows fx-ltables' }, ...state.tables.map((t) => tableRow(t, spares))),
+      about: `${CHARMS_BLURB} Each table holds ${LUCKY_SLOTS} or more (Lucky Slot in the Shop adds one).`,
+    });
   }
 
-  function charmsBoard(): HTMLElement {
-    const boxes = state.pit.boxes;
-    const free = spareCharms();
-    const tables = state.tables.map((t) => {
-      const on = charmsOn(state, t.id).sort(sortCharms);
-      return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : ''), dataset: { table: String(t.id) } },
-        boxTag(`TABLE ${t.id}`),
-        h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'nothing extra yet')),
-        h('div', { class: 'fx-ltable__slots' },
-          ...on.map((c) => charmChip(c, true)),
-          ...Array.from({ length: openSlotsAt(t) }, () => h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT')),
-        ),
-      );
+  // Spare charms turn in pages when there are more kinds than lines.
+  let sparePage = 0;
+  let spareRoom = 8;
+  /** As many lines to a page as the room takes. */
+  function fitSpares(): void {
+    const rows = host.querySelector<HTMLElement>('.fx-shelf:not([hidden]) > .fx-srows');
+    if (!rows?.clientHeight) return;
+    const style = getComputedStyle(rows);
+    const gap = parseFloat(style.rowGap) || 0;
+    const line = parseFloat(style.getPropertyValue('--line-h')) || 40;
+    const cols = style.gridTemplateColumns.split(' ').length;
+    const n = Math.max(3, Math.floor((rows.clientHeight + gap) / (line + gap))) * cols;
+    if (n === spareRoom) return;
+    spareRoom = n;
+    view.refresh();
+  }
+  function charmsSection(open: boolean): HTMLElement {
+    const stacks = charmStacks(spareCharms());
+    const pages = Math.max(1, Math.ceil(stacks.length / spareRoom));
+    sparePage = Math.min(sparePage, pages - 1);
+    const turn = (by: number, label: string, arrow: string): HTMLElement => h('button', {
+      class: 'fx-vault__turn', type: 'button', aria: { label }, disabled: sparePage + by < 0 || sparePage + by >= pages, dataset: { spares: String(by) },
+    }, arrow);
+    const el = storeSection({
+      slug: slugOf('charms'), title: 'Charms', open,
+      body: h('div', { class: 'fx-store__rows fx-srows' }, ...(stacks.length
+        ? stacks.slice(sparePage * spareRoom, (sparePage + 1) * spareRoom).map(spareRow)
+        : [h('p', { class: 'fx-lucky__none' }, state.pit.charms.length ? 'Every charm is on a table.' : 'No charms yet. Finish a Pit Boss Job to win a reward box, and open it to get one.')])),
+      about: CHARMS_BLURB,
     });
-    return h('div', { class: 'fx-lucky' },
-      h('div', { class: 'fx-lucky__top' },
-        boxes
-          ? h('div', { class: 'fx-lucky__boxes fx-tagbox' },
-            boxTag('REWARD BOXES'),
-            h('i', { class: 'fx-boxicon is-gold', aria: { hidden: 'true' } }),
-            h('span', {}, `${boxes} to open`),
-            h('button', { class: 'fx-hire__yes', type: 'button', dataset: { openBoxes: '1' } }, 'OPEN'))
-          : h('div', { class: 'fx-lucky__boxes is-empty' }, h('span', {}, 'No boxes to open. Finish a Pit Boss Job to win one.')),
-        autoButton(),
-      ),
-      forgeOwned(state) ? forgeBar() : null,
-      h('div', { class: 'fx-lucky__cols' },
-        h('div', { class: 'fx-lucky__inv fx-tagbox fx-tagbox--mint' },
-          boxTag(`NOT ON A TABLE (${free.length})`),
-          free.length
-            ? h('div', { class: 'fx-lucky__list' }, ...free.map((c) => h('div', { class: 'fx-lucky__row' }, charmChip(c, false), tablePicker(c, 'fx-charm__pick'))))
-            : h('p', { class: 'fx-lucky__none' }, state.pit.charms.length ? 'Every charm is on a table.' : 'No charms yet. Open a reward box to get one.'),
-        ),
-        h('div', { class: 'fx-lucky__tables' },
-          h('small', { class: 'fx-lucky__cap' }, 'TABLES · BUY MORE SLOTS PER TABLE IN THE SHOP'),
-          h('div', { class: 'fx-lucky__grid' }, ...tables),
-        ),
-      ),
-    );
+    // Always there, so the lines keep their height when a page comes or goes.
+    el.querySelector('.fx-srows')!.after(
+      h('div', { class: 'fx-vault__pages', style: { visibility: pages > 1 ? 'visible' : 'hidden' } }, turn(-1, 'Previous page', '◀'), h('span', {}, `PAGE ${sparePage + 1} / ${pages}`), turn(1, 'Next page', '▶')),
+      ...(forgeOwned(state) ? [forgeBar()] : []));
+    return el;
   }
 
   /** Charm Forge: 3 free charms of a rarity → 1 of the next rarity. */
   function forgeBar(): HTMLElement {
-    return h('div', { class: 'fx-forge fx-tagbox' },
-      boxTag('⚒ CHARM FORGE'),
-      h('span', { class: 'fx-forge__hint' }, FORGE_HINT),
-      h('div', { class: 'fx-forge__row' }, ...RARITY_ORDER.filter((r) => forgeResult(r)).map((r) => {
+    return h('div', { class: 'fx-forge' },
+      h('div', { class: 'fx-forge__name' }, 'CHARM FORGE', h('span', {}, `${FORGE_COST} spare into 1 better`)),
+      ...RARITY_ORDER.filter((r) => forgeResult(r)).map((r) => {
         const free = forgeable(state, r);
         const have = free.length;
         const melts = free.slice(0, FORGE_COST).map((c) => charmLabel(c.target)).join(', ');
@@ -261,10 +232,12 @@ export function ManagePanel(deps: Deps): HTMLElement {
         return h('button', {
           class: 'fx-forge__btn', type: 'button', disabled: have < FORGE_COST, dataset: { forge: r },
           style: { '--rc': RARITIES[r].color, '--nc': RARITIES[next].color },
-          title: have < FORGE_COST ? `Need ${FORGE_COST} free ${RARITIES[r].label} charms (you have ${have})` : `Forge ${FORGE_COST} ${RARITIES[r].label} (${melts}) into 1 ${RARITIES[next].label}`,
-        }, h('span', {}, `${FORGE_COST}× ${RARITIES[r].label.toUpperCase()}`), h('i', { aria: { hidden: 'true' } }, '→'), h('b', {}, RARITIES[next].label.toUpperCase()), h('small', {}, have < FORGE_COST ? `${have} free` : `Melts ${melts}`));
-      })),
-    );
+          title: have < FORGE_COST ? `Need ${FORGE_COST} spare ${RARITIES[r].label} charms (you have ${have})` : `Forge ${FORGE_COST} ${RARITIES[r].label} (${melts}) into 1 ${RARITIES[next].label}, for the same hand or suit as one of them`,
+        },
+          h('span', {}, `${FORGE_COST} ${RARITIES[r].label}`),
+          h('b', {}, `→ ${RARITIES[next].label}`),
+          h('em', {}, have < FORGE_COST ? `${have}/${FORGE_COST}` : 'MELT'));
+      }));
   }
 
   function lockedOffice(): HTMLElement {
@@ -284,154 +257,153 @@ export function ManagePanel(deps: Deps): HTMLElement {
   const tableLine = (t: TableState): string =>
     [`Table ${t.id}`, `LV${t.charms.length + 1}`, isFull(t) ? 'full' : 'not full yet', tableStyle(t)].filter(Boolean).join(' · ');
 
-  /** Moving Day: pick the table that comes along. */
-  function movingBox(): HTMLElement {
-    const pick = chosenTable(state);
-    return h('div', { class: 'fx-desk__move fx-tagbox fx-tagbox--gold' },
-      boxTag('BRING A TABLE'),
-      h('select', { class: 'fx-charm__pick', dataset: { keepTable: '1' }, aria: { label: 'Table to bring into the next run' } },
-        ...state.tables.map((t) => h('option', { value: String(t.id), selected: t.id === pick.id }, tableLine(t)))),
-      h('span', {}, movingTable(state)
-        ? 'Opens your next run as Table 1, as it stands now.'
-        : `Comes along when a cash-out pays ♛ ${KEEP_TABLE_CHIPS} or more.`));
-  }
+  /** A line of the cash-out section: a small heading, then what it says. */
+  const fact = (name: string, tone: string, ...body: (Node | string | null)[]): HTMLElement =>
+    h('div', { class: `fx-fact is-${tone}` }, h('small', {}, name), h('div', {}, ...body));
 
-  /** Reasons to keep this run going: 10 tables, and the two-round rule coming up. */
-  function stayBox(): HTMLElement | null {
-    const outs = state.angel.cashOuts ?? 0;
-    const lines = [
-      tenTablesHint(state),
-      outs === TWO_ROUND_CASH_OUTS - 1 ? `After your next cash-out, a run needs every hand found ${roundsNeeded(outs + 1)} times before it can be cashed out.` : null,
-    ].filter((x) => x !== null);
-    return lines.length
-      ? tagBox('BEFORE YOU GO', 'gold', ...lines.map((x) => h('p', { class: 'fx-desk__stay' }, x)))
-      : null;
-  }
-
-  /** The House Rule this run is under, and the one the next run starts with. */
-  function ruleBox(): HTMLElement | null {
-    const { active, next } = state.house;
-    if (!houseRulesOpen(state) || !(active || next)) return null;
-    return tagBox('HOUSE RULES', 'plum',
-      active ? h('p', { class: 'fx-desk__stay' }, `This run: ${RULES[active].name}. Cash out to beat it, for ${RULE_CHIPS} extra platinum and this for good: ${RULES[active].reward}.`) : null,
-      next ? h('p', { class: 'fx-desk__stay' }, `Next run: ${RULES[next].name}. ${RULES[next].rule}`) : null);
-  }
-
-  function cashDesk(): HTMLElement {
+  function cashSection(open: boolean): HTMLElement {
     const p = pending();
     const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
     const after = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime + p);
-    const main = h('div', { class: 'fx-desk__main fx-tagbox fx-tagbox--silver' },
-        boxTag('THIS RUN'),
-        h('div', { class: 'fx-desk__chip', aria: { hidden: 'true' } }, '♛'),
-        h('div', { class: 'fx-desk__copy' },
-          h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : state.handsComplete ? `${formatShort(state.platinumEarned)} PLATINUM WAITING` : 'NOTHING TO CASH OUT YET'),
-          h('span', {}, p > 0
-            ? `Income ×${eff.incomeMult.toFixed(2)} → ×${after.incomeMult.toFixed(2)} after cashing out.`
-            : state.handsComplete ? `Every hand found! ${openMoreTables(state)} to cash out (${state.tables.length} of ${state.cashOutTables}).`
-            : `Find every poker hand ${state.roundsNeeded > 1 ? `${state.roundsNeeded} times ` : ''}this run${andTables(state)}, and you can cash out.${state.roundsNeeded > 1 && state.runRounds ? ` ${state.runRounds} of ${state.roundsNeeded} done.` : ''}${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`),
-          p > 0 && (state.runBonusChips || ruleChips(state)) ? h('span', {}, [
-            `Rounds +${p - state.runBonusChips - ruleChips(state)} ♛`,
-            state.runBonusChips ? `${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips} ♛` : '',
-            ruleChips(state) ? `House Rule +${ruleChips(state)} ♛` : '',
-          ].filter(Boolean).join(' · ')) : null,
-          h('span', { class: 'fx-prod__meter' },
-            h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill fx-desk__fill' })),
-            h('span', { class: 'fx-prod__meter-text fx-desk__next' }, '')),
-        ),
+    const more = state.roundsNeeded > 1;
+    const rule = ruleChips(state);
+    const outs = state.angel.cashOuts ?? 0;
+    const { active, next } = state.house;
+    const rules = houseRulesOpen(state);
+    const pick = chosenTable(state);
+    const facts = [
+      keepTableOwned(state) ? h('div', { class: 'fx-fact is-blue fx-desk__move' }, h('small', {}, 'BRING A TABLE'),
+        h('div', {},
+          h('select', { class: 'fx-charm__pick', dataset: { keepTable: '1' }, aria: { label: 'Table to bring into the next run' } },
+            ...state.tables.map((t) => h('option', { value: String(t.id), selected: t.id === pick.id }, tableLine(t)))),
+          h('span', {}, movingTable(state) ? 'Opens your next run as Table 1.' : `Comes along if you cash out ♛ ${KEEP_TABLE_CHIPS} or more.`))) : null,
+      rules && active ? fact('HOUSE RULE', 'plum', h('span', {}, `${RULES[active].name}. Cash out to beat it: +${RULE_CHIPS} ♛, and for good: ${RULES[active].reward}.`)) : null,
+      rules && next ? fact('NEXT RUN', 'plum', h('span', {}, `${RULES[next].name}. ${RULES[next].rule}`)) : null,
+      // Reasons to keep this run going.
+      tenTablesHint(state) ? fact('BEFORE YOU GO', 'gold', h('span', {}, tenTablesHint(state))) : null,
+      outs === TWO_ROUND_CASH_OUTS - 1 ? fact('AFTER THIS', 'gold', h('span', {}, `Later runs need every hand found ${roundsNeeded(outs + 1)} times before you can cash out.`)) : null,
+    ];
+    return storeSection({
+      slug: slugOf('cash'), title: 'Cash Out', open,
+      body: h('div', { class: 'fx-desk' },
+        h('div', { class: 'fx-desk__main' },
+          h('div', { class: 'fx-desk__hero' },
+            h('div', { class: 'fx-desk__chip', aria: { hidden: 'true' } }, '♛'),
+            h('div', { class: 'fx-desk__copy' },
+              h('b', { class: 'fx-desk__big' }, p > 0 ? `+${formatShort(p)} PLATINUM` : state.handsComplete ? `${formatShort(state.platinumEarned)} PLATINUM WAITING` : 'KEEP SHUFFLING'),
+              h('span', {}, p > 0
+                ? [
+                  `Rounds +${p - state.runBonusChips - rule}`,
+                  state.runBonusChips ? `${bountiesPaid(state) * BOUNTY_CHIPS === state.runBonusChips ? 'Bounties' : 'Bounties and extras'} +${state.runBonusChips}` : '',
+                  rule ? `House Rule +${rule}` : '',
+                ].filter(Boolean).join(' · ')
+                : state.handsComplete ? `Every hand found! ${openMoreTables(state)} to cash out (${state.tables.length} of ${state.cashOutTables}).`
+                : `Find every poker hand ${more ? `${state.roundsNeeded} times ` : ''}this run${andTables(state)}, and you can cash out.${state.runBonusChips ? ` ♛ ${state.runBonusChips} from bounties ${state.runBonusChips === 1 ? 'is' : 'are'} waiting.` : ''}`))),
+          h('div', { class: 'fx-fact is-silver fx-desk__round' },
+            h('i', { class: 'fx-desk__fill', aria: { hidden: 'true' } }),
+            h('small', {}, `ROUND ${state.runRounds + 1}${more && !state.handsComplete ? ` OF ${state.roundsNeeded}` : ''}`),
+            h('div', { class: 'fx-desk__next' })),
+          h('div', { class: 'fx-fact is-gold fx-desk__boost', title: `Includes +${Math.round(eff.bankedBonus * 100)}% from platinum earned (+${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% per chip, ever)` },
+            h('small', {}, 'INCOME'),
+            h('div', {}, `×${eff.incomeMult.toFixed(2)}`, p > 0 ? h('em', {}, ` → ×${after.incomeMult.toFixed(2)}`) : null))),
+        ...facts,
         h('button', { class: 'fx-desk__btn', type: 'button', disabled: p <= 0, dataset: { cashout: '1' } },
-          p > 0 ? `CASH OUT · +${formatShort(p)} ♛` : 'NOT YET'),
-    );
-    const moving = keepTableOwned(state) ? movingBox() : null;
-    const lists = h('div', { class: 'fx-desk__lists' },
-      tagBox('RESETS', 'red', h('span', {}, `Cash, tables, decks, table upgrades, shop upgrades,${FEATURES.consumables ? ' consumables,' : ''} staff, ${handTiersAtStake(state) ? `this run's Hands book, and ${100 - keepPct()}% of your Hand Upgrade tiers` : 'and this run\'s Hands book'}`)),
-      tagBox('YOU KEEP', 'green', h('span', {}, 'Platinum, talents, ' + (movingTable(state) ? `Table ${chosenTable(state).id}, ` : '') + 'Lucky Charms (they come off the tables), achievements, mastered hands, ' + (payTablesUnlocked(state) ? 'pay tables, ' : '') + (FEATURES.chips ? 'chips, ' : '') + (handTiersAtStake(state) ? `archive, and ${keepPct()}% of your Hand Upgrade tiers` : 'and archive'))),
-    );
-    if (phone.matches) {
-      // The button first, then the rest in as few pages as it fits on. Each
-      // page is named after its first box. The two buttons in the CASH-OUTS
-      // box are a row above the desk and in the Game tab's ? list.
-      const named = (name: string, el: HTMLElement | null): HTMLElement | null => { if (el) el.dataset.pageName = name; return el; };
-      return h('div', { class: 'fx-desk' },
-        named('CASH OUT', main), named('WHAT YOU KEEP', lists), named('BRING A TABLE', moving),
-        named('HOUSE RULES', ruleBox()), named('BEFORE YOU GO', stayBox()));
+          p > 0 ? `CASH OUT · +${formatShort(p)} ♛` : 'NOT YET')),
+    });
+  }
+
+  /** What a cash-out takes and what it leaves. */
+  function keepSection(open: boolean): HTMLElement {
+    const tiers = handTiersAtStake(state);
+    const list = (name: string, tone: 'green' | 'red', items: (string | null)[]): HTMLElement => {
+      const box = tagBox(name, tone, h('ul', {}, ...items.filter((x) => x !== null).map((x) => h('li', {}, x))));
+      box.classList.add(tone === 'green' ? 'is-keep' : 'is-lose');
+      return box;
+    };
+    return storeSection({
+      slug: slugOf('keep'), title: 'Keep and lose', open,
+      body: h('div', { class: 'fx-desk__lists' },
+        list('YOU KEEP', 'green', [
+          'Platinum and talents',
+          movingTable(state) ? `Table ${chosenTable(state).id}, decks and all` : null,
+          'Lucky Charms, off their tables',
+          'Achievements and mastered hands',
+          payTablesUnlocked(state) ? 'Pay tables' : null,
+          FEATURES.chips ? 'Chips' : null,
+          'Your Archive',
+          tiers ? `${keepPct()}% of your Hand Upgrade tiers` : null,
+        ]),
+        list('YOU LOSE', 'red', [
+          'Cash',
+          'Tables and their decks',
+          'Table and shop upgrades',
+          FEATURES.consumables ? 'Consumables' : null,
+          'Staff, until they come back',
+          "This run's Hands book",
+          tiers ? `${100 - keepPct()}% of your Hand Upgrade tiers` : null,
+        ]),
+        h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME HOW IT WORKS')),
+    });
+  }
+
+  function signs(): void {
+    const on = state.pit.charms.filter((c) => c.tableId !== null).length;
+    const slots = state.tables.reduce((n, t) => n + luckySlots(state, t.id), 0);
+    const charms: SectionSign[] = [
+      { slug: slugOf('tables'), name: 'TABLES', note: `${on}/${slots}`, ready: state.pit.boxes, label: 'Lucky Charms on tables', art: () => [talentArt('more_tables')] },
+      { slug: slugOf('charms'), name: 'CHARMS', note: `${state.pit.charms.length - on} spare`, label: 'Spare charms', art: () => [charmArt('Hearts')] },
+    ];
+    if (!plat()) {
+      store.setSigns([...charms, { slug: 'mg-secret', name: MYSTERY_NAME, label: 'Locked', art: () => [h('span', { class: 'fx-prod__icon' }, MYSTERY_ICON)] }]);
+      return;
     }
-    return h('div', { class: 'fx-desk' },
-      main,
-      h('div', { class: 'fx-desk__count fx-tagbox fx-tagbox--silver' },
-        boxTag(`CASH-OUTS: ${state.angel.cashOuts ?? 0}`),
-        h('span', {}, state.angel.angelsBanked > 0
-          ? `You have ♛ ${formatShort(state.angel.angelsBanked)} to spend on the Talent Ledger.`
-          : 'Platinum buys permanent talents on the Talent Ledger.'),
-        h('button', { class: 'fx-desk__go', type: 'button', dataset: { page: 'talents' } }, 'TALENT LEDGER ▶'),
-        h('button', { class: 'fx-desk__go', type: 'button', dataset: { cashTour: '1' } }, 'SHOW ME AGAIN')),
-      ruleBox(),
-      stayBox(),
-      moving,
-      lists,
-    );
+    const p = pending();
+    store.setSigns([
+      { slug: slugOf('cash'), name: 'CASH OUT', note: p > 0 ? `+${formatShort(p)} ♛` : `${Math.floor(bookShare() * 100)}%`, art: () => [officeArt('chips')] },
+      ...charms,
+      { slug: slugOf('talents'), name: 'TALENT LEDGER', note: talentLevels(state), ready: talentsReady(purchases), art: () => [officeArt('book')] },
+      { slug: slugOf('keep'), name: 'KEEP & LOSE', label: 'What a cash-out keeps and takes', art: () => [officeArt('keep')] },
+    ]);
   }
 
   const view = liveRender({
     state, root, host,
     key: () => JSON.stringify([
-      phone.matches,
-      plat ? [page, pending(), state.runBonusChips, state.runRounds, talentLedgerKey(state), keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
+      plat() ? [pending(), state.platinumEarned, state.runBonusChips, state.runRounds, talentLedgerKey(state), state.cashOutTables, keepTableOwned(state) ? [state.keepTableId, chosenTable(state).id, state.tables.map(isFull)] : 0] : 0,
       state.pit.charms.map((c) => [c.id, c.tableId]), state.tables.map((t) => [t.doubler, t.doublerLevel, t.charms]), state.pit.boxes, state.tables.length, state.staffMet.casino, state.pit.slotsBought, state.tables.map((t) => t.luckySlots),
-      state.angel.cashOuts ?? 0, state.house,
+      state.angel.cashOuts ?? 0, state.house, forgeOwned(state), sparePage, spareRoom,
     ]),
     render: () => {
-      if (plat && page === 'cash') return cashPage();
-      if (plat && page === 'talents') return [TalentLedger({ state, purchases })];
-      return [...(phone.matches ? phoneCharms() : [charmsShelf()]), ...(plat ? [] : [shelf({ slug: 'office', title: MYSTERY_NAME, body: lockedOffice(), layout: 'free' })])];
+      signs();
+      const open = (p: OfficePage): boolean => store.open() === slugOf(p);
+      requestAnimationFrame(fitSpares);
+      if (!plat()) {
+        return [tablesSection(open('tables')), charmsSection(open('charms')),
+          storeSection({ slug: 'mg-secret', title: MYSTERY_NAME, open: store.open() === 'mg-secret', body: lockedOffice() })];
+      }
+      const ledger = TalentLedger({ state, purchases });
+      if (open('talents')) requestAnimationFrame(() => holdTreeScroll(ledger));
+      return [cashSection(open('cash')), tablesSection(open('tables')), charmsSection(open('charms')),
+        storeSection({ slug: slugOf('talents'), title: 'Talent Ledger', open: open('talents'), body: ledger }),
+        keepSection(open('keep'))];
     },
     live: () => {
-      if (!plat) {
-        const on = state.pit.charms.filter((c) => c.tableId !== null).length;
-        front.setPurse(0, String(state.pit.charms.length));
-        front.setPurse(1, String(on));
-        front.setPurse(2, String(state.pit.boxes));
-        return;
-      }
-      liveOffice();
+      signs();
+      if (plat()) liveOffice();
     },
   });
 
-  function charmsShelf(): HTMLElement {
-    return shelf({
-      slug: 'lucky', title: 'Lucky Charms',
-      blurb: CHARMS_BLURB,
-      badge: state.pit.charms.length ? `${state.pit.charms.length} CHARM${state.pit.charms.length === 1 ? '' : 'S'}` : null,
-      body: charmsBoard(), layout: 'free',
-    });
-  }
-  function cashPage(): HTMLElement[] {
-    return [shelf({ slug: 'office', title: 'Cash Out', blurb: 'Bank your run: the run starts over, platinum and talents stay for good.', body: cashDesk(), layout: 'free' })];
-  }
   function liveOffice(): void {
-    {
-      const ready = talentsReady(purchases);
-      const boxes = state.pit.boxes;
-      pages?.sync(page, {
-        cash: pending() > 0 ? `CASH OUT (+${formatShort(pending())}${phone.matches ? '' : ' ♛'})` : 'CASH OUT',
-        talents: ready ? `TALENT LEDGER (${ready})` : 'TALENT LEDGER',
-        charms: boxes ? `LUCKY CHARMS (${boxes}${phone.matches ? '' : boxes === 1 ? ' BOX' : ' BOXES'})` : 'LUCKY CHARMS',
-      });
-      const eff = computeAngelEffects(state.angel.levels, state.angel.angelsLifetime);
-      front.setPurse(0, formatShort(pending()));
-      front.setPurse(1, formatShort(state.angel.angelsBanked), `Lifetime: ${formatShort(state.angel.angelsLifetime)}`);
-      front.setPurse(2, `×${eff.incomeMult.toFixed(2)}`, `Includes +${Math.round(eff.bankedBonus * 100)}% from platinum earned (+${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% per chip, ever)`);
-      const next = state.nextRoundChips;
-      const share = next ? bookShare() : 1;
-      const goal = state.roundsNeeded > 1 && !state.handsComplete ? ` of ${state.roundsNeeded}` : '';
-      const fill = host.querySelector<HTMLElement>('.fx-desk__fill');
-      if (fill) fill.style.width = `${Math.floor(share * 100)}%`;
-      const txt = host.querySelector<HTMLElement>('.fx-desk__next');
-      const t = next
-        ? `Round ${state.runRounds + 1}${goal}: ${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands found · finish it for +${next}\u00a0♛`
-        : 'Your first run pays 1 ♛. After that, every round pays 1.';
-      if (txt && txt.textContent !== t) txt.textContent = t;
-    }
+    const next = state.nextRoundChips;
+    const share = next ? bookShare() : 1;
+    const fill = host.querySelector<HTMLElement>('.fx-desk__fill');
+    const w = `${Math.floor(share * 100)}%`;
+    if (fill && fill.style.width !== w) fill.style.width = w;
+    const txt = host.querySelector<HTMLElement>('.fx-desk__next');
+    const t = next
+      ? `${(Math.floor(share * 1000) / 10).toFixed(1)}% of hands for +${next}\u00a0♛`
+      : 'Your first run pays 1 ♛. Later ones pay 1 a round.';
+    if (txt && txt.textContent !== t) txt.textContent = t;
   }
 
   host.addEventListener('change', (e) => {
@@ -462,9 +434,8 @@ export function ManagePanel(deps: Deps): HTMLElement {
       return;
     }
     if (t.closest('[data-cash-tour]')) { startCashOutTour(state, true); return; }
-    // Buttons only: on phones the pager names the page on the tab's own root.
-    const go = t.closest<HTMLElement>('button[data-page]');
-    if (go) { openOfficePage(go.dataset.page as OfficePage); return; }
+    const sp = t.closest<HTMLButtonElement>('[data-spares]');
+    if (sp && !sp.disabled) { sparePage += Number(sp.dataset.spares); view.refresh(); return; }
     const pick = t.closest<HTMLElement>('[data-talent]');
     if (pick) {
       const id = pick.dataset.talent!;
@@ -538,11 +509,14 @@ export function ManagePanel(deps: Deps): HTMLElement {
   });
 
   const offCompact = compactCards(root, { card: '.fx-ltable', key: 'table' });
-  const pager = phonePager(root, { id: 'manage', shelves: { ltables: ['▣', 'TABLES'], lspare: ['♣', 'SPARE CHARMS'], lforge: ['⚒', 'FORGE'], office: plat ? ['♛', 'CASH OUT'] : [MYSTERY_ICON, MYSTERY_NAME] } });
-  const onPage = (): void => { view.refresh(); root.scrollTop = 0; pager.reset(); };
+  const onPage = (): void => {
+    if (!wanted) return;
+    store.show(slugOf(wanted));
+    wanted = null;
+  };
   document.addEventListener(PAGE_EVENT, onPage);
-  const onPhone = (): void => view.refresh();
-  phone.addEventListener('change', onPhone);
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); phone.removeEventListener('change', onPhone); document.removeEventListener(PAGE_EVENT, onPage); };
+  const ro = new ResizeObserver(() => requestAnimationFrame(fitSpares));
+  ro.observe(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); store.off(); ro.disconnect(); document.removeEventListener(PAGE_EVENT, onPage); };
   return root;
 }

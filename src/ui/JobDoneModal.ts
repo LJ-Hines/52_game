@@ -72,7 +72,7 @@ function show(state: GameState, { defId, tableId }: Job, onGo: (to: Destination)
         h('span', {}, 'Inside: a Lucky Charm or the JACKPOT. It waits in the Back Office until you open it.'))),
     h('div', { class: 'fx-hire__foot' },
       button('fx-modal__cancel fx-hire__no', 'DISMISS'),
-      button('fx-hire__yes', 'GO TO BOXES', () => onGo({ view: 'manage', office: 'charms', find: '.fx-lucky__boxes' }))));
+      button('fx-hire__yes', 'GO TO BOXES', () => onGo({ view: 'manage', office: 'tables', find: '.fx-lucky__boxes' }))));
   const root = h('div', { class: 'fx-modal fx-jobdone' }, card);
   // Nothing behind it hears a key. Tab moves between the buttons, and only a
   // fresh press of Enter or Space on one of them counts.

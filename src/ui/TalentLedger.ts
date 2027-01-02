@@ -66,6 +66,27 @@ export function talentLedgerKey(state: GameState): unknown {
   return [selected, expanded, state.angel.angelsBanked, state.angel.levels, state.staffMet, introSeen(state, 'talent_reset')];
 }
 
+/** Where the tree was scrolled to: the book is drawn again at every change. */
+let treeTop: number | null = null;
+/** Put a fresh book back where it was; the first look goes to the picked talent. */
+export function holdTreeScroll(book: HTMLElement): void {
+  const box = book.querySelector<HTMLElement>('.fx-tl__scroll');
+  if (!box) return;
+  const pick = box.querySelector<HTMLElement>('[aria-pressed="true"]');
+  box.scrollTop = treeTop ?? (pick ? pick.offsetTop - (box.clientHeight - pick.offsetHeight) / 2 : 0);
+  box.addEventListener('scroll', () => { treeTop = box.scrollTop; }, { passive: true });
+}
+
+const learned = (state: GameState): { got: number; all: number } => ({
+  got: DEFS.reduce((n, d) => n + Math.min(d.maxLevel, perkLevel(state.angel.levels, d.id)), 0),
+  all: DEFS.reduce((n, d) => n + d.maxLevel, 0),
+});
+/** "15/70", for the ledger's sign. */
+export function talentLevels(state: GameState): string {
+  const { got, all } = learned(state);
+  return `${got}/${all}`;
+}
+
 /** Talents that open when `def` reaches a level it doesn't have yet. */
 function opensNext(levels: Record<string, number>, def: AngelUpgradeDef): string | null {
   const lvl = perkLevel(levels, def.id);
@@ -176,8 +197,7 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
   );
 
   const reset = purchases.canResetTalents();
-  const got = DEFS.reduce((n, d) => n + Math.min(d.maxLevel, perkLevel(levels, d.id)), 0);
-  const all = DEFS.reduce((n, d) => n + d.maxLevel, 0);
+  const { got, all } = learned(state);
   return h('div', { class: 'fx-tl' },
     // On the desk around the book.
     h('div', { class: 'fx-tl__lamp', aria: { hidden: 'true' } }),
@@ -186,7 +206,8 @@ export function TalentLedger({ state, purchases }: { state: GameState; purchases
     h('div', { class: 'fx-tl__book' },
       h('div', { class: 'fx-tl__page is-left' },
         h('h3', { class: 'fx-tl__title' }, 'TALENTS'),
-        h('div', { class: 'fx-tl__tree', style: { '--tiers': TALENT_TIERS, '--cols': TALENT_COLS } }, ink, ...DEFS.map(node))),
+        h('div', { class: 'fx-tl__scroll' },
+          h('div', { class: 'fx-tl__tree', style: { '--tiers': TALENT_TIERS, '--cols': TALENT_COLS } }, ink, ...DEFS.map(node)))),
       h('div', { class: 'fx-tl__page is-right' },
         h('div', { class: 'fx-tl__account' },
           h('h3', { class: 'fx-tl__title' }, 'PLATINUM ACCOUNT'),

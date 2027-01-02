@@ -379,7 +379,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       const tableId = state.activeTable.id;
       document.body.appendChild(TableCharmsModal({
         state, tableId,
-        onChange: () => onGoTo?.({ view: 'manage', office: 'charms', find: `.fx-ltable[data-table="${tableId}"]` }),
+        onChange: () => onGoTo?.({ view: 'manage', office: 'tables', find: `.fx-ltable[data-table="${tableId}"]` }),
       }));
     },
   }) as HTMLButtonElement;
