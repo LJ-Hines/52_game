@@ -45,6 +45,7 @@ import './styles/steady.css';
 import './styles/full-floor.css';
 import './styles/title.css';
 import './styles/top-box.css';
+import './styles/fame.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';
