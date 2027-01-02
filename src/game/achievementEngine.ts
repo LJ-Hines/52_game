@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, progressFor, ProgressInputs, handInputs, staffInputs, setInputs } from './achievements';
+import { ACHIEVEMENTS, achievementInputs, awayCounts, progressFor } from './achievements';
 import { SET_IDS, SET_TUNING } from './sets';
 import { chainSpeed } from './combo';
 import { bonusText, flushMasterDollars } from './achievementBonuses';
@@ -25,8 +25,9 @@ export class AchievementEngine {
   /** Call after any action that could change achievement progress. */
   checkAll(): void {
     // A bonus casino has a copy of the trophies: only the real one adds to them.
-    if (this.state.bonusRun) return;
-    const inputs = this._inputs();
+    if (this.state.bonusRun || this.state.achievementsWait) return;
+    const inputs = achievementInputs(this.state);
+    const held = !awayCounts(this.state);
     for (const def of Object.values(ACHIEVEMENTS)) {
       const prog = progressFor(def, inputs);
       const claimed = this.state.achievementTiers[def.id] ?? 0;
@@ -39,24 +40,14 @@ export class AchievementEngine {
         this.state.achievementTiers[def.id] = prog.tier;
       }
     }
-  }
-
-  private _inputs(): ProgressInputs {
-    const s = this.state;
-    return {
-      totalShuffles: s.stats.totalShuffles,
-      totalLinesBought: s.stats.totalLinesBought,
-      ...handInputs(s),
-      lifetimeMoney: s.stats.lifetimeMoney,
-      uniqueShuffles: s.shuffleArchive.uniqueCount,
-      bestCombo: s.combo.bestChain,
-      bestHold: s.combo.bestHold,
-      momentCounts: s.momentCounts,
-      autoShuffleUnlocked: s.shop.autoShuffleUnlocked,
-      casinosOwned: s.totalCharms(),
-      ...staffInputs(s),
-      ...setInputs(s),
-    };
+    // Be Back Soon was just earned: what was done while away counts now.
+    // (One toast is enough: that can be a dozen tiers.)
+    if (held && awayCounts(this.state)) {
+      const was = this.silent;
+      this.silent = true;
+      this.checkAll();
+      this.silent = was;
+    }
   }
 
   /** Emit a success toast only if not in silent (offline-catchup) mode. */
@@ -125,6 +116,9 @@ export class AchievementEngine {
         break;
       case 'cashed_out':
         this._toast('CASHED OUT — your first platinum chip! Spend it in the Talent Ledger');
+        break;
+      case 'be_back_soon':
+        this._toast('BE BACK SOON — achievements now finish while you\'re away too');
         break;
       case 'daily_grind':
         this._toast(`DAILY GRIND — Daily Hands unlocked! Check your sidebar.`);

@@ -35,6 +35,7 @@ import { bonusPayMult, doubleCashOn, noteBonusRoyals, noteBonusShuffle, rollBonu
 import { boostShare } from './boosts';
 import { FLOOR_SAMPLE_DECKS, FLOOR_SAMPLE_THRESHOLD, awayRounds, bookDraws, countHands, fillBook } from './unseenHands';
 import { noteAwayCash } from './bounties';
+import { startTrip } from './awayHold';
 import type { AwayBuyer, AwayBuys } from './prestigePerks';
 
 const suitGlyph = (s: Suit): string => SUIT_SYMBOL[s];
@@ -49,7 +50,7 @@ const AWAY_BUY_STEPS = 60;
 
 /** For the real casino during a bonus run, which is caught up every few seconds:
  *  fewer sample decks, one round of buying, and the time left over kept. */
-export interface CatchUpOptions { sampleDecks?: number; steps?: number; carry?: { ms: number }; /** The caller counts the hands itself. */ noHands?: boolean }
+export interface CatchUpOptions { sampleDecks?: number; steps?: number; carry?: { ms: number }; /** The caller counts the hands itself. */ noHands?: boolean; /** The player is here (in a bonus run), so achievements count it. */ here?: boolean }
 
 /** What a trip away brought in. */
 export interface AwayResult {
@@ -1024,6 +1025,9 @@ export class ShuffleEngine {
     if (!state.shop.autoShuffleUnlocked || !state.shop.autoShuffleEnabled || trialBlocksAuto(state)) return out;
     // A day that ended while away starts its new missions first.
     state.ensureDailyFresh();
+    // Whatever was finished before the trip is claimed first.
+    if (!opts.here) state.markChanged();
+    const endTrip = opts.here ? null : startTrip(state);
     const tiersBefore = { ...state.achievementTiers };
 
     // (Double Cash is for time played.)
@@ -1081,8 +1085,9 @@ export class ShuffleEngine {
     for (const set of [state.daily, state.weekly]) set.baseline.totalShuffles += out.simulated;
     this._updateLeaderboards(true);
 
-    // The totals above can finish an achievement. The engine is muted
-    // meanwhile (main.ts): the tiers are listed in the Welcome Back window.
+    // The totals above can finish an achievement, once Be Back Soon is earned
+    // (awayHold.ts). The engine is muted meanwhile (main.ts): the tiers are listed in the Welcome Back window.
+    endTrip?.(out.earnings);
     state.markChanged();
     for (const [id, toTier] of Object.entries(state.achievementTiers)) {
       const fromTier = tiersBefore[id] ?? 0;

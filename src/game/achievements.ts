@@ -280,6 +280,18 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     describe: (t) => t >= 1 ? 'You closed one casino and opened a better one.' : 'Cash out for the first time',
     rewardHint: () => 'Your first platinum chip',
   },
+  /** Until it's earned, time away counts for no achievement (awayHold.ts). */
+  be_back_soon: {
+    id: 'be_back_soon',
+    name: 'Be Back Soon',
+    emblem: '☾',
+    group: 'general',
+    accent: 'var(--accent-sky)',
+    metric: 'cash while away',
+    tiers: [100_000_000],
+    describe: (t) => t >= 1 ? 'The casino runs just fine without you.' : `Collect ${fmtMoneyGoal(ACHIEVEMENTS.be_back_soon.tiers[0]!)} made while you're away`,
+    rewardHint: () => 'Achievements finish while you\'re away too, and all you missed counts',
+  },
   daily_grind: {
     id: 'daily_grind',
     name: 'Daily Grind',
@@ -588,6 +600,8 @@ export const ACHIEVEMENT_GROUPS: ReadonlyArray<{ id: AchievementGroup; title: st
 ]);
 
 export interface ProgressInputs {
+  /** Cash collected from trips away (state.away.cash). */
+  awayCash?: number;
   totalShuffles: number;
   totalLinesBought: number;
   totalPairs: number;
@@ -663,6 +677,44 @@ export function setInputs(s: GameState): Pick<ProgressInputs, 'royalRowTier' | '
   };
 }
 
+/** Every total as it stands. */
+export function rawInputs(s: GameState): ProgressInputs {
+  return {
+    totalShuffles: s.stats.totalShuffles,
+    totalLinesBought: s.stats.totalLinesBought,
+    ...handInputs(s),
+    lifetimeMoney: s.stats.lifetimeMoney,
+    uniqueShuffles: s.shuffleArchive.uniqueCount,
+    bestCombo: s.combo.bestChain,
+    bestHold: s.combo.bestHold,
+    momentCounts: s.momentCounts,
+    autoShuffleUnlocked: s.shop.autoShuffleUnlocked,
+    casinosOwned: s.totalCharms(),
+    ...staffInputs(s),
+    ...setInputs(s),
+    awayCash: s.away.cash,
+  };
+}
+
+/** Does time away count for achievements? */
+export const awayCounts = (s: GameState): boolean => (s.achievementTiers['be_back_soon'] ?? 0) > 0;
+
+/** What the achievements count: the totals, less what was done while away
+ *  until Be Back Soon is earned (awayHold.ts). */
+export function achievementInputs(s: GameState): ProgressInputs {
+  const out = rawInputs(s);
+  if (awayCounts(s)) return out;
+  const less = (key: string, v: number): number => Math.max(0, v - (s.away.held[key] ?? 0));
+  const nums = out as unknown as Record<string, number>;
+  for (const key of Object.keys(s.away.held)) if (typeof nums[key] === 'number') nums[key] = less(key, nums[key]!);
+  const f = out.flushesBySuit;
+  out.flushesBySuit = {
+    Spades: less('flush_Spades', f.Spades), Hearts: less('flush_Hearts', f.Hearts),
+    Diamonds: less('flush_Diamonds', f.Diamonds), Clubs: less('flush_Clubs', f.Clubs),
+  };
+  return out;
+}
+
 export function progressFor(
   def: AchievementDef,
   inputs: ProgressInputs,
@@ -690,6 +742,7 @@ export function progressFor(
     case 'unique_finder':  current = inputs.uniqueShuffles ?? 0; break;
     case 'combo_chainer':  current = inputs.bestCombo ?? 0; break;
     case 'chain_keeper':   current = Math.floor((inputs.bestHold ?? 0) / 1000); break;
+    case 'be_back_soon':   current = inputs.awayCash ?? 0; break;
     case 'cashed_out':     current = inputs.cashOuts ?? 0; break;
     case 'daily_grind':    current = inputs.autoShuffleUnlocked ? 1 : 0; break;
     case 'casino_owner':   current = inputs.casinosOwned ?? 0; break;

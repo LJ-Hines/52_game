@@ -21,13 +21,14 @@ import { collectionTotals } from '../game/handCollection';
 import type { AwayResult } from '../game/shuffle';
 import type { Purchases } from '../game/purchase';
 import { noteAwayCash } from '../game/bounties';
+import { holdCash } from '../game/awayHold';
 import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
 import { boxTag, tagBox } from './tagBox';
 import { hudIcon } from './art/hudArt';
 import { vaultArt } from './art/vaultArt';
 import { formatMoney, formatShort, formatFull, formatTime } from '../utils/format';
-import { ACHIEVEMENTS } from '../game/achievements';
+import { ACHIEVEMENTS, awayCounts } from '../game/achievements';
 import { openMoreTables, rewardText } from '../game/mysteries';
 import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
@@ -46,6 +47,20 @@ const round = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
 const count = (n: number): string => (n < 1e9 ? formatFull(n) : formatShort(n));
 /** Blocks of gold in the Night Safe's meter. */
 const BLOCKS = 20;
+
+/** Before Be Back Soon is earned: why nothing finished, and how to change that. */
+function waiting(state: GameState): HTMLElement {
+  const def = ACHIEVEMENTS.be_back_soon!;
+  const goal = def.tiers[0]!;
+  const have = Math.min(goal, state.away.cash);
+  return tagBox('ACHIEVEMENTS WAIT', 'brass',
+    h('p', { class: 'fx-wb__wait' }, 'They only count while you play. Collect ', h('b', {}, round(goal)), ' made while away to change that.'),
+    h('div', { class: 'fx-wb__safe' },
+      h('span', {}, def.name.toUpperCase()),
+      h('b', {}, `${formatMoney(have)} OF ${round(goal)}`),
+      h('span', { class: 'fx-wb__bar', style: { '--lit': have > 0 ? Math.max(1, Math.floor((have / goal) * BLOCKS)) : 0, '--of': BLOCKS }, aria: { hidden: 'true' } }, h('i', {}))),
+  );
+}
 
 export function WelcomeBackModal({ state, purchases, summary, onClose }: Deps): HTMLElement {
   const backdrop = h('div', { class: 'fx-modal fx-wb' });
@@ -140,7 +155,7 @@ export function WelcomeBackModal({ state, purchases, summary, onClose }: Deps): 
   }
   const achievements = rows.length
     ? tagBox(`${tiers} ACHIEVEMENT${tiers === 1 ? '' : 'S'}`, 'brass', h('ul', {}, ...rows))
-    : null;
+ : !awayCounts(state) ? waiting(state) : null;
 
   const collectBtn = h('button', { class: 'fx-wb__ok', type: 'button', onClick: () => close() }, 'COLLECT') as HTMLButtonElement;
   const doubleBtn = state.angel.angelsBanked > 0
@@ -154,6 +169,7 @@ export function WelcomeBackModal({ state, purchases, summary, onClose }: Deps): 
           state.stats.runMoney += earnings;
           state.stats.lifetimeMoney += earnings;
           noteAwayCash(state, earnings);
+          holdCash(state, earnings);
           state.markChanged();
           state.events.emit('toast', {
             message: `2× DOUBLED — +${formatMoney(earnings)} bonus`,

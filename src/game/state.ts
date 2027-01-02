@@ -56,6 +56,7 @@ import {
   loadChipShop,
 } from './chipShop';
 import { CHALLENGE_TABLES, PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT } from './tables';
+import { emptyAway, forgetRunHolds, loadAway, type AwayHold } from './awayHold';
 import { movingTable, moveTable } from './keptTable';
 import { isTableType, timesText, type CasinoBonusType, type CasinoSnapshot } from './casinos';
 import type { Card } from '../core/Card';
@@ -368,6 +369,7 @@ export interface StateSnapshot {
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
   tipJarsCollected?: number;
+  away?: unknown;
   hotSprees?: number;
   rush?: unknown;
   offers?: unknown;
@@ -554,6 +556,10 @@ export class GameState {
   platinumSeen = false;
   /** Tip jars emptied, ever (Tip Collector). */
   tipJarsCollected = 0;
+  /** Cash made while away, and what achievements don't count yet (awayHold.ts). */
+  away: AwayHold = emptyAway();
+  /** No achievement is claimed right now: a trip away is being worked out. Not saved. */
+  achievementsWait = false;
   /** 10-second manual shuffle sprees at a hot table, ever (Hot Hands). */
   hotSprees = 0;
   /** Rush Hour: popularity meter, the current rush, shop levels. */
@@ -955,6 +961,7 @@ export class GameState {
     this.stats.runMoney = 0;
     this.runShufflesFrom = this.stats.totalShuffles;
     this.stats.totalLinesBought = 0;
+    forgetRunHolds(this);
     // Achievements + unique-shuffle archive persist.
     // maxLines is derived from achievementTiers['shuffle_master'] — survives
     // prestige automatically because the achievement does.
@@ -1076,6 +1083,7 @@ export class GameState {
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
+      away: { cash: this.away.cash, held: { ...this.away.held } },
       hotSprees: this.hotSprees,
       rush: this.rush,
       offers: this.offers,
@@ -1211,6 +1219,7 @@ export class GameState {
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);
     this.tipJarsCollected = Math.max(0, Math.floor(Number(snap.tipJarsCollected) || 0));
+    this.away = loadAway(snap.away);
     this.hotSprees = Math.max(0, Math.floor(Number(snap.hotSprees) || 0));
     this.rush = loadRush(snap.rush);
     this.offers = loadOffers(snap.offers);

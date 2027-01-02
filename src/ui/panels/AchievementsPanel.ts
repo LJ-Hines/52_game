@@ -12,9 +12,10 @@ import { GameState } from '../../game/state';
 import {
   ACHIEVEMENTS,
   ACHIEVEMENT_GROUPS,
+  achievementInputs,
+  awayCounts,
   progressFor,
-  handInputs, staffInputs,
-  setInputs,
+  rawInputs,
   type AchievementDef,
   type AchievementGroup,
 } from '../../game/achievements';
@@ -47,21 +48,13 @@ export function AchievementsPanel(state: GameState): HTMLElement {
   }
 
   function inputs(): Parameters<typeof progressFor>[1] {
-    return {
-      totalShuffles: state.stats.totalShuffles,
-      totalLinesBought: state.stats.totalLinesBought,
-      ...handInputs(state),
-      lifetimeMoney: state.stats.lifetimeMoney,
-      uniqueShuffles: state.shuffleArchive.uniqueCount,
-      bestCombo: state.combo.bestChain,
-      bestHold: state.combo.bestHold,
-      momentCounts: state.momentCounts,
-      autoShuffleUnlocked: state.shop.autoShuffleUnlocked,
-      casinosOwned: state.totalCharms(),
-      ...staffInputs(state),
-      ...setInputs(state),
-      claimedTiers: state.achievementTiers,
-    };
+    return { ...achievementInputs(state), claimedTiers: state.achievementTiers };
+  }
+
+  /** Done while away, so not counted until Be Back Soon is earned. */
+  function waitingFor({ def, prog }: Row): number {
+    if (prog.complete || awayCounts(state)) return 0;
+    return progressFor(def, rawInputs(state)).current - progressFor(def, achievementInputs(state)).current;
   }
 
   interface Row { def: AchievementDef; prog: ReturnType<typeof progressFor>; pct: number; mystery: string | null; }
@@ -101,6 +94,8 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     const rows: HTMLElement[] = [];
     if (prog.tier > 0) rows.push(h('p', { class: 'fx-prod__row fx-prod__row--now' }, h('span', {}, 'NOW'), h('b', {}, rewardText(state, def, prog.tier))));
     if (!prog.complete) rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, prog.tier === 0 ? 'REWARD' : 'NEXT'), h('b', {}, rewardText(state, def, prog.tier + 1))));
+    const wait = waitingFor(r);
+    if (wait) rows.push(h('p', { class: 'fx-prod__row' }, h('span', {}, 'AWAY'), h('b', {}, `+${formatShort(wait)} waits for ${ACHIEVEMENTS.be_back_soon!.name}`)));
     const meterText = meterTextFor(r);
     return h('article', {
       class: `fx-prod${prog.complete ? ' is-complete' : ''}${pinned ? ' is-pinned' : ''}${prog.tier === 0 ? ' is-faded' : ''}`,
@@ -165,7 +160,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     key: () => {
       const m = model();
       news.look(store.open(), idsIn(store.open()));
-      return JSON.stringify([state.pinnedAchievementId, news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
+      return JSON.stringify([state.pinnedAchievementId, news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, waitingFor(r), r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
     },
     render: () => {
       const m = model();

@@ -63,6 +63,9 @@
 .fx-wb__name small { margin-left: 10px; font-size: 16px; color: var(--fx-label); }
 .fx-wb__tier { padding: 4px 5px 3px; font: normal 8px/1 var(--font-title); color: var(--fx-ink); background: var(--fx-brass); }
 
+.fx-wb .fx-wb__wait { margin: 0 0 10px; font-size: 19px; line-height: 1.05; color: var(--fx-label); }
+.fx-wb__wait b { font-weight: normal; color: #fff1c4; }
+
 /* ---------- Buttons ---------- */
 .fx-wb__foot { display: flex; gap: 10px; padding-inline: 12px; }
 .fx-wb__foot > button { flex: 1.25; min-height: 48px; padding: 0 6px; cursor: pointer; white-space: nowrap; color: var(--fx-ink); border: 2px solid var(--fx-wood-edge); border-radius: 0; box-shadow: var(--fx-drop); }
