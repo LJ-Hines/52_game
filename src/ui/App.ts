@@ -253,7 +253,7 @@ export class App {
       type: 'button',
       aria: { haspopup: 'true', expanded: 'false', controls: 'fx-tabs-menu' },
       onClick: () => this._setMenuOpen(!this.tabsEl.classList.contains('is-open')),
-    }, h('span', { class: 'fx-tabs__burger', aria: { hidden: 'true' } }, '☰'),
+    }, h('span', { class: 'fx-tabs__burger', aria: { hidden: 'true' } }),
       this.tabsToggleLabel,
       h('span', { class: 'fx-tabs__caret', aria: { hidden: 'true' } }, '▾'));
     this.tabsEl = h('nav', { class: 'fx-tabs', aria: { label: 'Game sections' } },
