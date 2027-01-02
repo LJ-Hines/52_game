@@ -203,7 +203,7 @@ export class Hud {
       });
     }
     if (doubleCashOn(state)) {
-      turns.push({ tone: 'gold', name: 'DOUBLE CASH', text: 'EVERYTHING PAYS ×2', end: clock(state.bonus.doubleMs), pct: 1, tip: 'Won in a Bonus Run. It counts down while you play.' });
+      turns.push({ tone: 'gold', name: 'DOUBLE CASH', text: 'THE CASINO PAYS ×2', end: clock(state.bonus.doubleMs), pct: 1, tip: 'Won in a Bonus Run. It counts down while you play.' });
     }
     const c = state.consumables;
     if (c.speedRunUntil > now) turns.push({ tone: 'gold', name: 'SPEED RUN', text: '', end: `${secsLeft(c.speedRunUntil, now)}S`, pct: 1 });

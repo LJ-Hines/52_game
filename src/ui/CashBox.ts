@@ -26,10 +26,10 @@ import type { HandType } from '../core/types';
 import type { GameState } from '../game/state';
 import { h } from '../utils/dom';
 import { formatFull, formatMoney, formatShort } from '../utils/format';
-import { hudIcon } from './art/hudArt';
 import { handColor } from './handColors';
 import { Reels, reducedMotion } from './Reels';
 import { replayClass } from './replayClass';
+import { hudIcon } from './art/hudArt';
 import { WinMeter, type WinSize } from './winMeter';
 
 /** Back Room: pay out a win of a chosen size (detail: CashDemo). */
