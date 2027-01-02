@@ -1,5 +1,6 @@
 /**
- * PayRate — what shuffles really pay per minute, for the top bar's CASH/MIN.
+ * MinuteRate — how much of something really comes in a minute, for the top
+ * bar's SHUFFLES/MIN and CASH/MIN.
  *
  * A fading sum over about the last minute, so buying something better, a chain
  * or Rush Hour shows within seconds and one lucky hand soon wears off.
@@ -10,15 +11,15 @@ const WARM_MS = 5_000;
 /** Nothing heard for this long: the game was asleep, and that isn't held against it. */
 const ASLEEP_MS = 5_000;
 
-export class PayRate {
+export class MinuteRate {
   private sum = 0;
   private start = 0;
   private at = 0;
 
-  add(paid: number, now = performance.now()): void {
+  add(amount: number, now = performance.now()): void {
     this.move(now);
     if (!this.start) this.start = now;
-    this.sum += paid;
+    this.sum += amount;
   }
 
   /** Call at least every few seconds. Null until there's enough to go by. */
