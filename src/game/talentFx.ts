@@ -18,6 +18,7 @@ import { hotBoostMs, TIPS, tipRate } from './floorManager';
 import { payPerMinute } from './offers';
 import { setRushTalents } from './rushHour';
 import type { GameState, TableState } from './state';
+import { formatMoney } from '../utils/format';
 import { PAYOUT_TABLES, TABLE_DECK_COUNT } from './tables';
 
 export const TALENT = {
@@ -196,7 +197,7 @@ export function onTableDealt(s: GameState, t: TableState, found: number, unseen:
   const now = Date.now();
   if (job && now - (t.rushJobAt ?? 0) >= TALENT.rushJobGapMs) {
     t.rushJobAt = now;
-    s.events.emit('toast', { message: `⚡ RUSH JOB · Table ${t.id} deals twice as fast for ${TALENT.rushJobMs / 1000}s`, variant: 'success' });
+    // (The table's own sign says so, with the seconds left.)
   }
   if (!royal || now - s.royalAt < TALENT.royal.gapMs) return 0;
   const pays = Math.floor((payPerMinute(s) * TALENT.royal.seconds) / 60);
@@ -216,7 +217,7 @@ export const faceMult = (s: GameState, kind: string): number => (isFamiliar(s, k
 export function noteDealt(s: GameState, kind: string): void {
   s.visitorDeals[kind] = (s.visitorDeals[kind] ?? 0) + 1;
   if (s.visitorDeals[kind] === FACE_DEALS && has(s, 'familiar_faces')) {
-    s.events.emit('toast', { message: '♥ A FAMILIAR FACE · this visitor brings better offers from now on', variant: 'success' });
+    s.events.emit('talent', { id: 'familiar_faces', text: 'A new familiar face', sub: 'This visitor gives you 50% more from now on' });
   }
 }
 
@@ -224,7 +225,7 @@ export function noteDealt(s: GameState, kind: string): void {
 export function onJackpot(s: GameState): void {
   if (!has(s, 'ripples')) return;
   s.ripplesUntil = Date.now() + TALENT.rippleMs;
-  s.events.emit('toast', { message: `♦ RIPPLES · every table pays double for ${TALENT.rippleMs / 60_000} minutes`, variant: 'success' });
+  s.events.emit('talent', { id: 'ripples', text: 'The jackpot ripples out', sub: `Every table pays ×${TALENT.rippleMult} for ${TALENT.rippleMs / 60_000} minutes` });
 }
 
 /** Payout Plan: a table's payout upgrade starts at level 1. */
@@ -243,7 +244,7 @@ export function onDecksBought(s: GameState, t: TableState, cost: number): void {
   if (back <= 0) return;
   // Your own money back, so it doesn't count as earned.
   s.cash += back;
-  s.events.emit('toast', { message: `♦ FULL HOUSE REBATE · Table ${t.id} is full, +$${Math.round(back).toLocaleString('en-US')}`, variant: 'success' });
+  s.events.emit('talent', { id: 'full_house_rebate', text: `Table ${t.id} is full`, sub: `+${formatMoney(back)} back`, tableId: t.id });
 }
 
 /** Big Tippers: fill every jar with what the rest of its time would have brought. */

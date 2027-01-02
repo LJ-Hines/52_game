@@ -13,6 +13,7 @@ import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
 import { chainCap, chainMult, chainSpeedOf, settleCombo } from './comboLapse';
+import { formatMoney } from '../utils/format';
 import { TALENT, conductorMult, has, kingNow, luckyBonus, onTableDealt, tablePace, talentTick, type TalentTick } from './talentFx';
 import { tickManualClick, computeMultiplier } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
@@ -462,11 +463,11 @@ export class ShuffleEngine {
     }
 
     const lucky = luckyBonus(state, shuffledCount, totalGained);
-    if (lucky > 0) this._say('lucky', `♠ LUCKY 777 · +$${Math.round(lucky).toLocaleString('en-US')}`);
+    if (lucky > 0) state.events.emit('talent', { id: 'lucky_777', text: 'A lucky shuffle', sub: `+${formatMoney(lucky)}` });
     totalGained += lucky;
     if (treat > 0) {
       this._payBonus(treat);
-      this._say('royal', `♦ ROYAL TREATMENT · +$${Math.round(treat).toLocaleString('en-US')}`);
+      state.events.emit('talent', { id: 'royal_treatment', text: 'The house celebrates a big hand', sub: `+${formatMoney(treat)}` });
     }
 
     // Every table that played puts its share of the whole casino's pay in its jar.
@@ -505,15 +506,6 @@ export class ShuffleEngine {
       state.markChanged();
     }
     return { gained: totalGained, decks: shuffledCount };
-  }
-
-  /** Talents that land often only say so now and then. */
-  private readonly saidAt: Record<string, number> = {};
-  private _say(what: string, message: string): void {
-    const now = Date.now();
-    if (now - (this.saidAt[what] ?? 0) < 30_000) return;
-    this.saidAt[what] = now;
-    this.state.events.emit('toast', { message, variant: 'success' });
   }
 
   /** Shuffle one specific line (used for auto-shuffle staggering if desired). */

@@ -474,6 +474,8 @@ export type GameEvents = {
   /** `tableId`: the table it was bought for, if it belongs to one. */
   purchase: { kind: string; cost: number; tableId?: number };
   toast: { message: string; variant?: 'info' | 'success' | 'warn' | 'error' };
+  /** A talent just did something worth telling (news.ts shows it). */
+  talent: { id: string; text: string; sub: string; tableId?: number };
   achievement: { id: string; tier: number };
   cashout: { angelsGained: number };
   /** Hand-Upgrade row tier-up event. */

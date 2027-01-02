@@ -19,6 +19,7 @@ import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
 import { rewardText, trialReward } from '../game/mysteries';
 import { popupOn, onPopupChange } from '../game/popups';
+import { ANGEL_UPGRADES } from '../game/angelPrestige';
 import { autoOn } from '../game/prestigePerks';
 import type { Purchases } from '../game/purchase';
 import { rushBonus, rushDurationMs } from '../game/rushHour';
@@ -54,6 +55,8 @@ const SAVING_MS = 5000;
 const HAND_UP_GAP_MS = 45_000;
 /** A new board's first hands turn up quickly; don't mention each one. */
 const WANTED_GAP_MS = 30_000;
+/** Talents that pay all the time are only mentioned now and then. */
+const TALENT_GAP_MS = 5 * 60_000;
 
 export function attachNews(state: GameState, purchases: Purchases, onGo: (to: Destination) => void): () => void {
   const bubble = new NewsBubble(onGo);
@@ -167,6 +170,18 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
         ? `Every table pays ×${(1 + rushBonus(state)).toFixed(2).replace(/\.?0+$/, '')} for ${Math.round(rushDurationMs(state) / 1000)}s`
         : 'Keep shuffling to bring them back',
       to: { view: 'game', table: null },
+    });
+  }));
+
+  const talentAt: Record<string, number> = {};
+  offs.push(events.on('talent', ({ id, text, sub, tableId }) => {
+    const now = performance.now();
+    const rare = id === 'ripples' || id === 'familiar_faces';
+    if (!rare && now - (talentAt[id] ?? -Infinity) < TALENT_GAP_MS) return;
+    talentAt[id] = now;
+    say({
+      tag: ANGEL_UPGRADES[id]!.name.toUpperCase(), tone: 'gold', icon: '★', rank: 2, go: tableId ? 'TABLE' : 'FLOOR', text, sub,
+      to: { view: 'game', table: tableId ?? null },
     });
   }));
 
