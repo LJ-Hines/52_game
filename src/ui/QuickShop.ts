@@ -23,6 +23,7 @@
  * - Phones (PhoneDock.ts): two rows of four small tiles, no title bar.
  */
 import { FEATURES } from '../game/features';
+import { tableCapNeeds } from '../game/mysteries';
 import type { GameState } from '../game/state';
 import type { Purchases } from '../game/purchase';
 import { h } from '../utils/dom';
@@ -42,6 +43,13 @@ interface Deps {
   onReady?: (n: number, auto: boolean) => void;
 }
 
+/** The next table, when the floor is full: what makes room, in a few words
+ *  (and fewer, for a phone's tile). */
+const ROOM_FOR: Record<ReturnType<typeof tableCapNeeds>, [wide: string, tile: string]> = {
+  cashout: ['After you cash out', 'Cash out first'],
+  talent: ['Learn More Tables', 'Learn a talent'],
+  run: ['Not in this run', 'Not this run'],
+};
 /** The only upgrades for the whole casino in here. */
 const GLOBALS = new Set(['auto', 'speed', 'night_safe', 'table']);
 const TABLE_LIMIT = 4;
@@ -94,8 +102,11 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
 
   function collect(): void {
     // A capped New Deck stays listed (with why) so it doesn't vanish right
-    // after the first purchase; other locked items stay hidden.
-    const open = (i: Item): boolean => i.state === 'buy' || i.state === 'poor' || (i.state === 'locked' && i.id === 'line');
+    // after the first purchase, and so does the next table on a full floor;
+    // other locked items stay hidden.
+    const floorFull = !state.bonusRun && state.tables.length >= state.tableCap;
+    const open = (i: Item): boolean => i.state === 'buy' || i.state === 'poor'
+      || (i.state === 'locked' && !i.mystery && (i.id === 'line' || (i.id === 'table' && floorFull)));
     const byPrice = (a: Item, b: Item): number => a.price - b.price;
     const shelves = cashShelves(state, purchases, actions);
     for (const s of shelves) for (const i of s.items) shelfOf.set(i.id, s.slug);
@@ -106,7 +117,8 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     // others are.
     tableItems.sort((a, b) => Number(ALWAYS.has(b.id)) - Number(ALWAYS.has(a.id)));
     tableItems = tableItems.slice(0, room(TABLE_LIMIT)).sort(byPrice);
-    globalItems = shelf('speed').filter((i) => GLOBALS.has(i.id)).sort(byPrice);
+    globalItems = shelf('speed').filter((i) => GLOBALS.has(i.id))
+      .sort((a, b) => Number(a.state === 'locked') - Number(b.state === 'locked') || byPrice(a, b));
 
     const now = Date.now();
     const first = lastTable === null;
@@ -128,6 +140,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
   function row(it: Item, table: boolean): HTMLElement {
     const buy = it.state === 'buy';
     const locked = it.state === 'locked';
+    const next = locked && it.id === 'table' ? ROOM_FOR[tableCapNeeds(state)][dock.matches ? 1 : 0] : null;
     const pulse = readySince.has(rowKey(it, table));
     return h('button', {
       class: `fx-qs__item is-${it.state}${pulse ? ' is-new' : ''}${flashId === it.id ? ' is-bought' : ''}`,
@@ -136,11 +149,11 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
       // Not `disabled`: a greyed row can still be pointed at to read about it.
       aria: { ...(buy ? {} : { disabled: 'true' }), description: `${it.effect ? `${it.effect}. ` : ''}${it.desc}`, label: `${it.title}, ${locked ? it.lockReason ?? 'locked' : `${formatMoney(it.price)}${buy ? ', buy' : ', not enough cash yet'}`}` },
     },
-      h('span', { class: 'fx-qs__icon', aria: { hidden: 'true' } }, it.icon),
+      h('span', { class: 'fx-qs__icon', aria: { hidden: 'true' } }, next ? '?' : it.icon),
       // ("Full House Payout" is too long for a phone's tile.)
-      h('b', { class: 'fx-qs__name' }, dock.matches ? it.title.replace(/ Payout$/, ' Pay') : it.title),
+      h('b', { class: 'fx-qs__name' }, next ? `Table ${state.tables.length + 1}` : dock.matches ? it.title.replace(/ Payout$/, ' Pay') : it.title),
       locked ? null : h('span', { class: 'fx-qs__price' }, formatMoney(it.price)),
-      h('span', { class: 'fx-qs__eff' }, locked ? `🔒 ${it.lockReason ?? 'Locked'}` : it.effect ?? ''),
+      h('span', { class: 'fx-qs__eff' }, next ?? (locked ? `🔒 ${it.lockReason ?? 'Locked'}` : it.effect ?? '')),
       it.state === 'poor' ? h('span', { class: 'fx-qs__bar', aria: { hidden: 'true' } }, h('span', {})) : null,
     );
   }
@@ -190,7 +203,7 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     key: () => {
       collect();
       const k = (i: Item): unknown[] => [i.id, i.state, i.price, i.title, i.effect, i.lockReason];
-      return JSON.stringify([state.activeTableId, flashId, [...readySince.keys()], tableItems.map(k), globalItems.map(k)]);
+      return JSON.stringify([state.activeTableId, flashId, tableCapNeeds(state), [...readySince.keys()], tableItems.map(k), globalItems.map(k)]);
     },
     render,
     live,

@@ -912,7 +912,7 @@ export class GameState {
     }
   }
 
-  /** Extra decks a new table opens with (Head Start), within the deck cap. */
+  /** Extra decks a new table opens with (Keep Auto-Shuffle), within the deck cap. */
   startingDecks(): number {
     return Math.max(0, Math.min(Math.max(bonusStartDecks(this), HEAD_START_DECKS[perkLevel(this.angel.levels, 'head_start')] ?? 0), this.maxLines));
   }
@@ -920,7 +920,7 @@ export class GameState {
   planHand(tableId: number): TableDoubler {
     return autoDoubler(tableId);
   }
-  /** Put a new table's Head Start decks on it. */
+  /** Put a new table's extra decks on it. */
   fillStartingDecks(t: TableState): void {
     this.addDecks(t, 1 + this.startingDecks() - t.lines.length);
   }
@@ -933,7 +933,7 @@ export class GameState {
     swapKings(this);
     this.ripplesUntil = 0;
     // Tables + charms are run-bound (like Casinos were): back to one table,
-    // plus any Table Deeds, each opening with its Head Start decks.
+    // plus any Table Deeds, each opening with its extra decks.
     this.tables = Array.from({ length: Math.min(this.tableCap, 1 + Math.min(4, lv('table_deeds'))) }, (_, i) => makeTable(i + 1, i));
     for (const t of this.tables) t.multiHand = Math.max(startMultiHand(this), bonusStartHands(this));
     // Moving Day: one table comes along and opens the run as Table 1.
@@ -971,7 +971,7 @@ export class GameState {
       // are separate (handsPerLineLimit) and survive cashing out.
       handsPerLineTier: 0,
       turboTiersBought: 0,
-      // Head Start keeps Auto-Shuffle (and switches it straight back on).
+      // The talent keeps Auto-Shuffle (and switches it straight back on).
       autoShuffleUnlocked: lv('head_start') >= 1,
       autoShuffleEnabled: lv('head_start') >= 1,
       autoShuffleSpeedTier: 0,

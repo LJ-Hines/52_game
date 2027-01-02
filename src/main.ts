@@ -54,6 +54,7 @@ import './styles/ledger.css';
 import './styles/back-room.css';
 import './styles/back-office.css';
 import './styles/job-board.css';
+import './styles/staff.css';
 import './styles/reward-reel.css';
 import './styles/ask.css';
 import './styles/welcome-back.css';

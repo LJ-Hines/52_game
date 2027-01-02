@@ -87,6 +87,8 @@ const tooBig = (s: GameState, id: KingId): boolean => id === 'the_boutique' && s
 
 /** A talent was just learned. */
 export function onLearned(s: GameState, id: string): void {
+  // Chips come after the new run has opened, so it starts dealing straight away.
+  if (id === 'head_start' && !s.shop.autoShuffleUnlocked) s.shop.autoShuffleUnlocked = s.shop.autoShuffleEnabled = true;
   if (id === 'payout_plan') for (const t of s.tables) planPayout(s, t);
   if (!isKing(id)) return;
   // The seat is free, so there's nobody to swap with.

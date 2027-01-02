@@ -92,14 +92,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-msn__left { position: absolute; top: 11px; right: 10px; line-height: 1; }
 
 /* ---------- Pop-ups ---------- */
-.fx-duties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; padding: 8px 12px 0; }
-.fx-duties:not(:has(> .is-wide)) > :last-child:nth-child(odd),
-.fx-duties:has(> .is-wide) > :last-child:nth-child(even) { grid-column: 1 / -1; }
-.fx-duties p { font-size: 18px; line-height: 1.1; color: var(--text); }
-.fx-duties ul { margin: 0; padding: 0; list-style: none; }
-.fx-duties li { font-size: 19px; line-height: 1.25; }
-.fx-duties li.is-hot { color: #ff8a4c; }
-.fx-duties > .is-wide { grid-column: 1 / -1; }
 .fx-modal__choices { row-gap: 20px; padding-top: 8px; }
 .fx-modal__choice.fx-tagbox { padding: 18px 12px 11px; background: var(--fx-glass); box-shadow: var(--fx-frame-sm); }
 .fx-gamble .fx-modal__choice.fx-tagbox:disabled { box-shadow: var(--fx-frame-sm); }
@@ -127,8 +119,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-hire .fx-modal__card { gap: 12px; }
   .fx-hire__body { flex-direction: row; align-items: flex-start; gap: 10px; }
   .fx-hire__copy > p { font-size: 18px; }
-  .fx-duties { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 6px; }
-  .fx-duties p { font-size: 17px; line-height: 1; }
   .fx-modal__choice.fx-tagbox { padding: 16px 10px 9px; }
 
   /* Tabs */

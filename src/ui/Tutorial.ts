@@ -69,6 +69,8 @@ export interface TutorialStep {
   goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
+  /** Runs each time the step comes up. */
+  onShow?: () => void;
   /** Something happens on the floor first: watch it in full light for this many
    *  ms (a press skips ahead), and only then dim the rest and say the words. */
   showFirst?: number;
@@ -334,6 +336,7 @@ export class Tutorial {
       this.entering = window.setTimeout(() => this.arrived(), step.showFirst);
       return;
     }
+    step.onShow?.();
     this.reveal(step);
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {

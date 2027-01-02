@@ -22,8 +22,9 @@ export interface SectionSign {
   art: () => (Node | null)[];
   /** Green badge: how many things in there want you now. */
   ready?: number;
-  /** Something in there opened or was finished since it was last looked at. */
-  fresh?: boolean;
+  /** Something in there opened or was finished since it was last looked at
+   *  (a number: how many). */
+  fresh?: boolean | number;
   /** Small count under the name, such as 3/9. */
   note?: string;
   /** What a screen reader says (default: the name). */
@@ -87,7 +88,7 @@ export function Storefront(o: {
         h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...s.art()),
         h('b', {}, s.name, s.note ? h('small', {}, s.note) : null),
         h('em', { hidden: !s.ready, aria: { hidden: 'true' } }, String(s.ready ?? 0)),
-        s.fresh ? h('i', { class: 'fx-store__new', aria: { hidden: 'true' } }, 'NEW') : null);
+        s.fresh ? h('i', { class: 'fx-store__new', aria: { hidden: 'true' } }, typeof s.fresh === 'number' ? `${s.fresh} NEW` : 'NEW') : null);
     }), ...(extra?.() ?? []));
     if (had) signsEl.querySelector<HTMLElement>('.is-on')?.focus();
   }

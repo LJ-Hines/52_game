@@ -43,7 +43,7 @@ import { STOPPED, tourDue } from './CollectionFinish';
 import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
-import { jackpotSteps, playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { jackpotSteps, missionSteps, playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { kingsLearned } from '../game/talentFx';
 import { selectTalent } from './TalentLedger';
 import { leaderboardSteps, startOpeningTour } from './openingTour';
@@ -74,7 +74,7 @@ interface Intro {
 /** Who explains what (Tutorial.ts puts their face on it). The Floor Manager has
  *  the tables, the Pit Boss anything you win, the Casino Manager the rest. */
 const TEACHER: Record<IntroId, StaffRole> = {
-  multi_hand: 'floor', tip_jar: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
+  missions: 'floor', multi_hand: 'floor', tip_jar: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
   jackpot: 'pit', first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
@@ -86,6 +86,7 @@ const price = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
 // The manager is talking: a sentence or two a step, about 20 words, one idea.
 const WORDS: Record<IntroId, Intro> = {
   jackpot: { steps: jackpotSteps },
+  missions: { steps: missionSteps, back: true },
   shared_goal: {
     back: true,
     steps: (s) => [{
@@ -482,7 +483,8 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     intro('shared_goal'),
     intro('multi_hand'), intro('chain'), intro('auto_shuffle'),
     // Managers leave at a cash-out; their tours point at what they run.
-    [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(true)],
+    [state.staff.floor, 'Floor Manager', () => startFloorManagerTour(state, true)],
+    intro('missions'),
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],

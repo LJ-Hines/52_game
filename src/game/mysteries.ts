@@ -10,7 +10,7 @@
  * a new run locks it again (it shows as a plain locked item instead). What a
  * manager brings is known once they've been hired in any run (staffMet).
  */
-import { ANGEL_UPGRADES, tableUpgradesOpen } from './angelPrestige';
+import { ANGEL_UPGRADES, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { ACHIEVEMENTS, type AchievementDef } from './achievements';
 import { BONUS_TABLES } from './bonusRun';
 import { introSeen } from './intros';
@@ -123,13 +123,21 @@ export function challengesHint(s: GameState): string {
   const room = s.tableCap >= CHALLENGE_TABLES ? '' : ` ${tableCapHint(s)}.`;
   return `Open ${CHALLENGE_TABLES} tables ${FIND_OUT}. You have ${s.tables.length} so far.${room}`;
 }
+/** What makes room for the next table: a cash-out, the More Tables talent (its
+ *  chips are in hand), or nothing in this run. */
+export function tableCapNeeds(s: GameState): 'cashout' | 'talent' | 'run' {
+  if (s.bonusRun || ruleTableCap(s) <= s.tableCap || kingNow(s) === 'the_boutique') return 'run';
+  const def = ANGEL_UPGRADES.more_tables!;
+  const lvl = perkLevel(s.angel.levels, def.id);
+  return (s.angel.cashOuts ?? 0) >= (def.cashOuts?.[lvl] ?? 0) && s.angel.angelsBanked >= (def.costs?.[lvl] ?? def.baseCost) ? 'talent' : 'cashout';
+}
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {
   if (ruleOn(s, 'one_table')) return ruleReason(s);
   if (kingNow(s) === 'the_boutique') return `The Boutique holds ${s.tableCap} tables this run`;
-  return s.platinumUnlocked
-    ? `Learn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`
-    : `The floor holds ${s.tableCap} tables for now. Find every poker hand to learn how to open more`;
+  if (!s.platinumUnlocked) return `The floor holds ${s.tableCap} tables for now. Find every poker hand and cash out to make room for more`;
+  const learn = `earn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`;
+  return tableCapNeeds(s) === 'cashout' ? `Cash out, then l${learn}` : `L${learn}`;
 }
 /** What 10 tables is worth, for a player who hasn't been there: that it lasts,
  *  not what it is. Null once they know. */
