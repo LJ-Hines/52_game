@@ -21,6 +21,7 @@ import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game
 import { LESSONS } from '../game/floorManager';
 import { HudStrip, type StripNote, type StripNotes } from './HudStrip';
 import { hudIcon, type HudIcon } from './art/hudArt';
+import { boxTag } from './tagBox';
 import { pushLamp, pushLampTip } from './TodaysPush';
 import { HelpModal } from './HelpModal';
 import { SoundModal } from './SoundModal';
@@ -72,7 +73,7 @@ export class Hud {
   constructor(private readonly deps: Deps) {
     const { state } = deps;
     const stat = (label: string, icon: HudIcon, tone: string, valueEl: HTMLElement, extra?: HTMLElement): HTMLElement =>
-      h('div', { class: `fx-hud__stat fx-hud__stat--${tone}` }, hudIcon(icon), h('small', {}, label), valueEl, extra ?? null);
+      h('div', { class: `fx-hud__stat fx-hud__stat--${tone}` }, boxTag(label), hudIcon(icon), valueEl, extra ?? null);
 
     this.cashBox = new CashBox(state);
     this.lifetimeEl = h('b', {}, '$0');
@@ -180,7 +181,7 @@ export class Hud {
     const push = pushLamp(state);
     this.push.el.hidden = push === null;
     this.where.el.hidden = push !== null;
-    if (push !== null) set(this.push, push.includes('×'), push.replace(/^PUSH /, ''), 'PUSH', pushLampTip(state));
+    if (push !== null) set(this.push, push.includes('×'), push.replace(/^PUSH /, '').replace(' SPEED', ' ·'), 'PUSH', pushLampTip(state));
     else set(this.where, false, state.floorMode && state.floorOpenTableId === null ? 'FLOOR' : `TABLE ${state.activeTableId}`);
 
     this.strip.refresh();
@@ -242,10 +243,10 @@ const clock = (ms: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-/** One line of the lights: picture, name (left out on phones), value. */
+/** One light: its name on the box's tag, a picture, the value. */
 interface Light { el: HTMLElement; name: HTMLElement; value: HTMLElement }
 function light(icon: HudIcon, label: string, bar = false, onClick?: () => void): Light {
-  const name = h('span', {}, label);
+  const name = boxTag(label);
   const value = h('b', {}, '');
   const cls = `fx-light fx-light--${icon}`;
   const kids = [name, bar ? h('u', { aria: { hidden: 'true' } }) : null, value];

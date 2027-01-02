@@ -30,6 +30,7 @@ import { handColor } from './handColors';
 import { Reels, reducedMotion } from './Reels';
 import { replayClass } from './replayClass';
 import { hudIcon } from './art/hudArt';
+import { boxTag } from './tagBox';
 import { WinMeter, type WinSize } from './winMeter';
 
 /** Back Room: pay out a win of a chosen size (detail: CashDemo). */
@@ -78,14 +79,14 @@ export class CashBox {
     this.seen = state.cash;
     this.cash = h('div', { class: 'fx-hud__cash', title: 'Cash' },
       this.coin,
-      h('small', {}, 'CASH'),
+      boxTag('CASH'),
       h('span', { class: 'fx-hud__led' }, h('i', { aria: { hidden: 'true' } }, '$'), this.reels.el),
       this.win,
     );
     this.el = h('div', { class: 'fx-hud__money' },
       this.cash,
       (this.last = h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
-        h('small', {}, 'LAST SHUFFLE'), this.lastReels.el)),
+        boxTag('LAST SHUFFLE'), this.lastReels.el)),
     );
     // Classes come off as each animation ends, so the next one always plays
     // (replayClass can't restart one that is still on the element).

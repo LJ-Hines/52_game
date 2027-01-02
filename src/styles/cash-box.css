@@ -37,13 +37,11 @@
   position: relative;
   display: grid;
   align-content: center;
-  gap: 5px;
   min-width: 0;
-  padding-left: 16px;
+  padding: 6px 0 0 16px;
 }
 /* The line between it and the cash. */
 .fx-hud__last::after { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; background: var(--fx-brass-dk); }
-.fx-hud__last > small { position: relative; color: var(--tag); }
 /* The flash: a plain block of the hand's colour that fades. */
 .fx-hud__last::before { content: ''; position: absolute; inset: 0; background: var(--tag); opacity: 0; }
 .fx-hud__last.is-flash::before { animation: fx-last-flash .55s ease-out; }
@@ -93,9 +91,8 @@
 
 @media (max-width: 1360px) { .fx-hud__last { padding-left: 12px; } .fx-hud__last > b { font-size: 32px; } }
 @media (max-width: 600px) {
-  .fx-hud__last { gap: 7px; padding-left: 8px; }
+  .fx-hud__last { padding: 5px 0 0 8px; }
   .fx-hud__last::after { top: 7px; bottom: 7px; }
-  .fx-hud__last > small { letter-spacing: -.5px; font-size: 7px; }
   .fx-hud__last > b { font-size: 27px; }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(220px / var(--len, 8))); }
   .fx-hud__win > small { font-size: 8px; }
@@ -105,4 +102,4 @@
   .fx-hud__win.is-on { animation-name: fx-cash-still; }
   @keyframes fx-cash-still { 0%, 95% { opacity: 1; } 100% { opacity: 0; } }
 }
-@media (max-width: 385px) { .fx-hud__last { padding-left: 7px; } .fx-hud__last > b { font-size: 24px; } .fx-hud__last > small { font-size: 7px; letter-spacing: -.8px; } }
+@media (max-width: 385px) { .fx-hud__last { padding-left: 7px; } .fx-hud__last > b { font-size: 24px; } }
