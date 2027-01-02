@@ -35,7 +35,6 @@
 .fx-tv__mid.is-rush .fx-tagbox__tag { box-sizing: border-box; min-width: calc(17ch + 14px); }   /* RUSH ×2.25 · 120S */
 
 @media (min-width: 601px) {
-  .fx-tv__act--tip { width: 148px; }
   /* Hot table, Pit Boss job and the jumps to them: one line on the top rim. */
   .fx-tv__rim {
     position: absolute; z-index: 5; top: 5px; left: 24px; right: 24px;
@@ -61,7 +60,6 @@
   .fx-paged .fx-front__purse b { min-width: 0; }
   .fx-tv__mid.is-rush .fx-tagbox__tag { min-width: 0; }
   .fx-tableview .fx-tv__value { width: 96px; min-width: 0; padding: 11px 6px 1px; }
-  .fx-tableview .fx-tv__act--tip:not([hidden]) { width: 122px; justify-content: flex-start; }
   .fx-stage > .fx-tv__ch { width: max-content; }
   /* A count that comes and goes keeps its place on the tab. */
   .fx-dock__badge { min-width: calc(1ch + 10px); text-align: center; }

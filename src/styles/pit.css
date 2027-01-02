@@ -272,19 +272,8 @@
 /* =====================================================================
    Prestige perks: pay tables, Charm Forge, Automation Desk, cash-out count
    ===================================================================== */
-/* Table view: pay table button under the title */
-.fx-tv__pay {
-  margin-top: 6px; padding: 5px 9px 4px; cursor: pointer; white-space: nowrap;
-  font-family: var(--font-title); font-size: 8px; letter-spacing: 1px;
-  color: #f2e8ff; background: #3d2a5c; border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 2px 0 #5b4384, inset 0 -3px 0 #24173a, 2px 2px 0 rgba(0, 0, 0, .5);
-}
-.fx-tv__pay:hover { filter: brightness(1.15); }
-.fx-tv__pay.has-free { color: #1a0e06; background: #f0c674; box-shadow: inset 0 2px 0 #fff1c4, inset 0 -3px 0 #c9a14a, 2px 2px 0 rgba(0, 0, 0, .5); }
-.fx-tv__pay[hidden] { display: none; }
-.fx-tv__tools { display: flex; flex-wrap: wrap; gap: 0 8px; }
 
-/* Auto-buy switches (AutoBuySwitch.ts): Quick Shop row and table header */
+/* Auto-buy switches (AutoBuySwitch.ts): Quick Shop row */
 .fx-autobuy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 6px; align-items: center; }
 .fx-autobuy[hidden], .fx-autobuy__btn[hidden] { display: none; }
 .fx-autobuy > b { grid-column: 1 / -1; font-family: var(--font-title); font-size: 8px; font-weight: normal; letter-spacing: 1px; color: var(--fx-brass); }
@@ -303,7 +292,6 @@
 .fx-autobuy__btn em { margin-left: auto; font-style: normal; color: var(--text-dim); }
 .fx-autobuy__btn.is-on em { color: #8fe0b0; }
 .fx-autobuy__btn.is-some em { color: #f0c674; }
-.fx-tv__auto { margin-top: 6px; }
 /* The Quick Shop is narrow beside the stage: one switch under the other. */
 @media (min-width: 861px) { .fx-qs .fx-autobuy__btn { grid-column: 1 / -1; } }
 

@@ -36,6 +36,7 @@ import './styles/hand-popups.css';
 import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';
+import './styles/table-head.css';
 import './styles/goal-cards.css';
 import './styles/bonus.css';
 import './styles/push.css';

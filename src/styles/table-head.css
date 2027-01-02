@@ -1,0 +1,60 @@
+/* =====================================================================
+   Sitting at a table.
+
+     [◀ FLOOR]   [◀] [TABLE 4 · LEVEL 1] [▶]   [SHUFFLE VALUE]
+                  40/52 decks · 10 hands/deck
+     [   TIP JAR   ]  [   CHARMS   ]  [   PAY TABLE   ]
+     decks…
+
+   Buying is the Quick Shop's job, so the table only has its own buttons,
+   each from when it's unlocked. Phones put them under the decks instead
+   (phone-game.css). Colours are for every width.
+   ===================================================================== */
+.fx-tv__act--pay, .fx-tv__act--charms { color: #f2e8ff; background: #4a3470; box-shadow: inset 0 3px 0 #6b4f9c, inset 0 -4px 0 #2e1f4a, 3px 3px 0 rgba(0, 0, 0, .5); }
+.fx-tv__act--charms { color: #dff3ff; background: #24506e; box-shadow: inset 0 3px 0 #3a7399, inset 0 -4px 0 #16354a, 3px 3px 0 rgba(0, 0, 0, .5); }
+/* Something to do here: a free point, or a spare charm and a slot for it. */
+.fx-tv__act.has-free { color: #4a2a06; background: var(--fx-brass); box-shadow: inset 0 3px 0 var(--fx-brass-hi), inset 0 -4px 0 var(--fx-brass-dk), 3px 3px 0 rgba(0, 0, 0, .5); }
+.fx-tv__act:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 12px; }
+
+@media (min-width: 601px) {
+  .fx-tv__head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px 18px; }
+  .fx-tv__left { display: contents; }
+  .fx-tv__left .fx-back { height: 44px; padding-inline: 14px; white-space: nowrap; }
+  .fx-tv__titles { display: grid; justify-items: center; gap: 5px; min-width: 0; }
+  .fx-tv__titlerow { gap: 8px; max-width: 100%; }
+  .fx-tv__titlerow .fx-tv__title { gap: 10px; white-space: nowrap; }
+  .fx-tv__title .fx-tv__caret { font-size: 14px; }
+  .fx-tv__strip { max-width: 100%; }
+  .fx-tv__sub { margin: 0; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fx-tv__mid { justify-self: end; }
+  .fx-tv__acts { grid-column: 1 / -1; display: flex; justify-content: center; gap: 14px; }
+  .fx-tableview:not(.has-acts) .fx-tv__acts { display: none; }
+  .fx-tv__act:not([hidden]) { flex: 1 1 0; min-width: 0; max-width: 300px; height: 38px; padding: 3px 10px 5px; }
+  .fx-tv__act b { white-space: nowrap; }
+  .fx-tv__act .fx-tv__ico--jar { width: 16px; height: 20px; }
+
+  /* A deck's pay sits beside its name, so a whole line is saved per deck. */
+  .fx-tableview .fx-ln__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; margin-bottom: 4px; }
+  .fx-tableview .fx-ln__name { justify-self: start; }
+  .fx-tableview .fx-ln__tags { order: 1; grid-column: 1 / -1; }
+}
+/* A narrow table (small laptops, tablets) */
+@media (min-width: 601px) {
+  @container (max-width: 560px) {
+    .fx-tableview .fx-tv__head { grid-template-columns: minmax(0, 1fr) auto; }
+    .fx-tableview .fx-tv__left .fx-back { justify-self: start; }
+    .fx-tableview .fx-tv__mid { order: 1; }
+    .fx-tableview .fx-tv__titles { order: 2; grid-column: 1 / -1; }
+    /* (The Quick Shop beside it counts the decks too.) */
+    .fx-tableview .fx-tv__sub { display: none; }
+    .fx-tableview .fx-tv__acts { order: 3; gap: 10px; }
+    .fx-tableview .fx-tv__act:not([hidden]) { flex-direction: column; gap: 2px; height: 42px; padding: 3px 4px 5px; }
+    .fx-tableview .fx-tv__act .fx-tv__ico { display: none; }
+  }
+}
+
+/* A table's Lucky Charms (TableCharmsModal.ts) */
+.fx-tcharms .fx-modal__card { max-width: 440px; }
+.fx-tcharms__slots { display: grid; gap: 8px; margin: 2px 12px 0; }
+.fx-tcharms .fx-modal__card > p { margin: 0 12px; font-size: 19px; }
+.fx-tcharms .fx-ltable__empty { height: 46px; color: #a08a70; }

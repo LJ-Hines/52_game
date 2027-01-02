@@ -27,8 +27,8 @@ function steps(state: GameState): TutorialStep[] {
     },
     {
       id: 'pay-button',
-      target: '.fx-tv__pay',
-      placement: 'bottom',
+      target: '.fx-tv__act--pay',
+      placement: 'auto',
       scene: 'table',
       settleMs: 900,
       padding: 6,
