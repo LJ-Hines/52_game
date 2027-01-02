@@ -148,6 +148,38 @@
 .fx-road__marks b { font-weight: normal; color: var(--fx-brass-hi); }
 .fx-road__marks > .is-done { color: #8fe0b0; }
 
+/* ---------- The Road to 52! on phones (ui/FactorialClimb.ts) ---------- */
+.fx-sq { display: flex; gap: 2px; }
+.fx-sq > i { flex: 1; min-width: 0; height: 8px; box-sizing: border-box; background: linear-gradient(90deg, var(--fx-brass) var(--fill), #0b0d14 var(--fill)); border: 1px solid #5a4632; }
+.fx-climb__art { display: grid; place-items: center; box-sizing: border-box; width: 34px; height: 34px; background: #0b0d14; border: 2px solid var(--fx-wood); box-shadow: 0 0 0 2px var(--fx-wood-edge); }
+.fx-climb__art > svg { display: block; width: 24px; height: 24px; }
+.fx-climb sup { font-size: .75em; line-height: 0; }
+.fx-climb__next {
+  --tag: #8fe0b0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: space-evenly; align-items: center; gap: 8px 12px; padding: 15px 13px 10px;
+}
+.fx-climb > .fx-climb__next { background: radial-gradient(ellipse at 20% 0, rgba(143, 224, 176, .2), transparent 65%), #0f2a1c; }
+.fx-climb__next > .fx-climb__art { width: 56px; height: 56px; border-color: #8fe0b0; }
+.fx-climb__next > .fx-climb__art > svg { width: 42px; height: 42px; }
+.fx-climb__next > div:not(.fx-sq) { display: grid; gap: 4px; }
+.fx-climb__next b { font-weight: normal; font-size: 24px; line-height: .95; color: #fff; text-shadow: 2px 2px 0 #000; text-wrap: balance; }
+.fx-climb__next span { font-size: 19px; line-height: 1; color: #a9cdb6; }
+.fx-climb__next em { color: var(--fx-brass-hi); }
+.fx-climb__next > :is(.fx-sq, p) { grid-column: 1 / -1; }
+.fx-climb__next > .fx-sq { gap: 4px; }
+.fx-climb__next > .fx-sq > i { height: 26px; border: 2px solid var(--fx-brass-dk); }
+.fx-climb__next > .fx-sq > i.is-now { border-color: #8fe0b0; }
+.fx-climb__next > p { display: flex; justify-content: space-between; gap: 8px; font-size: 19px; line-height: 1; color: var(--fx-brass); }
+.fx-climb__rest { display: grid; padding: 13px 8px 7px; }
+.fx-climb__rest > ol { display: grid; grid-auto-rows: minmax(40px, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
+.fx-climb__rest li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 2px 11px; padding: 0 9px 0 5px; background: rgba(255, 255, 255, .04); }
+.fx-climb__rest .fx-climb__art { grid-row: span 2; }
+.fx-climb__rest b { grid-column: 2 / -1; align-self: end; font-weight: normal; font-size: 19px; line-height: 1; color: var(--text); }
+.fx-climb__rest li > span { justify-self: end; font-size: 18px; line-height: 1; color: var(--fx-brass-hi); white-space: nowrap; }
+.fx-climb__rest .is-done b { color: #8fe0b0; }
+/* The end of the road. */
+.fx-climb__rest .is-end { background: repeating-linear-gradient(90deg, #4d1220 0 12px, #5e1828 12px 20px, #6d1e30 20px 25px, #5e1828 25px 33px, #3d0d19 33px 40px); box-shadow: inset 0 0 0 2px var(--fx-brass); }
+.fx-climb__rest .is-end b { color: var(--fx-brass-hi); text-shadow: 1px 1px 0 #000; }
+
 /* ---------- PC: the board fills the room, no scrolling ---------- */
 @media (min-width: 601px) {
   .leaderboard-view .fx-shelf[data-shelf="pool"],
@@ -217,27 +249,16 @@
   /* Every page fills the screen (--room: phonePager.ts): the first box on it takes what's left over. */
   .fx-fame { gap: 14px; min-height: var(--room, 0); grid-template-rows: 1fr; grid-auto-rows: auto; }
   .fx-fame__list > .fx-ranks { height: 100%; grid-auto-rows: minmax(24px, 1fr); }
+  .fx-fame.fx-climb { grid-template-rows: auto auto 1fr; }
+  .fx-climb > .fx-shared__count { padding: 9px 7px 8px; margin: 3px; }
   .fx-fame.fx-shared { grid-template-rows: 1.3fr 1fr auto; }
   .fx-fame.fx-shared:has(> .fx-off) { grid-template-rows: 1fr auto; }
-  .fx-trip .fx-trip__pct { font-size: 17px; line-height: 15px; white-space: normal; overflow-wrap: anywhere; }
-  .fx-trip .fx-trip__pct > span { font-size: inherit; }
-  .fx-trip__scene { min-height: 112px; }
-  .fx-trip__scene .fx-fame__title { padding-top: 16px; }
   .fx-shared__stage > .fx-fame__act { grid-template-rows: auto 1fr auto auto; gap: 7px; }
   .fx-shared__count { padding: 7px; }
   .fx-shared__count > b { font-size: min(28px, calc(100cqi / (var(--chars, 10) * 1.02))); }
   .fx-finders > ol { grid-auto-rows: minmax(22px, 1fr); gap: 2px; }
   /* A later part starts with a heading tag: room for it. */
   .fx-fame:has(> .fx-part.fx-off:first-child) { margin-top: 5px; }
-  .fx-trip__far, .fx-trip__digits { gap: 3px; padding: 15px 9px 7px; }
-  .fx-trip__far .fx-road__goal, .fx-trip__odds { font-size: 16px; line-height: 15px; }
-  .fx-trip__label { font-size: 18px; line-height: 16px; }
-  .fx-trip .fx-pool__value { font-size: 20px; }
-  .fx-trip .fx-road__bar { height: 22px; }
-  .fx-trip .fx-road__marks { font-size: 18px; line-height: 16px; }
-  /* A page to itself: room to breathe. */
-  .fx-trip:has(> .fx-trip__scene.fx-off) > .fx-trip__digits { grid-template-rows: auto 1fr 2fr; gap: 9px; }
-  .fx-trip:has(> .fx-trip__scene.fx-off) .fx-road__squares { grid-template-columns: repeat(17, minmax(0, 1fr)); }
   .fx-fame__act { gap: 5px; padding: 16px 18px 12px; }
   .fx-fame__title { font-size: 12px; text-shadow: 2px 2px 0 var(--fx-wood-edge); }
   .fx-fame__podium { gap: 6px; }
@@ -260,12 +281,35 @@
   .fx-fame__you .fx-fame__bar { height: 8px; }
   .fx-fame__you > strong { font-size: 24px; }
 }
+@media (max-width: 408px) { .fx-climb__next b { font-size: 20px; } }
+
+/* No room for the total, which is in the top bar. */
+@media (max-width: 600px) and (max-height: 789px) {
+  .fx-climb > .fx-shared__count { display: none; }
+  .fx-fame.fx-climb { grid-template-rows: auto 1fr; margin-top: 5px; }
+}
+
+@media (max-width: 600px) and (min-height: 691px) and (max-height: 720px) { .fx-climb__next { gap: 6px 12px; padding: 13px 13px 7px; } }
+
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-fame { gap: 12px; }
   .fx-fame__act { padding: 13px 16px 11px; }
   .fx-fame__title { display: none; }
   .fx-fame__act { grid-template-rows: minmax(0, 1fr); }
   .fx-shared__stage > .fx-fame__act { grid-template-rows: 1fr auto auto; }
+  .fx-climb__next { gap: 5px 10px; padding: 13px 10px 7px; }
+  .fx-climb__next > .fx-climb__art { width: 36px; height: 36px; }
+  .fx-climb__next > .fx-climb__art > svg { width: 28px; height: 28px; }
+  .fx-climb__next b { font-size: 20px; }
+  .fx-climb__next :is(span, p) { font-size: 17px; }
+  .fx-climb__next > .fx-sq > i { height: 16px; }
+  .fx-climb__rest { padding: 11px 6px 5px; }
+  .fx-climb__rest > ol { grid-auto-rows: minmax(32px, 1fr); gap: 1px; }
+  .fx-climb__rest .fx-climb__art { width: 28px; height: 28px; }
+  .fx-climb__rest .fx-climb__art > svg { width: 20px; height: 20px; }
+  .fx-climb__rest li { column-gap: 8px; }
+  .fx-climb__rest :is(b, li > span) { font-size: 17px; }
+  .fx-climb__rest .fx-sq > i { height: 7px; }
   .fx-fame__cup { width: 24px; height: 24px; }
   .fx-fame__step--1 > .fx-fame__cup { width: 28px; height: 28px; }
   .fx-fame__step > span { font-size: 18px; }

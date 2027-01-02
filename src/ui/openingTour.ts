@@ -167,14 +167,14 @@ export function leaderboardSteps(state: GameState): TutorialStep[] {
     },
   }, {
     id: 'road',
-    target: '.fx-road',
+    target: ':is(.fx-trip__digits, .fx-climb__next)',
     placement: 'top',
     view: 'leaderboard',
     board: 'road',
     settleMs: 300,
     padding: 6,
     title: 'Our Road to 52!',
-    body: 'And this is all of us as one team. The bar is to scale: that\'s how big 52! is. Every shuffle helps.',
+    body: 'And this is all of us as one team. Each square takes ten times as many decks as the last, so every shuffle helps.',
   }];
 }
 

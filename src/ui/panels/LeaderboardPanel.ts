@@ -31,6 +31,7 @@ import { h } from '../../utils/dom';
 import { shelf, segmented, liveRender, COMPACT_CARDS_MQ } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { roadParts } from '../FactorialRoad';
+import { climbParts } from '../FactorialClimb';
 import { rankRow, type Ranked } from '../podium';
 import { beams, bulbStage, stageContents, youBox } from '../WinnersStage';
 import { boxTag } from '../tagBox';
@@ -236,13 +237,15 @@ function findersBox(snap: OnlineSnapshot, myId: string | null, total: number): H
     }, h('span', {}, p.name + (p.id === myId ? ' (you)' : '')), h('em', {}, formatShort(p.unique)), h('b', {}, share(p.unique, total))))));
 }
 
-/** `wide`: PC, where who found them goes here too. */
+/** `wide`: PC, with the scene, the bar to scale and who found them. Phones get one page of stops. */
 function roadShelf(snap: OnlineSnapshot | null, status: Status, myId: string | null, state: GameState, stage: Stage, wide: boolean): HTMLElement {
   const total = snap ? sharedTotal(state) ?? 0 : 0;
   return shelf({
     slug: 'fame', page: 'road', title: 'The Road to 52!', layout: 'free',
     body: snap
-      ? h('div', { class: 'fx-fame fx-fill fx-trip' }, ...roadParts(total, stage), wide ? findersBox(snap, myId, total) : null)
+      ? wide
+        ? h('div', { class: 'fx-fame fx-trip' }, ...roadParts(total, stage), findersBox(snap, myId, total))
+        : h('div', { class: 'fx-fame fx-fill fx-climb' }, ...climbParts(total))
       : waiting(status),
   });
 }
