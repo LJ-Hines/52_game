@@ -8,11 +8,10 @@
  *   AUTO-BUY  TABLE 2 ON · ALL TABLES ON  switches, once automation is learned
  *   New Deck · Multi-Hand · payouts… that table's upgrades
  *   ── ALL TABLES ──
- *   Auto-Shuffle · Auto Speed · Night Safe
+ *   Auto-Shuffle · Auto Speed · Night Safe · New Table
  *
  * Nothing else goes in here, by request, to keep it short: Rush Hour, Valet
- * Parking, the Shuffle Chain and new tables are in the Shop tab (a new table
- * also on the floor's empty spot).
+ * Parking and the Shuffle Chain are in the Shop tab.
  *
  * - Lists the table's cheapest few upgrades that are unlocked and not yet owned,
  *   from the same item list as the Shop tab (shopItems.ts).
@@ -44,7 +43,7 @@ interface Deps {
 }
 
 /** The only upgrades for the whole casino in here. */
-const GLOBALS = new Set(['auto', 'speed', 'night_safe']);
+const GLOBALS = new Set(['auto', 'speed', 'night_safe', 'table']);
 const TABLE_LIMIT = 4;
 /** Phones show small tiles, three to a row, so two full rows fit. */
 const TILE_LIMIT = 6;
