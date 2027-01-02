@@ -1,5 +1,5 @@
 /**
- * The Road to 52!: the Hall of Fame's third board. Shows how little of 52!
+ * The Road to 52! on PC (phones: FactorialClimb.ts): the Hall of Fame's third board. Shows how little of 52!
  * all the players together have found:
  *
  *   the scene    a road at night: us at this end, 52! on the horizon
@@ -114,12 +114,12 @@ function squaresBox(total: number): HTMLElement {
 }
 
 /** 1.6 × 10^20, or the plain number while it is short. */
-function power(n: number): string {
+export function power(n: number): string {
   if (n < 1e6) return Math.max(1, Math.round(n)).toLocaleString('en-US');
   const [mant, exp] = n.toExponential(1).split('e+');
   return `${mant} × 10^${exp}`;
 }
 
-function bigNumber(n: number): string {
+export function bigNumber(n: number): string {
   return n < 1e15 ? n.toLocaleString('en-US') : power(n);
 }
