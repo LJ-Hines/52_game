@@ -1572,7 +1572,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-front--office   { --aw1: #6d7884; --aw2: #e8eef2; --sign: #e8eef2; }
 .fx-front--fame     { --aw1: #8a1c2c; --aw2: #f0c674; --sign: #f0c674; }
 .fx-front--ledger   { --aw1: #2f4a2a; --aw2: #efe6cc; --sign: #efe6cc; }
-.fx-front--challenge { --aw1: #5a1424; --aw2: #1c1a24; --sign: #ff8a6a; }
 .fx-front__awning {
   height: 38px;
   background: repeating-linear-gradient(90deg, var(--aw1) 0 28px, var(--aw2) 28px 56px);
@@ -1988,7 +1987,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-front--office   .fx-front__awning { --b1: #ffffff; --b2: #c8d0d8; }
 .fx-front--fame     .fx-front__awning { --b2: #ff5a6e; }
 .fx-front--ledger   .fx-front__awning { --b2: #c8e6a0; }
-.fx-front--challenge .fx-front__awning { --b2: #ff5a6e; }
 
 @media (prefers-reduced-motion: reduce) {
   .fx-front__awning::before,
