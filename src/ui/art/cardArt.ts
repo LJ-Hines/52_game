@@ -231,6 +231,21 @@ const SCENES: Record<string, Scene> = {
     p.mini(80, 23, '10', S); p.mini(94, 23, 'J', H); p.mini(108, 23, 'Q', K);
     p.burst(136, 48, 11, '+');
   },
+  tip_jar: (p) => {
+    p.rays('#1f5a3f', '#26694a', 100, 36);
+    p.rail();
+    const jar = (x: number, w: number, top: number, fill: number): void => p.sprite((q) => {
+      q.rect(x + 3, top, w - 6, 5, C.woodHi); q.rect(x + 3, top + 3, w - 6, 2, C.woodDk);
+      q.rect(x + 2, top + 5, w - 4, 2, '#bfe3ee'); q.rect(x, top + 7, w, 47 - top, '#bfe3ee'); q.rect(x + 2, top + 9, w - 4, 43 - top, '#7fb4c4');
+      for (let y = 52; y > fill; y -= 4) { q.rect(x + 2, y - 4, w - 4, 4, C.gold); q.rect(x + 2, y - 1, w - 4, 1, C.goldDk); for (let c = x + 5 + (y % 8 ? 3 : 0); c < x + w - 3; c += 7) q.rect(c, y - 4, 1, 3, C.goldDk); }
+      q.rect(x + 2, fill, w - 4, 1, C.goldHi);
+      q.rect(x + 4, top + 10, 2, 14, C.white);
+    });
+    jar(54, 18, 30, 41); // the plain one…
+    jar(84, 34, 10, 24); // …and what you get (a shop row shows only this part)
+    p.pile(134, 55, 4);
+    p.twinkle(124, 14); p.twinkle(79, 22, 3, C.goldHi);
+  },
   valet: (p) => {
     p.night();
     p.skyline('#12122e', '#f0c674', 44);

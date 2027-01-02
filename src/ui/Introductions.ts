@@ -73,7 +73,7 @@ interface Intro {
 /** Who explains what (Tutorial.ts puts their face on it). The Floor Manager has
  *  the tables, the Pit Boss anything you win, the Casino Manager the rest. */
 const TEACHER: Record<IntroId, StaffRole> = {
-  multi_hand: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
+  multi_hand: 'floor', tip_jar: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
   first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
@@ -91,6 +91,14 @@ const WORDS: Record<IntroId, Intro> = {
       title: 'Our Goal: 52!',
       body: `Every player is hunting for all 52! orders of a deck. You've found ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')}! This is everyone's total: press it any time.`,
     }, ...(hasDefaultName(s.profile) ? leaderboardSteps(s) : [])],
+  },
+  tip_jar: {
+    back: true,
+    steps: () => [{
+      target: '.fx-prod[data-id="tip_jar"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'New: Bigger Tip Jars',
+      body: 'My jars are on the small side, boss. Each level here makes every table\'s jar hold more when it\'s full.',
+    }],
   },
   full_floor: {
     steps: () => [{
@@ -454,7 +462,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
-    intro('full_floor'),
+    intro('full_floor'), intro('tip_jar'),
     intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('daily_push'), intro('bonus_runs'),
     [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
     intro('hand_upgrades'),
