@@ -486,7 +486,7 @@ export class App {
         view = DailyPanel(this.state);
         break;
       case 'automation':
-        view = AutomationPanel({ state: this.state, purchases: this.purchases });
+        view = AutomationPanel({ state: this.state, purchases: this.purchases, onOpenView: (v) => this.setView(v) });
         break;
       case 'stats':
         view = StatsPanel({

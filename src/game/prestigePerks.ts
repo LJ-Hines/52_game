@@ -19,14 +19,15 @@ import { noteCharms, onDecksBought } from './talentFx';
 
 export type AutoKind = 'tips' | 'decks' | 'pit' | 'tables' | 'shop' | 'upgrades';
 export const AUTO_KINDS: AutoKind[] = ['tables', 'shop', 'upgrades', 'decks', 'tips', 'pit'];
-const UPGRADE: Record<AutoKind, string> = {
+/** The talent behind each. */
+export const AUTO_TALENT: Readonly<Record<AutoKind, string>> = {
   tips: 'auto_tips', decks: 'auto_decks', pit: 'auto_pit',
   tables: 'auto_tables', shop: 'auto_shop', upgrades: 'auto_upgrades',
 };
 
 /** Owned (bought with platinum). */
 export function autoOwned(s: GameState, kind: AutoKind): boolean {
-  return (s.angel.levels[UPGRADE[kind]] ?? 0) >= 1;
+  return (s.angel.levels[AUTO_TALENT[kind]] ?? 0) >= 1;
 }
 /** Owned and switched on. */
 export function autoOn(s: GameState, kind: AutoKind): boolean {
@@ -194,7 +195,7 @@ function autoBuyPass(s: GameState, purchases: Purchases, runs: (kind: AutoKind) 
 const AWAY_KINDS: readonly AutoKind[] = ['tables', 'shop', 'upgrades', 'decks'];
 /** Switched on, and at its last level. */
 export function autoOnAway(s: GameState, kind: AutoKind): boolean {
-  const id = UPGRADE[kind];
+  const id = AUTO_TALENT[kind];
   return AWAY_KINDS.includes(kind) && autoOn(s, kind) && (s.angel.levels[id] ?? 0) >= ANGEL_UPGRADES[id]!.maxLevel;
 }
 
