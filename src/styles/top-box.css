@@ -78,6 +78,7 @@
 .fx-light--fire, .fx-light--fire.is-on { --tag: #ffb347; }
 .fx-light--fire.is-locked { --tag: #b9a78c; }
 .fx-light--star, .fx-light--star.is-on { --tag: #8fe0b0; }
+.fx-light--rise { --tag: #f0c674; }
 .fx-light > b { margin-left: auto; font-size: 20px; color: var(--text); }
 button.fx-light { cursor: pointer; }
 button.fx-light:hover { background: #1d1410; }
