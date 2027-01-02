@@ -1,14 +1,14 @@
 /**
  * Hands panel — "The Collection": how many of the distinct 5-card poker
- * hands the player has found, and how close each set is to complete.
+ * hands the player has found, and how close each set is to complete. Laid
+ * out like the Shop (storefront.ts), with a sign for each section:
  *
- *   Collection Progress  big found / total counter, a bar to the next
- *                        milestone (1K, 5K, 10K … ALL) and one badge per
- *                        hand type (lit once started, gold when complete).
- *   Hand Ladder          one row per type, rarest first: found / total,
- *                        % bar, "N to go", the type's slots (by suit or by
- *                        rank, see handBreakdown.ts) lighting up as they
- *                        fill, and BROWSE.
+ *   Hand Sets    one line per type, rarest first: picture, odds, found /
+ *                total, % bar, the type's slots (by suit or by rank, see
+ *                handBreakdown.ts) lighting up as they fill, and BROWSE.
+ *                Phones show picture, name, count and bar; tap for the rest.
+ *   Milestones   one line per milestone (1K, 5K, 10K … ALL).
+ *   Rounds       rewards for finishing the book (from Round 2 on).
  *
  * Rows rebuild only when a type is first found or completed; numbers,
  * bars and slots update in place, and a row flashes on a new find.
@@ -21,16 +21,16 @@ import {
 } from '../../game/handCollection';
 import type { HandType } from '../../core/types';
 import { h } from '../../utils/dom';
-import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
-import { phonePager } from '../phonePager';
+import { liveRender, compactCards, popWindow } from '../paneKit';
+import { Storefront, storeSection, sumBox, setSum } from '../storefront';
 import { handColor } from '../handColors';
 import { LAP_HANDS, MASTERY_STEP, masteryOf, masteryPicks } from '../../game/laps';
 import { payTablesUnlocked } from '../../game/payTables';
 import { andTables, openMoreTables } from '../../game/mysteries';
-import { handArt } from '../art/cardArt';
+import { handArt, windowArt } from '../art/cardArt';
 import { HandBrowser } from '../HandBrowser';
 import { MasteryModal } from '../MasteryModal';
-import { boxTag, tagBox } from '../tagBox';
+import { tagBox } from '../tagBox';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
 
 interface Deps {
@@ -81,7 +81,6 @@ const SET_CAPTION: Partial<Record<HandType, string>> = {
 const MILESTONES = [1_000, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000];
 
 const fmtInt = (n: number): string => n.toLocaleString('en-US');
-const fmtK = (n: number): string => n >= 1_000_000 ? `${n / 1_000_000}M` : n >= 1_000 ? `${n / 1_000}K` : String(n);
 
 function fmtPct(pct: number): string {
   if (pct === 0) return '0%';
@@ -103,54 +102,30 @@ const barPct = (f: number, total: number): number =>
   f <= 0 ? 0 : f >= total ? 100 : Math.min(99.5, Math.max(1, (f / total) * 100));
 
 export function HandsPanel({ state }: Deps): HTMLElement {
-  const front = PaneFront({
-    theme: 'album',
-    title: 'THE COLLECTION',
-    sub: 'Every distinct 5-card poker hand you can be dealt. Shuffle to find new ones; each set lights up slot by slot as you collect it. Any five cards in a row that make a hand count as found, whether or not they scored.',
-    purses: [
-      { label: 'HANDS FOUND', icon: '♣', tone: 'mint' },
-      { label: 'COLLECTED', icon: '%', tone: 'gold' },
-      { label: 'SETS COMPLETE', icon: '★', tone: 'silver' },
-    ],
+  const store = Storefront({
+    id: 'hands', cls: 'fx-pane view--hands', title: 'THE COLLECTION', label: 'Collection sections',
+    onOpen: () => view.refresh(true),
   });
-  const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane view--hands hands-view' }, front.el, host);
+  const { root, counter: host } = store;
 
   const setOf = (t: HandType): Set<number> => state.handCollection.found[t] ?? new Set<number>();
   const found = (t: HandType): number => state.handCollection.found[t]?.size ?? 0;
   const done = (t: HandType): boolean => found(t) >= HAND_TOTALS[t];
 
-  // ── Collection Progress board ───────────────────────────────────────
-  function progressBoard(): HTMLElement {
-    const totals = collectionTotals(state.handCollection);
-    const stones = [...MILESTONES.filter((m) => m < totals.total), totals.total];
-    return h('div', { class: 'fx-cprog fx-tagbox fx-tagbox--green' },
-      boxTag('MILESTONES'),
-      h('div', { class: 'fx-cprog__count' },
-        h('small', {}, state.collectionLaps ? 'FOUND THIS ROUND' : 'HANDS FOUND'),
-        h('b', { class: 'fx-cprog__found' }, '0'),
-        h('span', { class: 'fx-cprog__of' }, `of ${fmtInt(totals.total)} · `, h('em', { class: 'fx-cprog__pct' }, '0%')),
-      ),
-      h('div', { class: 'fx-cprog__track' },
-        h('div', { class: 'fx-cprog__next' }, h('small', {}, 'NEXT MILESTONE'), h('b', { class: 'fx-cprog__goal' }, '')),
-        h('span', { class: 'fx-cprog__bar' }, h('span', { class: 'fx-cprog__fill' })),
-        h('span', { class: 'fx-cprog__togo' }, ''),
-        h('div', { class: 'fx-cprog__stones', role: 'list', aria: { label: 'Milestones' } },
-          ...stones.map((m, i) => h('span', {
-            class: 'fx-cprog__stone', role: 'listitem', dataset: { at: String(m) },
-            title: `${fmtInt(m)} hands`,
-          }, i === stones.length - 1 ? 'ALL' : fmtK(m))),
-        ),
-      ),
-      h('div', { class: 'fx-cprog__sets' },
-        h('small', {}, 'SETS'),
-        h('div', { class: 'fx-cprog__badges' },
-          ...TRACKED_HANDS.map((t) => h('span', {
-            class: 'fx-cprog__badge', dataset: { hand: t }, style: { '--acc': handColor(t) },
-            title: t,
-          }, HAND_EMBLEM[t] ?? '·'))),
-      ),
-    );
+  /** The line of totals at the top of each section. */
+  const head = (): HTMLElement[] => [
+    sumBox('found', state.collectionLaps ? 'THIS ROUND' : 'HANDS FOUND', 'fx-cprog__count'),
+    sumBox('sets', 'SETS COMPLETE', 'is-extra'),
+  ];
+
+  // ── Milestones ──────────────────────────────────────────────────────
+  const stones = (total: number): number[] => [...MILESTONES.filter((m) => m < total), total];
+  function milestones(): HTMLElement {
+    const { total } = collectionTotals(state.handCollection);
+    return h('div', { class: 'fx-store__rows fx-miles' }, ...stones(total).map((m) => h('div', { class: 'fx-mile', dataset: { at: String(m) } },
+      h('i', { aria: { hidden: 'true' } }, '★'),
+      h('b', {}, m === total ? `ALL ${fmtInt(m)}` : `${fmtInt(m)} HANDS`),
+      h('span', { class: 'fx-mile__bar' }, h('span', {}), h('em', {}, '')))));
   }
 
   // ── Lap rewards (from Lap 2 on) ─────────────────────────────────────
@@ -158,8 +133,8 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     const laps = state.collectionLaps;
     const owed = masteryPicks(state);
     const mastered = TRACKED_HANDS.filter((t) => masteryOf(state, t) > 0);
-    return shelf({
-      slug: 'album-laps', title: 'Rounds', layout: 'free',
+    return storeSection({
+      slug: 'album-laps', title: 'Rounds', open: store.open() === 'album-laps', head: head(),
       body: h('div', { class: 'fx-laps' },
         tagBox(`FINISH ROUND ${state.runRounds + 1}`, 'mint',
           h('p', {}, `${state.nextRoundChips ? `+${state.nextRoundChips} platinum when you cash out. ` : ''}You pick a hand to pay 10% more on every table, for good.${payTablesUnlocked(state) ? ' Every table gets a free pay table point too.' : ''}`)),
@@ -213,14 +188,11 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       dataset: { hand: type },
       style: { '--acc': handColor(type) },
     },
+      popWindow(handArt(type), { kind: rank <= 4 ? 'PREMIUM' : rank <= 6 ? 'MID' : 'COMMON', stamp: complete ? 'COMPLETE' : '' }),
       h('div', { class: 'fx-hrow__info fx-popbox' },
         h('div', { class: 'fx-hrow__id' },
-          h('span', { class: 'fx-hrow__emblem', aria: { hidden: 'true' } }, HAND_EMBLEM[type] ?? '·'),
-          h('div', {},
-            h('small', {}, rank <= 4 ? 'PREMIUM' : rank <= 6 ? 'MID' : 'COMMON'),
-            h('h3', { class: 'fx-poptag' }, type.toUpperCase()),
-            h('span', { class: 'fx-hrow__odds' }, odds === undefined ? '' : fmtOdds(odds)),
-          ),
+          h('h3', { class: 'fx-poptag' }, type.toUpperCase()),
+          h('span', { class: 'fx-hrow__odds' }, odds === undefined ? '' : fmtOdds(odds)),
         ),
         h('div', { class: 'fx-hrow__prog' },
           h('div', { class: 'fx-hrow__nums' },
@@ -239,7 +211,6 @@ export function HandsPanel({ state }: Deps): HTMLElement {
       ),
       h('button', { class: 'fx-hrow__browse', type: 'button', dataset: { browse: type } },
         'BROWSE', h('span', {}, `${fmtInt(total)} hands`)),
-      complete ? h('span', { class: 'fx-hrow__stamp' }, 'COMPLETE') : null,
     );
   }
 
@@ -279,39 +250,32 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     const totals = collectionTotals(state.handCollection);
     const d = totals.discovered;
     const share = totals.total ? d / totals.total : 0;
-    front.setPurse(0, fmtInt(d), `${fmtInt(d)} of ${fmtInt(totals.total)}`, share);
-    front.setPurse(1, fmtPct(share * 100), undefined, share);
+    setSum(host, 'found', `${fmtInt(d)} / ${fmtInt(totals.total)}`, share, fmtPct(share * 100));
     const complete = TRACKED_HANDS.filter(done).length;
-    front.setPurse(2, `${complete}/${TRACKED_HANDS.length}`, undefined, complete / TRACKED_HANDS.length);
-    const board = host.querySelector<HTMLElement>('.fx-cprog');
-    if (!board) return;
-    const stones = [...MILESTONES.filter((m) => m < totals.total), totals.total];
-    const next = stones.find((m) => d < m) ?? totals.total;
-    const prev = [...stones].reverse().find((m) => m <= d && m < next) ?? 0;
-    const set = (sel: string, text: string): void => {
-      const n = board.querySelector<HTMLElement>(sel);
-      if (n && n.textContent !== text) n.textContent = text;
-    };
-    set('.fx-cprog__found', fmtInt(d));
-    set('.fx-cprog__pct', fmtPct((d / totals.total) * 100));
-    set('.fx-cprog__goal', d >= totals.total ? 'EVERY HAND FOUND!' : next === totals.total ? `ALL ${fmtInt(next)} HANDS` : `${fmtInt(next)} HANDS`);
-    set('.fx-cprog__togo', d >= totals.total ? 'The collection is complete.' : `${fmtInt(d)} / ${fmtInt(next)} · ${fmtInt(next - d)} to go`);
-    const fill = board.querySelector<HTMLElement>('.fx-cprog__fill');
-    const w = `${Math.round((d >= totals.total ? 100 : Math.max(1, ((d - prev) / Math.max(1, next - prev)) * 100)) * 10) / 10}%`;
-    if (fill && fill.style.width !== w) fill.style.width = w;
-    board.querySelectorAll<HTMLElement>('.fx-cprog__stone').forEach((s) => {
-      const at = Number(s.dataset.at);
-      s.classList.toggle('is-hit', d >= at);
-      s.classList.toggle('is-next', at === next && d < at);
+    setSum(host, 'sets', `${complete}/${TRACKED_HANDS.length}`, complete / TRACKED_HANDS.length);
+    signs(d, totals.total, complete);
+    const next = stones(totals.total).find((m) => d < m);
+    host.querySelectorAll<HTMLElement>('.fx-mile').forEach((el) => {
+      const at = Number(el.dataset.at);
+      const hit = d >= at;
+      el.classList.toggle('is-hit', hit);
+      el.classList.toggle('is-next', at === next);
+      const text = el.querySelector('em')!;
+      const t = hit ? '✓ FOUND' : `${fmtInt(at - d)} to go`;
+      if (text.textContent !== t) text.textContent = t;
+      const fill = el.querySelector<HTMLElement>('.fx-mile__bar > span')!;
+      const w = `${Math.round(barPct(d, at) * 10) / 10}%`;
+      if (fill.style.width !== w) fill.style.width = w;
     });
-    board.querySelectorAll<HTMLElement>('.fx-cprog__badge').forEach((b) => {
-      const t = b.dataset.hand as HandType;
-      const f = found(t);
-      b.classList.toggle('is-on', f > 0);
-      b.classList.toggle('is-full', f >= HAND_TOTALS[t]);
-      const tip = `${t}: ${fmtInt(f)} / ${fmtInt(HAND_TOTALS[t])}`;
-      if (b.title !== tip) b.title = tip;
-    });
+  }
+
+  function signs(d: number, total: number, complete: number): void {
+    const all = stones(total);
+    store.setSigns([
+      { slug: 'album-ladder', name: 'HANDS', note: `${complete}/${TRACKED_HANDS.length}`, art: () => [handArt('Royal Flush')], label: `Hand sets, ${complete} of ${TRACKED_HANDS.length} complete` },
+      { slug: 'album-progress', name: 'GOALS', note: `${all.filter((m) => d >= m).length}/${all.length}`, art: () => windowArt('challenge_champion', '★'), label: 'Milestones' },
+      ...(state.collectionLaps ? [{ slug: 'album-laps', name: 'ROUNDS', note: `×${fmtInt(state.collectionLaps)}`, ready: masteryPicks(state), art: () => [handArt('Full House')], label: 'Rounds' }] : []),
+    ]);
   }
 
   // Count each set's slots a slice per frame (only while this tab is open).
@@ -347,12 +311,18 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     render: () => {
       // Rarest first: sort by total ascending.
       const order = [...TRACKED_HANDS].sort((a, b) => HAND_TOTALS[a] - HAND_TOTALS[b]);
-      const complete = TRACKED_HANDS.filter(done).length;
-      const started = TRACKED_HANDS.filter((t) => found(t) > 0).length;
+      const totals = collectionTotals(state.handCollection);
+      signs(totals.discovered, totals.total, TRACKED_HANDS.filter(done).length);
       return [
-        shelf({
-          slug: 'album-progress', title: state.collectionLaps ? `Round ${state.runRounds + 1} Progress` : 'Collection Progress',
-          blurb: state.runComplete
+        storeSection({
+          slug: 'album-ladder', title: 'Hand Sets', open: store.open() === 'album-ladder', head: head(),
+          body: h('div', { class: 'fx-store__rows fx-hrows' }, ...order.map((t, i) => row(t, i + 1))),
+          about: 'Any five cards in a row that make a hand count as found, whether or not they scored.',
+        }),
+        storeSection({
+          slug: 'album-progress', title: 'Milestones', open: store.open() === 'album-progress', head: head(),
+          body: milestones(),
+          about: state.runComplete
             ? 'Every hand found, so you can cash out this run whenever you like. This is a fresh book for the next round; a cash-out empties it.'
             : state.handsComplete
             ? `Every hand found! ${openMoreTables(state)} and you can cash out this run. This is a fresh book for the next round; a cash-out empties it.`
@@ -361,16 +331,8 @@ export function HandsPanel({ state }: Deps): HTMLElement {
                 ? `Find every hand ${state.roundsNeeded} times this run${andTables(state)}, and you can cash out for platinum. ${state.runRounds} of ${state.roundsNeeded} done.`
                 : `A fresh book for this run. Find every hand${andTables(state)}, and you can cash out for platinum.`
               : 'Every new hand you are dealt goes in the book. Find them all to unlock something big.',
-          body: progressBoard(), layout: 'free',
         }),
         ...(state.collectionLaps ? [lapShelf()] : []),
-        shelf({
-          slug: 'album-ladder', title: 'Hand Sets',
-          blurb: 'Rarest first. Slots light up as you find hands in them and turn gold when full.',
-          badge: `${complete}/${TRACKED_HANDS.length} COMPLETE · ${started} STARTED`,
-          body: h('div', { class: 'fx-hrows' }, ...order.map((t, i) => row(t, i + 1))),
-          layout: 'free',
-        }),
       ];
     },
     // Auto-shuffle can fire `change` many times a second and find
@@ -416,23 +378,12 @@ export function HandsPanel({ state }: Deps): HTMLElement {
     }
   });
 
-  const offCompact = compactCards(root, {
-    card: '.fx-hrow', key: 'hand',
-    window: (card) => popWindow(handArt(card.dataset.hand as HandType), {
-      kind: card.querySelector('.fx-hrow__id small')?.textContent ?? '',
-      stamp: card.classList.contains('is-complete') ? 'COMPLETE' : '',
-    }),
-  });
-  const pager = phonePager(root, {
-    id: 'hands',
-    shelves: { 'album-progress': ['▲', 'PROGRESS'], 'album-laps': ['★', 'ROUNDS'], 'album-ladder': ['♣', 'HAND SETS'] },
-    first: 'album-ladder',
-  });
+  const offCompact = compactCards(root, { card: '.fx-hrow', key: 'hand', through: '.fx-hrow__browse' });
   (root as { __cleanup?: () => void }).__cleanup = () => {
     view.off();
     offFound();
     offCompact();
-    pager.off();
+    store.off();
     if (countRaf !== null) cancelAnimationFrame(countRaf);
     if (flashRaf !== null) cancelAnimationFrame(flashRaf);
     if (paintTimer !== null) window.clearTimeout(paintTimer);

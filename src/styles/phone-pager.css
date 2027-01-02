@@ -72,7 +72,7 @@
   .fx-paged.view .fx-shelf__count { font-family: var(--font-body); font-size: 17px; letter-spacing: 0; line-height: 1; }
 
   /* Three tiles to a row, names in the readable face */
-  .fx-paged.fx-compact .fx-shelf__items, .fx-paged.fx-compact .fx-hrows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .fx-paged.fx-compact .fx-shelf__items { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) { gap: 3px; padding: 3px 3px 5px; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__window { height: 32px; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__icon { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 21px; line-height: 1; }
@@ -90,12 +90,9 @@
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips { left: 27px; bottom: 3px; flex-wrap: wrap; max-width: 34px; gap: 1px; padding: 0; background: none; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__pips span { width: 4px; height: 4px; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title,
-  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) h3 { font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: .9; overflow-wrap: break-word; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) h3 { font-family: var(--font-body); font-size: 16px; letter-spacing: 0; line-height: .9; overflow-wrap: break-word; }
   .fx-paged.fx-compact .fx-prod:not(.fx-pop) .fx-prod__title { display: grid; align-content: center; min-height: 20px; padding: 0 2px; }
   .fx-paged .fx-archive__more { display: none; }
-  /* A finished set gets a tick in the corner: COMPLETE covered its name. */
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp { top: 3px; right: 3px; width: 15px; height: 15px; padding: 0; border-width: 1px; font-size: 0; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp::after { content: '✓'; display: block; font-family: var(--font-body); font-size: 15px; line-height: 13px; letter-spacing: 0; text-align: center; }
 
   /* Archive: hand switches shrink to their short names */
   .fx-vault__hand > span { display: none; }
@@ -120,18 +117,8 @@
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row span { margin-right: 6px; }
   .fx-paged.fx-compact .fx-trial:not(.fx-pop) .fx-prod__row b { font-size: 15px; line-height: 1; }
 
-  /* Hand sets: how many you've found, and the share, show on the tile */
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 4px; padding: 5px 5px 5px 8px; }
-  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__id, .fx-urow__id) { flex-direction: row; gap: 5px; min-height: 30px; text-align: left; }
-  .fx-paged.fx-compact :is(.fx-hrow, .fx-urow):not(.fx-pop) :is(.fx-hrow__emblem, .fx-urow__emblem) { width: 25px; height: 25px; font-size: 15px; border-width: 2px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__prog { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 4px; align-items: end; margin-top: auto; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums { display: block; line-height: 1; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums b { font-size: 17px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums span { display: none; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__sub { display: block; line-height: 1; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__sub em { font-size: 14px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__togo { display: none; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { grid-column: 1 / -1; grid-row: 2; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { flex-direction: row; gap: 5px; min-height: 30px; text-align: left; }
+  .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 25px; height: 25px; font-size: 15px; border-width: 2px; }
 
   /* Upgrades: all twelve on one page, a row of four per group. Each tile:
      emblem and tier, name, bar, what it pays. */
@@ -156,15 +143,14 @@
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays :is(small, span) { display: none; }
 
   /* Progress boards */
-  .fx-paged :is(.fx-cprog, .fx-uprog).fx-tagbox { gap: 10px; margin-top: 5px; padding: 17px 10px 10px; }
-  .fx-paged :is(.fx-cprog__found, .fx-uprog__tiers) { font-size: 34px; }
+  .fx-paged .fx-uprog.fx-tagbox { gap: 10px; margin-top: 5px; padding: 17px 10px 10px; }
+  .fx-paged .fx-uprog__tiers { font-size: 34px; }
   .fx-paged .fx-uprog.fx-tagbox { gap: 7px; padding: 16px 10px 9px; }
   .fx-paged .fx-uprog__count { grid-template-columns: auto 1fr; align-items: baseline; gap: 0 10px; }
   .fx-paged .fx-uprog__count small { grid-column: 1 / -1; }
   .fx-paged .fx-uprog__tiers { font-size: 26px; }
   .fx-paged .fx-uprog__badges { gap: 4px; }
-  .fx-paged :is(.fx-cprog__stones, .fx-cprog__track, .fx-uprog__mid) { gap: 5px; }
-  .fx-paged .fx-cprog__stone { padding-inline: 4px; } /* two rows */
+  .fx-paged .fx-uprog__mid { gap: 5px; }
 
   /* Hall of Fame */
 
@@ -350,17 +336,9 @@
   .fx-paged .fx-front { gap: 5px; padding: 6px 0 2px !important; }
   .fx-paged .fx-front__sign { padding-block: 5px 4px; }
   /* The boards repeat numbers shown right above, and tiers on the next page. */
-  .fx-paged :is(.fx-cprog__count, .fx-uprog__count, .fx-uprog__sets) { display: none; }
+  .fx-paged :is(.fx-uprog__count, .fx-uprog__sets) { display: none; }
   .fx-paged .fx-front__purse { padding-block: 2px 1px; }
   .fx-paged .fx-front__purse b { font-size: min(18px, calc(100cqi / (var(--chars, 4) * .405))); line-height: 16px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { gap: 2px; padding: 3px 5px 4px 7px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__id { min-height: 24px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__emblem { width: 21px; height: 21px; font-size: 13px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) h3 { font-size: 15px; line-height: 12px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__nums b { font-size: 16px; line-height: 13px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__prog { gap: 2px 4px; }
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__bar { height: 6px; border-width: 1px; }
-  .fx-paged.fx-compact .fx-hrows { gap: 5px; }
   .fx-paged.view--upgrades .fx-pane__host { gap: 4px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) { gap: 2px; padding-block: 3px 2px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { gap: 2px; }
@@ -386,7 +364,6 @@
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 14px; line-height: 13px; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
-  .fx-paged .fx-cprog__sets { display: none; }
   .fx-paged .fx-desk__main { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .fx-paged .fx-desk__chip { display: none; }
   .fx-spare { gap: 1px 4px; padding: 2px 3px; }
@@ -400,8 +377,6 @@
   .fx-paged .fx-board .fx-pool__odds:not(:last-child) { display: none; } /* the odds are behind the (i) too */
 }
 @media (max-width: 380px) {
-  .fx-paged .fx-cprog__stones { gap: 3px; }
-  .fx-paged .fx-cprog__stone { padding-inline: 2px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__pays b { font-size: 15px; line-height: 13px; letter-spacing: -.3px; }
   .fx-paged.fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { right: 2px; padding: 0 2px; }
 }
