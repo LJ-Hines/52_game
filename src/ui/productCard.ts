@@ -12,8 +12,8 @@ import type { Item } from './shopItems';
 const priceText = (n: number, cur: 'cash' | 'chips'): string =>
   cur === 'chips' ? `♟ ${n.toLocaleString()}` : formatMoney(n);
 
-/** `preview`: only to read, so no BUY button. */
-export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } = {}): HTMLElement {
+/** `preview`: only to read, so no BUY button. `fresh`: just opened, so it says NEW. */
+export function productCard(it: Item, o: { flash?: boolean; preview?: boolean; fresh?: boolean } = {}): HTMLElement {
   if (it.mystery) return mysteryCard(it.id, it.lockReason ?? '');
   const sold = it.state === 'owned' || it.state === 'maxed';
   const price = priceText(it.price, it.currency);
@@ -46,6 +46,7 @@ export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } 
     h('div', { class: 'fx-prod__window' },
       ...windowArt(it.id, it.icon),
       pips,
+      o.fresh ? h('span', { class: 'fx-prod__new' }, 'NEW') : null,
       !sold ? h('span', { class: 'fx-prod__tag' }, price) : null,
       it.state === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,
       sold ? h('span', { class: 'fx-prod__stamp' }, it.state === 'owned' ? 'SOLD' : 'MAXED') : null,

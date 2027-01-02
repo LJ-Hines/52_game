@@ -22,6 +22,8 @@ export interface SectionSign {
   art: () => (Node | null)[];
   /** Green badge: how many things in there want you now. */
   ready?: number;
+  /** Something in there opened or was finished since it was last looked at. */
+  fresh?: boolean;
   /** Small count under the name, such as 3/9. */
   note?: string;
   /** What a screen reader says (default: the name). */
@@ -44,6 +46,8 @@ export function Storefront(o: {
   counter: HTMLElement;
   open: () => string;
   show: (slug: string) => void;
+  /** Before the first draw: open on this section. */
+  startOn: (slug: string) => void;
   setTitle: (text: string) => void;
   /** Redraw the signs if they changed. `extra` goes under them, and is redrawn with `extraKey`. */
   setSigns: (signs: SectionSign[], extra?: () => HTMLElement[], extraKey?: unknown) => void;
@@ -77,12 +81,13 @@ export function Storefront(o: {
       const on = s.slug === open();
       return h('button', {
         class: `fx-store__sign fx-shelf--${s.slug}${on ? ' is-on' : ''}`, type: 'button', role: 'tab',
-        aria: { selected: String(on), label: s.label ?? s.name },
+        aria: { selected: String(on), label: `${s.label ?? s.name}${s.fresh ? ', something new' : ''}` },
         dataset: { section: s.slug }, onClick: () => show(s.slug),
       },
         h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...s.art()),
         h('b', {}, s.name, s.note ? h('small', {}, s.note) : null),
-        h('em', { hidden: !s.ready, aria: { hidden: 'true' } }, String(s.ready ?? 0)));
+        h('em', { hidden: !s.ready, aria: { hidden: 'true' } }, String(s.ready ?? 0)),
+        s.fresh ? h('i', { class: 'fx-store__new', aria: { hidden: 'true' } }, 'NEW') : null);
     }), ...(extra?.() ?? []));
     if (had) signsEl.querySelector<HTMLElement>('.is-on')?.focus();
   }
@@ -103,6 +108,7 @@ export function Storefront(o: {
 
   return {
     root, counter, open, show, setSigns,
+    startOn: (slug) => { lastOpen.set(o.id, slug); },
     setTitle: (text) => { if (title.textContent !== text) title.textContent = text; },
     off: () => { ro.disconnect(); window.removeEventListener('resize', fit); },
   };

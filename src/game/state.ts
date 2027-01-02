@@ -348,6 +348,9 @@ export interface StateSnapshot {
   staff?: Partial<StaffState>;
   manageSeen?: boolean;
   tabsSeen?: unknown;
+  shopSeen?: unknown;
+  shopNew?: unknown;
+  trophySeen?: Record<string, number> | null;
   platinumSeen?: boolean;
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
@@ -590,6 +593,11 @@ export class GameState {
   manageSeen = false;
   /** Daily and Control Room: opened since they unlocked (clears their NEW badge). */
   tabsSeen: ViewId[] = [];
+  /** Shop items ever looked at, and those opened but not looked at yet;
+   *  trophy tiers when last looked at (whatsNew.ts). Null until first checked. */
+  shopSeen: string[] | null = null;
+  shopNew: string[] = [];
+  trophySeen: Record<string, number> | null = null;
   /** The Daily tab: opens with the first thing in it, for good. */
   get dailyUnlocked(): boolean {
     return this.missionsUnlocked || this.push.open || this.wanted !== null;
@@ -1030,6 +1038,9 @@ export class GameState {
       staff: { ...this.staff },
       manageSeen: this.manageSeen,
       tabsSeen: this.tabsSeen,
+      shopSeen: this.shopSeen,
+      shopNew: this.shopNew,
+      trophySeen: this.trophySeen,
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
@@ -1154,6 +1165,10 @@ export class GameState {
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
     this.manageSeen = snap.manageSeen === true;
     this.tabsSeen = (['daily', 'automation', 'bonus'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
+    const ids = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+    this.shopSeen = ids(snap.shopSeen);
+    this.shopNew = ids(snap.shopNew) ?? [];
+    this.trophySeen = snap.trophySeen && typeof snap.trophySeen === 'object' ? { ...snap.trophySeen } : null;
     // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);

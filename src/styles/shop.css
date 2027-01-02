@@ -41,6 +41,14 @@ body.fx-body .fx-main--pane > .view.fx-store { display: flex; flex-direction: co
 .fx-store__pic .fx-prod__art { top: 50%; width: 200px; height: 64px; margin: -32px 0 0 -100px; }
 .fx-store__pic .fx-prod__icon { font-size: 28px; }
 
+/* NEW: red, like the menu's count (green = how many you can buy). */
+.fx-store__new, .fx-prod__new {
+  position: absolute; z-index: 2; padding: 3px 4px 2px; font-family: var(--font-title); font-size: 8px; font-style: normal; font-weight: normal; line-height: 1; letter-spacing: 0;
+  color: #fff3e0; background: #c0392b; border: 2px solid var(--fx-wood-edge); text-shadow: none;
+}
+.fx-store__new { top: -9px; left: 8px; }
+.fx-prod__new { top: 2px; left: 2px; }
+
 /* ---------- The open section ---------- */
 .fx-store__counter { display: grid; min-width: 0; }
 .fx-store__counter > .fx-shelf {
@@ -147,6 +155,8 @@ body.fx-body .fx-main--pane > .view.fx-store { display: flex; flex-direction: co
   .fx-store__sign > b { flex: none; max-width: 100%; text-align: center; font-family: var(--font-body); font-size: 15px; line-height: .9; }
   .fx-store__sign > b > small { margin-top: 1px; font-size: 14px; line-height: .85; }
   .fx-store__sign > em { position: absolute; top: -7px; right: 2px; min-width: 18px; padding: 4px 3px 2px; font-size: 8px; }
+  .fx-store__new { top: -7px; left: 0; padding: 3px 2px 1px; font-size: 7px; }
+  .fx-prod__new { top: 0; left: 0; padding: 2px 2px 1px; font-size: 7px; border-width: 1px; }
   .fx-store__pic { flex: 0 1 32px; min-height: 16px; width: 44px; height: auto; border-width: 1px; }
   .fx-store__counter > .fx-shelf { gap: 5px; padding: 7px; }
   .fx-store__head, .fx-store__head:has(> .fx-store__sum) { grid-template-columns: minmax(0, 1fr); gap: 5px; }

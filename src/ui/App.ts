@@ -41,6 +41,8 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 import { turnToPageWith } from './phonePager';
 import { replayClass } from './replayClass';
 import { setFullFloor } from './fullFloor';
+import { cashShelves } from './shopItems';
+import { boughtItem, forgetShopNews, markSeen, spotShopNews, spotTrophyNews, unseen } from '../game/whatsNew';
 
 const AT_HOME: ReadonlySet<ViewId> = new Set<ViewId>(['achievements', 'challenges', 'daily', 'manage', 'leaderboard', 'archive']);
 /** Tabs that open during play and say NEW until they've been looked at. */
@@ -95,6 +97,14 @@ export class App {
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
     this._offNews = attachNews(this.state, this.purchases, (to) => this._goTo(to));
+    // What just opened in the shop: counted on the menu until it's looked at.
+    this._newsTimer = window.setInterval(() => this._spotNews(), 1000);
+    this._spotNews();
+    this.state.events.on('purchase', ({ kind }) => {
+      const id = boughtItem(kind);
+      if (this.state.shopNew.includes(id)) markSeen(this.state, 'shop', [id]);
+    });
+    this.state.events.on('cashout', () => forgetShopNews(this.state));
     attachJobDone(this.state, (to) => this._goTo(to));
     // Guided tours live on the Game tab, except for steps that open another.
     document.addEventListener(TOUR_EVENT, (e) => {
@@ -180,6 +190,19 @@ export class App {
       replayClass(el, 'is-spot');
       window.setTimeout(() => el.classList.remove('is-spot'), 3200);
     }));
+  }
+
+  private _newsTimer: number | null = null;
+  /** Items in the shop: once all have been noticed there's nothing to check. */
+  private _shopSize = Infinity;
+  private _spotNews(): void {
+    const st = this.state;
+    if (st.bonusRun) return;
+    spotTrophyNews(st);
+    if (st.shopSeen && st.shopSeen.length + st.shopNew.length >= this._shopSize) return;
+    const items = cashShelves(st, this.purchases, new Map()).flatMap((s) => s.items);
+    this._shopSize = items.length;
+    if (spotShopNews(st, items.map((i) => ({ id: i.id, open: i.state !== 'locked', hidden: !!i.mystery })))) st.markChanged();
   }
 
   private _offNews: (() => void) | null = null;
@@ -357,8 +380,16 @@ export class App {
     const open = this._tabOpen('manage');
     if (btn.hidden === open) btn.hidden = !open;
     btn.classList.toggle('is-new', open && (!st.manageSeen || (st.platinumUnlocked && !st.platinumSeen)));
-    // Carry the NEW badge onto the collapsed phone button.
-    this.tabsToggle.classList.toggle('is-new', this.tabsEl.querySelector('.fx-tab.is-new') !== null);
+    // Shop and Achievements count what there is to look at.
+    let total = 0;
+    for (const id of ['shop', 'achievements'] as const) {
+      const n = this._tabOpen(id) ? unseen(st, id).length : 0;
+      total += n;
+      this._flagTab(this.tabsEl.querySelector<HTMLElement>(`.fx-tab[data-tab="${id}"]`)!, n ? String(n) : '', n ? `${id}, ${n} new` : '');
+    }
+    // Carry it all onto the collapsed phone button: "NEW" for a new tab alone, else how many.
+    const tabs = this.tabsEl.querySelectorAll('.fx-tab.is-new:not([data-new])').length;
+    this._flagTab(this.tabsToggle, total ? `${total + tabs} NEW` : tabs ? 'NEW' : '');
     if (!open && st.currentView === 'manage') this.setView('game');
     // Its pages are laid out when it opens: lay them out again if the last
     // hand is found (or platinum opens some other way) while it's showing.
@@ -366,6 +397,14 @@ export class App {
       this.managePlat = st.platinumUnlocked;
       if (open && st.currentView === 'manage') { st.platinumSeen = true; this.renderView(); }
     }
+  }
+
+  /** Put a badge on a menu button, or take it off. */
+  private _flagTab(el: HTMLElement, text: string, label = ''): void {
+    if ((el.dataset.new ?? '') === text) return;
+    el.classList.toggle('is-new', text !== '');
+    if (text) el.dataset.new = text; else delete el.dataset.new;
+    if (label) el.setAttribute('aria-label', label); else el.removeAttribute('aria-label');
   }
 
   /** A bonus run began or ended: another casino is on the floor. */
@@ -488,6 +527,7 @@ export class App {
   destroy(): void {
     if (this.cashFly) this.cashFly.detach();
     this._offNews?.();
+    if (this._newsTimer != null) clearInterval(this._newsTimer);
     if (this._comboTimer != null) clearInterval(this._comboTimer);
     if (this._dailyTimer != null) clearInterval(this._dailyTimer);
     if (this._buffTimer != null) clearInterval(this._buffTimer);

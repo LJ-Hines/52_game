@@ -2503,8 +2503,14 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   background: #c0392b;
   border: 2px solid var(--fx-wood-edge);
 }
+/* Shop and Achievements say how many things there are to look at. */
+.fx-tab[data-new]::after,
+.fx-tabs__toggle[data-new]::after { content: attr(data-new); }
+.fx-tab[data-new]::after { min-width: 9px; text-align: center; }
+/* The tab you're on keeps its own colour and only wears the badge. */
+.fx-tab.is-new[aria-selected="true"] { color: var(--fx-bar-text) !important; background: var(--fx-bar) !important; box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk), 2px 2px 0 rgba(0, 0, 0, .5) !important; animation: none; }
 @keyframes fx-tab-new { 50% { opacity: .75; } }
-@media (prefers-reduced-motion: reduce) { .fx-tab.is-new { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fx-tab.is-new, .fx-tabs__toggle.is-new { animation: none; } }
 
 /* =====================================================================
    Table view dressing: padded leather rail, felt weave, a printed casino
