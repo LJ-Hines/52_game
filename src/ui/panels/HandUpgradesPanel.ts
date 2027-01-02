@@ -1,8 +1,6 @@
 /**
- * HandUpgradesPanel — "The Workshop": every Hand Upgrade row on shelves
- * grouped by rarity (Rare / Flush / Standard), under a storefront header
- * with total tiers, the top multiplier and row rebirths. Progress meters
- * fill in place; cards rebuild only when a tier or payout changes.
+ * HandUpgradesPanel — "The Workshop": every Hand Upgrade row under signs
+ * (storefront.ts): ALL, then one sign per rarity.
  *
  * The same module exports a compact `HandUpgradesRail` used in the
  * Game-tab sidebar — that one is intentionally NOT sectioned (saves
@@ -29,10 +27,11 @@ import { charmMult } from '../../game/tables';
 import { achievementHandMults, achievementPayoutMult, flushMasterBonuses } from '../../game/achievementBonuses';
 import { setHandMults } from '../../game/sets';
 import { h, replaceChildren } from '../../utils/dom';
-import { PaneFront, shelf, liveRender, compactCards, popWindow } from '../paneKit';
-import { phonePager } from '../phonePager';
-import { handArt } from '../art/cardArt';
+import { liveRender, compactCards, popWindow } from '../paneKit';
+import { Storefront, storeSection, sumBox, setSum } from '../storefront';
+import { handArt, windowArt } from '../art/cardArt';
 import { formatMoney, formatShort } from '../../utils/format';
+import type { HandType } from '../../core/types';
 
 /**
  * Build a value-computation context from the current GameState snapshot.
@@ -123,36 +122,27 @@ function bonusesFor(state: GameState, def: HandUpgradeRowDef, ctx: RowValueConte
   return out;
 }
 
+/** Short names for the signs, and the hand whose picture each wears. */
+const SIGN: Record<string, string> = { rare: 'RARE', flush: 'FLUSHES', standard: 'COMMON' };
+const SIGN_ART: Record<string, HandType> = { rare: 'Royal Flush', flush: 'Flush', standard: 'One Pair' };
+
 /**
- * HandUpgradesPanel — "The Workshop", laid out like the Hands tab:
- *   Workshop Progress  total tiers, the row closest to its next tier, the
- *                      best payer, and one tier badge per hand row.
- *   Upgrade ladders    one row per hand (grouped Rare / Flush / Common):
- *                      hands found, tier plaque, bar to the next tier,
- *                      what it pays now and next, and any bonuses on it.
- * Bars and counts update in place; a row rebuilds on a tier-up or a
- * payout change and flashes TIER UP!.
+ * HandUpgradesPanel — "The Workshop", laid out like the Shop:
+ *   ALL                     one thin line for each of the 12 hands.
+ *   RARE, FLUSHES, COMMON   the same hands, four at a time, with what the
+ *                           next tier pays and any bonuses on them.
+ * Bars and counts update in place; a row is swapped on a tier-up or a
+ * payout change and flashes TIER UP!. On phones, tapping a line opens it.
  */
 export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const on = (): boolean => handUpgradesOn(state);
   /** What the tab is called while it's locked: a secret until the first cash-out. */
   const lockedName = (): string => handUpgradesKnown(state) ? ANGEL_UPGRADES.hand_upgrades!.name : MYSTERY_NAME;
-  const front = PaneFront({
-    theme: 'workshop',
-    title: 'THE WORKSHOP',
-    sub: !on() ? (handUpgradesKnown(state) ? 'Learn the talent and every hand you find levels up.' : 'Nothing to see here yet.') : 'Every hand found in a shuffle counts toward its upgrade, whether or not it scored. Fill the bar to tier up and that hand pays more. Common hands tier up often in small steps, rare hands less often in big ones, and they all climb together.'
-      // Cashing out is a secret until every hand has been found once.
-      + (state.platinumUnlocked ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : ''),
-    purses: [
-      { label: 'TOTAL TIERS', icon: '▲', tone: 'blue' },
-      { label: 'TOP MULTIPLIER', icon: '×', tone: 'gold' },
-      { label: 'HANDS COUNTED', icon: '♣', tone: 'mint' },
-    ],
+  const store = Storefront({
+    id: 'upgrades', cls: 'fx-pane view--upgrades', title: 'THE WORKSHOP', label: 'Hand upgrades',
+    onOpen: () => view.refresh(true),
   });
-  // The counters would give the secret away.
-  if (!on()) front.el.querySelector('.fx-front__purses')?.remove();
-  const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane view--upgrades' }, front.el, host);
+  const { root, counter: host } = store;
 
   interface Row {
     def: HandUpgradeRowDef;
@@ -192,33 +182,10 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     });
   }
 
-  // ── Workshop Progress board ─────────────────────────────────────────
-  function board(): HTMLElement {
-    return h('div', { class: 'fx-uprog' },
-      h('div', { class: 'fx-uprog__count' },
-        h('small', {}, 'TOTAL TIERS'),
-        h('b', { class: 'fx-uprog__tiers' }, '0'),
-        h('span', { class: 'fx-uprog__of' }, `across ${HAND_UPGRADE_ROWS.length} hand upgrades`),
-      ),
-      h('div', { class: 'fx-uprog__mid' },
-        h('div', { class: 'fx-uprog__next' },
-          h('small', {}, 'CLOSEST TIER-UP'),
-          h('b', { class: 'fx-uprog__close' }, '—'),
-        ),
-        h('span', { class: 'fx-uprog__bar' }, h('span', { class: 'fx-uprog__fill' })),
-        h('span', { class: 'fx-uprog__togo' }, ''),
-        h('div', { class: 'fx-uprog__best' }, h('small', {}, 'TOP PAYER'), h('span', { class: 'fx-uprog__bestv' }, '—')),
-      ),
-      h('div', { class: 'fx-uprog__sets' },
-        h('small', {}, 'TIERS BY HAND'),
-        h('div', { class: 'fx-uprog__badges' },
-          ...HAND_UPGRADE_ROWS.map((def) => h('span', {
-            class: 'fx-uprog__badge', dataset: { row: def.id }, style: { '--acc': `var(${def.colorVar})` }, title: def.label,
-          }, h('i', {}, def.emblem), h('b', {}, '0'))),
-        ),
-      ),
-    );
-  }
+  const head = (): HTMLElement[] => [
+    sumBox('close', 'NEXT TIER-UP'), sumBox('tiers', 'TOTAL TIERS', 'is-extra'),
+  ];
+  const groups = HAND_UPGRADE_GROUPS.filter((g) => HAND_UPGRADE_ROWS.some((r) => r.group === g.id));
 
   function lockedBox(): HTMLElement {
     return h('div', { class: 'fx-lucky__locked' },
@@ -229,7 +196,8 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   // ── Upgrade rows ────────────────────────────────────────────────────
   /** When each row last tiered up (a rebuild keeps its TIER UP! flash). */
   const tierUpAt = new Map<string, number>();
-  function urow(r: Row): HTMLElement {
+  function urow(r: Row, where: string): HTMLElement {
+    const hand = handTypeForRow(r.def.id)!;
     const bonusBox = h('div', { class: 'fx-urow__bonus fx-popbox' },
       h('small', { class: 'fx-poptag' }, 'BONUSES'),
       r.bonuses.length
@@ -240,17 +208,18 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     return h('article', {
       class: `fx-urow${r.tier === 0 ? ' is-fresh' : ''}${r.hits === 0 ? ' is-empty' : ''}`
         + ((tierUpAt.get(r.def.id) ?? 0) > performance.now() - 900 ? ' is-tierup' : ''),
-      dataset: { rowId: r.def.id },
+      dataset: { rowId: r.def.id, card: `${where}:${r.def.id}`, where },
       style: { '--acc': `var(${r.def.colorVar})` },
     },
+      popWindow(handArt(hand.type, hand.suit), {
+        kind: GROUP_LABEL[r.def.group] ?? '',
+        badge: `TIER ${r.tier}${r.rebirths ? ` ↻${r.rebirths}` : ''}`,
+        note: `${multText(r.mult)} pay`,
+      }),
       h('div', { class: 'fx-urow__info fx-popbox' },
         h('div', { class: 'fx-urow__id' },
-          h('span', { class: 'fx-urow__emblem', aria: { hidden: 'true' } }, r.def.emblem),
-          h('div', {},
-            h('small', {}, GROUP_LABEL[r.def.group] ?? ''),
-            h('h3', { class: 'fx-poptag' }, r.def.label.toUpperCase()),
-            h('span', { class: 'fx-urow__found' }, ''),
-          ),
+          h('h3', { class: 'fx-poptag' }, r.def.label.toUpperCase()),
+          h('span', { class: 'fx-urow__found' }, ''),
         ),
         h('div', { class: 'fx-urow__tier' },
           h('small', {}, 'TIER'),
@@ -272,23 +241,23 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       h('div', { class: 'fx-urow__pays fx-popbox' },
         h('small', { class: 'fx-poptag' }, 'PAYS PER HIT'),
         h('b', {}, r.pays),
-        h('span', {}, `Tier ${r.tier + 1}: `, h('em', {}, r.next), ` (×${r.def.valueGrowth.toFixed(2)})`),
+        h('span', {}, `Tier ${r.tier + 1}: `, h('em', {}, r.next), h('i', {}, ` (×${r.def.valueGrowth.toFixed(2)})`)),
       ),
       bonusBox,
     );
   }
 
+  const rowEls = (id: string): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(`.fx-urow[data-row-id="${id}"]`)];
   function paintRows(rows: Row[]): void {
-    for (const r of rows) {
-      const el = host.querySelector<HTMLElement>(`.fx-urow[data-row-id="${r.def.id}"]`);
-      if (!el) continue;
+    for (const r of rows) for (const el of rowEls(r.def.id)) {
+      if (el.closest('[hidden]')) continue;
       const set = (sel: string, text: string): void => {
         const n = el.querySelector<HTMLElement>(sel);
         if (n && n.textContent !== text) n.textContent = text;
       };
       set('.fx-urow__found', r.hits === 0 ? 'None found yet' : `${fmtInt(r.hits)} found`);
       set('.fx-urow__have', fmtInt(r.progress));
-      set('.fx-urow__need', ` / ${fmtInt(r.target)} hits`);
+      set('.fx-urow__need', ` / ${fmtInt(r.target)} hits`);
       set('.fx-urow__pct', `${Math.floor(r.frac * 100)}%`);
       set('.fx-urow__togo', `${fmtInt(r.target - r.progress)} to tier ${r.tier + 1}`);
       const fill = el.querySelector<HTMLElement>('.fx-urow__fill');
@@ -298,67 +267,39 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     }
   }
 
-  function paintBoard(rows: Row[]): void {
-    let tiers = 0, hits = 0, top = rows[0]!, best = rows[0]!, close: Row | null = null;
-    for (const r of rows) {
-      tiers += r.tier; hits += r.hits;
-      if (r.mult > top.mult) top = r;
-      if (r.paysN > best.paysN) best = r;
-      if (r.hits > 0 && (!close || r.frac > close.frac)) close = r;
+  function paintHead(rows: Row[]): void {
+    let close: Row | null = null;
+    for (const r of rows) if (r.hits > 0 && (!close || r.frac > close.frac)) close = r;
+    setSum(host, 'close', close ? close.def.label : 'Shuffle to start', close?.frac ?? 0, close ? `${Math.floor(close.frac * 100)}%` : '');
+    setSum(host, 'tiers', fmtInt(rows.reduce((n, r) => n + r.tier, 0)));
+    signs(rows);
+  }
+
+  function signs(rows: Row[] | null): void {
+    if (!rows) {
+      store.setSigns([{ slug: 'ws-secret', name: handUpgradesKnown(state) ? 'LOCKED' : MYSTERY_NAME, label: lockedName(), art: () => windowArt('', MYSTERY_ICON) }]);
+      return;
     }
-    front.setPurse(0, fmtInt(tiers));
-    front.setPurse(1, multText(top.mult), `Best row: ${top.def.label}`);
-    front.setPurse(2, formatShort(hits), `${fmtInt(hits)} hands counted toward upgrades`);
-    const b = host.querySelector<HTMLElement>('.fx-uprog');
-    if (!b) return;
-    const set = (sel: string, text: string): void => {
-      const n = b.querySelector<HTMLElement>(sel);
-      if (n && n.textContent !== text) n.textContent = text;
-    };
-    set('.fx-uprog__tiers', fmtInt(tiers));
-    set('.fx-uprog__close', close ? `${close.def.emblem} ${close.def.label.toUpperCase()} → TIER ${close.tier + 1}` : 'SHUFFLE TO START');
-    set('.fx-uprog__togo', close ? `${fmtInt(close.progress)} / ${fmtInt(close.target)} hits · ${fmtInt(close.target - close.progress)} to go` : 'Every hand found counts.');
-    set('.fx-uprog__bestv', `${best.def.label} · ${best.pays} per hit`);
-    const fill = b.querySelector<HTMLElement>('.fx-uprog__fill');
-    if (fill) {
-      fill.style.width = `${close ? Math.max(1, Math.round(close.frac * 1000) / 10) : 0}%`;
-      if (close) fill.style.setProperty('--acc', `var(${close.def.colorVar})`);
-    }
-    const maxTier = Math.max(1, ...rows.map((r) => r.tier));
-    for (const r of rows) {
-      const badge = b.querySelector<HTMLElement>(`.fx-uprog__badge[data-row="${r.def.id}"]`);
-      if (!badge) continue;
-      const t = String(r.tier);
-      const bt = badge.querySelector('b');
-      if (bt && bt.textContent !== t) bt.textContent = t;
-      badge.classList.toggle('is-on', r.tier > 0);
-      badge.classList.toggle('is-top', r.tier > 0 && r.tier === maxTier);
-      badge.style.setProperty('--glow', String(Math.min(1, r.tier / maxTier)));
-      const tip = `${r.def.label}: tier ${r.tier} · ${fmtInt(r.progress)} / ${fmtInt(r.target)} to next`;
-      if (badge.title !== tip) badge.title = tip;
-    }
+    const tiers = (list: Row[]): string => `${fmtInt(list.reduce((n, r) => n + r.tier, 0))} tiers`;
+    store.setSigns([
+      { slug: 'ws-all', name: 'ALL', note: tiers(rows), label: 'All hands', art: () => windowArt('shuffle_master', '⚡') },
+      ...groups.map((g) => ({
+        slug: `ws-${g.id}`, name: SIGN[g.id] ?? g.title.toUpperCase(), label: g.title, note: tiers(rows.filter((r) => r.def.group === g.id)),
+        art: () => [handArt(SIGN_ART[g.id] ?? 'One Pair')],
+      })),
+    ]);
   }
 
   /** What a row's built markup depends on (numbers are painted live). */
   const rowKey = (r: Row): string => [r.tier, r.rebirths, r.pays, r.next, r.bonuses.map((b) => b.label + b.value).join()].join('|');
   const rowKeys = new Map<string, string>();
-  /** Swap any row whose markup is stale, and refresh the shelf tier badges. */
+  /** Swap any row whose markup is stale. */
   function syncRows(rows: Row[]): void {
-    let changed = false;
     for (const r of rows) {
       const k = rowKey(r);
       if (rowKeys.get(r.def.id) === k) continue;
-      const el = host.querySelector<HTMLElement>(`.fx-urow[data-row-id="${r.def.id}"]`);
-      if (!el) continue;
-      el.replaceWith(urow(r));
+      for (const el of rowEls(r.def.id)) el.replaceWith(urow(r, el.dataset.where!));
       rowKeys.set(r.def.id, k);
-      changed = true;
-    }
-    if (!changed) return;
-    for (const grp of HAND_UPGRADE_GROUPS) {
-      const badge = host.querySelector<HTMLElement>(`.fx-shelf--ws-${grp.id} .fx-shelf__count`);
-      const t = `${rows.filter((r) => r.def.group === grp.id).reduce((n, r) => n + r.tier, 0)} TIERS`;
-      if (badge && badge.textContent !== t) badge.textContent = t;
     }
   }
 
@@ -372,7 +313,7 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
       lastPaint = performance.now();
       const rows = model();
       syncRows(rows);
-      paintBoard(rows);
+      paintHead(rows);
       paintRows(rows);
     }, Math.max(0, 250 - (performance.now() - lastPaint)));
   }
@@ -384,29 +325,29 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
     // layout, often several times a second at top auto-shuffle speed).
     key: () => (on() ? 'workshop' : lockedName()),
     render: () => {
-      if (!on()) return [shelf({ slug: 'ws-secret', title: lockedName(), body: lockedBox(), layout: 'free' })];
-      const rows = model();
-      const out: HTMLElement[] = [shelf({
-        slug: 'ws-progress', title: 'Workshop Progress',
-        blurb: 'Every hand found fills its upgrade bar. Tier up to make that hand pay more.',
-        body: board(), layout: 'free',
-      })];
-      for (const grp of HAND_UPGRADE_GROUPS) {
-        const list = rows.filter((r) => r.def.group === grp.id);
-        if (!list.length) continue;
-        const tiers = list.reduce((n, r) => n + r.tier, 0);
-        out.push(shelf({
-          slug: `ws-${grp.id}`, page: 'ws-rows', title: grp.title, blurb: grp.blurb,
-          badge: `${tiers} TIERS`,
-          body: h('div', { class: 'fx-urows' }, ...list.map(urow)),
-          layout: 'free',
-        }));
+      if (!on()) {
+        signs(null);
+        return [storeSection({
+          slug: 'ws-secret', title: lockedName(), open: true, body: lockedBox(),
+          about: handUpgradesKnown(state) ? 'Learn the talent and every hand you find levels up.' : 'Nothing to see here yet.',
+        })];
       }
+      const rows = model();
+      signs(rows);
       rowKeys.clear();
       for (const r of rows) rowKeys.set(r.def.id, rowKey(r));
       // Paint numbers right after the rows mount.
-      queueMicrotask(() => { paintBoard(rows); paintRows(rows); });
-      return out;
+      queueMicrotask(() => { paintHead(rows); paintRows(rows); });
+      const section = (slug: string, title: string, list: Row[], about: string): HTMLElement => storeSection({
+        slug, title, open: store.open() === slug, head: head(), about,
+        body: h('div', { class: 'fx-store__rows' }, ...list.map((r) => urow(r, slug))),
+      });
+      return [
+        // Cashing out is a secret until every hand has been found once.
+        section('ws-all', 'All hands', rows, 'Every hand found fills its bar, whether or not it scored. A full bar makes that hand pay more.'
+          + (state.platinumUnlocked ? ' Cashing out takes most of the tiers; the Card Memory talent keeps more.' : '')),
+        ...groups.map((g) => section(`ws-${g.id}`, g.title, rows.filter((r) => r.def.group === g.id), g.blurb)),
+      ];
     },
     live: () => schedulePaint(),
   });
@@ -414,35 +355,12 @@ export function HandUpgradesPanel({ state }: Props): HTMLElement {
   const offTier = state.events.on('handUpgradeTier', (ev) => {
     tierUpAt.set(ev.rowId, performance.now());
     requestAnimationFrame(() => {
-      const el = host.querySelector<HTMLElement>(`.fx-urow[data-row-id="${ev.rowId}"]`);
-      if (!el) return;
-      if (el.classList.contains('is-tierup')) return;
-      el.classList.add('is-tierup');
+      for (const el of rowEls(ev.rowId)) el.classList.add('is-tierup');
     });
   });
-  const offCompact = compactCards(root, {
-    card: '.fx-urow', key: 'rowId',
-    window: (card) => {
-      const hand = handTypeForRow(card.dataset.rowId!)!;
-      const text = (sel: string): string => card.querySelector(sel)?.textContent ?? '';
-      return popWindow(handArt(hand.type, hand.suit), {
-        kind: text('.fx-urow__id small'),
-        badge: `TIER ${text('.fx-urow__tier b')}${text('.fx-urow__tier em')}`,
-        note: text('.fx-urow__tier span'),
-      });
-    },
-  });
-  const pager = phonePager(root, {
-    id: 'upgrades',
-    shelves: {
-      'ws-rows': ['⚡', 'UPGRADES'],
-      'ws-progress': ['▲', 'PROGRESS'],
-      'ws-secret': [MYSTERY_ICON, lockedName()],
-    },
-    first: 'ws-rows',
-  });
+  const offCompact = compactCards(root, { card: '.fx-urow', key: 'card' });
   (root as { __cleanup?: () => void }).__cleanup = () => {
-    view.off(); offTier(); offCompact(); pager.off();
+    view.off(); offTier(); offCompact(); store.off();
     if (paintTimer !== null) window.clearTimeout(paintTimer);
   };
   return root;

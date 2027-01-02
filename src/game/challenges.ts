@@ -18,6 +18,7 @@
  * DOM-free: the floor, the table view and the modals read this state.
  */
 import type { GameState, TableState } from './state';
+import { ACHIEVEMENTS } from './achievements';
 import { baseIntervalMs } from './trials';
 import { RARITY_ORDER, charmFit, charmsOn, loadTarget, rollTarget, type LuckyCharm, type Rarity } from './luckyCharms';
 
@@ -90,19 +91,21 @@ interface ChallengeDef {
   /** Hands of this kind found per deck shuffle (measured with the engine). */
   perDeck?: number;
   baseMs: number;
+  /** What's being counted, for under the big number on his job board. */
+  noun: string;
   /** Goal text, e.g. "Land 40 flushes". */
   goal: (n: string) => string;
   needs?: (s: GameState) => boolean;
 }
 
 export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
-  flush:     { id: 'flush', name: 'Flush Frenzy', icon: '♦', metric: 'flush', perDeck: 0.100, baseMs: 4 * 60_000, goal: (n) => `Land ${n} flushes` },
-  fullhouse: { id: 'fullhouse', name: 'Full House Party', icon: '⌂', metric: 'fullHouse', perDeck: 0.070, baseMs: 5 * 60_000, goal: (n) => `Land ${n} full houses` },
-  quads:     { id: 'quads', name: 'Four Play', icon: '4', metric: 'four', perDeck: 0.0109, baseMs: 6 * 60_000, goal: (n) => `Land ${n} four-of-a-kinds` },
-  straights: { id: 'straights', name: 'Straight Shooter', icon: '⇒', metric: 'straight', perDeck: 0.186, baseMs: 4 * 60_000, goal: (n) => `Land ${n} straights` },
-  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
-  cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
-  chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', metric: 'chain', baseMs: 2 * 60_000,
+  flush:     { id: 'flush', name: 'Flush Frenzy', icon: '♦', noun: 'flushes', metric: 'flush', perDeck: 0.100, baseMs: 4 * 60_000, goal: (n) => `Land ${n} flushes` },
+  fullhouse: { id: 'fullhouse', name: 'Full House Party', icon: '⌂', noun: 'full houses', metric: 'fullHouse', perDeck: 0.070, baseMs: 5 * 60_000, goal: (n) => `Land ${n} full houses` },
+  quads:     { id: 'quads', name: 'Four Play', icon: '4', noun: 'four-of-a-kinds', metric: 'four', perDeck: 0.0109, baseMs: 6 * 60_000, goal: (n) => `Land ${n} four-of-a-kinds` },
+  straights: { id: 'straights', name: 'Straight Shooter', icon: '⇒', noun: 'straights', metric: 'straight', perDeck: 0.186, baseMs: 4 * 60_000, goal: (n) => `Land ${n} straights` },
+  trips:     { id: 'trips', name: 'Triple Threat', icon: '3', noun: 'three-of-a-kinds', metric: 'three', perDeck: 1.014, baseMs: 3 * 60_000, goal: (n) => `Land ${n} three-of-a-kinds` },
+  cash:      { id: 'cash', name: 'Cash Sprint', icon: '$', noun: 'in cash', metric: 'cash', baseMs: 4 * 60_000, goal: (n) => `Earn ${n}` },
+  chain:     { id: 'chain', name: 'Hot Hands', icon: '⚡', noun: 'shuffles in a row', metric: 'chain', baseMs: 2 * 60_000,
     goal: (n) => `Sit here and press SHUFFLE ${n} times without a 3-second break`, needs: (s) => s.shop.comboUnlocked },
 };
 
@@ -110,12 +113,14 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
  *  should land in the time (shuffle chain: a fixed length). */
 export const DIFFICULTY = { factor: 0.75, time: 1.0, chain: 40 };
 
-/** Gap between challenges (after a win, a loss or giving up): 5 minutes,
- *  30 seconds shorter for each Job Master tier. */
-export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
-export const COOLDOWN_CUT_PER_TIER_MS = 30_000;
+/** Gap between challenges (after a win, a loss or giving up): 10 minutes,
+ *  1 minute shorter for each Job Master tier (5 at the best). */
+export const CHALLENGE_COOLDOWN_MS = 10 * 60_000;
+export const COOLDOWN_CUT_PER_TIER_MS = 60_000;
 export function challengeCooldownMs(s: GameState): number {
-  return CHALLENGE_COOLDOWN_MS - COOLDOWN_CUT_PER_TIER_MS * (s.achievementTiers['challenge_champion'] ?? 0);
+  // (Counted here too, so the job that earns a tier already shortens the wait after it.)
+  const earned = ACHIEVEMENTS.challenge_champion!.tiers.filter((n) => s.pit.completed >= n).length;
+  return CHALLENGE_COOLDOWN_MS - COOLDOWN_CUT_PER_TIER_MS * Math.max(earned, s.achievementTiers['challenge_champion'] ?? 0);
 }
 
 export interface ChallengeOffer { defId: ChallengeId; tableId: number; target: number; durationMs: number }
@@ -207,10 +212,19 @@ export function startChallenge(s: GameState, idx: number, now = Date.now()): boo
   if (!o || !s.tableById(o.tableId)) return false;
   s.pit.active = { ...o, progress: 0, startedAt: now, endsAt: now + o.durationMs };
   s.pit.offer = null;
-  s.events.emit('challenge', { phase: 'start', tableId: o.tableId });
+  s.events.emit('challenge', { phase: 'start', defId: o.defId, tableId: o.tableId });
   s.events.emit('toast', { message: `🎯 ${CHALLENGES[o.defId].name.toUpperCase()} · TABLE ${o.tableId} · ${CHALLENGES[o.defId].goal(fmtGoal(o))}`, variant: 'info' });
   s.markChanged();
   return true;
+}
+
+/** He has walked over and you're with him: the clock starts now, not when you picked. */
+export function restartClock(s: GameState, now = Date.now()): void {
+  const a = s.pit.active;
+  if (!a) return;
+  a.startedAt = now;
+  a.endsAt = now + a.durationMs;
+  s.markChanged();
 }
 
 export function giveUpChallenge(s: GameState, now = Date.now()): void {
@@ -219,7 +233,7 @@ export function giveUpChallenge(s: GameState, now = Date.now()): void {
   s.pit.active = null;
   s.pit.failed += 1;
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
-  s.events.emit('challenge', { phase: 'fail', tableId: a.tableId, quit: true });
+  s.events.emit('challenge', { phase: 'fail', defId: a.defId, tableId: a.tableId, quit: true });
   s.markChanged();
 }
 
@@ -230,7 +244,7 @@ function complete(s: GameState, now: number): void {
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
   s.pit.boxes += 1;
   s.events.emit('toast', { message: '🎯 PIT BOSS JOB DONE · REWARD BOX EARNED', variant: 'success' });
-  s.events.emit('challenge', { phase: 'complete', tableId: a.tableId });
+  s.events.emit('challenge', { phase: 'complete', defId: a.defId, tableId: a.tableId });
   s.events.emit('purchase', { kind: 'challenge', cost: 0 });
   s.markChanged();
 }
@@ -245,7 +259,7 @@ export function tickChallenges(s: GameState, now = Date.now()): void {
     s.pit.failed += 1;
     s.pit.cooldownUntil = now + challengeCooldownMs(s);
     s.events.emit('toast', { message: `🎯 TIME'S UP · ${CHALLENGES[a.defId].name} ${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`, variant: 'warn' });
-    s.events.emit('challenge', { phase: 'fail', tableId: a.tableId });
+    s.events.emit('challenge', { phase: 'fail', defId: a.defId, tableId: a.tableId });
     s.markChanged();
   }
 }

@@ -11,7 +11,7 @@ import { HandDetector } from '../core/HandDetector';
 import type { HighlightedCard, ScoredHand, Suit, HandType } from '../core/types';
 import { EventBus } from '../utils/events';
 import { ECONOMY } from './economy';
-import { TIPS } from './floorManager';
+import { TIPS, TIP_JAR } from './floorManager';
 import { loadIntrosSeen, type IntroId } from './intros';
 import { ALL_HANDS, WINDOWS_PER_DECK, fadeRows, repairRows, type HandUpgradeRowState } from './handUpgrades';
 import { VALET, type Visitor, type VisitorKind, type VisitorPhase } from './visitors';
@@ -21,7 +21,7 @@ export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
 import { type MilestonesSeen, loadMilestonesSeen } from './milestones';
 import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { keepsRoyals } from './sets';
-import { type PitState, emptyPit, loadPit } from './challenges';
+import { type ChallengeId, type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
@@ -223,6 +223,8 @@ export interface ShopState {
   nightSafeTier: number;
   /** Valet Parking levels: visitors come sooner. */
   valetTier: number;
+  /** Bigger Tip Jars levels: every jar holds more (run-scoped). */
+  tipJarTier: number;
   /** Retired Dec 2026: the ×2 upgrades are per table (TableState.doubler).
    *  Old saves' global ones are copied onto every table on load. */
   flushUpgradeBought: boolean;
@@ -346,6 +348,9 @@ export interface StateSnapshot {
   staff?: Partial<StaffState>;
   manageSeen?: boolean;
   tabsSeen?: unknown;
+  shopSeen?: unknown;
+  shopNew?: unknown;
+  trophySeen?: Record<string, number> | null;
   platinumSeen?: boolean;
   /** Pit Boss challenges, reward boxes and Lucky Charms. */
   pit?: unknown;
@@ -492,7 +497,7 @@ export type GameEvents = {
   /** A new hand variant was added to the collection. */
   handDiscovered: { type: HandType; index: number };
   /** Pit Boss challenge started / completed / failed (`quit`: the player gave up). */
-  challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
+  challenge: { phase: 'start' | 'complete' | 'fail'; defId: ChallengeId; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
   /** A visitor's game paid out (`paid` can be less than the stake). Sent
@@ -586,13 +591,18 @@ export class GameState {
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
-  /** Daily and Automation: opened since they unlocked (clears their NEW badge). */
+  /** Daily and Control Room: opened since they unlocked (clears their NEW badge). */
   tabsSeen: ViewId[] = [];
+  /** Shop items ever looked at, and those opened but not looked at yet;
+   *  trophy tiers when last looked at (whatsNew.ts). Null until first checked. */
+  shopSeen: string[] | null = null;
+  shopNew: string[] = [];
+  trophySeen: Record<string, number> | null = null;
   /** The Daily tab: opens with the first thing in it, for good. */
   get dailyUnlocked(): boolean {
     return this.missionsUnlocked || this.push.open || this.wanted !== null;
   }
-  /** The Automation tab: opens with Auto-Shuffle, and stays open through
+  /** The Control Room tab ('automation' in code and saves): opens with Auto-Shuffle, and stays open through
    *  cash-outs (nobody gets to one without it, and talents run from the start). */
   get automationUnlocked(): boolean {
     return this.shop.autoShuffleUnlocked || (this.angel.cashOuts ?? 0) > 0 || (this.introsSeen?.includes('auto_shuffle') ?? false);
@@ -746,6 +756,7 @@ export class GameState {
     autoShuffleSpeedTier: 0,
     nightSafeTier: 0,
     valetTier: 0,
+    tipJarTier: 0,
     flushUpgradeBought: false,
     straightUpgradeBought: false,
     comboUnlocked: false,
@@ -927,6 +938,7 @@ export class GameState {
       autoShuffleSpeedTier: 0,
       nightSafeTier: 0,
       valetTier: 0,
+      tipJarTier: 0,
       flushUpgradeBought: false,
       straightUpgradeBought: false,
       // The Shuffle Chain is a permanent unlock: it survives cashing out.
@@ -1026,6 +1038,9 @@ export class GameState {
       staff: { ...this.staff },
       manageSeen: this.manageSeen,
       tabsSeen: this.tabsSeen,
+      shopSeen: this.shopSeen,
+      shopNew: this.shopNew,
+      trophySeen: this.trophySeen,
       platinumSeen: this.platinumSeen,
       pit: this.pit,
       tipJarsCollected: this.tipJarsCollected,
@@ -1133,6 +1148,7 @@ export class GameState {
       comboUnlocked: snap.shop.comboUnlocked === true,
       nightSafeTier: Math.max(0, Math.min(ECONOMY.nightSafeMaxTier, Math.floor(Number(snap.shop.nightSafeTier) || 0))),
       valetTier: Math.max(0, Math.min(VALET.max, Math.floor(Number(snap.shop.valetTier) || 0))),
+      tipJarTier: Math.max(0, Math.min(TIP_JAR.max, Math.floor(Number(snap.shop.tipJarTier) || 0))),
     };
     this.angel = snap.angel;
     // Cash-outs weren't counted before the head-start upgrades: anyone who
@@ -1149,6 +1165,10 @@ export class GameState {
     this.staff = { floor: snap.staff?.floor === true, pit: snap.staff?.pit === true, casino: snap.staff?.casino === true };
     this.manageSeen = snap.manageSeen === true;
     this.tabsSeen = (['daily', 'automation', 'bonus'] as const).filter((id) => Array.isArray(snap.tabsSeen) && snap.tabsSeen.includes(id));
+    const ids = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null);
+    this.shopSeen = ids(snap.shopSeen);
+    this.shopNew = ids(snap.shopNew) ?? [];
+    this.trophySeen = snap.trophySeen && typeof snap.trophySeen === 'object' ? { ...snap.trophySeen } : null;
     // Old saves: Manage was the Casino Manager's tab, so "seen" covered platinum.
     this.platinumSeen = snap.platinumSeen === true || (snap.platinumSeen === undefined && this.manageSeen);
     this.pit = loadPit(snap.pit);

@@ -53,12 +53,13 @@ export function timesThinnerThanProton(total: number): number {
 }
 
 /** Big things to pass on the way. Rough, widely used estimates. */
-export const LANDMARKS: readonly { at: number; icon: string; text: string }[] = [
-  { at: 8.2e9, icon: '♟', text: 'One for every person alive' },
-  { at: 7.5e18, icon: '∴', text: 'Grains of sand on beaches' },
-  { at: 1e24, icon: '★', text: 'Stars in the visible universe' },
-  { at: 1.3e50, icon: '●', text: 'Atoms in the whole Earth' },
-  { at: Number(DECK_ORDERS), icon: '♛', text: '52! Every deck order there is' },
+export interface Landmark { at: number; icon: string; text: string; /** Its picture (ui/FactorialClimb.ts). */ art: 'person' | 'sand' | 'star' | 'earth' | 'cards' }
+export const LANDMARKS: readonly Landmark[] = [
+  { at: 8.2e9, icon: '♟', art: 'person', text: 'One for every person alive' },
+  { at: 7.5e18, icon: '∴', art: 'sand', text: 'Grains of sand on beaches' },
+  { at: 1e24, icon: '★', art: 'star', text: 'Stars in the visible universe' },
+  { at: 1.3e50, icon: '●', art: 'earth', text: 'Atoms in the whole Earth' },
+  { at: Number(DECK_ORDERS), icon: '♛', art: 'cards', text: '52! Every deck order there is' },
 ];
 
 /** The square a landmark stands on, counted from 1. */

@@ -3,8 +3,8 @@
  * cheap decks first (game/buyAll.ts). Used by the Quick Shop and the Shop tab,
  * right by the table picker.
  *
- *   [cards] BUY ALL   $4.2M      [cards] BUY ALL
- *   12 decks · 2 Multi-Hand      Next: deck at $179M  (greyed, savings bar)
+ *   BUY ALL            $4.2M      BUY ALL
+ *   12 decks · 2 Multi-Hand       Next: deck at $179M  (greyed, savings bar)
  *
  * It never hides, so nothing under it moves.
  */
@@ -29,8 +29,7 @@ export function BuyAllButton(state: GameState, purchases: Purchases): { el: HTML
   const el = h('button', {
     class: 'fx-buyall', type: 'button',
     onClick: () => { purchases.buyAllForTable(); },
-  }, h('span', { class: 'fx-buyall__cards', aria: { hidden: 'true' } }, h('i', {}), h('i', {}), h('i', {})),
-    label, price, what, h('span', { class: 'fx-buyall__bar', aria: { hidden: 'true' } }, fill)) as HTMLButtonElement;
+  }, label, price, what, h('span', { class: 'fx-buyall__bar', aria: { hidden: 'true' } }, fill)) as HTMLButtonElement;
 
   const put = (n: HTMLElement, text: string): void => { if (n.textContent !== text) n.textContent = text; };
   function sync(): void {

@@ -1,25 +1,29 @@
 /**
- * Hud — the top bar (casino-floor layout).
+ * Hud — the top bar: a show board on a red velvet curtain.
  *
  * Built once and updated in place on every `change`, so it never swaps
  * DOM nodes under the player's cursor:
- *   neon 52 FACTORIAL sign · LED cash window over the last shuffle (CashBox.ts) · stat plaques
- *   (lifetime / unique / chips† / platinum‡) · indicator
- *   lamps (view, auto, buffs, saved), taking turns with everyone's goal, 52! (GoalTurns.ts) · ?   (the pinned achievement lives on
- *   the Game tab now, above the next-goal card: PinnedTracker.ts)
- * Chasing marquee bulbs run along the top and bottom edges (CSS).
+ *   52 as two cards · lifetime / unique / chips† / platinum‡ · the big cash window with
+ *   the last shuffle beside it (CashBox.ts) · lights (shuffles a minute, popularity, Today's Push or cash a minute) · ♪ ?
+ *   under them all, a strip with everyone's goal, 52!, or what's going on (HudStrip.ts)
+ * (The pinned achievement lives on the Game tab: PinnedTracker.ts.)
+ * Marquee bulbs run round the edge (Marquee.ts). The look is in top-box.css.
  *   † hidden while FEATURES.chips is off
  *   ‡ hidden until the first full collection unlocks platinum
  */
 import type { GameState } from '../game/state';
 import { CashBox } from './CashBox';
+import { cornersIcon } from './fullFloor';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
-import { h } from '../utils/dom';
+import { h, setText } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
-import { rushActive, rushGrowing, rushMeter, rushUnlocked } from '../game/rushHour';
+import { rushActive, rushDurationMs, rushGrowing, rushMeter, rushMult, rushUnlocked } from '../game/rushHour';
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
-import { GoalTurns } from './GoalTurns';
+import { HudStrip, type StripNote, type StripNotes } from './HudStrip';
+import { hudIcon, type HudIcon } from './art/hudArt';
+import { MinuteRate } from './MinuteRate';
+import { boxTag } from './tagBox';
 import { pushLamp, pushLampTip } from './TodaysPush';
 import { HelpModal } from './HelpModal';
 import { SoundModal } from './SoundModal';
@@ -30,27 +34,14 @@ import { doubleCashOn } from '../game/bonusRun';
 import { RULES } from '../game/houseRules';
 
 import { attachMarquee } from './Marquee';
-import { blinker, nowAndThen } from './flicker';
-/** Write text only when it changed (a same-text write still invalidates layout). */
-/** Give a lamp room for `chars` letters, so its text can change without the
- *  lamps beside it moving (steady.css). */
-function hold(el: HTMLElement, chars: number): void {
-  const v = String(chars);
-  if (el.style.getPropertyValue('--chars') !== v) el.style.setProperty('--chars', v);
-}
-
-function setText(el: HTMLElement, text: string): void {
-  if (el.textContent === text) return;
-  // Edit the text in place: swapping it for a new one lays out more of the page.
-  const only = el.childNodes.length === 1 ? el.firstChild! : null;
-  if (only?.nodeType === Node.TEXT_NODE) only.nodeValue = text; else el.textContent = text;
-}
-
+import { nowAndThen } from './flicker';
 interface Deps {
   state: GameState;
   onOpenAchievements: () => void;
   /** Stats > Sound, for picking tracks and sounds. */
   onOpenSound: () => void;
+  /** The casino floor on the whole screen. */
+  onFullFloor: () => void;
   /** Leaderboard > Road to 52!. */
   onOpenRoad: () => void;
   /** Challenges > Today's Push. */
@@ -60,72 +51,48 @@ interface Deps {
 export class Hud {
   readonly el: HTMLElement;
   /** Replay-the-tutorial button (App moves it to the page foot on phones). */
-  /** The ? and ♪ buttons. */
+  /** The full-screen floor, ♪ and ? buttons. */
   buttons!: HTMLElement;
   private readonly lifetimeEl: HTMLElement;
   private readonly uniqueEl: HTMLElement;
-  /** Progress to the next unique-shuffle milestone. */
+  /** The next unique-shuffle milestone. */
   private readonly uniqueNext: HTMLElement;
-  private readonly uniqueBar: HTMLElement;
   private uniqueStat!: HTMLElement;
   private readonly chipsEl: HTMLElement;
   private readonly platEl: HTMLElement;
-  private readonly viewPill: HTMLElement;
-  private readonly autoPill: HTMLElement;
-  private readonly speedPill: HTMLElement;
-  private readonly streakPill: HTMLElement;
-  private readonly doublePill: HTMLElement;
-  private readonly pushPill: HTMLElement;
   private readonly platPending: HTMLElement;
   /** Chips are parked (FEATURES.chips); platinum shows once every hand has been found. */
   private chipsStat!: HTMLElement;
   private platStat!: HTMLElement;
   private readonly cashBox: CashBox;
-  private readonly savedPill: HTMLElement;
-  private readonly rushPill: HTMLElement;
-  private readonly trialPill: HTMLElement;
-  private readonly trialName: HTMLElement;
-  private readonly trialScore: HTMLElement;
-  private readonly turns: GoalTurns;
+  /** Decks shuffled a minute. Its bolt is lit while Auto-Shuffle is on. */
+  private readonly pace = light('bolt', 'SHUFFLES/MIN');
+  private readonly paceRate = new MinuteRate();
+  private readonly rush = light('fire', 'POPULARITY', true);
+  private readonly push: Light;
+  /** Until there's a Push to show: what shuffles pay a minute. */
+  private readonly rate = light('rise', 'CASH/MIN');
+  private readonly payRate = new MinuteRate();
+  private ticks = 0;
+  /** Which casino the rates are about, and how much it had made. */
+  private rateFor = { bonus: false, made: 0 };
+  private readonly strip: HudStrip;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
-  /** Lamps that blink while they're on. */
-  private readonly blink: Record<'rush' | 'trial' | 'twice' | 'speed' | 'streak', (on: boolean) => void>;
 
   constructor(private readonly deps: Deps) {
     const { state } = deps;
-    const stat = (label: string, icon: string, tone: string, valueEl: HTMLElement, extra?: HTMLElement): HTMLElement =>
-      h('div', { class: `fx-hud__stat fx-hud__stat--${tone}` },
-        h('i', { class: 'fx-hud__token', aria: { hidden: 'true' } }, icon),
-        h('span', { class: 'fx-hud__plate' }, h('small', {}, label), h('span', { class: 'fx-hud__val' }, valueEl, extra ?? null)));
+    const stat = (label: string, icon: HudIcon, tone: string, valueEl: HTMLElement, extra?: HTMLElement): HTMLElement =>
+      h('div', { class: `fx-hud__stat fx-hud__stat--${tone}` }, boxTag(label), hudIcon(icon), valueEl, extra ?? null);
 
     this.cashBox = new CashBox(state);
     this.lifetimeEl = h('b', {}, '$0');
     this.uniqueEl = h('b', {}, '0');
     this.uniqueNext = h('em', { class: 'ms-next' }, '');
-    this.uniqueBar = h('i', {});
     this.chipsEl = h('b', {}, '0');
     this.platEl = h('b', {}, '0');
-    this.viewPill = h('span', { class: 'fx-pill fx-pill--idle fx-pill--where' }, 'TABLE');
-    this.autoPill = h('span', { class: 'fx-pill fx-pill--idle' }, 'AUTO LOCKED');
-    this.speedPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
-    this.doublePill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true, title: 'Won in a Bonus Run. It counts down while you play.' }, '');
-    this.streakPill = h('span', { class: 'fx-pill fx-pill--buff', hidden: true }, '');
-    this.pushPill = h('button', { class: 'fx-pill fx-pill--push', type: 'button', hidden: true, onClick: () => deps.onOpenPush() }, '');
-    hold(this.pushPill, 13);
-    hold(this.viewPill, 12);
-    hold(this.autoPill, 11);
-    hold(this.speedPill, 14);
-    hold(this.doublePill, 17);
-    hold(this.streakPill, 15);
-    this.rushPill = h('span', { class: 'fx-pill fx-pill--rush', }, '');
-    hold(this.rushPill, 15);
-    this.trialName = h('span', { class: 'fx-pill__name' }, '');
-    this.trialScore = h('span', {}, '');
-    this.trialPill = h('span', { class: 'fx-pill fx-pill--trial', hidden: true }, this.trialName, this.trialScore);
+    this.push = light('star', 'PUSH', false, () => deps.onOpenPush());
     this.platPending = h('em', { class: 'fx-hud__ready', hidden: true, title: 'Platinum ready to cash out in the Back Office' }, '');
-    this.savedPill = h('span', { class: 'fx-pill fx-pill--idle', title: 'Time since the last save' }, 'SAVED —');
-    hold(this.savedPill, 13);
 
     const help = h('button', {
       class: 'fx-hud__help',
@@ -141,47 +108,47 @@ export class Hud {
       aria: { label: 'Volume', haspopup: 'dialog' },
       onClick: () => { if (!document.querySelector('.fx-soundbox')) document.body.appendChild(SoundModal({ onMore: this.deps.onOpenSound })); },
     }, '♪');
-    this.buttons = h('div', { class: 'fx-hud__btns' }, sound, help);
+    const full = h('button', {
+      class: 'fx-hud__help fx-hud__full',
+      type: 'button',
+      title: 'Casino floor on the whole screen',
+      aria: { label: 'Full-screen casino floor' },
+      onClick: () => this.deps.onFullFloor(),
+    }, cornersIcon(true));
+    this.buttons = h('div', { class: 'fx-hud__btns' }, full, sound, help);
 
-    this.turns = new GoalTurns({
-      state,
-      lamps: h('div', { class: 'fx-hud__pills' },
-        this.viewPill, this.autoPill, this.rushPill, this.pushPill, this.trialPill, this.doublePill, this.speedPill, this.streakPill, this.savedPill),
-      busy: () => !this.trialPill.hidden || rushActive(state, Date.now()) || this.savedPill.classList.contains('is-error'),
-      onOpen: deps.onOpenRoad,
-    });
+    this.strip = new HudStrip({ state, notes: () => this.notes(), onOpen: deps.onOpenRoad });
+    const two = h('i', {}, h('s', {}, '♥'), '2');
     this.el = h('header', { class: 'fx-hud' },
-      h('div', { class: 'fx-hud__logo', aria: { label: '52 Factorial' } },
-        h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', {}, '♠'), h('i', { class: 'r' }, '♥')),
-        h('span', { class: 'fx-hud__neon', aria: { hidden: 'true' } }, h('b', {}, '52'), h('small', {}, 'FACTORIAL')),
-        h('span', { class: 'fx-hud__suits', aria: { hidden: 'true' } }, h('i', { class: 'r' }, '♦'), h('i', {}, '♣')),
+      h('div', { class: 'fx-hud__logo', role: 'img', aria: { label: '52 Factorial' } },
+        h('i', {}, h('s', {}, '♠'), '5'), two, h('small', {}, 'FACTORIAL')),
+      h('div', { class: 'fx-hud__stats' },
+        stat('LIFETIME', 'coin', 'life', this.lifetimeEl),
+        (this.uniqueStat = stat('UNIQUE', 'heart', 'unique', this.uniqueEl, this.uniqueNext)),
+        (this.chipsStat = stat('CHIPS', 'coin', 'chips', this.chipsEl)),
+        (this.platStat = stat('PLATINUM', 'crown', 'plat', this.platEl, this.platPending)),
       ),
       this.cashBox.el,
-      h('div', { class: 'fx-hud__stats' },
-        stat('LIFETIME', '$', 'life', this.lifetimeEl),
-        (this.uniqueStat = stat('UNIQUE', '✦', 'unique', this.uniqueEl, this.uniqueNext)),
-        (this.chipsStat = stat('CHIPS', '♟', 'chips', this.chipsEl)),
-        (this.platStat = stat('PLATINUM', '♛', 'plat', this.platEl, this.platPending)),
-      ),
-      this.turns.el,
+      h('div', { class: 'fx-hud__lights' }, this.pace.el, this.rush.el, this.push.el, this.rate.el),
       this.buttons,
+      this.strip.el,
     );
 
-    this.uniqueStat.querySelector('.fx-hud__plate')!.appendChild(
-      h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, this.uniqueBar));
-
     this.offs.push(attachMarquee(this.el));
-    // The sign dips twice, every 7 seconds.
-    this.offs.push(nowAndThen(this.el.querySelector<HTMLElement>('.fx-hud__neon')!, [
-      { opacity: 1 }, { opacity: 0.55, offset: 0.2 }, { opacity: 1, offset: 0.5 }, { opacity: 0.55, offset: 0.8 }, { opacity: 1 },
+    // The 2 hops out of its plate and back, every 7 seconds.
+    this.offs.push(nowAndThen(two, [
+      { translate: '0 0' }, { translate: '0 -3px', rotate: '5deg', offset: 0.4 }, { translate: '0 0' },
     ], 350, 7000));
-    this.blink = {
-      rush: blinker(this.rushPill, 250), trial: blinker(this.trialPill, 400), twice: blinker(this.doublePill, 400),
-      speed: blinker(this.speedPill, 400), streak: blinker(this.streakPill, 400),
-    };
-    this.offs.push(() => { for (const set of Object.values(this.blink)) set(false); });
     this.offs.push(state.events.on('change', () => this.refresh()));
-    this.timer = window.setInterval(() => { this.refreshSaved(); this.turns.tick(); }, 1000);
+    this.offs.push(state.events.on('shuffleBatch', (b) => { this.payRate.add(b.totalGained); this.paceRate.add(b.lineCount); }));
+    this.timer = window.setInterval(() => {
+      this.strip.tick();
+      // Every few seconds is enough: any faster and it only flickers.
+      if (this.ticks++ % 3 === 0) this.showRates();
+      // (Its countdown is on the lights too.)
+      if (rushActive(state, Date.now())) this.refresh();
+    }, 1000);
+    this.showRates();
     this.refresh();
   }
 
@@ -189,7 +156,7 @@ export class Hud {
     for (const off of this.offs) off();
     window.clearInterval(this.timer);
     this.cashBox.destroy();
-    this.turns.destroy();
+    this.strip.destroy();
   }
 
   refresh(): void {
@@ -202,8 +169,6 @@ export class Hud {
     const goal = ownMilestones(unique);
     setText(this.uniqueEl, formatShort(unique));
     setText(this.uniqueNext, `/ ${milestoneShort(goal.next)}`);
-    const width = `${(goal.pct * 100).toFixed(1)}%`;
-    if (this.uniqueBar.style.width !== width) this.uniqueBar.style.width = width;
     const tip = `${formatFull(unique)} unique shuffles found, all time. Next milestone: ${formatFull(goal.next)}.`;
     if (this.uniqueStat.title !== tip) this.uniqueStat.title = tip;
     setText(this.chipsEl, formatShort(state.chipShop.chips));
@@ -214,96 +179,120 @@ export class Hud {
     this.platPending.hidden = pending <= 0;
     if (pending > 0) setText(this.platPending, `+${formatShort(pending)}`);
 
-    const onFloor = state.floorMode && state.floorOpenTableId === null;
-    // A run under a House Rule shows the rule and how full its Hands book is.
-    const rule = state.house.active;
-    const book = collectionTotals(state.handCollection);
-    hold(this.viewPill, rule ? RULES[rule].name.length + 5 : 12);
-    setText(this.viewPill, !rule ? (onFloor ? 'CASINO FLOOR' : `TABLE ${state.activeTableId}`)
-      : `${RULES[rule].name.toUpperCase()} ${state.handsComplete ? '✓' : `${Math.floor((book.discovered / book.total) * 100)}%`}`);
-    this.viewPill.classList.toggle('is-on', onFloor && !rule);
-    this.viewPill.classList.toggle('fx-pill--rule', !!rule);
-    const ruleTip = rule ? `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : state.handsComplete ? `${openMoreTables(state)}, then cash out.` : `Find every hand${andTables(state)}, then cash out.`}` : '';
-    if (this.viewPill.title !== ruleTip) this.viewPill.title = ruleTip;
-
-    if (!state.shop.autoShuffleUnlocked) {
-      setText(this.autoPill, 'AUTO LOCKED');
-    } else if (state.shop.autoShuffleEnabled) {
-      const ms = autoIntervalMs(state);
-      setText(this.autoPill, `AUTO ${(ms / 1000).toFixed(2)}S`);
-    } else {
-      setText(this.autoPill, 'AUTO OFF');
-    }
-    this.autoPill.classList.toggle('is-on', state.shop.autoShuffleUnlocked && state.shop.autoShuffleEnabled);
+    this.pace.el.classList.toggle('is-on', this.autoOn());
 
     const now = Date.now();
-    const c = state.consumables;
-    this.speedPill.hidden = c.speedRunUntil <= now;
-    if (!this.speedPill.hidden) setText(this.speedPill, `SPEED RUN ${Math.ceil((c.speedRunUntil - now) / 1000)}S`);
-    this.streakPill.hidden = c.hotStreakUntil <= now;
-    if (!this.streakPill.hidden) setText(this.streakPill, `HOT STREAK ${Math.ceil((c.hotStreakUntil - now) / 1000)}S`);
-
     const rush = rushActive(state, now);
-    const locked = !rushUnlocked(state);
-    setText(this.rushPill, rush
-      ? `RUSH HOUR ${Math.max(0, Math.ceil((state.rush.until - now) / 1000))}S`
-      : locked ? popularityLock(state, true)
-      : `POPULARITY ${Math.floor(rushMeter(state, now) * 100)}%`);
-    // The lamp warms from dark to a glowing orange as the crowd builds.
-    this.rushPill.style.setProperty('--heat', String(locked && !rush ? 0 : Math.round(rushMeter(state, now) * 20) * 5));
-    this.rushPill.classList.toggle('is-on', rush);
-    this.rushPill.classList.toggle('is-paused', !rush && (locked || !rushGrowing(now)));
-    const rushTip = locked && !rush
-      ? rushRuledOut(state) ? 'Not in this run.' : `Open ${LESSONS.popularity} tables and the Floor Manager will unlock this.`
-      : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.';
-    if (this.rushPill.title !== rushTip) this.rushPill.title = rushTip;
-
-    const twice = doubleCashOn(state) ? Math.ceil(state.bonus.doubleMs / 1000) : 0;
-    this.doublePill.hidden = !twice;
-    if (twice) setText(this.doublePill, `DOUBLE CASH ${Math.floor(twice / 60)}:${String(twice % 60).padStart(2, '0')}`);
+    const locked = !rushUnlocked(state) && !rush;
+    const meter = locked ? 0 : rush ? (state.rush.until - now) / rushDurationMs(state) : rushMeter(state, now);
+    // "??? AT 4 TABLES": what it is, then what it's waiting for.
+    const lock = locked ? /^(\?+|POPULARITY) (.*)$/.exec(popularityLock(state, true)) : null;
+    set(this.rush, rush || (!locked && rushGrowing(now)),
+      lock ? lock[2]! : rush ? `${secsLeft(state.rush.until, now)}S` : `${Math.floor(meter * 100)}%`,
+      lock ? lock[1]! : rush ? 'RUSH HOUR' : 'POPULARITY',
+      locked
+        ? rushRuledOut(state) ? 'Not in this run.' : `Open ${LESSONS.popularity} tables and the Floor Manager will unlock this.`
+        : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.');
+    this.rush.el.classList.toggle('is-locked', locked);
+    const p = `${Math.round(meter * 50) * 2}%`;
+    if (this.rush.el.style.getPropertyValue('--p') !== p) this.rush.el.style.setProperty('--p', p);
 
     const push = pushLamp(state);
-    if (this.pushPill.hidden !== (push === null)) this.pushPill.hidden = push === null;
-    this.pushPill.parentElement?.classList.toggle('has-push', push !== null);
-    if (push !== null) {
-      setText(this.pushPill, push);
-      const pushTip = pushLampTip(state);
-      if (this.pushPill.title !== pushTip) this.pushPill.title = pushTip;
-    }
+    this.push.el.hidden = push === null;
+    this.rate.el.hidden = push !== null;
+    if (push !== null) set(this.push, push.includes('×'), push.replace(/^PUSH /, '').replace(' SPEED', ' ·'), 'PUSH', pushLampTip(state));
 
-    const tr = activeTrial(state, now);
-    this.trialPill.hidden = !tr;
-    this.trialPill.parentElement?.classList.toggle('has-trial', !!tr);
-    if (tr) {
-      const secs = Math.max(0, Math.ceil((tr.endsAt - now) / 1000));
-      const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-      const left = TRIALS[tr.id].hand ? ` · ${HAND_TRIAL_SHUFFLES - tr.shuffles} LEFT` : '';
-      setText(this.trialName, `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)}`);
-      const goal = formatShort(trialGoal(tr.id, tr.tier));
-      setText(this.trialScore, `${formatShort(tr.score)}/${goal}${left} · ${clock}`);
-      // Room for the longest score and count: 1.25Qa/5.00B · 100 LEFT · 3:00.
-      hold(this.trialScore, 6 + 1 + goal.length + (left ? 3 + String(HAND_TRIAL_SHUFFLES).length + 5 : 0) + 7);
-    }
-
-    this.blink.rush(rush);
-    this.blink.trial(!!tr);
-    this.blink.twice(!!twice);
-    this.blink.speed(!this.speedPill.hidden);
-    this.blink.streak(!this.streakPill.hidden);
-    this.refreshSaved();
+    this.strip.refresh();
   }
 
-  private refreshSaved(): void {
+  private autoOn(): boolean {
+    const { shop } = this.deps.state;
+    return shop.autoShuffleUnlocked && shop.autoShuffleEnabled;
+  }
+
+  private showRates(): void {
     const { state } = this.deps;
-    const failed = state.lastSaveError && state.lastSaveAttemptAt > state.lastSaveAt;
-    if (failed) {
-      setText(this.savedPill, `SAVE FAILED · ${state.lastSaveError}`);
-      this.savedPill.classList.add('is-error');
-      return;
-    }
-    this.savedPill.classList.remove('is-error');
-    if (!state.lastSaveAt) { this.savedPill.textContent = 'NOT SAVED YET'; return; }
-    const s = Math.max(0, Math.floor((Date.now() - state.lastSaveAt) / 1000));
-    setText(this.savedPill, `SAVED ${s < 60 ? s + 'S' : Math.floor(s / 60) + 'M'} AGO`);
+    // A cash-out or a Bonus Run is another casino: start counting again.
+    const now = { bonus: !!state.bonusRun, made: state.stats.runMoney };
+    if (now.bonus !== this.rateFor.bonus || now.made < this.rateFor.made) { this.payRate.reset(); this.paceRate.reset(); }
+    this.rateFor = now;
+    const rate = this.payRate.perMinute();
+    set(this.rate, false, rate === null ? '...' : formatMoney(rate), 'CASH/MIN', 'What your shuffles pay a minute, going by about the last minute of play.');
+    const pace = this.paceRate.perMinute();
+    set(this.pace, this.autoOn(), pace === null ? '...' : formatShort(Math.round(pace)), 'SHUFFLES/MIN',
+      `Decks shuffled a minute on all tables, going by about the last minute of play. Auto-Shuffle is ${this.autoOn() ? `on, every ${(autoIntervalMs(state) / 1000).toFixed(2)}s` : 'off'}.`);
   }
+
+  /** What the strip has to say besides the goal. */
+  private notes(): StripNotes {
+    const { state } = this.deps;
+    const now = Date.now();
+    const turns: StripNote[] = [];
+    // A run under a House Rule shows the rule and how full its Hands book is.
+    const rule = state.house.active;
+    if (rule) {
+      const book = collectionTotals(state.handCollection);
+      const pct = book.discovered / book.total;
+      turns.push({
+        tone: 'rule', name: RULES[rule].name.toUpperCase(), pct: state.handsComplete ? 1 : pct,
+        text: state.handsComplete ? 'EVERY HAND FOUND' : `${Math.floor(pct * 100)}% OF HANDS FOUND`,
+        tip: `House Rule: ${RULES[rule].rule} ${state.runComplete ? 'Cash out to beat it.' : state.handsComplete ? `${openMoreTables(state)}, then cash out.` : `Find every hand${andTables(state)}, then cash out.`}`,
+      });
+    }
+    if (doubleCashOn(state)) {
+      turns.push({ tone: 'gold', name: 'DOUBLE CASH', text: 'THE CASINO PAYS ×2', end: clock(state.bonus.doubleMs), pct: 1, tip: 'Won in a Bonus Run. It counts down while you play.' });
+    }
+    const c = state.consumables;
+    if (c.speedRunUntil > now) turns.push({ tone: 'gold', name: 'SPEED RUN', text: '', end: `${secsLeft(c.speedRunUntil, now)}S`, pct: 1 });
+    if (c.hotStreakUntil > now) turns.push({ tone: 'gold', name: 'HOT STREAK', text: '', end: `${secsLeft(c.hotStreakUntil, now)}S`, pct: 1 });
+    return { stay: this.urgent(now), turns };
+  }
+
+  private urgent(now: number): StripNote | null {
+    const { state } = this.deps;
+    if (state.lastSaveError && state.lastSaveAttemptAt > state.lastSaveAt) {
+      return { tone: 'error', name: 'SAVE FAILED', text: String(state.lastSaveError), pct: 1 };
+    }
+    const tr = activeTrial(state, now);
+    if (tr) {
+      const goal = trialGoal(tr.id, tr.tier);
+      const left = TRIALS[tr.id].hand ? ` · ${HAND_TRIAL_SHUFFLES - tr.shuffles} LEFT` : '';
+      return {
+        tone: 'trial', name: `${TRIALS[tr.id].name.toUpperCase()} ${roman(tr.tier + 1)}`,
+        text: `${formatShort(tr.score)}/${formatShort(goal)}${left}`, end: clock(tr.endsAt - now), pct: tr.score / goal,
+      };
+    }
+    if (rushActive(state, now)) {
+      return {
+        tone: 'rush', name: 'RUSH HOUR', text: `EVERY TABLE PAYS ×${rushMult(state, now)}`,
+        end: `${secsLeft(state.rush.until, now)}S`, pct: (state.rush.until - now) / rushDurationMs(state),
+      };
+    }
+    return null;
+  }
+}
+
+const secsLeft = (until: number, now: number): number => Math.max(0, Math.ceil((until - now) / 1000));
+/** 3:05 */
+const clock = (ms: number): string => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** One light: its name on the box's tag, a picture, the value. */
+interface Light { el: HTMLElement; name: HTMLElement; value: HTMLElement }
+function light(icon: HudIcon, label: string, bar = false, onClick?: () => void): Light {
+  const name = boxTag(label);
+  const value = h('b', {}, '');
+  const cls = `fx-light fx-light--${icon}`;
+  const kids = [name, bar ? h('u', { aria: { hidden: 'true' } }) : null, value];
+  const el = onClick ? h('button', { class: cls, type: 'button', onClick }, ...kids) : h('div', { class: cls }, ...kids);
+  el.prepend(hudIcon(icon));
+  return { el, name, value };
+}
+function set(l: Light, on: boolean, value: string, label = l.name.textContent!, tip = `${label}: ${value}`): void {
+  setText(l.value, value);
+  setText(l.name, label);
+  l.el.classList.toggle('is-on', on);
+  if (l.el.title !== tip) l.el.title = tip;
 }

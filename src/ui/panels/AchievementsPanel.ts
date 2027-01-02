@@ -1,13 +1,12 @@
 /**
- * AchievementsPanel — "The Trophy Room".
+ * AchievementsPanel — "The Trophy Room", laid out like the Shop
+ * (storefront.ts): one sign per achievement group down the side, and the
+ * open group's trophies as one line each: picture, name and what it asks,
+ * NOW / NEXT reward (PC), progress bar, ☆ pin. On phones, tapping a line
+ * opens the whole card; its ☆ pins straight from the list.
  *
- * Storefront header (tiers earned, % complete, pinned trophy) with
- * filters, then one shelf per achievement group. Each trophy card: a
- * display window (emblem, tier pips, ★ pin button, MASTERED stamp), name,
- * what it asks for, NOW / NEXT reward lines and a progress meter.
- *
- * Cards rebuild only when a tier, a whole-percent of progress or the pin
- * changes — never mid-click (see paneKit.liveRender).
+ * Cards rebuild only when a tier or the pin changes — never mid-click
+ * (see paneKit.liveRender). Progress bars fill in place.
  */
 import { GameState } from '../../game/state';
 import {
@@ -19,37 +18,33 @@ import {
   type AchievementDef,
   type AchievementGroup,
 } from '../../game/achievements';
-import { MYSTERY_NAME, achievementMystery, rewardText } from '../../game/mysteries';
+import { MYSTERY_ICON, MYSTERY_NAME, achievementMystery, rewardText } from '../../game/mysteries';
 import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
-import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
+import { liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { windowArt } from '../art/cardArt';
-import { phonePager } from '../phonePager';
+import { NewMarks } from '../newMarks';
+import { Storefront, storeSection, sumBox, setSum } from '../storefront';
 
-type Filter = 'all' | 'progress' | 'done';
+/** Short names for the signs. */
+const SIGN: Record<AchievementGroup, string> = {
+  general: 'GENERAL', hand: 'HANDS', flush: 'FLUSHES', set: 'SETS', casino: 'CASINO', staff: 'STAFF', moment: 'MOMENTS',
+};
 
 export function AchievementsPanel(state: GameState): HTMLElement {
-  let filter: Filter = 'all';
-
-  const filters = segmented<Filter>('Show', [
-    { id: 'all', label: 'ALL' },
-    { id: 'progress', label: 'IN PROGRESS' },
-    { id: 'done', label: 'MASTERED' },
-  ], (f) => { filter = f; view.refresh(true); pager.reset(); });
-
-  const front = PaneFront({
-    theme: 'trophy',
-    title: 'THE TROPHY ROOM',
-    sub: 'Every achievement and what it pays. Press ☆ on a trophy to pin it to the top bar; tiers also unlock shop items.',
-    purses: [
-      { label: 'TIERS EARNED', icon: '★' },
-      { label: 'COMPLETE', icon: '%', tone: 'mint' },
-      { label: 'PINNED', icon: '☆', tone: 'silver' },
-    ],
-    tools: [filters.el],
+  const store = Storefront({
+    id: 'achievements', cls: 'fx-pane view--achievements', title: 'THE TROPHY ROOM', label: 'Achievement groups',
+    onOpen: () => view.refresh(true),
   });
-  const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane view--achievements' }, front.el, host);
+  const { root, counter: host } = store;
+  const news = NewMarks(state, 'achievements');
+  const idsIn = (slug: string): string[] =>
+    Object.values(ACHIEVEMENTS).filter((d) => `trophy-${d.group ?? 'general'}` === slug).map((d) => d.id);
+  // Opened from the menu's count: start on the first group with something new.
+  {
+    const first = ACHIEVEMENT_GROUPS.map((g) => `trophy-${g.id}`).find((slug) => news.count(idsIn(slug)) > 0);
+    if (first && !news.count(idsIn(store.open()))) store.startOn(first);
+  }
 
   function inputs(): Parameters<typeof progressFor>[1] {
     return {
@@ -94,6 +89,11 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       : `${formatShort(prog.current)} / ${formatShort(prog.target)}${def.metric ? ' ' + def.metric : ''} · tier ${prog.tier + 1}`;
   }
 
+  /** The same, short enough to sit on the bar of a closed row. */
+  function meterShortFor({ prog }: Row): string {
+    return prog.complete ? 'MASTERED' : `${formatShort(prog.current)} / ${formatShort(prog.target)}`;
+  }
+
   function card(r: Row): HTMLElement {
     const { def, prog, pct } = r;
     if (r.mystery !== null) return mysteryCard(def.id, r.mystery);
@@ -107,72 +107,87 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       dataset: { id: def.id },
       style: def.accent ? { '--acc': def.accent } : {},
     },
+      h('button', {
+        class: 'fx-prod__pin' + (pinned ? ' is-on' : ''), type: 'button',
+        dataset: { pin: def.id },
+        title: pinned ? 'Unpin from the top bar' : 'Pin to the top bar',
+        aria: { label: pinned ? `Unpin ${def.name}` : `Pin ${def.name}`, pressed: String(pinned) },
+      }, pinned ? '★' : '☆'),
       h('div', { class: 'fx-prod__window' },
-        h('button', {
-          class: 'fx-prod__pin' + (pinned ? ' is-on' : ''), type: 'button',
-          dataset: { pin: def.id },
-          title: pinned ? 'Unpin from the top bar' : 'Pin to the top bar',
-          aria: { label: pinned ? `Unpin ${def.name}` : `Pin ${def.name}`, pressed: String(pinned) },
-        }, pinned ? '★' : '☆'),
         ...windowArt(def.id, def.emblem ?? '★'),
+        news.has(def.id) ? h('span', { class: 'fx-prod__new' }, 'NEW') : null,
         h('div', { class: 'fx-prod__pips', aria: { label: `Tier ${prog.tier} of ${prog.totalTiers}` } },
           ...Array.from({ length: prog.totalTiers }, (_, i) => h('span', { class: i < prog.tier ? 'on' : '' }))),
         h('span', { class: 'fx-prod__badge' }, prog.complete ? '★ MAX' : `T${prog.tier}/${prog.totalTiers}`),
         prog.complete ? h('span', { class: 'fx-prod__stamp' }, 'MASTERED') : null,
       ),
       cardInfo(def.name,
-        h('p', { class: 'fx-prod__desc' }, def.describe(prog.tier)),
+        h('p', { class: 'fx-prod__desc', title: def.describe(prog.tier) }, def.describe(prog.tier)),
         rows.length ? h('div', { class: 'fx-prod__rows' }, ...rows) : null,
         h('div', { class: 'fx-prod__meter' },
           h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', style: { width: pct + '%' } })),
+          h('b', { class: 'fx-prod__meter-short' }, meterShortFor(r)),
           h('span', { class: 'fx-prod__meter-text' }, meterText))),
     );
+  }
+
+  const groupOf = (r: Row): AchievementGroup => r.def.group ?? 'general';
+
+  /** Mastered trophies go to the end of the list, but only when a list is
+   *  opened, so no line moves while you are reading. */
+  let sunkFor = '';
+  const sunk = new Set<string>();
+  function sink(rows: Row[]): void {
+    if (sunkFor === store.open()) return;
+    sunkFor = store.open();
+    sunk.clear();
+    for (const r of rows) if (r.prog.complete) sunk.add(r.def.id);
+  }
+
+  function signs(rows: Row[]): void {
+    const pics: string[] = [];
+    store.setSigns(ACHIEVEMENT_GROUPS.map((g) => {
+      const mine = rows.filter((r) => groupOf(r) === g.id);
+      const done = mine.filter((r) => r.prog.complete).length;
+      // The first trophy that isn't a secret lends the sign its picture.
+      const face = mine.find((r) => r.mystery === null)?.def;
+      pics.push(face?.id ?? '');
+      return {
+        slug: `trophy-${g.id}`, name: SIGN[g.id], fresh: `trophy-${g.id}` !== store.open() && news.count(mine.map((r) => r.def.id)) > 0, note: `${done}/${mine.length}`,
+        label: `${g.title}, ${done} of ${mine.length} mastered`,
+        art: () => windowArt(face?.id ?? '', face ? face.emblem ?? '★' : MYSTERY_ICON),
+      };
+    }), undefined, pics);
   }
 
   const view = liveRender({
     state, root, host,
     key: () => {
       const m = model();
-      return JSON.stringify([filter, state.pinnedAchievementId, m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
+      news.look(store.open(), idsIn(store.open()));
+      return JSON.stringify([state.pinnedAchievementId, news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
     },
     render: () => {
       const m = model();
-      const byGroup = new Map<AchievementGroup, Row[]>();
-      for (const r of m.rows) {
-        const g = r.def.group ?? 'general';
-        if (!byGroup.has(g)) byGroup.set(g, []);
-        byGroup.get(g)!.push(r);
-      }
-      const out: Node[] = [];
-      for (const grp of ACHIEVEMENT_GROUPS) {
-        let rows = byGroup.get(grp.id) ?? [];
-        const done = rows.filter((r) => r.prog.complete).length;
-        if (filter === 'progress') rows = rows.filter((r) => !r.prog.complete);
-        if (filter === 'done') rows = rows.filter((r) => r.prog.complete);
-        if (!rows.length) continue;
-        out.push(shelf({
-          slug: `trophy-${grp.id}`,
-          title: grp.title,
-          blurb: rows.some((r) => r.mystery !== null) ? 'Each ? is a trophy for something you haven\'t unlocked yet.' : grp.blurb,
-          badge: `${done}/${(byGroup.get(grp.id) ?? []).length} MASTERED`,
-          body: rows.map(card),
-        }));
-      }
-      if (!out.length) {
-        out.push(h('div', { class: 'fx-shop__empty' },
-          h('b', {}, filter === 'done' ? 'NO TROPHIES MASTERED YET' : 'EVERY TROPHY MASTERED'),
-          h('span', {}, filter === 'done' ? 'Max out all tiers of an achievement to see it here.' : 'Nothing left to chase. Legendary.')));
-      }
-      return out;
+      signs(m.rows);
+      sink(m.rows);
+      return ACHIEVEMENT_GROUPS.map((g) => {
+        const rows = m.rows.filter((r) => groupOf(r) === g.id)
+          .sort((a, b) => Number(sunk.has(a.def.id)) - Number(sunk.has(b.def.id)));
+        return storeSection({
+          slug: `trophy-${g.id}`, title: g.title, open: store.open() === `trophy-${g.id}`,
+          head: [sumBox('tiers', 'TIERS EARNED'), sumBox('pin', 'PINNED', 'is-extra')],
+          body: h('div', { class: 'fx-store__rows' }, ...rows.map(card)),
+          about: rows.some((r) => r.mystery !== null) ? 'Each ? is a trophy for something you haven\'t unlocked yet.' : g.blurb,
+        });
+      });
     },
     live: () => {
       const m = model();
-      front.setPurse(0, `${m.earned}/${m.total}`);
-      front.setPurse(1, `${m.total ? Math.floor((m.earned / m.total) * 100) : 0}%`);
+      setSum(host, 'tiers', `${m.earned}/${m.total}`, m.earned / m.total, `${Math.floor((m.earned / m.total) * 100)}%`);
       const pinId = state.pinnedAchievementId;
       const pin = !pinId ? 'NONE' : achievementMystery(state, pinId) !== null ? MYSTERY_NAME : ACHIEVEMENTS[pinId]?.name ?? '—';
-      front.setPurse(2, pin.toUpperCase());
-      filters.sync(filter);
+      setSum(host, 'pin', pin);
       // Meters fill in place — no rebuild needed for progress.
       for (const r of m.rows) {
         const el = host.querySelector<HTMLElement>(`.fx-prod[data-id="${r.def.id}"]`);
@@ -182,6 +197,9 @@ export function AchievementsPanel(state: GameState): HTMLElement {
         const txt = el.querySelector<HTMLElement>('.fx-prod__meter-text');
         const t = meterTextFor(r);
         if (txt && txt.textContent !== t) txt.textContent = t;
+        const short = el.querySelector<HTMLElement>('.fx-prod__meter-short');
+        const ts = meterShortFor(r);
+        if (short && short.textContent !== ts) short.textContent = ts;
       }
     },
   });
@@ -200,19 +218,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
     el.classList.add('is-flash');
   });
 
-  const offCompact = compactCards(root);
-  const pager = phonePager(root, {
-    id: 'achievements',
-    shelves: {
-      'trophy-general': ['★', 'GENERAL'],
-      'trophy-hand': ['♛', 'HANDS'],
-      'trophy-flush': ['♠', 'FLUSH'],
-      'trophy-set': ['▤', 'SETS'],
-      'trophy-casino': ['◆', 'CASINO'],
-      'trophy-staff': ['♟', 'STAFF'],
-      'trophy-moment': ['✦', 'MOMENTS'],
-    },
-  });
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); pager.off(); };
+  const offCompact = compactCards(root, { through: '.fx-prod__pin' });
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); news.off(); store.off(); };
   return root;
 }

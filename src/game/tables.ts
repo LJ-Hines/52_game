@@ -66,6 +66,8 @@ export const TABLE_TUNING = {
   roundDiscount: 0.5,
   /** Table 1's third round (decks 12 to 16) starts at this many Auto-Shuffles
    *  instead, so Auto-Shuffle is the cheaper buy, and rises by the step a deck.
+   *  Only until Auto-Shuffle is bought, and in bonus casinos: after that it's
+   *  `firstTableShare`.
    *  That keeps it under deck 17, which is half price again. */
   firstTableMarkup: 1.05,
   firstTableStep: 1.03,
@@ -79,6 +81,10 @@ export const TABLE_TUNING = {
    *  bit by bit, and is gone at deck 52. */
   newerRoundShare: 0.5,
   newerRoundStep: 0.6,
+  /** From deck 12 on, Table 1 pays this share of what Table 2 pays for the same
+   *  deck, so the first table never falls behind the second (docs v40). Starts once
+   *  Auto-Shuffle is bought, which should come before deck 12. */
+  firstTableShare: 0.875,
   /** Each charm a table holds multiplies its deck prices by this, so a
    *  refill after an upgrade costs more each time (spaces upgrades out to
    *  roughly one every 4–5 hours once they unlock). */
@@ -123,11 +129,12 @@ export const ROTATION_ROUND = 2;
 /** Price of the next deck on a table that holds `decks` decks, before charms and
  *  discounts. Tables 5 and up all start their third round at table 6's price, the
  *  last one a first run can open; further on the plain ladder catches up. */
-export function tableDeckPrice(ordinal: number, decks: number, discount = true): number {
+export function tableDeckPrice(ordinal: number, decks: number, discount = true, beforeAuto = false): number {
   const full = fullDeckPrice(ordinal, decks);
-  if (ordinal <= 0 || !discount) return full;
+  if (!discount) return full;
   const { newerTableShare, newerRoundShare, newerRoundStep, roundStep } = TABLE_TUNING;
   const cheap = DECKS_PER_ROUND * ROTATION_ROUND; // decks held after which the dear rounds start
+  if (ordinal <= 0) return decks <= cheap || beforeAuto ? full : tableDeckPrice(1, decks) * TABLE_TUNING.firstTableShare;
   if (decks <= cheap) return full * newerTableShare;
   const extra = newerRoundShare * Math.pow(newerRoundStep, Math.min(ordinal, TABLE_CAP_BASE - 1) - 1);
   const wornOff = Math.min(1, Math.max(0, (decks + 1 - NEWER_ROUNDS_END) / (TABLE_DECK_COUNT - NEWER_ROUNDS_END)));

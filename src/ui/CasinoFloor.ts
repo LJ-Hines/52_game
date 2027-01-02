@@ -34,6 +34,8 @@ import { staffRuledOut,
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal, luckySlots } from '../game/challenges';
+import { introSeen } from '../game/intros';
+import { cueNow } from '../game/gameAudio';
 import { RARITIES, RARITY_ORDER, charmColor, type CharmTarget, type LuckyCharm } from '../game/luckyCharms';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
@@ -82,6 +84,11 @@ const ONE_ROW_H = 215;
 /** Where the phone floor was scrolled to (kept while you switch tabs). Null:
  *  not yet, so the first row of tables is brought fully into view. */
 let floorScroll: number | null = null;
+/** Phones, full screen: how far in the floor is zoomed (1: as wide as the
+ *  screen). 0 is all the way out, every table in view. Kept like the scroll. */
+let floorZoom = 1;
+const ZOOMS = [1, 1.5, 2.25];
+const ZOOM_MAX = 3;
 
 function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), width = PORTRAIT_W, slim = false, minH = 0): void {
   PORTRAIT = portrait;
@@ -124,9 +131,10 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   TICKER_X1 = W - 14;
   // Portrait: just above the first row's money plates, so they stay readable.
   const left = SLOTS[0]!.x, right = SLOTS[1]!.x;
+  // The Pit Boss stands a little lower: the "!" over his head has to clear the popularity meter.
   STAFF_POST = PORTRAIT
-    ? { floor: { x: left + 28, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 25 }, casino: { x: right + TW - 46, y: FLOOR_Y + 25 } }
-    : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: W - 26, y: 78 } };
+    ? { floor: { x: left + 28, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 37 }, casino: { x: right + TW - 46, y: FLOOR_Y + 25 } }
+    : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 90 }, casino: { x: W - 26, y: 78 } };
   VISITOR_X = AISLE_X;
   VISITOR_START_Y = H - 4;
   VISITOR_STOP_Y = H - 110;
@@ -261,6 +269,17 @@ interface Deps {
 
 type BoardKey = 'lifetime' | 'unique' | 'best' | 'spare';
 
+/** The jackpot's unveiling, in ms from when the camera sets off: the cloth
+ *  drops, the digits spin, and they stop on the jackpot one by one. */
+const UNVEIL = { drop: 900, spin: 1_250, stop: 1_900, digit: 90, end: 4_200 };
+/** How long a tour lets it play before talking about it. */
+export const UNVEIL_MS = 3_200;
+/** Coins thrown out of the board as the digits stop: sideways and up, px/s. */
+const COINS = Array.from({ length: 16 }, (_, i) => ({
+  vx: (i - 7.5) * 9 + ((i * 7) % 5) * 3, vy: -46 - ((i * 13) % 34), at: (i * 37) % 260,
+}));
+const COIN_MS = 1_500, COIN_FALL = 130;
+
 /** UPGRADE tag on a full table: top-right corner, above the last-shuffle plate. */
 const TAG_TEXT = 'UPGRADE';
 const TAG_W = 7 * 4 - 1 + 6, TAG_H = 9;
@@ -272,10 +291,12 @@ const BOARD_W = 9 * 8 + 10, BOARD_H = 26;
 let BOARD_POS: Record<BoardKey, { x: number; y: number }> = {
   spare: { x: 79, y: 13 }, lifetime: { x: 186, y: 13 }, unique: { x: 372, y: 13 }, best: { x: 479, y: 13 },
 };
-const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands'; tip: string }[] = [
+const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands' | 'pit'; tip: string }[] = [
   { key: 'lifetime', view: 'leaderboard', tip: 'LEADERBOARD' },
   { key: 'unique', view: 'hands', tip: 'HANDS' },
   { key: 'best', view: 'archive', tip: 'ARCHIVE' },
+  // The jackpot is won through the Pit Boss, so it opens him (once he's hired).
+  { key: 'spare', view: 'pit', tip: 'PIT BOSS' },
 ];
 
 /** Pixel-person outfits (gambler, job applicant, the two managers). */
@@ -307,7 +328,7 @@ const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'shark' | 'fortune' | '
 /** Where hired managers stand (feet), either side of the top row of tables. */
 // (Pit Boss: top middle, under the 52 FACTORIAL sign at the head of the aisle.)
 let STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
-  floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: 640 - 26, y: 78 },
+  floor: { x: 26, y: 78 }, pit: { x: 320, y: 90 }, casino: { x: 640 - 26, y: 78 },
 };
 /** Rush Hour crowd: outfits, how many, where they stand round a table. */
 const CROWD_OUTFITS: Outfit[] = [
@@ -339,6 +360,8 @@ const HEAT_BANDS = 9;
 
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
+/** Longest the Pit Boss takes to lead the player to a job, in seconds. */
+const FOLLOW_S = 2.2;
 
 /** How long the Casino Manager takes to walk in for the opening tour. */
 export const HOST_WALK_MS = 2_600;
@@ -369,6 +392,9 @@ interface Pop {
   img?: HTMLCanvasElement;
 }
 
+
+/** How far apart two fingers are. */
+const spread = (t: TouchList): number => Math.hypot(t[0]!.clientX - t[1]!.clientX, t[0]!.clientY - t[1]!.clientY);
 
 export class CasinoFloor {
   readonly el: HTMLElement;
@@ -411,11 +437,18 @@ export class CasinoFloor {
   private useLayout(): void {
     const width = this.roomWidth();
     const { clientWidth: w, clientHeight: hh } = this.el ?? { clientWidth: 0, clientHeight: 0 };
+    const oldW = W;
     // (At least as tall as its box, so there's never a gap under the room.)
     applyLayout(this.locked(), this.rowsInUse(), width, this.slimSpot(), w ? Math.floor((width * hh) / w) : 0);
     if (this.world) { this.world.width = W; this.world.height = H; }
     this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
     this.el?.classList.toggle('is-portrait', PORTRAIT);
+    // The Pit Boss stands at the same spot in the new room, not at the old x.
+    if (this.pit && W !== oldW) {
+      const a = this.deps.state.pit.active, t = a ? this.deps.state.tableById(a.tableId) : undefined;
+      const { x, y } = t ? this.pitSpot(t) : STAFF_POST.pit;
+      Object.assign(this.pit, { x, y, route: [], key: t ? `t${t.id}` : 'post' });
+    }
     this.cam.tx = this.cam.x = W / 2; this.cam.ty = this.cam.y = H / 2;
   }
   private raf: number | null = null;
@@ -466,7 +499,7 @@ export class CasinoFloor {
 
     this.el = h('div', { class: 'casino-floor' },
       this.canvas,
-      this.hostSpot,
+      this.hostSpot, this.jackpotSpot, this.bossSpot,
       h('div', { class: 'casino-floor__hint' }, 'DRAG OR CLICK THE FLOOR TO SCROLL · CLICK A TABLE TO SIT'),
       h('div', { class: 'casino-floor__zoom' },
         zoomBtn('−', 'Zoom out', () => this.zoomStep(-1)),
@@ -538,6 +571,7 @@ export class CasinoFloor {
   hide(): void {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this.following = null;
     this.hover = null;
     this.hoverSpot = false;
     this.drag = null;
@@ -599,6 +633,92 @@ export class CasinoFloor {
     this.clamp();
   }
 
+  /** Tours: fly to the jackpot board and unveil it, show where the Pit Boss
+   *  stands, or go back to the whole floor (null). */
+  lookAt(what: 'jackpot' | 'pit' | null): void {
+    if (this.looking === what) return;
+    this.looking = what;
+    this.jackpotSpot.hidden = what !== 'jackpot';
+    this.bossSpot.hidden = what !== 'pit';
+    if (what === 'jackpot') this.unveilAt = -1;
+    if (what !== 'jackpot') this.fitView();
+  }
+  private looking: 'jackpot' | 'pit' | null = null;
+  /** A job was just picked: keep the Pit Boss in view as he walks to its
+   *  table, then go in. Leaving the floor calls it off. */
+  followBoss(onArrive: () => void): void {
+    const id = this.deps.state.pit.active?.tableId;
+    if (id !== undefined && this.raf !== null) this.following = { id, pace: 0, onArrive };
+  }
+  private following: { id: number; pace: number; onArrive: () => void } | null = null;
+  private stepFollow(now: number): void {
+    const f = this.following;
+    if (!f || this.entering) return;
+    if (this.deps.state.pit.active?.tableId !== f.id) { this.following = null; this.fit(); return; }
+    if (this.staffPos('pit', now).walking || document.querySelector('.fx-modal, .modal-backdrop, .tut-overlay')) return;
+    this.following = null;
+    f.onArrive();
+    this.enterTable(f.id);
+  }
+  /** When the jackpot's unveiling began. -1: as soon as the floor is drawn. */
+  private unveilAt: number | null = null;
+  private unveilRang = false;
+  /** Every frame while a tour looks at something: the floor may only just have
+   *  come back from a table, or changed size, and both move the camera. */
+  private holdLook(now: number): void {
+    if (!this.looking && !(this.following && !this.entering)) return;
+    const phone = this.locked();
+    const boss = this.looking === 'pit' || this.following ? this.staffPos('pit', now) : null;
+    if (phone) {
+      // The floor's box can be very short: bring him to the middle of it.
+      const box = this.el.clientHeight;
+      const top = boss ? Math.max(0, Math.min(this.cssH - box, Math.round((boss.y - 16) * (this.cssW / W) - box / 2))) : 0;
+      if (Math.abs(this.el.scrollTop - top) > 1) this.el.scrollTop = top;
+    }
+    if (boss) {
+      // Computers: the floor's box may be too short to show the wall from home.
+      if (phone) return;
+      this.cam.tx = W / 2; this.cam.ty = boss.y; this.cam.tz = this.fitZoom();
+      this.cam.rate = this.reduced ? 40 : 5;
+      this.clamp();
+      return;
+    }
+    if (this.unveilAt === -1) { this.unveilAt = now; this.unveilRang = false; }
+    const p = BOARD_POS.spare;
+    this.cam.tx = p.x + BOARD_W / 2;
+    this.cam.tz = phone ? this.fitZoom() * 1.9 : Math.max(4, this.fitZoom() + 1);
+    // (Phones: mid-box, which is only the top part of the canvas.)
+    this.cam.ty = p.y + BOARD_H / 2 + (phone ? (this.cssH - this.el.clientHeight) / 2 / this.cam.tz : 0);
+    this.cam.rate = this.reduced ? 40 : 4;
+    this.clamp();
+  }
+
+  /** The floor has the whole screen, or gives it back (fullFloor.ts). Call it
+   *  once the page has made the room. */
+  setFull(on: boolean): void {
+    if (this.full === on) return;
+    this.full = on;
+    this.listenPinch(on);
+    // The same part of the floor stays at the top.
+    const top = this.cssW ? this.el.scrollTop / (this.cssW / W) : null;
+    this.resize();
+    if (!this.cssW) return;
+    if (!this.locked()) { this.fit(); return; }
+    if (top !== null) this.el.scrollTop = top * (this.cssW / W);
+    this.el.scrollLeft = (this.el.scrollWidth - this.el.clientWidth) / 2;
+  }
+
+  /** A press of the full-screen floor's − or +. */
+  zoomBy(dir: 1 | -1): void {
+    if (!this.locked()) { this.zoomStep(dir); return; }
+    const now = this.zoomNow(), out = this.zoomOut();
+    const steps = [...new Set([out, ...ZOOMS])];
+    const to = dir > 0 ? steps.find((z) => z > now + 0.01) : steps.reverse().find((z) => z < now - 0.01);
+    if (to === undefined) return;
+    const r = this.el.getBoundingClientRect();
+    this.zoomTo(to, r.left + r.width / 2, r.top + r.height / 2);
+  }
+
   /** Back to the whole-floor view (tour). */
   fitView(): void {
     if (this.locked()) this.el.scrollTo({ top: this.homeScroll(), behavior: this.reduced ? 'auto' : 'smooth' });
@@ -615,6 +735,26 @@ export class CasinoFloor {
   // ---------- Camera ----------
 
   private locked(): boolean { return !!this.lockMq?.matches; }
+
+  private full = false;
+  /** Phones, full screen: the zoom that shows the whole room. */
+  private zoomOut(): number {
+    const { clientWidth: w, clientHeight: hh } = this.el;
+    return w && hh ? Math.min(1, (hh * W) / (H * w)) : 1;
+  }
+  private zoomNow(): number { return Math.max(this.zoomOut(), floorZoom); }
+  /** Phones: zoom the full-screen floor, keeping what's at this spot on the
+   *  screen where it is. */
+  private zoomTo(z: number, x: number, y: number): void {
+    const out = this.zoomOut();
+    const a = this.canvas.getBoundingClientRect();
+    const fx = (x - a.left) / a.width, fy = (y - a.top) / a.height;
+    floorZoom = z <= out + 0.01 ? 0 : Math.min(ZOOM_MAX, z);
+    this.resize();
+    const b = this.canvas.getBoundingClientRect();
+    this.el.scrollLeft += b.left + fx * b.width - x;
+    this.el.scrollTop += b.top + fy * b.height - y;
+  }
 
   private fitZoom(): number {
     if (!this.cssW || !this.cssH) return 2;
@@ -688,7 +828,10 @@ export class CasinoFloor {
   private aim(t: TableState, z: number): { x: number; y: number } {
     const c = center(t);
     if (!this.locked()) return c;
-    return { x: c.x, y: c.y + (this.cssH / 2 - this.el.scrollTop - this.el.clientHeight / 2) / z };
+    return {
+      x: c.x + (this.cssW / 2 + this.canvas.offsetLeft - this.el.scrollLeft - this.el.clientWidth / 2) / z,
+      y: c.y + (this.cssH / 2 - this.el.scrollTop - this.el.clientHeight / 2) / z,
+    };
   }
   private focus(t: TableState, rate: number, z = 1): void {
     const c = this.aim(t, z);
@@ -711,6 +854,9 @@ export class CasinoFloor {
   private boxH = 0;
   private resize(): void {
     if (this.locked() && (this.roomWidth() !== W || this.boxH !== this.el.clientHeight)) { this.boxH = this.el.clientHeight; this.useLayout(); }
+    const z = this.full && this.locked() ? this.zoomNow() : 1;
+    const width = z === 1 ? '' : `${z * 100}%`;
+    if (this.canvas.style.width !== width) this.canvas.style.width = width;
     // Phones: the canvas is the whole room, taller than the box it scrolls in.
     const r = (this.locked() ? this.canvas : this.el).getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return;
@@ -719,19 +865,23 @@ export class CasinoFloor {
       && Math.abs(this.cam.tx - old.x) < 1 && Math.abs(this.cam.ty - old.y) < 1;
     const resized = this.cssW !== r.width || this.cssH !== r.height;
     this.cssW = r.width; this.cssH = r.height;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.sizeCanvas(false);
+    // (Zoomed in, the canvas is bigger already: no need for more pixels as well.)
+    this.dpr = Math.min(window.devicePixelRatio || 1, 3) / Math.max(1, z);
     // Computers: a home view stays one.
     if (atHome && resized) {
       this.fit();
       this.cam.x = this.cam.tx; this.cam.y = this.cam.ty; this.cam.z = this.cam.tz;
     }
     // Phones: keep the whole room in view as the box resizes.
-    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 4) {
+    if (this.locked() && this.savedZoom && !this.entering && this.cam.tz < 7) {
+      const still = this.cam.z === this.cam.tz;
       this.savedZoom = this.cam.tz = this.fitZoom();
       this.clamp();
+      if (still) { this.cam.z = this.cam.tz; this.cam.x = this.cam.tx; this.cam.y = this.cam.ty; }
     }
     this.syncMore();
+    // Drawn here, not a frame later: a new size leaves the canvas blank.
+    if (this.raf !== null) { this.drawWorld(performance.now()); this.blit(); }
   }
   /** Phones, whole room in view: the canvas is one pixel per art pixel and
    *  the browser scales it up (image-rendering: pixelated), which is about a
@@ -820,6 +970,7 @@ export class CasinoFloor {
   private boardAt(wx: number, wy: number): (typeof BOARDS)[number] | null {
     if (!this.deps.onOpenView) return null;
     for (const b of BOARDS) {
+      if (b.view === 'pit' && (!this.deps.state.staff.pit || !this.deps.onStaff)) continue;
       const p = BOARD_POS[b.key];
       if (wx >= p.x - 2 && wx <= p.x + BOARD_W + 2 && wy >= p.y - 2 && wy <= p.y + BOARD_H + 2) return b;
     }
@@ -840,6 +991,36 @@ export class CasinoFloor {
   }
 
   // ---------- Input ----------
+
+  /** Phones, full screen: two fingers zoom. Listening only while it can, as a
+   *  listener that may stop a swipe makes the browser check before it scrolls. */
+  private pinch: { gap: number; z: number } | null = null;
+  private readonly onPinchStart = (e: TouchEvent): void => {
+    this.onPinchEnd();
+    if (!this.locked() || this.entering || e.touches.length !== 2) return;
+    e.preventDefault();
+    this.drag = null;
+    this.pinch = { gap: Math.max(20, spread(e.touches)), z: this.zoomNow() };
+    this.el.addEventListener('touchmove', this.onPinchMove, { passive: false });
+  };
+  private readonly onPinchMove = (e: TouchEvent): void => {
+    if (!this.pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    this.drag = null;
+    const a = e.touches[0]!, b = e.touches[1]!;
+    this.zoomTo(this.pinch.z * (spread(e.touches) / this.pinch.gap), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+  };
+  private readonly onPinchEnd = (): void => {
+    this.pinch = null;
+    this.el.removeEventListener('touchmove', this.onPinchMove);
+  };
+  private listenPinch(on: boolean): void {
+    const set = on ? 'addEventListener' : 'removeEventListener';
+    this.el[set]('touchstart', this.onPinchStart as EventListener, { passive: false } as AddEventListenerOptions);
+    this.el[set]('touchend', this.onPinchEnd);
+    this.el[set]('touchcancel', this.onPinchEnd);
+    if (!on) this.onPinchEnd();
+  }
 
   private bindPointer(): void {
     const c = this.canvas;
@@ -876,6 +1057,7 @@ export class CasinoFloor {
       this.drag = null;
       c.classList.remove('is-dragging');
       if (wasDrag) return;
+      this.eatClick();
       const r = c.getBoundingClientRect();
       const w = this.toWorld(e.clientX - r.left, e.clientY - r.top);
       if (this.visitorAt(w.x, w.y)) { this.deps.onVisitor?.(); return; }
@@ -890,7 +1072,10 @@ export class CasinoFloor {
       const tag = this.tagAt(w.x, w.y);
       if (tag !== null) { this.deps.onUpgradeTable?.(tag); return; }
       const board = this.boardAt(w.x, w.y);
-      if (board) { this.deps.onOpenView?.(board.view); return; }
+      if (board) {
+        if (board.view === 'pit') this.deps.onStaff?.('pit'); else this.deps.onOpenView?.(board.view);
+        return;
+      }
       const t = this.tableAt(w.x, w.y);
       if (t) this.enter(t);
       else if (this.spotAt(w.x, w.y)) {
@@ -925,6 +1110,22 @@ export class CasinoFloor {
     }, { passive: false });
   }
 
+  /** Touch: the browser sends this press's click after pointerup, to whatever
+   *  is there by then. Don't let it press a button (or the backdrop) of the
+   *  window this press just opened: it used to pick a Pit Boss job by itself. */
+  private eatClick(): void {
+    const done = (): void => {
+      document.removeEventListener('click', eat, true);
+      document.removeEventListener('pointerdown', done, true);
+    };
+    const eat = (e: MouseEvent): void => {
+      done();
+      if (e.target !== this.canvas) { e.stopImmediatePropagation(); e.preventDefault(); }
+    };
+    document.addEventListener('click', eat, true);
+    document.addEventListener('pointerdown', done, true);
+    window.setTimeout(done, 400);
+  }
   /** Zoom into a table, then open its card view. */
   private enter(t: TableState): void {
     this.entering = true;
@@ -944,6 +1145,8 @@ export class CasinoFloor {
     this.raf = requestAnimationFrame((n) => this.frame(n));
     const dt = Math.min(100, now - this.last);
     this.last = now;
+    this.holdLook(now);
+    this.stepFollow(now);
     const k = 1 - Math.exp((-dt / 1000) * this.cam.rate);
     this.cam.x += (this.cam.tx - this.cam.x) * k;
     this.cam.y += (this.cam.ty - this.cam.y) * k;
@@ -961,6 +1164,11 @@ export class CasinoFloor {
     this.lastDraw = now;
     this.drawWorld(now);
     this.blit();
+    if (this.looking === 'jackpot') this.layOver(this.jackpotSpot, BOARD_POS.spare.x - 4, BOARD_POS.spare.y - 4, BOARD_W + 8, BOARD_H + 8);
+    else if (this.looking === 'pit' && this.deps.state.staff.pit) {
+      const p = this.staffPos('pit', now);
+      this.layOver(this.bossSpot, Math.round(p.x) - 20, Math.round(p.y) - 34, 41, 38);
+    }
   }
   private lastDraw = 0;
 
@@ -1054,6 +1262,7 @@ export class CasinoFloor {
     this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
     this.drawHost(now);
+    this.drawUnveiling(now);
     this.drawPops(now);
   }
 
@@ -1147,7 +1356,7 @@ export class CasinoFloor {
     // Top-left: the Pit Boss's jackpot (builds once he's hired).
     if (st.staff.pit) {
       const jp = Math.floor(st.pit.jackpot);
-      this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
+      this.drawScoreboard(now, 'spare', 'JACKPOT', jp, this.spinning(now, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp)), true);
     } else {
       this.drawScoreboard(now, 'spare', `${staffKnown(st, 'pit') ? 'JACKPOT' : MYSTERY_NAME} ${staffRuledOut(st, 'pit') ? 'OFF THIS RUN' : `AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`}`, 0, '');
     }
@@ -1205,6 +1414,7 @@ export class CasinoFloor {
       g.fillStyle = `rgba(255, 210, 90, ${0.25 + glow * 0.35})`;
       g.fillRect(bx - 2, by - 2, bw + 4, 1); g.fillRect(bx - 2, by + bh + 1, bw + 4, 1);
     }
+    if (jackpot) this.drawJackpotLamps(now, bx, by, bw, bh);
     const lit = flash ? '#fff1c4' : jackpot ? (glow > 0.6 ? '#fff1a0' : '#ffd23a') : '#ffb347';
     for (let i = 0; i < shown.length; i++) {
       this.txt(shown[shown.length - 1 - i]!, right - (i + 1) * 8 + 1, dy, lit, 2);
@@ -1216,6 +1426,82 @@ export class CasinoFloor {
       g.fillStyle = '#000'; g.fillRect(tx - 1, ty - 1, tw + 2, 11);
       g.fillStyle = '#c95a26'; g.fillRect(tx, ty, tw, 9);
       this.txt(tip, tx + 3, ty + 2, '#fff3e0');
+    }
+  }
+
+  /** Lamps chasing round the jackpot board, like the big sign's, and a NEW tag
+   *  on it until the first job is done (that's how it's won). */
+  private drawJackpotLamps(now: number, bx: number, by: number, bw: number, bh: number): void {
+    const g = this.g;
+    const fast = this.unveilAt !== null && this.unveilAt >= 0 && now - this.unveilAt < UNVEIL.end;
+    const phase = this.reduced ? 0 : Math.floor(now / (fast ? 90 : 300)) % 3;
+    let i = 0;
+    const lamp = (x: number, y: number): void => {
+      g.fillStyle = i++ % 3 === phase ? '#fff1c4' : '#b0761c';
+      g.fillRect(Math.round(x), Math.round(y), 2, 2);
+    };
+    // Clockwise from the top-left corner, evenly spaced.
+    const w = bw + 2, hh = bh + 2, x0 = bx - 2, y0 = by - 2, across = 14, down = 5;
+    for (let n = 0; n < across; n++) lamp(x0 + (w * n) / across, y0);
+    for (let n = 0; n < down; n++) lamp(x0 + w, y0 + (hh * n) / down);
+    for (let n = 0; n < across; n++) lamp(x0 + w - (w * n) / across, y0 + hh);
+    for (let n = 0; n < down; n++) lamp(x0, y0 + hh - (hh * n) / down);
+    const st = this.deps.state;
+    if (st.pit.completed > 0 || st.pit.jackpotWins > 0 || st.bonusRun) return;
+    const hi = this.reduced || Math.floor(now / 500) % 2 === 0;
+    g.fillStyle = hi ? '#c0392b' : '#8a2533'; g.fillRect(bx + 4, by + 2, 15, 7);
+    this.txt('NEW', bx + 6, by + 3, '#fff3e0');
+  }
+
+  /** The unveiling: digits spin like a slot machine, then stop left to right. */
+  private spinning(now: number, text: string): string {
+    const t = this.unveilAt === null || this.unveilAt < 0 || this.reduced ? Infinity : now - this.unveilAt;
+    if (t >= UNVEIL.stop + 9 * UNVEIL.digit) return text;
+    const full = text.padStart(9, ' ');
+    return [...full].map((ch, i) => (t >= UNVEIL.stop + i * UNVEIL.digit ? ch
+      : String((Math.floor(now / 45) * 7 + i * 3) % 10))).join('');
+  }
+
+  /** A red cloth hides the jackpot board from when the Pit Boss is hired until
+   *  he shows it off. Then it drops, and the board throws out some coins. */
+  private drawUnveiling(now: number): void {
+    const st = this.deps.state;
+    if (!st.staff.pit || st.bonusRun) return;
+    const g = this.g;
+    const { x, y } = BOARD_POS.spare;
+    const at = this.unveilAt;
+    const t = at === null ? (introSeen(st, 'jackpot') ? Infinity : 0) : at < 0 ? 0 : now - at;
+    if (t > UNVEIL.end) return;
+    const fall = Math.max(0, t - UNVEIL.drop) / 1000;
+    const alpha = this.reduced ? (fall > 0 ? 0 : 1) : 1 - Math.min(1, fall / 0.45);
+    if (alpha > 0) {
+      const cx = x - 4, cw = BOARD_W + 8, ch = BOARD_H + 7;
+      const cy = Math.round(y - 4 + fall * fall * 260);
+      g.globalAlpha = alpha;
+      for (let i = 0; i < cw; i += 3) {
+        // Folds, and a hem that hangs in scallops.
+        const fold = (i / 3) % 4;
+        g.fillStyle = ['#8a2533', '#a8303f', '#8a2533', '#6e1b26'][fold]!;
+        const len = ch - (fold === 3 ? 2 : fold === 1 ? 0 : 1);
+        g.fillRect(cx + i, cy, Math.min(3, cw - i), len);
+        g.fillStyle = '#f0c674'; g.fillRect(cx + i, cy + len, Math.min(3, cw - i), 1);
+      }
+      g.fillStyle = '#c9a14a'; g.fillRect(cx - 1, cy - 1, cw + 2, 2);
+      this.bigTxt('?', cx + cw / 2 - bigW('?', 2) / 2, cy + 9, '#f0c674', 2);
+      g.globalAlpha = 1;
+    }
+    if (t < UNVEIL.stop) return;
+    if (at !== null && !this.unveilRang) { this.unveilRang = true; cueNow('charmBig'); }
+    if (this.reduced) return;
+    for (let i = 0; i < COINS.length; i++) {
+      const c = COINS[i]!;
+      const s = (t - UNVEIL.stop - c.at) / 1000;
+      if (s < 0 || s * 1000 > COIN_MS) continue;
+      const px = Math.round(x + BOARD_W / 2 + c.vx * s * 1.4), py = Math.round(y + 8 + c.vy * s + COIN_FALL * s * s);
+      // Edge-on every other turn.
+      const wide = Math.floor(s * 12 + i) % 3 ? 3 : 1;
+      g.fillStyle = '#7a5a1e'; g.fillRect(px - (wide >> 1), py + 1, wide, 3);
+      g.fillStyle = wide === 3 ? '#ffd23a' : '#fff1a0'; g.fillRect(px - (wide >> 1), py, wide, 3);
     }
   }
 
@@ -1673,17 +1959,24 @@ export class CasinoFloor {
     this.g.globalAlpha = 1;
     const label = STAFF_ROLES.casino.title.toUpperCase();
     this.txtOut(label, x - Math.floor(txtW(label) / 2), y - 32, '#f0c674', '#000');
-    // Keep the tour's spotlight target on them (CSS px, inside the floor box).
+    this.layOver(this.hostSpot, x - 32, y - 34, 65, 38);
+  }
+  /** Lay an element over part of the room, for a tour's spotlight (CSS px,
+   *  inside the floor box). */
+  private layOver(spot: HTMLElement, x: number, y: number, w: number, hh: number): void {
     const s = this.small ? this.cssW / W : this.pxScale() / this.dpr;
     const z0 = uiZoom();
     const ox = this.small ? 0 : this.cssW / 2 - this.cam.x * s, oy = this.small ? 0 : this.cssH / 2 - this.cam.y * s;
-    const box = [ox + (x - 32) * s, oy + (y - 34) * s, 65 * s, 38 * s].map((n) => `${Math.round(n / z0)}px`);
+    const box = [ox + x * s, oy + y * s, w * s, hh * s].map((n) => `${Math.round(n / z0)}px`);
     const css = `left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}`;
-    if (css !== this.hostCss) { this.hostCss = css; this.hostSpot.style.cssText = css; }
+    if (css !== this.spotCss.get(spot)) { this.spotCss.set(spot, css); spot.style.cssText = css; }
   }
   /** Laid over the Casino Manager during the opening tour, for its spotlight. */
   private readonly hostSpot = h('div', { class: 'casino-floor__host', hidden: true });
-  private hostCss = '';
+  /** The same for the jackpot board and the Pit Boss, when a tour looks at them. */
+  private readonly jackpotSpot = h('div', { class: 'casino-floor__host is-jackpot', hidden: true });
+  private readonly bossSpot = h('div', { class: 'casino-floor__host is-pit', hidden: true });
+  private readonly spotCss = new Map<HTMLElement, string>();
 
   /** One pixel person, feet at (x, y). `step` alternates legs/arms when walking. */
   private drawPerson(x: number, y: number, o: Outfit, step: number): void { CasinoFloor.paintPerson(this.g, x, y, o, step); }
@@ -1855,7 +2148,14 @@ export class CasinoFloor {
     const dt = Math.min(0.1, Math.max(0, (now - f.t) / 1000));
     f.t = now;
     if (this.reduced && f.route.length) { const last = f.route[f.route.length - 1]!; f.x = last.x; f.y = last.y; f.route = []; }
-    let budget = STAFF_WALK * 1.15 * dt;
+    // With the player waiting on him he hurries: FOLLOW_S at the most.
+    const fo = this.following;
+    if (fo && !fo.pace && f.route.length) {
+      let far = 0, px = f.x, py = f.y;
+      for (const w of f.route) { far += Math.hypot(w.x - px, w.y - py); px = w.x; py = w.y; }
+      fo.pace = far / FOLLOW_S;
+    }
+    let budget = Math.max(STAFF_WALK * 1.15, fo?.pace ?? 0) * dt;
     while (budget > 0 && f.route.length) {
       const w = f.route[0]!;
       const d = Math.hypot(w.x - f.x, w.y - f.y);
@@ -1865,8 +2165,8 @@ export class CasinoFloor {
     }
     return { x: f.x, y: f.y, walking: f.route.length > 0 };
   }
-  /** Pit Boss extras: a target sign when a challenge is on offer, and the
-   *  live goal in a speech bubble while one runs. */
+  /** Pit Boss extras: a "!" when a job is on offer, the time to the next one
+   *  while he's on a break, and the live goal in a speech bubble while one runs. */
   private drawPitExtras(x: number, y: number, now: number, walking: boolean): void {
     const st = this.deps.state;
     const a = st.pit.active;
@@ -1877,17 +2177,17 @@ export class CasinoFloor {
       return;
     }
     if (!a && pitMode(st) === 'offer' && !walking) {
-      // A bobbing bullseye: "come and get a challenge".
-      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      // Beside his head: above it is the popularity meter.
-      const cx = x + 13, cy = y - 18 + bb;
-      const g = this.g;
-      g.fillStyle = '#000'; g.fillRect(cx - 5, cy - 5, 11, 11);
-      g.fillStyle = '#fff6e0'; g.fillRect(cx - 4, cy - 4, 9, 9);
-      g.fillStyle = '#c0392b'; g.fillRect(cx - 3, cy - 3, 7, 7);
-      g.fillStyle = '#fff6e0'; g.fillRect(cx - 2, cy - 2, 5, 5);
-      g.fillStyle = '#c0392b'; g.fillRect(cx - 1, cy - 1, 3, 3);
+      this.drawCall(x, y, now);
+    } else if (!a && !walking && this.hoverStaff !== 'pit') {
+      // On a break: the clock to his next job, under his feet.
+      const t = this.jobClock();
+      this.txtOut(t, x - Math.floor(txtW(t) / 2), y + 6, '#8fe0b0', '#000');
     }
+  }
+  /** Time to the Pit Boss's next job: "9:42". */
+  private jobClock(): string {
+    const s = Math.max(0, Math.ceil((this.deps.state.pit.cooldownUntil - Date.now()) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
   /** Rush Hour's popularity meter, on the wood panelling under the sign. */
@@ -2107,6 +2407,17 @@ export class CasinoFloor {
     this.txt(text, bx + 4, by + 2, '#2a1006');
   }
 
+  /** A floating "!" over a manager's head: they have something for you. */
+  private drawCall(x: number, y: number, now: number): void {
+    const g = this.g;
+    const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
+    const top = y - 33 + bb;
+    g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
+    g.fillStyle = '#ffd86a'; g.fillRect(x - 4, top, 9, 8);
+    g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
+    this.txt('!', x - 1, top + 2, '#7e3212');
+  }
+
   /** A hired manager at their lectern (or on the way to it). */
   private drawStaff(role: StaffRole, now: number): void {
     const g = this.g;
@@ -2130,7 +2441,7 @@ export class CasinoFloor {
       this.txtOut(title, lx, y - 32, '#f0c674', '#000');
       if (this.hoverStaff === role && !walking) {
         const sub = this.fm?.at != null && role === 'floor' ? 'TIP JAR FULL! CLICK'
-          : role === 'pit' ? (this.deps.state.pit.active ? 'JOB ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A JOB' : 'ON A BREAK')
+          : role === 'pit' ? (this.deps.state.pit.active ? 'JOB ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A JOB' : `NEXT JOB IN ${this.jobClock()}`)
           : 'CLICK TO TALK';
         const sx = Math.max(14, Math.min(W - 14 - txtW(sub), x - Math.floor(txtW(sub) / 2)));
         this.txtOut(sub, sx, y + 6, '#c8c2bc', '#000');
@@ -2141,12 +2452,7 @@ export class CasinoFloor {
     const st = this.deps.state;
     // "!" while he's standing at a table with a full tip jar.
     if (this.fm?.at != null) {
-      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      const top = y - 33 + bb;
-      g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
-      g.fillStyle = '#ffd86a'; g.fillRect(x - 4, top, 9, 8);
-      g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
-      this.txt('!', x - 1, top + 2, '#7e3212');
+      this.drawCall(x, y, now);
     }
     // While a table is hot he keeps calling it out in a speech bubble, with
     // the seconds left (it shakes for the first couple of seconds).

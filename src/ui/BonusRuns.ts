@@ -2,7 +2,6 @@
  * Bonus Runs on screen (game/bonusRun.ts, game/bonusSession.ts):
  *
  *   bonusShelf        the top of the Bonus Runs tab, with PLAY (panels/BonusPanel.ts)
- *   bonusMystery      the "???" on the Challenges tab until they open
  *   openBonusPicker   the window where you pick a boost, a handicap, a goal
  *                     and a reward, three cards each, then START
  *   attachBonusRuns   the bar under the tabs while one is played, its details
@@ -16,7 +15,7 @@ import {
 import { bonusBlocked, bonusPower, currentOffer, goHome, homeNews, quitBonusRun, startBonusRun, type HomeComing } from '../game/bonusSession';
 import { cueNow } from '../game/gameAudio';
 import { RARITIES, charmColor, charmName, charmText } from '../game/luckyCharms';
-import { MYSTERY_ICON, MYSTERY_NAME, bonusRunsHint, openMoreTables } from '../game/mysteries';
+import { openMoreTables } from '../game/mysteries';
 import { collectionTotals } from '../game/handCollection';
 import type { GameState } from '../game/state';
 import { formatMoney } from '../utils/format';
@@ -163,15 +162,6 @@ export function openBonusPicker(state: GameState): void {
 // ── Their tab (panels/BonusPanel.ts) ─────────────────────────────────────
 
 /** On the Challenges tab until they open: something is coming, and how to get it. */
-export function bonusMystery(state: GameState): HTMLElement {
-  return shelf({
-    slug: 'bonus', title: MYSTERY_NAME, layout: 'free',
-    body: h('div', { class: 'fx-lucky__locked' },
-      h('span', { class: 'fx-lucky__what', aria: { hidden: 'true' } }, MYSTERY_ICON),
-      h('div', {}, h('b', {}, MYSTERY_NAME), h('span', {}, `🔒 ${bonusRunsHint(state)}`))),
-  });
-}
-
 /** PLAY, or the terms of the run under way. */
 export function bonusShelf(state: GameState): HTMLElement {
   const b = state.bonus, r = state.bonusRun;

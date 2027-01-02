@@ -43,7 +43,7 @@ import { STOPPED, tourDue } from './CollectionFinish';
 import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
-import { playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { jackpotSteps, playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
 import { leaderboardSteps, startOpeningTour } from './openingTour';
 import {
@@ -73,8 +73,8 @@ interface Intro {
 /** Who explains what (Tutorial.ts puts their face on it). The Floor Manager has
  *  the tables, the Pit Boss anything you win, the Casino Manager the rest. */
 const TEACHER: Record<IntroId, StaffRole> = {
-  multi_hand: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
-  first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
+  multi_hand: 'floor', tip_jar: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
+  jackpot: 'pit', first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
   stay_or_go: 'casino', two_books: 'casino', talent_reset: 'casino', automation: 'casino', moving_day: 'casino',
@@ -84,13 +84,29 @@ const price = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
 
 // The manager is talking: a sentence or two a step, about 20 words, one idea.
 const WORDS: Record<IntroId, Intro> = {
+  jackpot: { steps: jackpotSteps },
   shared_goal: {
     back: true,
     steps: (s) => [{
-      target: '.fx-hud__turns', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
+      target: '.fx-hud__strip', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
       title: 'Our Goal: 52!',
       body: `Every player is hunting for all 52! orders of a deck. You've found ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')}! This is everyone's total: press it any time.`,
     }, ...(hasDefaultName(s.profile) ? leaderboardSteps(s) : [])],
+  },
+  tip_jar: {
+    back: true,
+    steps: () => [{
+      target: '.fx-prod[data-id="tip_jar"]', view: 'shop', settleMs: 200, padding: 4,
+      title: 'New: Bigger Tip Jars',
+      body: 'My jars are on the small side, boss. Each level here makes every table\'s jar hold more when it\'s full.',
+    }],
+  },
+  full_floor: {
+    steps: () => [{
+      target: '.fx-hud__full', placement: 'top', view: 'game', padding: 4,
+      title: 'New: Full-Screen Floor',
+      body: 'Want to watch every table at once? This gives the floor the whole screen. SHUFFLE stays right where it is.',
+    }],
   },
   hand_upgrades: {
     back: true,
@@ -142,7 +158,7 @@ const WORDS: Record<IntroId, Intro> = {
       body: 'Your tables shuffle by themselves now. This turns it off and on. Pressing SHUFFLE still adds extra.',
     }, {
       target: '.fx-prod[data-id="speed"]', view: 'automation', settleMs: 200, padding: 4,
-      title: 'New: Automation Tab',
+      title: 'New: Control Room',
       body: 'All that runs by itself is in here. Start with Auto Speed: each level makes every table shuffle faster.',
     }, {
       target: '.fx-prod[data-id="night_safe"]', view: 'automation', padding: 4,
@@ -156,12 +172,12 @@ const WORDS: Record<IntroId, Intro> = {
   },
   first_charm: {
     steps: (s) => [{
-      target: '.fx-lucky__auto', view: 'manage', office: 'charms', settleMs: 200, padding: 6,
+      target: '.fx-lucky__auto', view: 'manage', office: 'tables', settleMs: 200, padding: 6,
       tryIt: () => s.pit.charms.some((c) => c.tableId !== null),
       title: 'Your First Lucky Charm',
       body: 'A charm only works on a table. Press AUTO-PLACE BEST and it goes where it earns the most.',
     }, {
-      target: '.fx-ltable.is-on', view: 'manage', office: 'charms', settleMs: 200, padding: 4,
+      target: '.fx-ltable.is-on', view: 'manage', office: 'tables', settleMs: 200, padding: 4,
       title: 'Working for You',
       body: `Its hand or suit pays more here now. A table has ${LUCKY_SLOTS} slots. Moving charms is free, and you keep them for good.`,
     }],
@@ -447,8 +463,10 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.hot, 'Hot tables', lesson('hot')],
     [rushUnlocked(state) && state.fmLessons.popularity, 'Popularity and Rush Hour', lesson('popularity')],
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
+    intro('full_floor'), intro('tip_jar'),
     intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('daily_push'), intro('bonus_runs'),
-    [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
+    [state.staff.pit, 'Pit Boss', () => startPitBossTour(state, true)],
+    [state.staff.pit, INTROS.jackpot.name, () => play(state, 'jackpot')],
     intro('hand_upgrades'),
     intro('first_charm'),
     intro('payouts'),
@@ -461,7 +479,7 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
   // In a bonus run, only what's on that floor: the rest is back home.
   if (state.bonusRun) {
     const here = ['The basics', 'Scored and found hands', 'Floor Manager', 'Hot tables', 'Popularity and Rush Hour', 'Visitors',
-      ...(['multi_hand', 'chain', 'auto_shuffle'] as const).map((id) => INTROS[id].name)];
+      ...(['multi_hand', 'chain', 'auto_shuffle', 'full_floor'] as const).map((id) => INTROS[id].name)];
     return { helps: all.filter(([open, name]) => open && here.includes(name)).map(([, name, replay]) => ({ name, replay })), more: false };
   }
   const helps = all.filter(([open]) => open).map(([, name, replay]) => ({ name, replay }));

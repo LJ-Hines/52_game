@@ -58,7 +58,7 @@ export const BOUNTIES: Record<BountyId, BountyDef> = {
     blocked: (s) => tableUpgradesOpen(s.angel.levels) ? null : `Learn ${ANGEL_UPGRADES.table_upgrades!.name} in the Talent Ledger`,
   },
   pit: {
-    name: "Boss's Favourite", icon: '◎', art: 'challenge_champion', targets: [5, 15],
+    name: "Boss's Favourite", icon: '◎', art: 'challenge_champion', targets: [5, 10],
     desc: 'Click the Pit Boss on the casino floor to take one on.',
     goal: (n) => `Finish ${count(n)} Pit Boss Jobs in one run`,
     have: (s) => s.pit.completed - s.bounties.pitFrom, show: count,

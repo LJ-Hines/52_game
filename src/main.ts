@@ -33,15 +33,30 @@ import './styles/phone-pager.css';
 import './styles/tagbox.css';
 import './styles/card-art.css';
 import './styles/hand-popups.css';
+import './styles/deck-view.css';
 import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';
+import './styles/table-head.css';
 import './styles/goal-cards.css';
 import './styles/bonus.css';
 import './styles/push.css';
 import './styles/daily-automation.css';
 import './styles/steady.css';
+import './styles/full-floor.css';
 import './styles/title.css';
+import './styles/top-box.css';
+import './styles/fame.css';
+import './styles/shop.css';
+import './styles/trophies-hands.css';
+import './styles/vault-workshop.css';
+import './styles/back-room.css';
+import './styles/back-office.css';
+import './styles/job-board.css';
+import './styles/reward-reel.css';
+import './styles/ask.css';
+import './styles/welcome-back.css';
+import './styles/icon-font.css';
 
 import { GameState } from './game/state';
 import { ShuffleEngine, type AwayResult } from './game/shuffle';
@@ -160,7 +175,7 @@ function startApp(): void {
     offlineSummary = null;
     queueMicrotask(() => {
       document.body.appendChild(
-        WelcomeBackModal({ state: state.home ?? state, summary }),
+        WelcomeBackModal({ state: state.home ?? state, purchases: homeParts()?.purchases ?? purchases, summary }),
       );
     });
   }
@@ -264,7 +279,7 @@ document.addEventListener('visibilitychange', () => {
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     const summary = result;
-    const show = (): void => { document.body.appendChild(WelcomeBackModal({ state: casino.state, summary })); };
+    const show = (): void => { document.body.appendChild(WelcomeBackModal({ state: casino.state, purchases: casino.purchases, summary })); };
     // A run finished meanwhile: say so before its party and walkthrough start.
     if (summary.rounds && !helpOpen()) show(); else whenHelpDone(show);
   }

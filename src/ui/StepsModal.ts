@@ -21,7 +21,7 @@ interface Deps {
   purchases: Purchases;
   /** What the button to the current step's place says, by link. */
   goLabel: (link: NonNullable<GuideLink>) => string;
-  onGo: (link: NonNullable<GuideLink>, talent?: string) => void;
+  onGo: (link: NonNullable<GuideLink>, step: string, talent?: string) => void;
 }
 
 const REFRESH_MS = 500;
@@ -44,7 +44,8 @@ export function StepsModal({ state, purchases, goLabel, onGo }: Deps): HTMLEleme
   const nowFill = h('span', { class: 'fx-goal__fill' });
   let link: GuideLink = null;
   let talent: string | undefined;
-  const go = h('button', { class: 'fx-hire__yes fx-steps__go', type: 'button', onClick: () => { if (link) { close(); onGo(link, talent); } } });
+  let step = '';
+  const go = h('button', { class: 'fx-hire__yes fx-steps__go', type: 'button', onClick: () => { if (link) { close(); onGo(link, step, talent); } } });
   const now = h('section', { class: `${tagBoxClass('mint')} fx-steps__now` }, nowTag, nowText, nowHint, h('span', { class: 'fx-goal__bar' }, nowFill), go);
 
   // ── The chapters ──
@@ -57,7 +58,7 @@ export function StepsModal({ state, purchases, goLabel, onGo }: Deps): HTMLEleme
 
   function sync(): void {
     const v = guideOverview(state, purchases);
-    link = v.now.link; talent = v.now.talent;
+    link = v.now.link; talent = v.now.talent; step = v.now.id;
     nowTag.textContent = v.now.label;
     nowText.textContent = v.now.text;
     nowHint.textContent = v.now.hint;

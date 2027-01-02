@@ -15,6 +15,7 @@
 import { TWO_ROUND_CASH_OUTS, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { bountiesOpen } from './bounties';
 import { keepTableOwned } from './keptTable';
+import { tipJarCost } from './floorManager';
 import { houseRulesOpen } from './houseRules';
 import { POOL_MIN_OWN } from './milestones';
 import { AUTO_KINDS, autoBuys, autoOwned, forgeOwned } from './prestigePerks';
@@ -25,9 +26,9 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'jackpot', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal',
+  'table_types', 'bounties', 'two_books', 'house_rules', 'tip_jar', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -55,6 +56,9 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') === 0 && s.angel.angelsBanked >= 1,
     met: (s) => cashOuts(s) > 0,
   },
+  // The Pit Boss's own tour shows it. This is for anyone who met him before it
+  // did (January 2027). Until it's seen, a cloth covers the board (CasinoFloor).
+  jackpot: { name: 'The jackpot', prompt: true, due: (s) => !s.bonusRun && s.staff.pit, met: () => false },
   auto_shuffle: { name: 'Auto-Shuffle', prompt: true, due: (s) => s.shop.autoShuffleUnlocked },
   chain: { name: 'Shuffle Chain', prompt: true, due: (s) => s.shop.comboUnlocked },
   first_charm: {
@@ -95,6 +99,16 @@ export const INTROS: Record<IntroId, IntroDef> = {
   // The opening tour says it first; this is once the player has a real share.
   // New in January 2027, so older saves are shown it as well.
   shared_goal: { name: 'Everyone\'s goal: 52!', due: (s) => !s.bonusRun && s.shuffleArchive.uniqueCount >= POOL_MIN_OWN, met: () => false },
+  // Once there's a jar behind the player and the cash for a bigger one. New in
+  // January 2027, so older saves are shown it as well.
+  tip_jar: {
+    name: 'Bigger Tip Jars',
+    due: (s) => !s.bonusRun && s.staff.floor && s.tipJarsCollected > 0 && s.shop.tipJarTier === 0 && s.cash >= tipJarCost(0),
+    met: () => false,
+  },
+  // From the third table on there's more floor than fits. New in January 2027,
+  // so older saves are shown it as well.
+  full_floor: { name: 'Full-screen floor', due: (s) => !s.bonusRun && s.tables.length >= 3, met: () => false },
   two_books: { name: 'Two full books a run', due: (s) => cashOuts(s) >= TWO_ROUND_CASH_OUTS, met: () => false },
   house_rules: {
     name: 'House Rules',

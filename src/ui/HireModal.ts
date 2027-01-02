@@ -59,7 +59,7 @@ function duties(role: StaffRole): [string, string][] {
   }
   if (role === 'pit') {
     return [
-      ['PIT BOSS JOBS', 'Click me and pick one of three jobs, each at one of your tables. I\'ll start the clock.'],
+      ['PIT BOSS JOBS', 'Click me and pick one of three jobs, each at one of your tables. I\'ll take you there and start the clock.'],
       ['REWARD BOXES', 'Beat the clock and you win a box. It holds a Lucky Charm or, 1 time in 10, the JACKPOT.'],
       ['LUCKY CHARMS', `Each makes one hand or suit pay more at a table. Put them on in the MANAGE tab, ${LUCKY_SLOTS} a table.`],
     ];
@@ -119,7 +119,7 @@ export function HireModal({ state, role, onClose }: Deps): HTMLElement {
       hireStaff(state, role);
       // The Floor Manager and Pit Boss show you around instead (once per browser).
       if (role === 'floor' && !Tutorial.hasSeenKey(FM_TOUR_FLAG_KEY)) { close(); startFloorManagerTour(); return; }
-      if (role === 'pit' && !Tutorial.hasSeenKey(PB_TOUR_FLAG_KEY)) { close(); startPitBossTour(); return; }
+      if (role === 'pit' && !Tutorial.hasSeenKey(PB_TOUR_FLAG_KEY)) { close(); startPitBossTour(state); return; }
       // So does the Casino Manager, at Table 1's pay table.
       if (role === 'casino' && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) { close(); startPayTableTour(state); return; }
       welcome();

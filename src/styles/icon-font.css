@@ -1,0 +1,11 @@
+/* The game's own pixel icons for the emoji it uses (drawn in
+   scripts/make-icon-font.py). They carry the names of the two pixel fonts, so
+   any text in the game shows them, in its own colour, and never the phone's. */
+@font-face {
+  font-family: 'VT323'; font-weight: 400; font-display: block; src: url('./icons.woff2') format('woff2');
+  unicode-range: U+1F525, U+1F512, U+1F4B0, U+1F3DB, U+1FAD9, U+26A1, U+23F1, U+2699, U+270B, U+1F3AF, U+1F3C6, U+1F389, U+1F3A9, U+1F4CB, U+1F4DC, U+1F6E1, U+26D3, U+2618, U+2668, U+2728, U+261D, U+26A0, U+267B, U+2B06, U+2709, U+2692, U+FE0E-FE0F;
+}
+@font-face {
+  font-family: 'Press Start 2P'; font-weight: 400; font-display: block; src: url('./icons.woff2') format('woff2');
+  unicode-range: U+1F525, U+1F512, U+1F4B0, U+1F3DB, U+1FAD9, U+26A1, U+23F1, U+2699, U+270B, U+1F3AF, U+1F3C6, U+1F389, U+1F3A9, U+1F4CB, U+1F4DC, U+1F6E1, U+26D3, U+2618, U+2668, U+2728, U+261D, U+26A0, U+267B, U+2B06, U+2709, U+2692, U+FE0E-FE0F;
+}

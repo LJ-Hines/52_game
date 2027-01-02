@@ -19,6 +19,7 @@ import { decodeHand } from '../game/handCollection';
 import { getRowDef } from '../game/handUpgrades';
 import { rewardText, trialReward } from '../game/mysteries';
 import { popupOn, onPopupChange } from '../game/popups';
+import { autoOn } from '../game/prestigePerks';
 import type { Purchases } from '../game/purchase';
 import { rushBonus, rushDurationMs } from '../game/rushHour';
 import { HOT } from '../game/floorManager';
@@ -196,12 +197,13 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
   offs.push(events.on('challenge', ({ phase, quit }) => {
     if (phase === 'start' || quit) return;
     const won = phase === 'complete';
+    if (won && !autoOn(state, 'pit')) return; // JobDoneModal says it.
     say({
       tag: won ? 'PIT BOSS JOB DONE' : 'PIT BOSS JOB OVER', tone: won ? 'green' : 'silver', icon: '◎', rank: won ? 3 : 2,
       go: won ? 'OPEN IT' : 'FLOOR',
       text: won ? 'You won a reward box' : 'Out of time',
       sub: won ? 'It is waiting in the Back Office' : 'See the Pit Boss for another go',
-      to: won ? { view: 'manage', office: 'charms', find: '.fx-lucky__boxes' } : { view: 'game', table: null },
+      to: won ? { view: 'manage', office: 'tables', find: '.fx-lucky__boxes' } : { view: 'game', table: null },
     });
   }));
 

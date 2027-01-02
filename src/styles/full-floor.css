@@ -1,0 +1,68 @@
+/* =====================================================================
+   The casino floor on the whole screen (ui/fullFloor.ts). `app-floor` is on
+   the app while it's open. Left on show: the floor, FloorBar.ts and SHUFFLE
+   (and a bonus run's own bar, which has its clock).
+   ===================================================================== */
+.fx-corners { display: inline-grid; place-items: center; }
+.fx-corners svg { display: block; width: 12px; height: 12px; }
+.fx-hud__full { display: grid; place-items: center; padding: 0; }
+
+/* Three in a column are no taller than the cash boxes beside them. */
+@media (min-width: 601px) { .fx-hud__btns .fx-hud__help { height: 32px; } }
+
+.fx-floorbar { display: none; }
+.app-floor .fx-floorbar { flex: none; display: flex; align-items: center; gap: 6px; }
+.fx-floorbar__money {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-width: 0; height: 34px; padding: 0 9px; overflow: hidden; white-space: nowrap;
+  background: #0b0705; border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #5a4632;
+}
+.fx-floorbar__cash { font-size: 24px; line-height: 1; font-weight: normal; color: var(--fx-brass-hi); }
+.fx-floorbar__last { font-size: 20px; line-height: 1; color: #8fe0b0; }
+.fx-floorbar__btn {
+  position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 34px; padding: 0; cursor: pointer; touch-action: manipulation;
+  font-family: var(--font-body); font-size: 30px; line-height: 1; color: var(--fx-ink);
+  background: var(--fx-mint); border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 -3px 0 var(--fx-mint-dk), var(--fx-drop);
+}
+.fx-floorbar__btn::after { content: ''; position: absolute; inset: -5px -3px; }
+.fx-floorbar__btn:active { transform: translateY(2px); }
+.fx-floorbar__close { color: var(--fx-bar-text); background: var(--fx-bar); box-shadow: inset 0 2px 0 var(--fx-bar-hi), inset 0 -3px 0 var(--fx-bar-dk), var(--fx-drop); }
+
+.app-floor :is(.fx-hud, .fx-tabs, .fx-foot, .fx-rail, .fx-qs, .fx-goalstack, .casino-floor__zoom) { display: none !important; }
+body.fx-body .app-floor > .fx-main > .fx-game { grid-template-columns: minmax(0, 1fr); }
+
+/* Computers: the bar takes the goals' place in the strip, left of SHUFFLE. */
+@media (min-width: 861px) {
+  .app-floor .fx-floorbar {
+    position: absolute; z-index: 3; left: var(--rim); bottom: 38px;
+    width: calc(50% - var(--shuffle-half) - var(--rim) - 14px); max-width: 400px;
+  }
+}
+/* Tablets: the floor fills the window instead of the page scrolling. */
+@media (max-width: 860px) {
+  .fx-app.app-floor { height: calc(100dvh / var(--ui-zoom, 1)); }
+  body.fx-body .app-floor > .fx-main > .fx-game { flex: 1 1 auto; display: flex !important; flex-direction: column; gap: 8px; }
+  .app-floor .fx-game > .fx-stage { flex: 1 1 0; height: auto; }
+  .app-floor .fx-floorbar { order: 1; }
+}
+@media (max-width: 600px) {
+  .app-floor > .fx-top { margin: 0 -16px -6px; padding: 0; box-shadow: none; background: none; }
+  .app-floor > .fx-top > .fx-bbar { margin: 12px 8px 6px; width: auto; }
+  body.fx-body .fx-app.app-game.app-floor { padding-top: 0; }
+  body.fx-body .app-floor > .fx-main > .fx-game { gap: 6px; }
+  .app-floor .fx-floorbar { order: 0; }
+  /* The dock stays for the bonus timers that float above it. */
+  .app-floor .fx-dock { height: 0; margin-top: -6px; }
+  .app-floor .fx-dock > :not(.fx-offers__timed) { display: none; }
+  /* The floor goes edge to edge. */
+  .app-floor > .fx-main { margin-inline: -16px !important; }
+  .app-floor .fx-game > .fx-stage { padding: 0; border-width: 0 0 3px; box-shadow: none; }
+  .app-floor .fx-stage > .casino-floor { inset: 0; }
+  .app-floor .fx-stage.is-floor::after { inset: auto 0 0; }
+  .app-floor .fx-floorbar { padding-inline: 8px; }
+  body.fx-body .app-floor .fx-shufbar { margin-inline: 0; }
+  /* Zoomed in, it scrolls sideways as well. */
+  .app-floor .fx-stage > .casino-floor { overflow: auto; }
+  .app-floor .fx-stage .casino-floor__canvas { margin-inline: auto; touch-action: pan-x pan-y; }
+  .fx-dock__help .fx-hud__full { width: 32px; }
+}

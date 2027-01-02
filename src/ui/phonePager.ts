@@ -9,6 +9,8 @@
  *            Swiping left / right does the same.
  *            A tab that is one shelf shows PAGE 1 / 3, or a button per part
  *            when what each part starts with has a `data-page-name`.
+ *   fill     a `.fx-fill` block gets `--room`, the height left on the screen,
+ *            to stretch to (its CSS says how).
  *   ⓘ sign   the room's description (and the shelf's) opens from its sign.
  *
  * Panels keep rendering every shelf; this only hides what isn't on the
@@ -20,13 +22,13 @@ import { COMPACT_CARDS_MQ } from './paneKit';
 
 /** Things a page can be cut between, and the block (with its heading) each sits in. */
 const ITEMS = [
-  '.fx-shelf__items > :not([data-more])', '.fx-hrow', '.fx-urow', '.fx-ranks__row',
-  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-road', '.fx-ltable', '.fx-spare', '.fx-desk > *', '.fx-wanted__poster', '.fx-laps > *', '.fx-push__shelf > *',
+  '.fx-shelf__items > :not([data-more])', '.fx-hrow', '.fx-urow', '.fx-ranks__row', '.fx-ranks__open',
+  '.fx-ledger__page', '.fx-shelf__free > .fx-paper', '.fx-part', '.fx-ltable', '.fx-spare', '.fx-desk > *', '.fx-wanted__poster', '.fx-laps > *', '.fx-push__shelf > *',
   '.fx-msn__set', '.fx-auto-desk__btn', '.fx-auto-tables > *', '.fx-bgoal', '.fx-blog__row',
 ].join(', ');
 const BLOCKS = '.fx-bgoals, .fx-blog, .fx-msn, .fx-auto-desk, .fx-auto-tables, .fx-push__shelf, .fx-laps, .fx-wanted, .fx-lucky__grid, .fx-spares, .fx-desk, .fx-ranks, .fx-ledger, .fx-hrows, .fx-urows, .fx-shelf__items, .fx-shelf__free';
 /** Shown on a shelf's first part only, so later parts hold more. */
-const FIRST_PART_ONLY = '.fx-podium, .fx-wanted__top';
+const FIRST_PART_ONLY = '.fx-fame__stage, .fx-wanted__top';
 /** Space kept clear under the last tile: frame, padding and a little air. */
 const BOTTOM_GAP = 16;
 
@@ -74,7 +76,7 @@ export function phonePager(root: HTMLElement, opts: {
   root.appendChild(bar);
 
   // The sign doubles as the ⓘ button for the descriptions hidden on phones.
-  const sign = root.querySelector<HTMLElement>('.fx-front__sign, .fx-shop__sign');
+  const sign = root.querySelector<HTMLElement>('.fx-front__sign');
   const about = h('p', {}, '');
   const blurb = h('p', {}, '');
   const info = h('button', {
@@ -82,7 +84,7 @@ export function phonePager(root: HTMLElement, opts: {
   }, 'i');
   sign?.append(info, h('div', { class: 'fx-paged__about' }, about, blurb));
   const setInfo = (open: boolean): void => {
-    if (open) about.textContent = sign?.querySelector('.fx-front__sub, .fx-shop__sign-sub')?.textContent ?? '';
+    if (open) about.textContent = sign?.querySelector('.fx-front__sub')?.textContent ?? '';
     sign?.classList.toggle('is-info', open);
     info.setAttribute('aria-expanded', String(open));
   };
@@ -115,7 +117,8 @@ export function phonePager(root: HTMLElement, opts: {
     const blockOf = (el: HTMLElement): Element => el.closest(BLOCKS) ?? el.parentElement!;
     let room = limit - box(blockOf(items[0]!)).top;
     // The desk is a frame round its boxes: leave room for its lower edge.
-    const desk = items[0]!.closest('.fx-desk');
+    // (And the Hall of Fame has your own box under the list.)
+    const desk = items[0]!.closest('.fx-desk, .fx-fame');
     if (desk) room -= box(desk).bottom - box(items[items.length - 1]!).bottom;
     let block: Element | null = null;
     let heading = 0;
@@ -154,12 +157,16 @@ export function phonePager(root: HTMLElement, opts: {
     if (cur < 0) { cur = 0; at.part = 0; at.shelf = all[0]!.slug; }
     const page = all[cur]!;
     for (const p of all) for (const s of p.shelves) isOff(s, p !== page);
+    root.dataset.page = page.slug;
 
     const items = within(page, ITEMS);
     // A tile's pop-up is out of the flow, so keep the page as it was cut. Same
     // while typing: the phone's keyboard shrinks the screen, and a fresh cut
     // could move the text box to another page.
+    const fills = within(page, '.fx-fill');
     if (!root.querySelector('.fx-pop') && !typing()) {
+      // (Cut at its natural height, stretched afterwards.)
+      for (const el of fills) el.style.removeProperty('--room');
       for (const el of within(page, '.fx-off')) isOff(el, false);
       const freed = within(page, FIRST_PART_ONLY).reduce((n, el) => n + el.offsetHeight, 0);
       const fit = (withBar: boolean): number[] => {
@@ -180,6 +187,10 @@ export function phonePager(root: HTMLElement, opts: {
       const own = items.filter((el) => b.contains(el));
       isOff(b, own.length ? own.every((el) => el.classList.contains('fx-off')) : from > 0);
     }
+
+    // Pages that fill the screen, so nothing is left over at the bottom.
+    const floor = window.innerHeight - (all.length > 1 || cuts.length > 1 ? bar.offsetHeight : 0) - BOTTOM_GAP;
+    for (const el of fills) el.style.setProperty('--room', `${Math.floor(floor - window.scrollY - box(el).top) - 2}px`);
 
     const text = within(page, '.fx-shelf__sign > p').map((p) => p.textContent).join(' ');
     if (blurb.textContent !== text) blurb.textContent = text;

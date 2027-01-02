@@ -12,8 +12,8 @@ import type { Item } from './shopItems';
 const priceText = (n: number, cur: 'cash' | 'chips'): string =>
   cur === 'chips' ? `♟ ${n.toLocaleString()}` : formatMoney(n);
 
-/** `preview`: only to read, so no BUY button. */
-export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } = {}): HTMLElement {
+/** `preview`: only to read, so no BUY button. `fresh`: just opened, so it says NEW. */
+export function productCard(it: Item, o: { flash?: boolean; preview?: boolean; fresh?: boolean } = {}): HTMLElement {
   if (it.mystery) return mysteryCard(it.id, it.lockReason ?? '');
   const sold = it.state === 'owned' || it.state === 'maxed';
   const price = priceText(it.price, it.currency);
@@ -24,7 +24,7 @@ export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } 
 
   let foot: HTMLElement | null;
   if (it.state === 'locked') {
-    foot = h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), it.lockReason ?? 'Locked');
+    foot = h('div', { class: 'fx-prod__lock' }, h('span', { aria: { hidden: 'true' } }, '🔒'), h('span', {}, it.lockReason ?? 'Locked'));
   } else if (sold) {
     foot = h('div', { class: 'fx-prod__sold' }, it.state === 'owned' ? '✓ IN YOUR COLLECTION' : '★ FULLY UPGRADED');
   } else if (it.state === 'buy' && o.preview) {
@@ -34,7 +34,7 @@ export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } 
       h('b', {}, it.buyLabel ?? 'BUY'), h('span', {}, price));
   } else {
     foot = h('div', { class: 'fx-prod__save', dataset: { save: it.id } },
-      h('span', { class: 'fx-prod__save-bar' }, h('span', { class: 'fx-prod__save-fill' })),
+      h('span', { class: 'fx-prod__save-bar' }, h('span', { class: 'fx-prod__save-fill' }), h('b', { class: 'fx-prod__save-price' }, price)),
       h('span', { class: 'fx-prod__save-text' }, ''));
   }
 
@@ -46,6 +46,7 @@ export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } 
     h('div', { class: 'fx-prod__window' },
       ...windowArt(it.id, it.icon),
       pips,
+      o.fresh ? h('span', { class: 'fx-prod__new' }, 'NEW') : null,
       !sold ? h('span', { class: 'fx-prod__tag' }, price) : null,
       it.state === 'buy' ? h('span', { class: 'fx-prod__ribbon' }, 'READY') : null,
       sold ? h('span', { class: 'fx-prod__stamp' }, it.state === 'owned' ? 'SOLD' : 'MAXED') : null,
@@ -53,7 +54,7 @@ export function productCard(it: Item, o: { flash?: boolean; preview?: boolean } 
     ),
     cardInfo(it.title,
       it.effect ? h('p', { class: 'fx-prod__effect' }, it.effect) : null,
-      h('p', { class: 'fx-prod__desc' }, it.desc),
+      h('p', { class: 'fx-prod__desc', title: it.desc }, it.desc),
       it.note ? h('p', { class: 'fx-prod__note' }, it.note) : null),
     foot,
   );
