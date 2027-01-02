@@ -69,8 +69,14 @@ export function openOfficePage(to: OfficePage): void {
   wanted = to;
   document.dispatchEvent(new Event(PAGE_EVENT));
 }
+/** The spare charm to turn to, next time CHARMS is drawn. */
+let spareWanted: number | null = null;
+export function showSpareCharm(id: number): void { spareWanted = id; }
 /** Sections are named apart from the Shop's, which has a TABLES of its own. */
 const slugOf = (p: OfficePage): string => `mg-${p}`;
+
+/** Spare charms that are exactly alike. */
+interface CharmStack { charm: LuckyCharm; ids: number[] }
 
 const CHARMS_BLURB = 'Each charm makes one hand or one suit pay more on its table. Match them to what a table does best and they multiply.';
 
@@ -115,19 +121,19 @@ export function ManagePanel(deps: Deps): HTMLElement {
   );
 
   /** Charms that are exactly alike share a line. */
-  function charmStacks(list: LuckyCharm[]): { charm: LuckyCharm; n: number }[] {
-    const by = new Map<string, { charm: LuckyCharm; n: number }>();
+  function charmStacks(list: LuckyCharm[]): CharmStack[] {
+    const by = new Map<string, CharmStack>();
     for (const c of list) {
       const key = `${c.rarity} ${c.target}`;
       const same = by.get(key);
-      if (same) same.n++; else by.set(key, { charm: c, n: 1 });
+      if (same) same.ids.push(c.id); else by.set(key, { charm: c, ids: [c.id] });
     }
     return [...by.values()];
   }
 
   /** A table's line: its charms, with room for more. Phones show the charms as
    *  pictures, and a tap opens the line as a pop-up to change them. */
-  function tableRow(t: TableState, spares: { charm: LuckyCharm; n: number }[]): HTMLElement {
+  function tableRow(t: TableState, spares: CharmStack[]): HTMLElement {
     const on = charmsOn(state, t.id).sort(sortCharms);
     const empty = openSlotsAt(t);
     const slots = on.length + empty;
@@ -149,17 +155,17 @@ export function ManagePanel(deps: Deps): HTMLElement {
         ...Array.from({ length: empty }, () => spares.length
           ? h('select', { class: 'fx-ltable__add', dataset: { addTo: String(t.id) }, aria: { label: `Add a charm to table ${t.id}` } },
             h('option', { value: '' }, slots > 2 ? '+ ADD' : '+ ADD A CHARM'),
-            ...spares.map(({ charm, n }) => h('option', { value: String(charm.id) }, `${charmLabel(charm.target)} ${charmPct(charm)} · ${RARITIES[charm.rarity].label}${n > 1 ? ` (${n})` : ''}`)))
+            ...spares.map(({ charm, ids: { length: n } }) => h('option', { value: String(charm.id) }, `${charmLabel(charm.target)} ${charmPct(charm)} · ${RARITIES[charm.rarity].label}${n > 1 ? ` (${n})` : ''}`)))
           : h('div', { class: 'fx-ltable__empty' }, 'EMPTY SLOT'))),
     );
   }
 
   /** A spare charm's line: PLACE (phones: the whole line) opens the list of tables. */
-  const spareRow = ({ charm: c, n }: { charm: LuckyCharm; n: number }): HTMLElement =>
-    h('div', { class: 'fx-srow', style: { '--rc': RARITIES[c.rarity].color, '--hc': charmColor(c.target) }, title: charmText(c) },
+  const spareRow = ({ charm: c, ids }: CharmStack): HTMLElement =>
+    h('div', { class: 'fx-srow', dataset: { charms: ids.join(' ') }, style: { '--rc': RARITIES[c.rarity].color, '--hc': charmColor(c.target) }, title: charmText(c) },
       charmArt(c.target),
       h('div', { class: 'fx-srow__txt' },
-        h('b', {}, charmLabel(c.target), n > 1 ? h('em', {}, ` ×${n}`) : null),
+        h('b', {}, charmLabel(c.target), ids.length > 1 ? h('em', {}, ` ×${ids.length}`) : null),
         h('span', {}, charmPct(c), h('small', {}, RARITIES[c.rarity].label))),
       h('span', { class: 'fx-srow__put' }, 'PLACE'),
       tablePicker(c));
@@ -195,12 +201,14 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const line = parseFloat(style.getPropertyValue('--line-h')) || 40;
     const cols = style.gridTemplateColumns.split(' ').length;
     const n = Math.max(3, Math.floor((rows.clientHeight + gap) / (line + gap))) * cols;
-    if (n === spareRoom) return;
+    if (n === spareRoom) { spareWanted = null; return; }
     spareRoom = n;
     view.refresh();
   }
   function charmsSection(open: boolean): HTMLElement {
     const stacks = charmStacks(spareCharms());
+    const at = spareWanted === null ? -1 : stacks.findIndex((s) => s.ids.includes(spareWanted!));
+    if (at >= 0) sparePage = Math.floor(at / spareRoom);
     const pages = Math.max(1, Math.ceil(stacks.length / spareRoom));
     sparePage = Math.min(sparePage, pages - 1);
     const turn = (by: number, label: string, arrow: string): HTMLElement => h('button', {
