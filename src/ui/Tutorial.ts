@@ -52,8 +52,9 @@ export interface TutorialStep {
    *  when the step opens. */
   scene?: 'floor' | 'table';
   /** One-off action when the step opens: zoom to the back wall, fit the
-   *  floor, press SHUFFLE, or look at the tour's Casino Manager. */
-  action?: 'wall' | 'fit' | 'shuffle' | 'host';
+   *  floor, press SHUFFLE, look at the tour's Casino Manager, unveil the
+   *  jackpot board, or look at the Pit Boss. */
+  action?: 'wall' | 'fit' | 'shuffle' | 'host' | 'jackpot' | 'pit';
   /** Table 1's pay table window is open for this step. */
   payTable?: boolean;
   /** The player can use the highlighted thing during this step. The tour
@@ -67,6 +68,9 @@ export interface TutorialStep {
   goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
+  /** Something happens on the floor first: watch it in full light for this many
+   *  ms (a press skips ahead), and only then dim the rest and say the words. */
+  showFirst?: number;
   /** Phones: what's different about this step there. */
   phone?: Partial<Pick<TutorialStep, 'target' | 'title' | 'body' | 'placement'>>;
 }
@@ -76,7 +80,7 @@ export interface TourEventDetail {
   start?: boolean;
   end?: boolean;
   scene?: 'floor' | 'table';
-  action?: 'wall' | 'fit' | 'shuffle' | 'host';
+  action?: 'wall' | 'fit' | 'shuffle' | 'host' | 'jackpot' | 'pit';
   view?: ViewId;
   office?: OfficePage;
   payTable?: boolean;
@@ -132,8 +136,11 @@ export class Tutorial {
   private field: HTMLInputElement | null = null;
   private tabRing: HTMLDivElement | null = null;
   private dim: HTMLDivElement | null = null;
-  /** Set while the Casino Manager is still walking in: nothing is said yet. */
+  /** Set while the Casino Manager is still walking in, or a step is showing
+   *  something first: nothing is said yet. */
   private entering = 0;
+  /** The step that has had its `showFirst`. */
+  private shown = -1;
 
   private readonly resizeHandler = (): void => this.reposition();
   private readonly keyHandler = (e: KeyboardEvent): void => {
@@ -245,8 +252,9 @@ export class Tutorial {
   }
 
   back(): void {
-    if (!this.active || this.idx === 0) return;
+    if (!this.active || this.idx === 0 || this.entering) return;
     this.idx -= 1;
+    this.shown = -1;
     this.render();
   }
 
@@ -319,6 +327,12 @@ export class Tutorial {
     }
     for (const t of this.timers) window.clearTimeout(t);
     this.timers = [];
+    if (step.showFirst && this.shown !== this.idx && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.shown = this.idx;
+      this.overlay?.classList.add('is-entering');
+      this.entering = window.setTimeout(() => this.arrived(), step.showFirst);
+      return;
+    }
     this.reveal(step);
     const settle = step.settleMs ?? 0;
     for (const ms of [60, settle, settle + 350]) {

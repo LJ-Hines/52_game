@@ -25,7 +25,7 @@ import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'jackpot', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
   'table_types', 'bounties', 'two_books', 'house_rules', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
 ] as const;
@@ -55,6 +55,9 @@ export const INTROS: Record<IntroId, IntroDef> = {
     due: (s) => cashOuts(s) > 0 && perkLevel(s.angel.levels, 'more_tables') === 0 && s.angel.angelsBanked >= 1,
     met: (s) => cashOuts(s) > 0,
   },
+  // The Pit Boss's own tour shows it. This is for anyone who met him before it
+  // did (January 2027). Until it's seen, a cloth covers the board (CasinoFloor).
+  jackpot: { name: 'The jackpot', prompt: true, due: (s) => !s.bonusRun && s.staff.pit, met: () => false },
   auto_shuffle: { name: 'Auto-Shuffle', prompt: true, due: (s) => s.shop.autoShuffleUnlocked },
   chain: { name: 'Shuffle Chain', prompt: true, due: (s) => s.shop.comboUnlocked },
   first_charm: {

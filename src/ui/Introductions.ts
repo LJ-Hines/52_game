@@ -43,7 +43,7 @@ import { STOPPED, tourDue } from './CollectionFinish';
 import { addHelpDue } from './helpFirst';
 import { startCashOutTour } from './CashOutTour';
 import { startPayTableTour } from './PayTableTour';
-import { playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
+import { jackpotSteps, playLesson, startFloorManagerTour, startPitBossTour } from './StaffTours';
 import { selectTalent } from './TalentLedger';
 import { leaderboardSteps, startOpeningTour } from './openingTour';
 import {
@@ -74,7 +74,7 @@ interface Intro {
  *  the tables, the Pit Boss anything you win, the Casino Manager the rest. */
 const TEACHER: Record<IntroId, StaffRole> = {
   multi_hand: 'floor', full_floor: 'floor', chain: 'floor', auto_buy: 'floor', payouts: 'floor', table_types: 'floor',
-  first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
+  jackpot: 'pit', first_charm: 'pit', charm_forge: 'pit', challenges: 'pit', one_table: 'pit', daily_wanted: 'pit',
   bounties: 'pit', house_rules: 'pit', bonus_runs: 'pit',
   shared_goal: 'casino', daily_push: 'casino', auto_shuffle: 'casino', hand_upgrades: 'casino', first_chip: 'casino',
   stay_or_go: 'casino', two_books: 'casino', talent_reset: 'casino', automation: 'casino', moving_day: 'casino',
@@ -84,6 +84,7 @@ const price = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
 
 // The manager is talking: a sentence or two a step, about 20 words, one idea.
 const WORDS: Record<IntroId, Intro> = {
+  jackpot: { steps: jackpotSteps },
   shared_goal: {
     back: true,
     steps: (s) => [{
@@ -456,7 +457,8 @@ export function unlockedHelps(state: GameState): { helps: Help[]; more: boolean 
     [state.staff.floor && state.fmLessons.visitors, 'Visitors', lesson('visitors')],
     intro('full_floor'),
     intro('challenges'), intro('daily_wanted'), intro('one_table'), intro('daily_push'), intro('bonus_runs'),
-    [state.staff.pit, 'Pit Boss', () => startPitBossTour(true)],
+    [state.staff.pit, 'Pit Boss', () => startPitBossTour(state, true)],
+    [state.staff.pit, INTROS.jackpot.name, () => play(state, 'jackpot')],
     intro('hand_upgrades'),
     intro('first_charm'),
     intro('payouts'),

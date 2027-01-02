@@ -34,7 +34,7 @@ export function tourDue(state: GameState): (() => void) | null {
   if (payTablesUnlocked(state) && !Tutorial.hasSeenKey(PAY_TOUR_FLAG_KEY)) return () => startPayTableTour(state);
   if (state.currentView !== 'game') return null;
   if (state.staff.floor && Tutorial.cutShort(FM_TOUR_FLAG_KEY)) return () => startFloorManagerTour();
-  if (state.staff.pit && Tutorial.cutShort(PB_TOUR_FLAG_KEY)) return () => startPitBossTour();
+  if (state.staff.pit && Tutorial.cutShort(PB_TOUR_FLAG_KEY)) return () => startPitBossTour(state);
   return null;
 }
 

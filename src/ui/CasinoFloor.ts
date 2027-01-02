@@ -34,6 +34,8 @@ import { staffRuledOut,
   VISITOR_TUNING, VISITOR_NAMES, STAFF_ROLES, STAFF_ORDER, visitorAvailable, type Visitor, type StaffRole,
 } from '../game/visitors';
 import { pitMode, fmtGoal, luckySlots } from '../game/challenges';
+import { introSeen } from '../game/intros';
+import { cueNow } from '../game/gameAudio';
 import { RARITIES, RARITY_ORDER, charmColor, type CharmTarget, type LuckyCharm } from '../game/luckyCharms';
 import { rushActive, rushGrowing, rushMeter, rushBonus, rushUnlocked } from '../game/rushHour';
 import { ruleTableCap } from '../game/houseRules';
@@ -266,6 +268,17 @@ interface Deps {
 
 type BoardKey = 'lifetime' | 'unique' | 'best' | 'spare';
 
+/** The jackpot's unveiling, in ms from when the camera sets off: the cloth
+ *  drops, the digits spin, and they stop on the jackpot one by one. */
+const UNVEIL = { drop: 900, spin: 1_250, stop: 1_900, digit: 90, end: 4_200 };
+/** How long a tour lets it play before talking about it. */
+export const UNVEIL_MS = 3_200;
+/** Coins thrown out of the board as the digits stop: sideways and up, px/s. */
+const COINS = Array.from({ length: 16 }, (_, i) => ({
+  vx: (i - 7.5) * 9 + ((i * 7) % 5) * 3, vy: -46 - ((i * 13) % 34), at: (i * 37) % 260,
+}));
+const COIN_MS = 1_500, COIN_FALL = 130;
+
 /** UPGRADE tag on a full table: top-right corner, above the last-shuffle plate. */
 const TAG_TEXT = 'UPGRADE';
 const TAG_W = 7 * 4 - 1 + 6, TAG_H = 9;
@@ -277,10 +290,12 @@ const BOARD_W = 9 * 8 + 10, BOARD_H = 26;
 let BOARD_POS: Record<BoardKey, { x: number; y: number }> = {
   spare: { x: 79, y: 13 }, lifetime: { x: 186, y: 13 }, unique: { x: 372, y: 13 }, best: { x: 479, y: 13 },
 };
-const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands'; tip: string }[] = [
+const BOARDS: { key: BoardKey; view: 'archive' | 'leaderboard' | 'hands' | 'pit'; tip: string }[] = [
   { key: 'lifetime', view: 'leaderboard', tip: 'LEADERBOARD' },
   { key: 'unique', view: 'hands', tip: 'HANDS' },
   { key: 'best', view: 'archive', tip: 'ARCHIVE' },
+  // The jackpot is won through the Pit Boss, so it opens him (once he's hired).
+  { key: 'spare', view: 'pit', tip: 'PIT BOSS' },
 ];
 
 /** Pixel-person outfits (gambler, job applicant, the two managers). */
@@ -474,7 +489,7 @@ export class CasinoFloor {
 
     this.el = h('div', { class: 'casino-floor' },
       this.canvas,
-      this.hostSpot,
+      this.hostSpot, this.jackpotSpot, this.bossSpot,
       h('div', { class: 'casino-floor__hint' }, 'DRAG OR CLICK THE FLOOR TO SCROLL · CLICK A TABLE TO SIT'),
       h('div', { class: 'casino-floor__zoom' },
         zoomBtn('−', 'Zoom out', () => this.zoomStep(-1)),
@@ -604,6 +619,42 @@ export class CasinoFloor {
     if (this.locked()) { this.el.scrollTo({ top: this.cssH, behavior: this.reduced ? 'auto' : 'smooth' }); return; }
     this.cam.tx = VISITOR_X; this.cam.ty = VISITOR_STOP_Y; this.cam.tz = this.fitZoom();
     this.cam.rate = this.reduced ? 40 : 3;
+    this.clamp();
+  }
+
+  /** Tours: fly to the jackpot board and unveil it, show where the Pit Boss
+   *  stands, or go back to the whole floor (null). */
+  lookAt(what: 'jackpot' | 'pit' | null): void {
+    if (this.looking === what) return;
+    this.looking = what;
+    this.jackpotSpot.hidden = what !== 'jackpot';
+    this.bossSpot.hidden = what !== 'pit';
+    if (what === 'jackpot') this.unveilAt = -1;
+    if (what !== 'jackpot') this.fitView();
+  }
+  private looking: 'jackpot' | 'pit' | null = null;
+  /** When the jackpot's unveiling began. -1: as soon as the floor is drawn. */
+  private unveilAt: number | null = null;
+  private unveilRang = false;
+  /** Every frame while a tour looks at something: the floor may only just have
+   *  come back from a table, or changed size, and both move the camera. */
+  private holdLook(now: number): void {
+    if (!this.looking) return;
+    if (this.locked() && this.el.scrollTop > 0) this.el.scrollTop = 0;
+    if (this.looking === 'pit') {
+      // Computers: the floor's box may be too short to show the wall from home.
+      if (this.locked()) return;
+      this.cam.tx = W / 2; this.cam.ty = STAFF_POST.pit.y; this.cam.tz = this.fitZoom();
+      this.cam.rate = this.reduced ? 40 : 5;
+      this.clamp();
+      return;
+    }
+    if (this.unveilAt === -1) { this.unveilAt = now; this.unveilRang = false; }
+    const p = BOARD_POS.spare;
+    this.cam.tx = p.x + BOARD_W / 2;
+    this.cam.ty = p.y + BOARD_H / 2;
+    this.cam.tz = this.locked() ? this.fitZoom() * 1.9 : Math.max(4, this.fitZoom() + 1);
+    this.cam.rate = this.reduced ? 40 : 4;
     this.clamp();
   }
 
@@ -884,6 +935,7 @@ export class CasinoFloor {
   private boardAt(wx: number, wy: number): (typeof BOARDS)[number] | null {
     if (!this.deps.onOpenView) return null;
     for (const b of BOARDS) {
+      if (b.view === 'pit' && (!this.deps.state.staff.pit || !this.deps.onStaff)) continue;
       const p = BOARD_POS[b.key];
       if (wx >= p.x - 2 && wx <= p.x + BOARD_W + 2 && wy >= p.y - 2 && wy <= p.y + BOARD_H + 2) return b;
     }
@@ -984,7 +1036,10 @@ export class CasinoFloor {
       const tag = this.tagAt(w.x, w.y);
       if (tag !== null) { this.deps.onUpgradeTable?.(tag); return; }
       const board = this.boardAt(w.x, w.y);
-      if (board) { this.deps.onOpenView?.(board.view); return; }
+      if (board) {
+        if (board.view === 'pit') this.deps.onStaff?.('pit'); else this.deps.onOpenView?.(board.view);
+        return;
+      }
       const t = this.tableAt(w.x, w.y);
       if (t) this.enter(t);
       else if (this.spotAt(w.x, w.y)) {
@@ -1038,6 +1093,7 @@ export class CasinoFloor {
     this.raf = requestAnimationFrame((n) => this.frame(n));
     const dt = Math.min(100, now - this.last);
     this.last = now;
+    this.holdLook(now);
     const k = 1 - Math.exp((-dt / 1000) * this.cam.rate);
     this.cam.x += (this.cam.tx - this.cam.x) * k;
     this.cam.y += (this.cam.ty - this.cam.y) * k;
@@ -1055,6 +1111,11 @@ export class CasinoFloor {
     this.lastDraw = now;
     this.drawWorld(now);
     this.blit();
+    if (this.looking === 'jackpot') this.layOver(this.jackpotSpot, BOARD_POS.spare.x - 4, BOARD_POS.spare.y - 4, BOARD_W + 8, BOARD_H + 8);
+    else if (this.looking === 'pit' && this.deps.state.staff.pit) {
+      const p = this.staffPos('pit', now);
+      this.layOver(this.bossSpot, Math.round(p.x) - 20, Math.round(p.y) - 34, 41, 38);
+    }
   }
   private lastDraw = 0;
 
@@ -1148,6 +1209,7 @@ export class CasinoFloor {
     this.drawCrowd(now);
     if (st.visitor) this.drawVisitor(st.visitor, now);
     this.drawHost(now);
+    this.drawUnveiling(now);
     this.drawPops(now);
   }
 
@@ -1241,7 +1303,7 @@ export class CasinoFloor {
     // Top-left: the Pit Boss's jackpot (builds once he's hired).
     if (st.staff.pit) {
       const jp = Math.floor(st.pit.jackpot);
-      this.drawScoreboard(now, 'spare', 'JACKPOT', jp, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp), true);
+      this.drawScoreboard(now, 'spare', 'JACKPOT', jp, this.spinning(now, jp < 100_000_000 ? '$' + jp : '$' + formatShort(jp)), true);
     } else {
       this.drawScoreboard(now, 'spare', `${staffKnown(st, 'pit') ? 'JACKPOT' : MYSTERY_NAME} ${staffRuledOut(st, 'pit') ? 'OFF THIS RUN' : `AT ${STAFF_ROLES.pit.tablesNeeded} TABLES`}`, 0, '');
     }
@@ -1299,6 +1361,7 @@ export class CasinoFloor {
       g.fillStyle = `rgba(255, 210, 90, ${0.25 + glow * 0.35})`;
       g.fillRect(bx - 2, by - 2, bw + 4, 1); g.fillRect(bx - 2, by + bh + 1, bw + 4, 1);
     }
+    if (jackpot) this.drawJackpotLamps(now, bx, by, bw, bh);
     const lit = flash ? '#fff1c4' : jackpot ? (glow > 0.6 ? '#fff1a0' : '#ffd23a') : '#ffb347';
     for (let i = 0; i < shown.length; i++) {
       this.txt(shown[shown.length - 1 - i]!, right - (i + 1) * 8 + 1, dy, lit, 2);
@@ -1310,6 +1373,82 @@ export class CasinoFloor {
       g.fillStyle = '#000'; g.fillRect(tx - 1, ty - 1, tw + 2, 11);
       g.fillStyle = '#c95a26'; g.fillRect(tx, ty, tw, 9);
       this.txt(tip, tx + 3, ty + 2, '#fff3e0');
+    }
+  }
+
+  /** Lamps chasing round the jackpot board, like the big sign's, and a NEW tag
+   *  on it until the first job is done (that's how it's won). */
+  private drawJackpotLamps(now: number, bx: number, by: number, bw: number, bh: number): void {
+    const g = this.g;
+    const fast = this.unveilAt !== null && this.unveilAt >= 0 && now - this.unveilAt < UNVEIL.end;
+    const phase = this.reduced ? 0 : Math.floor(now / (fast ? 90 : 300)) % 3;
+    let i = 0;
+    const lamp = (x: number, y: number): void => {
+      g.fillStyle = i++ % 3 === phase ? '#fff1c4' : '#b0761c';
+      g.fillRect(Math.round(x), Math.round(y), 2, 2);
+    };
+    // Clockwise from the top-left corner, evenly spaced.
+    const w = bw + 2, hh = bh + 2, x0 = bx - 2, y0 = by - 2, across = 14, down = 5;
+    for (let n = 0; n < across; n++) lamp(x0 + (w * n) / across, y0);
+    for (let n = 0; n < down; n++) lamp(x0 + w, y0 + (hh * n) / down);
+    for (let n = 0; n < across; n++) lamp(x0 + w - (w * n) / across, y0 + hh);
+    for (let n = 0; n < down; n++) lamp(x0, y0 + hh - (hh * n) / down);
+    const st = this.deps.state;
+    if (st.pit.completed > 0 || st.pit.jackpotWins > 0 || st.bonusRun) return;
+    const hi = this.reduced || Math.floor(now / 500) % 2 === 0;
+    g.fillStyle = hi ? '#c0392b' : '#8a2533'; g.fillRect(bx + 4, by + 2, 15, 7);
+    this.txt('NEW', bx + 6, by + 3, '#fff3e0');
+  }
+
+  /** The unveiling: digits spin like a slot machine, then stop left to right. */
+  private spinning(now: number, text: string): string {
+    const t = this.unveilAt === null || this.unveilAt < 0 || this.reduced ? Infinity : now - this.unveilAt;
+    if (t >= UNVEIL.stop + 9 * UNVEIL.digit) return text;
+    const full = text.padStart(9, ' ');
+    return [...full].map((ch, i) => (t >= UNVEIL.stop + i * UNVEIL.digit ? ch
+      : String((Math.floor(now / 45) * 7 + i * 3) % 10))).join('');
+  }
+
+  /** A red cloth hides the jackpot board from when the Pit Boss is hired until
+   *  he shows it off. Then it drops, and the board throws out some coins. */
+  private drawUnveiling(now: number): void {
+    const st = this.deps.state;
+    if (!st.staff.pit || st.bonusRun) return;
+    const g = this.g;
+    const { x, y } = BOARD_POS.spare;
+    const at = this.unveilAt;
+    const t = at === null ? (introSeen(st, 'jackpot') ? Infinity : 0) : at < 0 ? 0 : now - at;
+    if (t > UNVEIL.end) return;
+    const fall = Math.max(0, t - UNVEIL.drop) / 1000;
+    const alpha = this.reduced ? (fall > 0 ? 0 : 1) : 1 - Math.min(1, fall / 0.45);
+    if (alpha > 0) {
+      const cx = x - 4, cw = BOARD_W + 8, ch = BOARD_H + 7;
+      const cy = Math.round(y - 4 + fall * fall * 260);
+      g.globalAlpha = alpha;
+      for (let i = 0; i < cw; i += 3) {
+        // Folds, and a hem that hangs in scallops.
+        const fold = (i / 3) % 4;
+        g.fillStyle = ['#8a2533', '#a8303f', '#8a2533', '#6e1b26'][fold]!;
+        const len = ch - (fold === 3 ? 2 : fold === 1 ? 0 : 1);
+        g.fillRect(cx + i, cy, Math.min(3, cw - i), len);
+        g.fillStyle = '#f0c674'; g.fillRect(cx + i, cy + len, Math.min(3, cw - i), 1);
+      }
+      g.fillStyle = '#c9a14a'; g.fillRect(cx - 1, cy - 1, cw + 2, 2);
+      this.bigTxt('?', cx + cw / 2 - bigW('?', 2) / 2, cy + 9, '#f0c674', 2);
+      g.globalAlpha = 1;
+    }
+    if (t < UNVEIL.stop) return;
+    if (at !== null && !this.unveilRang) { this.unveilRang = true; cueNow('charmBig'); }
+    if (this.reduced) return;
+    for (let i = 0; i < COINS.length; i++) {
+      const c = COINS[i]!;
+      const s = (t - UNVEIL.stop - c.at) / 1000;
+      if (s < 0 || s * 1000 > COIN_MS) continue;
+      const px = Math.round(x + BOARD_W / 2 + c.vx * s * 1.4), py = Math.round(y + 8 + c.vy * s + COIN_FALL * s * s);
+      // Edge-on every other turn.
+      const wide = Math.floor(s * 12 + i) % 3 ? 3 : 1;
+      g.fillStyle = '#7a5a1e'; g.fillRect(px - (wide >> 1), py + 1, wide, 3);
+      g.fillStyle = wide === 3 ? '#ffd23a' : '#fff1a0'; g.fillRect(px - (wide >> 1), py, wide, 3);
     }
   }
 
@@ -1767,17 +1906,24 @@ export class CasinoFloor {
     this.g.globalAlpha = 1;
     const label = STAFF_ROLES.casino.title.toUpperCase();
     this.txtOut(label, x - Math.floor(txtW(label) / 2), y - 32, '#f0c674', '#000');
-    // Keep the tour's spotlight target on them (CSS px, inside the floor box).
+    this.layOver(this.hostSpot, x - 32, y - 34, 65, 38);
+  }
+  /** Lay an element over part of the room, for a tour's spotlight (CSS px,
+   *  inside the floor box). */
+  private layOver(spot: HTMLElement, x: number, y: number, w: number, hh: number): void {
     const s = this.small ? this.cssW / W : this.pxScale() / this.dpr;
     const z0 = uiZoom();
     const ox = this.small ? 0 : this.cssW / 2 - this.cam.x * s, oy = this.small ? 0 : this.cssH / 2 - this.cam.y * s;
-    const box = [ox + (x - 32) * s, oy + (y - 34) * s, 65 * s, 38 * s].map((n) => `${Math.round(n / z0)}px`);
+    const box = [ox + x * s, oy + y * s, w * s, hh * s].map((n) => `${Math.round(n / z0)}px`);
     const css = `left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}`;
-    if (css !== this.hostCss) { this.hostCss = css; this.hostSpot.style.cssText = css; }
+    if (css !== this.spotCss.get(spot)) { this.spotCss.set(spot, css); spot.style.cssText = css; }
   }
   /** Laid over the Casino Manager during the opening tour, for its spotlight. */
   private readonly hostSpot = h('div', { class: 'casino-floor__host', hidden: true });
-  private hostCss = '';
+  /** The same for the jackpot board and the Pit Boss, when a tour looks at them. */
+  private readonly jackpotSpot = h('div', { class: 'casino-floor__host is-jackpot', hidden: true });
+  private readonly bossSpot = h('div', { class: 'casino-floor__host is-pit', hidden: true });
+  private readonly spotCss = new Map<HTMLElement, string>();
 
   /** One pixel person, feet at (x, y). `step` alternates legs/arms when walking. */
   private drawPerson(x: number, y: number, o: Outfit, step: number): void { CasinoFloor.paintPerson(this.g, x, y, o, step); }

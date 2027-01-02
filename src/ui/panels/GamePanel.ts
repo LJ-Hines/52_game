@@ -1243,6 +1243,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const onTour = (e: Event): void => {
     const d = (e as CustomEvent<TourEventDetail>).detail ?? {};
     if (d.end) {
+      floor.lookAt(null);
       state.floorTour = false;
       state.markChanged();
       return;
@@ -1267,6 +1268,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         purchases.openTable(state.tables[0]?.id ?? 1);
       }
     }
+    floor.lookAt(d.action === 'jackpot' || d.action === 'pit' ? d.action : null);
     if (d.action === 'wall') floor.focusWall();
     else if (d.action === 'host') floor.focusHost();
     else if (d.action === 'fit') floor.fitView();
