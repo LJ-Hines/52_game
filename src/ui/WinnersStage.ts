@@ -49,17 +49,21 @@ export function stageContents(top: Ranked[]): Node[] {
   return [
     beams(),
     h('h2', { class: 'fx-fame__title' }, 'HALL OF FAME'),
-    h('div', { class: 'fx-podium fx-fame__podium' }, ...[0, 1, 2].map((i) => {
-      const p = top[i];
-      const name = p?.name ?? 'Open seat';
-      return h('div', { class: `fx-fame__step fx-fame__step--${i + 1}${p ? '' : ' is-open'}${p?.me ? ' is-me' : ''}` },
-        trophy(),
-        h('b', { title: name, style: { '--chars': String(name.length) } }, name),
-        h('span', {}, p?.value ?? '—'),
-        h('div', { class: 'fx-fame__block' }, h('em', {}, String(i + 1))));
-    })),
+    winners(top),
   ];
 }
+
+/** The top three with their trophies. */
+export const winners = (top: Ranked[]): HTMLElement =>
+  h('div', { class: 'fx-podium fx-fame__podium' }, ...[0, 1, 2].map((i) => {
+    const p = top[i];
+    const name = p?.name ?? 'Open seat';
+    return h('div', { class: `fx-fame__step fx-fame__step--${i + 1}${p ? '' : ' is-open'}${p?.me ? ' is-me' : ''}` },
+      trophy(),
+      h('b', { title: name, style: { '--chars': String(name.length) } }, name),
+      h('span', {}, p?.value ?? '—'),
+      h('div', { class: 'fx-fame__block' }, h('em', {}, String(i + 1))));
+  }));
 
 export function youBox(o: {
   rank: number | null;

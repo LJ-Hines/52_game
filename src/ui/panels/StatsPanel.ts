@@ -22,6 +22,7 @@ import { GameState } from '../../game/state';
 import { SaveSystem } from '../../game/saveSystem';
 import { h, replaceChildren } from '../../utils/dom';
 import { boxTag } from '../tagBox';
+import { ask, askText, showText, tell } from '../Ask';
 import { formatMoney, formatFull, formatShort } from '../../utils/format';
 import { sanitizeName } from '../../game/profile';
 import { previewCue, sampleSfx } from '../../game/gameAudio';
@@ -277,35 +278,33 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
     h('p', {}, 'EXPORT copies your save as a string; IMPORT it on another device to bring everything across.'),
     h('div', { class: 'fx-paper__btns' },
       btn('SAVE NOW', () => {
-        if (saveSystem.save()) alert('Saved!');
-        else alert(`Save failed: ${state.lastSaveError ?? 'unknown error'} — see console.`);
+        if (saveSystem.save()) void tell('SAVED', 'Your game is saved in this browser.', '✓');
+        else void tell('SAVE FAILED', `The browser said: ${state.lastSaveError ?? 'unknown error'}. EXPORT still gives you a copy of your save.`);
         sync();
       }),
-      btn('EXPORT', () => {
+      btn('EXPORT', async () => {
         const code = saveSystem.exportSave();
         try {
-          navigator.clipboard.writeText(code);
-          alert('Save code copied to clipboard.');
+          await navigator.clipboard.writeText(code);
+          void tell('SAVE COPIED', 'Your save code is on the clipboard. Paste it somewhere safe, or into IMPORT on another device.', '✓');
         } catch {
-          prompt('Copy this save code:', code);
+          void showText('YOUR SAVE CODE', 'Copy all of this code and keep it somewhere safe.', code);
         }
       }),
-      btn('IMPORT', () => {
-        const code = prompt('Paste save code:');
+      btn('IMPORT', async () => {
+        const code = await askText({ title: 'IMPORT A SAVE', text: 'Paste a save code. It replaces the game you have here.', yes: 'IMPORT' });
         if (!code) return;
-        if (saveSystem.importSave(code)) {
-          alert('Imported. Reloading.');
-          location.reload();
-        } else {
-          alert('Invalid save code.');
-        }
+        if (saveSystem.importSave(code)) location.reload();
+        else void tell('THAT DIDN\'T WORK', 'This isn\'t a save code from this version of the game.');
       }),
-      btn('RESET', () => {
-        if (confirm('Delete save? This cannot be undone.')) {
+      btn('RESET', async () => {
+        if (await ask({
+          title: 'DELETE YOUR SAVE?', icon: '!', yes: 'DELETE IT', no: 'KEEP PLAYING', danger: true,
+          body: ['Everything goes: cash, tables, platinum, talents and achievements. This cannot be undone.'],
+        })) {
           saveSystem.suspend();
           saveSystem.clear();
           Tutorial.clearSeen();
-          alert('Save cleared. Reloading.');
           location.reload();
         }
       }, true),

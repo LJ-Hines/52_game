@@ -117,8 +117,15 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-case__odds.fx-tagbox { width: 100%; padding: 18px 14px 12px; }
 .fx-case__won.fx-tagbox { --tag: var(--rc); padding: 17px 16px 12px; }
 
+/* ---------- Progress boards (Hands, Upgrades) ---------- */
+:is(.fx-cprog, .fx-uprog).fx-tagbox { margin-top: 9px; }
+@media (min-width: 601px) { :is(.fx-cprog, .fx-uprog).fx-tagbox { padding: 22px 20px 16px; } }
+.fx-cprog.fx-tagbox { --tag: #6fc394; }
+.fx-uprog.fx-tagbox { --tag: #7eb8e6; }
+
 /* ---------- Back Office ---------- */
-.fx-desk { gap: 20px; }
+.fx-desk { gap: 20px; padding-top: 9px; }
+@media (min-width: 601px) { .fx-desk__main.fx-tagbox { padding: 20px 16px 16px; } }
 .fx-desk__count.fx-tagbox { padding: 15px 12px 10px; align-items: center; }
 .fx-desk__lists { gap: 20px 10px; }
 .fx-lucky { gap: 20px; }
@@ -182,11 +189,11 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 }
 @media (prefers-reduced-motion: reduce) { .fx-front__purse.is-meter { transition: none; } }
 
-/* ---------- Hands and Upgrades: sets, upgrades and progress boards ----------
+/* ---------- Hands and Upgrades: the sets and the upgrades ----------
    The same frame as .fx-tagbox, drawn in each hand's own colour: flat black
    inside, a solid line round it, no glow. --line is the frame's colour.
-   Cards, the cash-out desk and the Hall of Fame boards use it too. */
-:is(.fx-hrow, .fx-urow, .fx-cprog, .fx-uprog, .fx-prod, .fx-desk, .fx-board) {
+   Cards use it too. The progress boards are plain heading-tag boxes. */
+:is(.fx-hrow, .fx-urow, .fx-prod, .fx-board) {
   --line: var(--acc);
   --frame:
     inset 0 0 0 2px var(--line),
@@ -199,11 +206,8 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-prod.is-buy { --line: var(--acc); }
 .fx-prod.is-buy:hover, .fx-prod.is-pinned { --line: var(--fx-brass); }
 .fx-trial.is-running { --line: #ff8a6a; }
-.fx-desk { --line: #c8d0d8; }
 .fx-board { display: grid; gap: 14px; padding: 18px 14px; border: 3px solid var(--fx-wood-edge); }
 .fx-board.fx-pool { gap: 6px; max-width: none; }
-.fx-cprog { --line: #6fc394; }
-.fx-uprog { --line: #7eb8e6; }
 :is(.fx-hrow, .fx-urow).is-empty { --line: #5a4632; background: #140d09; }
 .fx-hrow.is-complete { --line: #f0c674; }
 /* An opened pop-up keeps its own shadow: that is what dims the screen. */

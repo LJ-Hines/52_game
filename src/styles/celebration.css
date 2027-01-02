@@ -276,47 +276,53 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 .fx-pool .ms-bar > i { background: var(--fx-brass, #f0c674); }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   Weekly recap (ui/WeeklyRecap.ts): two podiums that rise third, second,
-   first, with a burst of confetti for the winners.
+   Weekly recap (ui/WeeklyRecap.ts): two winners' stages (fame.css) that fill
+   third, second, first, with a burst of confetti for the winners.
    ═══════════════════════════════════════════════════════════════════════ */
 .wk-recap > .fx-modal__card { max-width: 780px; gap: 12px; padding-bottom: 7px; animation: fx-wb-in .2s steps(4) both; }
 .wk-recap.is-leaving { opacity: 0; transition: opacity .15s steps(3); }
 .wk-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 8px 12px 0; }
 .wk-body > :last-child { grid-column: 1 / -1; }
 .wk-board.fx-tagbox { gap: 10px; }
-.wk-board .fx-podium { gap: 6px; }
-.wk-board .fx-podium__step--1 .fx-podium__block { height: 66px; }
-.wk-board .fx-podium__step--2 .fx-podium__block { height: 46px; }
-.wk-board .fx-podium__step--3 .fx-podium__block { height: 32px; }
+.wk-stage > .fx-fame__act { display: block; padding: 20px 22px 14px; }
+.wk-stage .fx-fame__podium { gap: 7px; }
+.wk-stage .fx-fame__cup { width: 48px; height: 48px; }
+.wk-stage .fx-fame__step--1 > .fx-fame__cup { width: 60px; height: 60px; }
+.wk-stage .fx-fame__step > span { font-size: 23px; }
+.wk-stage .fx-fame__block { height: 54px; }
+.wk-stage .fx-fame__step--2 > .fx-fame__block { height: 40px; }
+.wk-stage .fx-fame__step--3 > .fx-fame__block { height: 30px; }
+.wk-stage .fx-fame__block > em { font-size: 16px; font-style: normal; text-shadow: 2px 2px 0 rgba(0, 0, 0, .6); }
+.wk-stage .fx-fame__step { animation: wk-rise .45s var(--at, 1.1s) cubic-bezier(.2, 1.4, .4, 1) both; }
+.wk-stage .fx-fame__step--2 { --at: .7s; }
+.wk-stage .fx-fame__step--3 { --at: .3s; }
 .wk-board .fx-ranks__row { grid-template-columns: 34px minmax(0, 1fr) auto; padding: 4px 9px 3px; }
 .wk-recap .wk-none { padding: 24px 0; text-align: center; }
 .wk-you { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; align-items: baseline; gap: 10px; }
 .wk-you b { font-weight: normal; font-size: 22px; line-height: 1; color: var(--fx-brass-hi); }
 .wk-you em { font-family: var(--font-title); font-size: 11px; font-style: normal; text-align: right; color: #8fe0b0; }
 .wk-recap .wk-next { font-size: 18px; text-align: center; text-wrap: balance; }
-.wk-board .fx-podium__step { animation: wk-rise .45s var(--at, .3s) cubic-bezier(.2, 1.4, .4, 1) both; }
-.wk-board .fx-podium__step--2 { --at: .7s; }
-.wk-board .fx-podium__step--1 { --at: 1.1s; }
 .wk-board .fx-ranks { animation: rf-fade-in .3s 1.6s both; }
 @keyframes wk-rise { from { transform: translateY(40px); opacity: 0; } }
 @media (max-width: 600px) {
   .wk-recap { padding: 8px; }
   .wk-recap > .fx-modal__card { max-width: 380px; gap: 9px; padding-bottom: 4px; }
   .wk-body { grid-template-columns: minmax(0, 1fr); gap: 15px; padding: 7px 8px 0; }
-  .wk-board.fx-tagbox { gap: 6px; }
-  .wk-board .fx-podium__medal { width: 26px; height: 26px; font-size: 13px; border-width: 2px; }
-  .wk-board .fx-podium__step { gap: 2px; }
-  .wk-board .fx-podium__value { font-size: 19px; line-height: 1; }
-  .wk-board .fx-podium__step--1 .fx-podium__block { height: 40px; }
-  .wk-board .fx-podium__step--2 .fx-podium__block { height: 30px; }
-  .wk-board .fx-podium__step--3 .fx-podium__block { height: 22px; }
-  .wk-board .fx-podium__block { font-size: 11px; }
+  .wk-board.fx-tagbox { gap: 5px; padding: 13px 8px 7px; }
+  .wk-stage > .fx-fame__act { padding: 14px 18px 11px; }
+  .wk-stage .fx-fame__cup { width: 28px; height: 28px; }
+  .wk-stage .fx-fame__step--1 > .fx-fame__cup { width: 34px; height: 34px; }
+  .wk-stage .fx-fame__step > span { font-size: 19px; line-height: 17px; }
+  .wk-stage .fx-fame__block { height: 28px; }
+  .wk-stage .fx-fame__step--2 > .fx-fame__block { height: 21px; }
+  .wk-stage .fx-fame__step--3 > .fx-fame__block { height: 16px; }
+  .wk-stage .fx-fame__block > em { font-size: 10px; }
   .wk-recap .wk-next { font-size: 16px; }
 }
 /* Short phones: the podium says it all. */
 @media (max-width: 600px) and (max-height: 760px) { .wk-board .fx-ranks { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .wk-recap > .fx-modal__card, .wk-board .fx-podium__step, .wk-board .fx-ranks { animation: none; }
+  .wk-recap > .fx-modal__card, .wk-stage .fx-fame__step, .wk-board .fx-ranks { animation: none; }
 }
 
 /* The Hall of Fame's button for it, beside the board picker. */

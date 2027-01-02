@@ -203,11 +203,6 @@ body.fx-body .tut-popup--slim .tut-btn { padding: 7px 14px 8px; }
 /* ------------------- 8-bit theme tweaks ------------------- */
 /* When the chunky pixel theme is on, swap the soft shadows for the hard
    stepped ones so the popup matches the surrounding UI exactly. */
-body.theme-8bit .tut-popup {
-  box-shadow:
-    inset 0 0 0 2px var(--accent-warm),
-    6px 6px 0 0 #000 !important;
-}
 body.theme-8bit .tut-spotlight {
   border-width: 3px;
   /* Suppress the soft halo, keep the dim shadow */

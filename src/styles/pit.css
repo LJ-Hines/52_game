@@ -369,19 +369,6 @@
 .fx-forge__btn:not(:disabled):hover { filter: brightness(1.2); }
 .fx-forge__btn:disabled { opacity: .45; cursor: not-allowed; }
 
-/* Automation Desk switches */
-.fx-auto-desk { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.fx-auto-desk__btn {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; text-align: left;
-  color: var(--text); background: #1a120e; border: 3px solid var(--fx-wood-edge); box-shadow: 3px 3px 0 rgba(0, 0, 0, .5);
-}
-.fx-auto-desk__btn i { width: 12px; height: 12px; background: #3a2a1a; border: 2px solid #000; }
-.fx-auto-desk__btn.is-on i { background: #5dff9a; box-shadow: 0 0 6px #5dff9a; }
-.fx-auto-desk__btn span { display: grid; gap: 2px; }
-.fx-auto-desk__btn b { font-family: var(--font-title); font-size: 8px; font-weight: normal; letter-spacing: 1px; }
-.fx-auto-desk__btn small { color: var(--text-dim); font-size: 15px; line-height: 1.1; }
-.fx-auto-desk__btn em { font-family: var(--font-title); font-size: 8px; font-style: normal; color: var(--text-dim); }
-.fx-auto-desk__btn.is-on em { color: #8fe0b0; }
 
 /* Cash-out desk: count + next unlock */
 .fx-desk__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; background: rgba(0, 0, 0, .3); border: 2px dashed #5a3a1c; }

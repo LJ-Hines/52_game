@@ -20,6 +20,7 @@ import type { Purchases } from '../../game/purchase';
 import type { GameState } from '../../game/state';
 import { autoIntervalMs } from '../../game/trials';
 import { h } from '../../utils/dom';
+import { boxTag } from '../tagBox';
 import { PaneFront, compactCards, liveRender, shelf } from '../paneKit';
 import { phonePager } from '../phonePager';
 import { productCard, syncSaving } from '../productCard';
@@ -60,14 +61,15 @@ export function AutomationPanel({ state, purchases }: Deps): HTMLElement {
   const shuffling = (): boolean => state.shop.autoShuffleUnlocked && state.shop.autoShuffleEnabled;
   const pace = (): string => `${(autoIntervalMs(state) / 1000).toFixed(2)}s`;
 
-  /** A switch: lamp, name, what it does, and ON / OFF. */
+  /** A switch: its name on the tag, the switch, ON / OFF, and what it does. */
   const toggle = (id: string, name: string, what: string, on: boolean | 'some', word = on ? 'ON' : 'OFF'): HTMLElement => h('button', {
-    class: `fx-auto-desk__btn${on === 'some' ? ' is-some' : on ? ' is-on' : ''}`, type: 'button', dataset: { toggle: id },
+    class: `fx-tagbox fx-auto-desk__btn${on === 'some' ? ' is-some' : on ? ' is-on' : ''}`, type: 'button', dataset: { toggle: id },
     aria: { pressed: on === 'some' ? 'mixed' : String(on) },
   },
+    boxTag(name),
     h('i', { aria: { hidden: 'true' } }),
-    h('span', {}, h('b', {}, name), what ? h('small', {}, what) : null),
-    h('em', {}, word));
+    h('em', {}, word),
+    what ? h('small', {}, what) : null);
 
   function shuffleShelf(): HTMLElement {
     const has = state.shop.autoShuffleUnlocked;

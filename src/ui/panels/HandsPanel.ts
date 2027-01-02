@@ -30,7 +30,7 @@ import { andTables, openMoreTables } from '../../game/mysteries';
 import { handArt } from '../art/cardArt';
 import { HandBrowser } from '../HandBrowser';
 import { MasteryModal } from '../MasteryModal';
-import { tagBox } from '../tagBox';
+import { boxTag, tagBox } from '../tagBox';
 import { SET_SPECS, breakdown, countSome, slotOf } from '../handBreakdown';
 
 interface Deps {
@@ -124,7 +124,8 @@ export function HandsPanel({ state }: Deps): HTMLElement {
   function progressBoard(): HTMLElement {
     const totals = collectionTotals(state.handCollection);
     const stones = [...MILESTONES.filter((m) => m < totals.total), totals.total];
-    return h('div', { class: 'fx-cprog' },
+    return h('div', { class: 'fx-cprog fx-tagbox fx-tagbox--green' },
+      boxTag('MILESTONES'),
       h('div', { class: 'fx-cprog__count' },
         h('small', {}, state.collectionLaps ? 'FOUND THIS ROUND' : 'HANDS FOUND'),
         h('b', { class: 'fx-cprog__found' }, '0'),
