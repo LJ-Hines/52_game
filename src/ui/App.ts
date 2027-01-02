@@ -34,6 +34,7 @@ import { attachTodaysPush } from './TodaysPush';
 import { settleCombo } from '../game/comboLapse';
 import { holdChain } from '../game/combo';
 import { HOLDS_CHAIN } from './helpFirst';
+import { attachJobDone } from './JobDoneModal';
 import { attachNews } from './news';
 import type { Destination } from './NewsBubble';
 import { COMPACT_CARDS_MQ } from './paneKit';
@@ -94,6 +95,7 @@ export class App {
     // touched by setView(), so buttons are never swapped mid-click.
     this.state.events.on('change', () => { this.applyPremiumTheme(); this._syncLockedTabs(); });
     this._offNews = attachNews(this.state, this.purchases, (to) => this._goTo(to));
+    attachJobDone(this.state, (to) => this._goTo(to));
     // Guided tours live on the Game tab, except for steps that open another.
     document.addEventListener(TOUR_EVENT, (e) => {
       const d = (e as CustomEvent<TourEventDetail>).detail ?? {};

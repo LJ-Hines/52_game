@@ -359,6 +359,8 @@ const HEAT_BANDS = 9;
 
 /** Walk speed for a new hire heading to their post (world px / s). */
 const STAFF_WALK = 110;
+/** Longest the Pit Boss takes to lead the player to a job, in seconds. */
+const FOLLOW_S = 2.2;
 
 /** How long the Casino Manager takes to walk in for the opening tour. */
 export const HOST_WALK_MS = 2_600;
@@ -561,6 +563,7 @@ export class CasinoFloor {
   hide(): void {
     if (this.raf !== null) cancelAnimationFrame(this.raf);
     this.raf = null;
+    this.following = null;
     this.hover = null;
     this.hoverSpot = false;
     this.drag = null;
@@ -633,15 +636,31 @@ export class CasinoFloor {
     if (what !== 'jackpot') this.fitView();
   }
   private looking: 'jackpot' | 'pit' | null = null;
+  /** A job was just picked: keep the Pit Boss in view as he walks to its
+   *  table, then go in. Leaving the floor calls it off. */
+  followBoss(onArrive: () => void): void {
+    const id = this.deps.state.pit.active?.tableId;
+    if (id !== undefined && this.raf !== null) this.following = { id, pace: 0, onArrive };
+  }
+  private following: { id: number; pace: number; onArrive: () => void } | null = null;
+  private stepFollow(now: number): void {
+    const f = this.following;
+    if (!f || this.entering) return;
+    if (this.deps.state.pit.active?.tableId !== f.id) { this.following = null; this.fit(); return; }
+    if (this.staffPos('pit', now).walking || document.querySelector('.fx-modal, .modal-backdrop, .tut-overlay')) return;
+    this.following = null;
+    f.onArrive();
+    this.enterTable(f.id);
+  }
   /** When the jackpot's unveiling began. -1: as soon as the floor is drawn. */
   private unveilAt: number | null = null;
   private unveilRang = false;
   /** Every frame while a tour looks at something: the floor may only just have
    *  come back from a table, or changed size, and both move the camera. */
   private holdLook(now: number): void {
-    if (!this.looking) return;
+    if (!this.looking && !(this.following && !this.entering)) return;
     const phone = this.locked();
-    const boss = this.looking === 'pit' ? this.staffPos('pit', now) : null;
+    const boss = this.looking === 'pit' || this.following ? this.staffPos('pit', now) : null;
     if (phone) {
       // The floor's box can be very short: bring him to the middle of it.
       const box = this.el.clientHeight;
@@ -1030,6 +1049,7 @@ export class CasinoFloor {
       this.drag = null;
       c.classList.remove('is-dragging');
       if (wasDrag) return;
+      this.eatClick();
       const r = c.getBoundingClientRect();
       const w = this.toWorld(e.clientX - r.left, e.clientY - r.top);
       if (this.visitorAt(w.x, w.y)) { this.deps.onVisitor?.(); return; }
@@ -1082,6 +1102,22 @@ export class CasinoFloor {
     }, { passive: false });
   }
 
+  /** Touch: the browser sends this press's click after pointerup, to whatever
+   *  is there by then. Don't let it press a button (or the backdrop) of the
+   *  window this press just opened: it used to pick a Pit Boss job by itself. */
+  private eatClick(): void {
+    const done = (): void => {
+      document.removeEventListener('click', eat, true);
+      document.removeEventListener('pointerdown', done, true);
+    };
+    const eat = (e: MouseEvent): void => {
+      done();
+      if (e.target !== this.canvas) { e.stopImmediatePropagation(); e.preventDefault(); }
+    };
+    document.addEventListener('click', eat, true);
+    document.addEventListener('pointerdown', done, true);
+    window.setTimeout(done, 400);
+  }
   /** Zoom into a table, then open its card view. */
   private enter(t: TableState): void {
     this.entering = true;
@@ -1102,6 +1138,7 @@ export class CasinoFloor {
     const dt = Math.min(100, now - this.last);
     this.last = now;
     this.holdLook(now);
+    this.stepFollow(now);
     const k = 1 - Math.exp((-dt / 1000) * this.cam.rate);
     this.cam.x += (this.cam.tx - this.cam.x) * k;
     this.cam.y += (this.cam.ty - this.cam.y) * k;
@@ -2103,7 +2140,14 @@ export class CasinoFloor {
     const dt = Math.min(0.1, Math.max(0, (now - f.t) / 1000));
     f.t = now;
     if (this.reduced && f.route.length) { const last = f.route[f.route.length - 1]!; f.x = last.x; f.y = last.y; f.route = []; }
-    let budget = STAFF_WALK * 1.15 * dt;
+    // With the player waiting on him he hurries: FOLLOW_S at the most.
+    const fo = this.following;
+    if (fo && !fo.pace && f.route.length) {
+      let far = 0, px = f.x, py = f.y;
+      for (const w of f.route) { far += Math.hypot(w.x - px, w.y - py); px = w.x; py = w.y; }
+      fo.pace = far / FOLLOW_S;
+    }
+    let budget = Math.max(STAFF_WALK * 1.15, fo?.pace ?? 0) * dt;
     while (budget > 0 && f.route.length) {
       const w = f.route[0]!;
       const d = Math.hypot(w.x - f.x, w.y - f.y);

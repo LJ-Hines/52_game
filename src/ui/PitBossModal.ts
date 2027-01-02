@@ -3,8 +3,8 @@
  *
  *   No challenge running  → three cards (same difficulty, same reward
  *                           box), each a challenge on one of your tables;
- *                           pick one and
- *                           he walks over and starts the clock.
+ *                           pick one, he walks over, and you're
+ *                           taken to that table as the clock starts.
  *   Challenge running     → its goal, progress, time left; GO TO TABLE or
  *                           GIVE UP.
  *   Cooling down          → when the next one is ready.
@@ -21,6 +21,8 @@ import { boxTag, tagBox } from './tagBox';
 interface Deps {
   state: GameState;
   onGoTable?: (tableId: number) => void;
+  /** A job was picked, and the window has closed. */
+  onPicked?: () => void;
   onOpenBox?: () => void;
   onClose?: () => void;
 }
@@ -30,7 +32,7 @@ const mmss = (ms: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HTMLElement {
+export function PitBossModal({ state, onGoTable, onPicked, onOpenBox, onClose }: Deps): HTMLElement {
   const previousFocus = document.activeElement as HTMLElement | null;
   const backdrop = h('div', { class: 'fx-modal fx-hire fx-pit' });
   const title = h('h2', { id: 'fx-pit-title' }, 'PIT BOSS');
@@ -82,6 +84,7 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
       onClick: () => {
         if (startChallenge(state, i)) {
           close();
+          onPicked?.();
         }
       },
     },
@@ -113,10 +116,10 @@ export function PitBossModal({ state, onGoTable, onOpenBox, onClose }: Deps): HT
     liveNum = liveBar = liveSub = null;
     const mode = pitMode(state);
     if (mode === 'offer') {
-      title.textContent = 'PIT BOSS · PICK A JOB';
+      title.textContent = 'PICK A JOB';
       const offer = currentOffer(state);
       body.replaceChildren(
-        h('p', { class: 'fx-pit__quote' }, '"Pick a job, boss. Finish it before the clock runs out and the box is yours."'),
+        h('p', { class: 'fx-pit__quote' }, '"Pick one, boss. I\'ll take you to its table and start the clock."'),
         h('div', { class: 'fx-pit__cards' }, ...offer.map(card)),
         jackpotRow(),
         boxesRow() ?? '',

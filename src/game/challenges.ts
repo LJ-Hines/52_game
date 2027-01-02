@@ -207,10 +207,19 @@ export function startChallenge(s: GameState, idx: number, now = Date.now()): boo
   if (!o || !s.tableById(o.tableId)) return false;
   s.pit.active = { ...o, progress: 0, startedAt: now, endsAt: now + o.durationMs };
   s.pit.offer = null;
-  s.events.emit('challenge', { phase: 'start', tableId: o.tableId });
+  s.events.emit('challenge', { phase: 'start', defId: o.defId, tableId: o.tableId });
   s.events.emit('toast', { message: `🎯 ${CHALLENGES[o.defId].name.toUpperCase()} · TABLE ${o.tableId} · ${CHALLENGES[o.defId].goal(fmtGoal(o))}`, variant: 'info' });
   s.markChanged();
   return true;
+}
+
+/** He has walked over and you're with him: the clock starts now, not when you picked. */
+export function restartClock(s: GameState, now = Date.now()): void {
+  const a = s.pit.active;
+  if (!a) return;
+  a.startedAt = now;
+  a.endsAt = now + a.durationMs;
+  s.markChanged();
 }
 
 export function giveUpChallenge(s: GameState, now = Date.now()): void {
@@ -219,7 +228,7 @@ export function giveUpChallenge(s: GameState, now = Date.now()): void {
   s.pit.active = null;
   s.pit.failed += 1;
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
-  s.events.emit('challenge', { phase: 'fail', tableId: a.tableId, quit: true });
+  s.events.emit('challenge', { phase: 'fail', defId: a.defId, tableId: a.tableId, quit: true });
   s.markChanged();
 }
 
@@ -230,7 +239,7 @@ function complete(s: GameState, now: number): void {
   s.pit.cooldownUntil = now + challengeCooldownMs(s);
   s.pit.boxes += 1;
   s.events.emit('toast', { message: '🎯 PIT BOSS JOB DONE · REWARD BOX EARNED', variant: 'success' });
-  s.events.emit('challenge', { phase: 'complete', tableId: a.tableId });
+  s.events.emit('challenge', { phase: 'complete', defId: a.defId, tableId: a.tableId });
   s.events.emit('purchase', { kind: 'challenge', cost: 0 });
   s.markChanged();
 }
@@ -245,7 +254,7 @@ export function tickChallenges(s: GameState, now = Date.now()): void {
     s.pit.failed += 1;
     s.pit.cooldownUntil = now + challengeCooldownMs(s);
     s.events.emit('toast', { message: `🎯 TIME'S UP · ${CHALLENGES[a.defId].name} ${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`, variant: 'warn' });
-    s.events.emit('challenge', { phase: 'fail', tableId: a.tableId });
+    s.events.emit('challenge', { phase: 'fail', defId: a.defId, tableId: a.tableId });
     s.markChanged();
   }
 }

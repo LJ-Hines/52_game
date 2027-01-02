@@ -13,7 +13,7 @@
  */
 const OPEN = '.tut-overlay, .fx-hire:not(.fx-brief, .fx-paytable, .fx-pit)';
 /** What the game opens by itself and stops play: the shuffle chain waits for it. */
-export const HOLDS_CHAIN = `${OPEN}, .fx-mastery, .rf-cel, .fx-push`;
+export const HOLDS_CHAIN = `${OPEN}, .fx-mastery, .rf-cel, .fx-push, .fx-jobdone`;
 const STEP_ASIDE = 'fx:step-aside';
 const CHECK_MS = 200;
 
