@@ -74,7 +74,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       tag: 'ACHIEVEMENT', tone: 'gold', icon: def.emblem ?? '★', rank: 3, go: 'TROPHIES',
       text: def.tiers.length > 1 ? `${def.name} ${roman(tier)}` : def.name,
       sub: rewardText(state, def, tier),
-      to: { view: 'achievements', find: card(id) },
+      to: { view: 'achievements', find: `.fx-tnew[data-id="${id}"]` },
     });
   }));
 

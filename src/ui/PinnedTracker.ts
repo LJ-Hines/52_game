@@ -11,7 +11,7 @@ import { formatMoney, formatShort } from '../utils/format';
 import { GoalCard } from './GoalCard';
 
 /** A reward in a few words: the card has one line for it, the Achievements tab has the rest. */
-const short = (s: string): string => s
+export const shortReward = (s: string): string => s
   .replace(/\s*\([^)]*\)/g, '').replace(/ · .*$/, '')
   .replace(/ (value|in the [Ss]hop|in the house|between jobs)$/, '')
   .replace(/ per (Spade|Heart|Diamond|Club) flush$/, ' per flush')
@@ -56,7 +56,7 @@ export function PinnedTracker({ state, onOpen }: { state: GameState; onOpen: () 
       ...look,
       kind: 'TIER ', place: `${prog.tier + 1}/${prog.totalTiers} ›`,
       text: text.replace(/ without letting it fall$/, ''),
-      noteTag: 'WIN', note: short(reward),
+      noteTag: 'WIN', note: shortReward(reward),
       meter: { pct: prog.current / Math.max(1, prog.target), have: num(prog.current), goal: num(prog.target) },
       title: `${def.name}: ${text}\nReward: ${reward}\nClick to open Achievements`,
     });

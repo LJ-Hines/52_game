@@ -1,7 +1,9 @@
 /**
  * AchievementsPanel — "The Trophy Room", laid out like the Shop
- * (storefront.ts): one sign per achievement group down the side, and the
- * open group's trophies as one line each: picture, name and what it asks,
+ * (storefront.ts): HOME, then one sign per achievement group down the side.
+ * HOME has the tracked (pinned) trophy, the one closest to its next tier, and
+ * every trophy finished since the player last looked. The tab always opens
+ * there, and it's the only section that says NEW. An open group shows its trophies as one line each: picture, name and what it asks,
  * NOW / NEXT reward (PC), progress bar, ☆ pin. On phones, tapping a line
  * opens the whole card; its ☆ pins straight from the list.
  *
@@ -24,13 +26,21 @@ import { h } from '../../utils/dom';
 import { formatShort } from '../../utils/format';
 import { liveRender, compactCards, cardInfo, mysteryCard } from '../paneKit';
 import { windowArt } from '../art/cardArt';
+import { officeArt } from '../art/officeArt';
+import { shortReward } from '../PinnedTracker';
 import { NewMarks } from '../newMarks';
+import { roman } from '../../game/trials';
+import { sectionPages } from '../sectionPages';
+import { tagBox, type TagTone } from '../tagBox';
+import { unseen } from '../../game/whatsNew';
 import { Storefront, storeSection, sumBox, setSum } from '../storefront';
 
 /** Short names for the signs. */
 const SIGN: Record<AchievementGroup, string> = {
   general: 'GENERAL', hand: 'HANDS', flush: 'FLUSHES', set: 'SETS', casino: 'CASINO', staff: 'STAFF', moment: 'MOMENTS',
 };
+
+const HOME = 'trophy-home';
 
 export function AchievementsPanel(state: GameState): HTMLElement {
   const store = Storefront({
@@ -39,12 +49,14 @@ export function AchievementsPanel(state: GameState): HTMLElement {
   });
   const { root, counter: host } = store;
   const news = NewMarks(state, 'achievements');
-  const idsIn = (slug: string): string[] =>
-    Object.values(ACHIEVEMENTS).filter((d) => `trophy-${d.group ?? 'general'}` === slug).map((d) => d.id);
-  // Opened from the menu's count: start on the first group with something new.
-  {
-    const first = ACHIEVEMENT_GROUPS.map((g) => `trophy-${g.id}`).find((slug) => news.count(idsIn(slug)) > 0);
-    if (first && !news.count(idsIn(store.open()))) store.startOn(first);
+  store.startOn(HOME);
+  const pages = sectionPages(root, host, { items: '.fx-tgoal, .fx-thome__lead, .fx-thome > .fx-tnew' });
+
+  /** Finished since the last visit, and the tier each was on then. They stay
+   *  listed until the tab is left, so looking at one doesn't lose the rest. */
+  const fresh = new Map<string, number>();
+  function gather(): void {
+    for (const id of unseen(state, 'achievements')) if (!fresh.has(id)) fresh.set(id, state.trophySeen?.[id] ?? 0);
   }
 
   function inputs(): Parameters<typeof progressFor>[1] {
@@ -110,7 +122,6 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       }, pinned ? '★' : '☆'),
       h('div', { class: 'fx-prod__window' },
         ...windowArt(def.id, def.emblem ?? '★'),
-        news.has(def.id) ? h('span', { class: 'fx-prod__new' }, 'NEW') : null,
         h('div', { class: 'fx-prod__pips', aria: { label: `Tier ${prog.tier} of ${prog.totalTiers}` } },
           ...Array.from({ length: prog.totalTiers }, (_, i) => h('span', { class: i < prog.tier ? 'on' : '' }))),
         h('span', { class: 'fx-prod__badge' }, prog.complete ? '★ MAX' : `T${prog.tier}/${prog.totalTiers}`),
@@ -124,6 +135,80 @@ export function AchievementsPanel(state: GameState): HTMLElement {
           h('b', { class: 'fx-prod__meter-short' }, meterShortFor(r)),
           h('span', { class: 'fx-prod__meter-text' }, meterText))),
     );
+  }
+
+  // ---------- HOME ----------
+
+  /** The trophy furthest along to its next tier, the tracked one aside. Picked
+   *  again only when something finishes, the star moves or HOME is opened, so
+   *  two close ones never swap places while you read. */
+  let closest: string | null = null;
+  let pickedFor = '';
+  function pickClosest(rows: Row[]): void {
+    const now = JSON.stringify([store.open(), state.pinnedAchievementId, rows.map((r) => [r.prog.tier, r.mystery === null])]);
+    if (now === pickedFor) return;
+    pickedFor = now;
+    const far = (r: Row): number => r.prog.current / Math.max(1, r.prog.target);
+    closest = rows.filter((r) => !r.prog.complete && r.mystery === null && r.def.id !== state.pinnedAchievementId)
+      .sort((a, b) => far(b) - far(a))[0]?.def.id ?? null;
+  }
+
+  /** One of the two boxes at the top of HOME. */
+  function goal(tag: string, tone: TagTone, r: Row | undefined, none: string): HTMLElement {
+    const box = ((): HTMLElement => {
+      if (!r) return tagBox(tag, tone, h('p', { class: 'fx-tgoal__none' }, none));
+      const { def, prog, pct } = r;
+      const on = state.pinnedAchievementId === def.id;
+      const secret = r.mystery !== null;
+      const star = h('button', {
+        class: 'fx-tgoal__star' + (on ? ' is-on' : ''), type: 'button', dataset: { pin: def.id },
+        aria: { label: on ? `Stop tracking ${secret ? MYSTERY_NAME : def.name}` : `Track ${def.name}`, pressed: String(on) },
+      }, h('i', { aria: { hidden: 'true' } }, on ? '★' : '☆'), on ? null : 'TRACK');
+      return tagBox(tag, tone, h('div', { class: 'fx-tgoal__in', dataset: { goal: def.id } },
+        h('div', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt(secret ? '' : def.id, secret ? MYSTERY_ICON : def.emblem ?? '★')),
+        h('div', { class: 'fx-tgoal__what' },
+          h('b', {}, secret ? MYSTERY_NAME : def.name),
+          h('p', {}, secret ? r.mystery : prog.complete ? 'Mastered! Pick another one to track.' : def.describe(prog.tier))),
+        star,
+        secret ? null : h('div', { class: 'fx-prod__meter' },
+          h('span', { class: 'fx-prod__meter-bar' }, h('span', { class: 'fx-prod__meter-fill', style: { width: pct + '%' } })),
+          h('b', { class: 'fx-prod__meter-short' }, meterShortFor(r))),
+        secret || prog.complete ? null : h('p', { class: 'fx-tgoal__win' }, h('small', {}, 'UNLOCKS'), shortReward(rewardText(state, def, prog.tier + 1)))));
+    })();
+    box.classList.add('fx-tgoal');
+    return box;
+  }
+
+  /** A trophy finished since the last visit: what it was and what it won. */
+  function newRow(r: Row, from: number): HTMLElement {
+    const { def, prog } = r;
+    const tiers = prog.totalTiers < 2 ? '' : prog.tier - from > 1 ? ` ${roman(from + 1)}-${roman(prog.tier)}` : ` ${roman(prog.tier)}`;
+    return h('button', {
+      class: 'fx-tnew', type: 'button', dataset: { id: def.id }, style: def.accent ? { '--acc': def.accent } : {},
+      aria: { label: `${def.name}${tiers}, done. Open it` }, onClick: () => store.show(`trophy-${groupOf(r)}`),
+    },
+      h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt(def.id, def.emblem ?? '★')),
+      h('b', {}, def.name + tiers),
+      h('span', { class: 'fx-tnew__win' }, shortReward(rewardText(state, def, prog.tier))),
+      h('i', { aria: { hidden: 'true' } }, '›'));
+  }
+
+  function homeSection(rows: Row[]): HTMLElement {
+    const byId = (id: string | null): Row | undefined => rows.find((r) => r.def.id === id);
+    const list = [...fresh].flatMap(([id, from]) => { const r = byId(id); return r ? [newRow(r, from)] : []; });
+    return storeSection({
+      slug: HOME, title: 'Home', open: store.open() === HOME,
+      head: [sumBox('tiers', 'TIERS EARNED')],
+      body: h('div', { class: 'fx-thome' },
+        h('div', { class: 'fx-tgoals' },
+          goal('TRACKING', 'gold', byId(state.pinnedAchievementId), 'Nothing yet. Press ☆ on any achievement to follow it here and on the Game tab.'),
+          goal('NEXT CLOSEST', 'green', byId(closest), 'Nothing left to chase. You have mastered them all!')),
+        // (The heading and the first line stay on one page.)
+        h('div', { class: 'fx-thome__lead' },
+          h('h3', { class: 'fx-thome__h' }, 'NEWLY EARNED', list.length ? h('small', {}, String(list.length)) : null),
+          list[0] ?? h('p', { class: 'fx-thome__none' }, 'You\'re all caught up. Achievements you finish wait here until you\'ve seen them.')),
+        ...list.slice(1)),
+    });
   }
 
   const groupOf = (r: Row): AchievementGroup => r.def.group ?? 'general';
@@ -141,32 +226,37 @@ export function AchievementsPanel(state: GameState): HTMLElement {
 
   function signs(rows: Row[]): void {
     const pics: string[] = [];
-    store.setSigns(ACHIEVEMENT_GROUPS.map((g) => {
+    const waiting = store.open() === HOME ? 0 : unseen(state, 'achievements').length;
+    store.setSigns([{ slug: HOME, name: 'HOME', fresh: waiting, label: 'Home', art: () => [officeArt('list')] }, ...ACHIEVEMENT_GROUPS.map((g) => {
       const mine = rows.filter((r) => groupOf(r) === g.id);
       const done = mine.filter((r) => r.prog.complete).length;
       // The first trophy that isn't a secret lends the sign its picture.
       const face = mine.find((r) => r.mystery === null)?.def;
       pics.push(face?.id ?? '');
       return {
-        slug: `trophy-${g.id}`, name: SIGN[g.id], fresh: `trophy-${g.id}` !== store.open() && news.count(mine.map((r) => r.def.id)) > 0, note: `${done}/${mine.length}`,
+        slug: `trophy-${g.id}`, name: SIGN[g.id], note: `${done}/${mine.length}`,
         label: `${g.title}, ${done} of ${mine.length} mastered`,
         art: () => windowArt(face?.id ?? '', face ? face.emblem ?? '★' : MYSTERY_ICON),
       };
-    }), undefined, pics);
+    })], undefined, pics);
   }
 
   const view = liveRender({
     state, root, host,
     key: () => {
       const m = model();
-      news.look(store.open(), idsIn(store.open()));
-      return JSON.stringify([state.pinnedAchievementId, news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, waitingFor(r), r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
+      gather();
+      if (store.open() === HOME) news.look(HOME, [...fresh.keys()]);
+      pickClosest(m.rows);
+      return JSON.stringify([state.pinnedAchievementId, closest, [...fresh.keys()], store.open() !== HOME && news.key(), m.rows.map((r) => [r.prog.tier, r.prog.complete, r.mystery, waitingFor(r), r.mystery === null && rewardText(state, r.def, r.prog.tier + 1)])]);
     },
     render: () => {
       const m = model();
       signs(m.rows);
       sink(m.rows);
-      return ACHIEVEMENT_GROUPS.map((g) => {
+      // (Cut into pages on phones once it's laid out.)
+      requestAnimationFrame(pages.lay);
+      return [homeSection(m.rows), ...ACHIEVEMENT_GROUPS.map((g) => {
         const rows = m.rows.filter((r) => groupOf(r) === g.id)
           .sort((a, b) => Number(sunk.has(a.def.id)) - Number(sunk.has(b.def.id)));
         return storeSection({
@@ -175,7 +265,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
           body: h('div', { class: 'fx-store__rows' }, ...rows.map(card)),
           about: rows.some((r) => r.mystery !== null) ? 'Each ? is a trophy for something you haven\'t unlocked yet.' : g.blurb,
         });
-      });
+      })];
     },
     live: () => {
       const m = model();
@@ -185,8 +275,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
       setSum(host, 'pin', pin);
       // Meters fill in place — no rebuild needed for progress.
       for (const r of m.rows) {
-        const el = host.querySelector<HTMLElement>(`.fx-prod[data-id="${r.def.id}"]`);
-        if (!el) continue;
+        for (const el of host.querySelectorAll<HTMLElement>(`.fx-prod[data-id="${r.def.id}"], [data-goal="${r.def.id}"]`)) {
         const fill = el.querySelector<HTMLElement>('.fx-prod__meter-fill');
         if (fill) fill.style.width = r.pct + '%';
         const txt = el.querySelector<HTMLElement>('.fx-prod__meter-text');
@@ -195,6 +284,7 @@ export function AchievementsPanel(state: GameState): HTMLElement {
         const short = el.querySelector<HTMLElement>('.fx-prod__meter-short');
         const ts = meterShortFor(r);
         if (short && short.textContent !== ts) short.textContent = ts;
+        }
       }
     },
   });
@@ -214,6 +304,6 @@ export function AchievementsPanel(state: GameState): HTMLElement {
   });
 
   const offCompact = compactCards(root, { through: '.fx-prod__pin' });
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); news.off(); store.off(); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offTier(); offCompact(); news.off(); pages.off(); store.off(); };
   return root;
 }
