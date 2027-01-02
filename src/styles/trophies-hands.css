@@ -20,6 +20,9 @@
   .fx-prod__desc { display: block; grid-area: 3 / 2; align-self: start; font-size: 18px; line-height: 1; }
   .fx-prod__rows { display: grid; grid-area: 1 / 3 / 5 / 4; align-self: center; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
   .fx-prod__row { font-size: 18px; line-height: 17px; }
+  /* Three lines: now, next, and what waits for Be Back Soon. */
+  .fx-prod__rows:has(> :nth-child(3)) { gap: 0; }
+  .fx-prod__rows > .fx-prod__row:nth-last-child(n + 3), .fx-prod__rows > .fx-prod__row:nth-last-child(n + 3) ~ .fx-prod__row { font-size: 16px; line-height: 13px; }
   .fx-prod__row span { min-width: 54px; font-size: 8px; }
   .fx-prod__row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fx-prod__row:only-child b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }

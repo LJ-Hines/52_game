@@ -147,7 +147,7 @@ function drawSome(h: Home, most: number): void {
 /** Let the real casino deal for `ms`. */
 function runHome(h: Home, ms: number): void {
   const { state, engine, purchases } = h;
-  const out = engine.catchUpOffline(ms, Infinity, awayBuyer(state, purchases), { sampleDecks: HOME_SAMPLE_DECKS, steps: 1, carry: h.carry, noHands: true });
+  const out = engine.catchUpOffline(ms, Infinity, awayBuyer(state, purchases), { sampleDecks: HOME_SAMPLE_DECKS, steps: 1, carry: h.carry, noHands: true, here: true });
   if (!out.simulated) return;
   countHands(state, out.simulated, h.hands);
   h.draws += bookDraws(state, out.simulated);

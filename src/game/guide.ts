@@ -29,7 +29,7 @@ import type { Purchases } from './purchase';
 import { LESSONS, LESSON_IDS } from './floorManager';
 import { maxMultiHandTier } from './sets';
 import type { GameState } from './state';
-import { ACHIEVEMENTS } from './achievements';
+import { ACHIEVEMENTS, achievementInputs } from './achievements';
 import { ANGEL_UPGRADES, angelUpgradeCost, perkLevel, tableUpgradesOpen } from './angelPrestige';
 import { collectionTotals } from './handCollection';
 import { CHALLENGE_TABLES, DECKS_PER_ROUND, PAYOUT_LEVELS, PAYOUT_STEPS, PAYOUT_TABLES, ROTATION_ROUND, TABLE_DECK_COUNT } from './tables';
@@ -120,7 +120,7 @@ function deckView(s: GameState, p: Purchases, index: number, goal: number, hint:
     return {
       text: `Shuffle ${need.toLocaleString('en-US')} times to raise the deck cap`,
       hint: `Table ${t.id} is at its deck cap (${have} decks). Shuffle Master ${roman(tier + 1)} lets it hold 5 more.`,
-      pct: need ? s.stats.totalShuffles / need : 1, link: 'achievements', count: [s.stats.totalShuffles, need],
+      pct: need ? achievementInputs(s).totalShuffles / need : 1, link: 'achievements', count: [achievementInputs(s).totalShuffles, need],
     };
   }
   return {
@@ -235,10 +235,11 @@ function steps(s: GameState): StepDef[] {
   });
   early('sm_1', (st) => (st.achievementTiers['shuffle_master'] ?? 0) >= 1, (st) => {
     const need = ACHIEVEMENTS.shuffle_master!.tiers[0]!;
+    const have = achievementInputs(st).totalShuffles;
     return {
-      text: `Shuffle ${need} times to raise the deck cap (${Math.min(need, st.stats.totalShuffles)}/${need})`,
+      text: `Shuffle ${need} times to raise the deck cap (${Math.min(need, have)}/${need})`,
       hint: 'Shuffle Master achievements let each table hold more decks.',
-      pct: st.stats.totalShuffles / need, link: 'achievements',
+      pct: have / need, link: 'achievements',
     };
   });
   early('lc_1', (st) => (st.achievementTiers['line_collector'] ?? 0) >= 1, (st, p) => {
