@@ -65,3 +65,9 @@
   .fx-case .fx-hire__foot > * { min-height: 52px; }
 }
 @media (prefers-reduced-motion: reduce) { .fx-prizes__box > .fx-boxicon, .fx-prizes__row.is-landed { animation: none; } }
+@media (max-width: 380px) {
+  .fx-case__result { min-height: 105px; }
+  .fx-prizes__row { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 7px; }
+  .fx-prizes__row > .fx-charmart { width: 54px; height: 31px; }
+  .fx-prizes__row > em { font-size: 10px; }
+}
