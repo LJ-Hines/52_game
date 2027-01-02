@@ -80,7 +80,7 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  * More Tables is in the middle and open from the start. It paces the floor over
  * the first runs: 6 tables, then 8, then 10 (where the Casino Manager applies),
  * then all 12, one level per cash-out at the most. Its first level opens the way
- * into Hearts (Keep Auto-Shuffle, with Tip Runs right behind it), its second the other three suits. After that any talent
+ * into Hearts (Keep Auto-Shuffle, then Tip Runs and Deck Buyer), its second the other three suits. After that any talent
  * next to one the player has can be learned. Ids are what saves store, so keep them.
  *
  *   SPADES    hands, speed and the player's own shuffling
