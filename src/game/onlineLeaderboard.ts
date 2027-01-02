@@ -24,7 +24,7 @@ import type { GameState } from './state';
 
 /** Goes with every post: the server ignores games from before the board was
  *  last cleared. Same number as SEASON in netlify/functions/leaderboard.mts. */
-const SEASON = 2;
+const SEASON = 3;
 
 export const LIVE_SITE = 'https://52factorial.netlify.app';
 
