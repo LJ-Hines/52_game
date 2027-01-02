@@ -8,7 +8,8 @@
  * tab, the Road to 52!, shows how little of every possible deck all of that
  * adds up to (ui/FactorialRoad.ts).
  *
- * PC: all of it on one screen. Phones: the pool and the road are pages.
+ * PC: all of it on one screen. Phones: our shared goal (the pool) and the
+ * road are pages of their own, and every page fills the screen.
  */
 
 import { GameState } from '../../game/state';
@@ -25,15 +26,13 @@ import {
   type OnlinePlayer,
   type OnlineSnapshot,
 } from '../../game/onlineLeaderboard';
-import { DECK_ORDERS } from '../../game/factorial';
-import { poolMilestones, milestoneName } from '../../game/milestones';
+import { poolMilestones, poolStops, milestoneName, milestoneShort } from '../../game/milestones';
 import { h } from '../../utils/dom';
 import { shelf, segmented, liveRender, COMPACT_CARDS_MQ } from '../paneKit';
 import { phonePager } from '../phonePager';
-import { roadShelf } from '../FactorialRoad';
+import { roadParts } from '../FactorialRoad';
 import { rankRow, type Ranked } from '../podium';
-import { stageContents, youBox } from '../WinnersStage';
-import { attachMarquee } from '../Marquee';
+import { beams, bulbStage, stageContents, youBox } from '../WinnersStage';
 import { boxTag } from '../tagBox';
 import { openWeeklyRecap } from '../WeeklyRecap';
 import { formatMoney, formatShort } from '../../utils/format';
@@ -116,10 +115,8 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
   const root = h('div', { class: 'view fx-pane leaderboard-view' },
     h('header', { class: 'fx-front fx-front--fame' }, h('div', { class: 'fx-front__bar' }, picker.el, recapBtn)),
     host);
-  /** Kept between redraws, with its ring of bulbs. */
-  const stage = h('div', { class: 'fx-fame__stage' });
-  const act = h('div', { class: 'fx-fame__act' });
-  stage.append(act);
+  /** Kept between redraws, with their rings of bulbs. */
+  const stages: Stages = { fame: bulbStage(), pool: bulbStage('fx-shared__stage fx-part'), road: bulbStage('fx-trip__scene fx-part') };
 
   const me = (): string | null => myPublicId(state.profile.clientId);
 
@@ -127,9 +124,9 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     state, root, host,
     key: () => JSON.stringify([active, status, snap?.at ?? 0, me(), phone.matches, state.profile.displayName]),
     render: () => [
-      boardShelf(active, snap, status, me(), state, stage, act, !phone.matches),
-      poolShelf(snap, status, state.shuffleArchive.uniqueCount, sharedTotal(state) ?? 0),
-      roadShelf(status === 'ok' && snap ? sharedTotal(state) : null, status === 'loading' ? 'Counting the pool…' : 'Can\'t reach the online board right now.'),
+      boardShelf(active, snap, status, me(), state, stages.fame, !phone.matches),
+      poolShelf(snap, status, me(), state, stages.pool),
+      roadShelf(snap, status, me(), state, stages.road, !phone.matches),
     ],
     live: () => {
       // The totals count up as you play, like the one in the top bar.
@@ -142,10 +139,9 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
 
   const pager = phonePager(root, {
     id: 'leaderboard',
-    shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'SHARED POOL'], road: ['♠', 'ROAD TO 52!'] },
+    shelves: { board: ['♛', 'RANKINGS'], pool: ['◈', 'OUR GOAL'], road: ['♠', 'ROAD TO 52!'] },
     first: 'board',
   });
-  const bulbs = attachMarquee(stage);
   const onPhone = (): void => view.refresh();
   phone.addEventListener('change', onPhone);
   if (onRoad) pager.show('road');
@@ -176,53 +172,85 @@ export function LeaderboardPanel({ state }: Deps): HTMLElement {
     if (turnTo === turn) turnTo = null;
     window.clearInterval(timer);
     view.off();
-    bulbs();
+    for (const s of Object.values(stages)) s.off();
     phone.removeEventListener('change', onPhone);
     pager.off();
   };
   return root;
 }
 
-function poolShelf(snap: OnlineSnapshot | null, status: Status, mine: number, total: number): HTMLElement {
-  const body: Node[] = [];
-  if (status === 'ok' && snap) {
-    const goal = poolMilestones(total);
-    body.push(h('div', { class: 'fx-board fx-pool' },
-      h('b', { class: 'fx-pool__value' }, total.toLocaleString('en-US')),
-      h('span', { class: 'fx-pool__label' },
-        `unique shuffles from ${snap.totals.players} player${snap.totals.players === 1 ? '' : 's'}`),
-      h('span', { class: 'fx-pool__odds' }, oddsLine(total)),
-      h('span', { class: 'ms-bar', aria: { hidden: 'true' } }, h('i', { style: { width: `${goal.pct * 100}%` } })),
-      h('span', { class: 'fx-pool__label' }, `Next milestone together: ${milestoneName(goal.next)}`),
-      h('span', { class: 'fx-pool__odds' }, `You've found ${mine.toLocaleString('en-US')} of them.`),
-    ));
-  } else {
-    body.push(h('div', { class: 'fx-board fx-pool' },
-      h('span', { class: 'fx-pool__label' }, status === 'loading' ? 'Counting the pool…' : '—')));
-  }
+type Stage = ReturnType<typeof bulbStage>;
+type Stages = Record<'fame' | 'pool' | 'road', Stage>;
+
+/** Nothing to show yet, or no way to reach the board. */
+function waiting(status: Status): HTMLElement {
+  return status === 'loading'
+    ? empty('LOADING', 'Counting everyone\'s shuffles…')
+    : empty('OFFLINE', 'Can\'t reach the online board right now. Your shuffles still count, and go up when you\'re back online.');
+}
+
+/** Phones: everyone's total and the next stop on the way, who found them, and your share. */
+function poolShelf(snap: OnlineSnapshot | null, status: Status, myId: string | null, state: GameState, stage: Stage): HTMLElement {
+  const title = 'Our Shared Goal';
+  if (!snap) return shelf({ slug: 'fame', page: 'pool', title, body: waiting(status), layout: 'free' });
+  const total = sharedTotal(state) ?? 0;
+  const { last, next, pct } = poolMilestones(total);
+  const stops = poolStops(total);
+  const passed = stops.filter((n) => n <= last).length;
+  const players = snap.totals.players;
+  stage.act.replaceChildren(
+    beams(),
+    h('h2', { class: 'fx-fame__title' }, 'ALL OF US, TOGETHER'),
+    h('div', { class: 'fx-shared__count' },
+      h('b', { class: 'fx-pool__value', style: { '--chars': String(total.toLocaleString('en-US').length) } }, total.toLocaleString('en-US')),
+      h('span', {}, `different decks found by ${players} player${players === 1 ? '' : 's'}`)),
+    h('div', { class: 'fx-shared__stops', style: { '--n': String(stops.length), '--at': `${(passed + pct) / stops.length * 100}%` } },
+      ...stops.map((n) => h('span', { class: n <= last ? 'is-done' : n === next ? 'is-next' : '' },
+        h('i', { aria: { hidden: 'true' } }, n <= last ? '✓' : ''), h('em', {}, milestoneShort(n))))),
+    h('p', { class: 'fx-shared__next' }, `${milestoneShort(next - total)} more to reach ${milestoneName(next)}`));
+
+  const mine = (state.home ?? state).shuffleArchive.uniqueCount;
+  const list = sortedFor('unique', snap.players);
+  const rank = myId ? list.findIndex((p) => p.id === myId) + 1 : 0;
   return shelf({
-    slug: 'fame',
-    page: 'pool',
-    title: 'Shared Shuffle Pool',
-    blurb: 'Every player\'s unique shuffles added together. A deck has 52! possible orders, so the odds of two shuffles ever matching are effectively zero.',
-    body,
-    layout: 'free',
+    slug: 'fame', page: 'pool', title, layout: 'free',
+    body: h('div', { class: 'fx-fame fx-fill fx-shared' }, stage.el, findersBox(snap, myId, total), youBox({
+      rank: rank || null, name: state.profile.displayName, value: formatShort(mine),
+      note: `${share(mine, total)} of all we've found`, part: total ? mine / total : 0,
+    })),
   });
 }
 
-/** "That's 1 in 6.7 × 10^60 of every possible deck." */
-function oddsLine(total: number): string {
-  if (total <= 0) return 'No shuffles in the pool yet.';
-  const ratio = Number(DECK_ORDERS) / total;
-  const exp = Math.floor(Math.log10(ratio));
-  const mant = ratio / 10 ** exp;
-  return `That's 1 in every ${mant.toFixed(1)} × 10^${exp} possible decks.`;
+/** "34%", "0.2%", "under 0.1%". */
+function share(part: number, total: number): string {
+  const pct = total > 0 ? Math.min(100, part / total * 100) : 0;
+  return pct >= 10 ? `${Math.round(pct)}%` : pct >= .1 || !pct ? `${Number(pct.toFixed(1))}%` : 'under 0.1%';
 }
 
-/** `wide`: PC, where the pool sits under your box and open places show. */
+/** The five who have put the most in. */
+function findersBox(snap: OnlineSnapshot, myId: string | null, total: number): HTMLElement {
+  return h('div', { class: 'fx-tagbox fx-finders fx-part' },
+    boxTag('WHO FOUND THE MOST', 'small'),
+    h('ol', {}, ...sortedFor('unique', snap.players).slice(0, 5).map((p) => h('li', {
+      class: p.id === myId ? 'is-me' : '', style: { '--part': `${Math.min(1, total ? p.unique / total : 0) * 100}%` },
+    }, h('span', {}, p.name + (p.id === myId ? ' (you)' : '')), h('em', {}, formatShort(p.unique)), h('b', {}, share(p.unique, total))))));
+}
+
+/** `wide`: PC, where who found them goes here too. */
+function roadShelf(snap: OnlineSnapshot | null, status: Status, myId: string | null, state: GameState, stage: Stage, wide: boolean): HTMLElement {
+  const total = snap ? sharedTotal(state) ?? 0 : 0;
+  return shelf({
+    slug: 'fame', page: 'road', title: 'The Road to 52!', layout: 'free',
+    body: snap
+      ? h('div', { class: 'fx-fame fx-fill fx-trip' }, ...roadParts(total, stage), wide ? findersBox(snap, myId, total) : null)
+      : waiting(status),
+  });
+}
+
+/** `wide`: PC, where the pool sits under your box. */
 function boardShelf(
   active: OnlineBoard, snap: OnlineSnapshot | null, status: Status, myId: string | null,
-  state: GameState, stage: HTMLElement, act: HTMLElement, wide: boolean,
+  state: GameState, stage: Stage, wide: boolean,
 ): HTMLElement {
   const list = snap ? sortedFor(active, snap.players) : [];
   let body: Node;
@@ -235,11 +263,11 @@ function boardShelf(
   } else {
     const ranked = (p: OnlinePlayer): Ranked =>
       ({ name: p.name, value: formatValue(active, p[active]), me: !!myId && p.id === myId });
-    act.replaceChildren(...stageContents(list.slice(0, 3).map(ranked)));
+    stage.act.replaceChildren(...stageContents(list.slice(0, 3).map(ranked)));
     const rows = list.slice(3, SHOWN).map((p, i) => rankRow(ranked(p), i + 4));
-    if (wide) for (let n = rows.length + 4; n <= SHOWN; n++) rows.push(openRow(n));
-    body = h('div', { class: 'fx-fame' },
-      stage,
+    for (let n = rows.length + 4; n <= SHOWN; n++) rows.push(openRow(n));
+    body = h('div', { class: 'fx-fame fx-fill' },
+      stage.el,
       rows.length ? h('div', { class: 'fx-tagbox fx-fame__list' },
         boxTag(`PLACES 4 TO ${SHOWN}`, 'small'),
         h('ol', { class: 'fx-ranks', start: 4 }, ...rows)) : null,

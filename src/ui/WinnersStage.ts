@@ -6,6 +6,7 @@
  */
 import { h } from '../utils/dom';
 import type { Ranked } from './podium';
+import { attachMarquee } from './Marquee';
 import { boxTag } from './tagBox';
 
 /** One letter = one pixel: outline, shine, metal, shade (colours in fame.css). */
@@ -34,10 +35,19 @@ function trophy(): SVGSVGElement {
   return svg;
 }
 
+/** An empty stage with its ring of bulbs. Fill `act`; call `off` when done. */
+export function bulbStage(cls = ''): { el: HTMLElement; act: HTMLElement; off: () => void } {
+  const act = h('div', { class: 'fx-fame__act' });
+  const el = h('div', { class: `fx-fame__stage ${cls}`.trim() }, act);
+  return { el, act, off: attachMarquee(el) };
+}
+
+export const beams = (): HTMLElement => h('div', { class: 'fx-fame__beams', aria: { hidden: 'true' } }, h('i', {}), h('i', {}), h('i', {}));
+
 /** What goes on the stage. A place nobody holds yet is an open seat. */
 export function stageContents(top: Ranked[]): Node[] {
   return [
-    h('div', { class: 'fx-fame__beams', aria: { hidden: 'true' } }, h('i', {}), h('i', {}), h('i', {})),
+    beams(),
     h('h2', { class: 'fx-fame__title' }, 'HALL OF FAME'),
     h('div', { class: 'fx-podium fx-fame__podium' }, ...[0, 1, 2].map((i) => {
       const p = top[i];
