@@ -2,31 +2,39 @@
  * WelcomeBackModal — what Auto-Shuffle did while the player was away.
  *
  *   WELCOME BACK                 2h 14m AWAY
- *   ┌ YOUR TAKE ───────────────────────────┐
- *   │ +$1.00M   ▓▓▓▓▓▓  SAFE FULL           │  cash, capped by the Night Safe
- *   └──────────────────────────────────────┘
- *   ┌ SHUFFLES ───────┐ ┌ HANDS FOUND ────┐  new ones in the Hands book
- *   ┌ BOUGHT ──────────────────────────────┐  if automation shops while away
+ *   [ the Night Safe, open: a pile of gold as high as it got full ]
+ *               ┌ YOUR TAKE ──┐                cash, capped by the Night Safe
+ *               │ +$1.00M     │
+ *   NIGHT SAFE ▓▓▓▓▓▓▓▓▓▓░░░░░ $1M OF $10M
+ *   [ Hold $100M next time   UPGRADE $20M ]    only when the safe was full
+ *   ┌ SHUFFLES ───────┐ ┌ HANDS FOUND ────┐    new ones in the Hands book
+ *   ┌ BOUGHT ──────────────────────────────┐   if automation shops while away
  *   ┌ ACHIEVEMENTS ────────────────────────┐
- *   [ ×2 · 1 CHIP ]  [ COLLECT ]
+ *   [ ×2 DOUBLE IT ]  [ COLLECT ]
  *
  * The cash is already credited by catchUpOffline; this only reveals it. The
  * optional ×2 button spends one platinum chip and credits the same again.
+ * Looks: styles/welcome-back.css.
  */
 import type { GameState } from '../game/state';
 import { collectionTotals } from '../game/handCollection';
 import type { AwayResult } from '../game/shuffle';
+import type { Purchases } from '../game/purchase';
 import { noteAwayCash } from '../game/bounties';
 import { cueNow } from '../game/gameAudio';
 import { h } from '../utils/dom';
-import { tagBox } from './tagBox';
-import { formatMoney, formatFull, formatTime } from '../utils/format';
+import { boxTag, tagBox } from './tagBox';
+import { hudIcon } from './art/hudArt';
+import { vaultArt } from './art/vaultArt';
+import { formatMoney, formatShort, formatFull, formatTime } from '../utils/format';
 import { ACHIEVEMENTS } from '../game/achievements';
 import { openMoreTables, rewardText } from '../game/mysteries';
 import { ECONOMY, awayCashCap, nightSafeCost } from '../game/economy';
 
 interface Deps {
   state: GameState;
+  /** The same casino's shop, for the Night Safe button. */
+  purchases: Purchases;
   summary: AwayResult;
   onClose?: () => void;
 }
@@ -34,35 +42,75 @@ interface Deps {
 /** $1.00M → $1M, for the round cap amounts. */
 const round = (n: number): string => formatMoney(n).replace(/\.0+(?=\D|$)/, '');
 
-export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement {
+/** Full count, shortened once it would no longer fit its box. */
+const count = (n: number): string => (n < 1e9 ? formatFull(n) : formatShort(n));
+/** Blocks of gold in the Night Safe's meter. */
+const BLOCKS = 20;
+
+export function WelcomeBackModal({ state, purchases, summary, onClose }: Deps): HTMLElement {
   const backdrop = h('div', { class: 'fx-modal fx-wb' });
   const { earnings, uncapped, cashCap } = summary;
 
   // Your take, against what the Night Safe holds.
   const full = uncapped > cashCap;
-  const tier = state.shop.nightSafeTier;
-  const take = tagBox('YOUR TAKE', 'green',
-    h('div', { class: 'fx-wb__cash', title: `$${formatFull(earnings)}` }, `+${formatMoney(earnings)}`),
-    h('div', { class: 'fx-wb__safe' },
-      h('span', { class: 'fx-wb__bar', aria: { hidden: 'true' } },
-        h('span', { style: { width: `${Math.min(100, (earnings / cashCap) * 100)}%` } })),
-      h('span', {}, full ? `Night Safe full at ${round(cashCap)}` : `Night Safe holds ${round(cashCap)}`),
+  const filled = full ? 1 : Math.min(1, earnings / cashCap);
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const vault = h('div', { class: 'fx-wb__vault' },
+    vaultArt(filled, still),
+    h('div', { class: 'fx-wb__take fx-tagbox--green' },
+      boxTag('YOUR TAKE', 'h3'),
+      hudIcon('coin'),
+      h('b', { title: `$${formatFull(earnings)}` }, `+${formatMoney(earnings)}`),
     ),
-    full && tier < ECONOMY.nightSafeMaxTier
-      ? h('p', { class: 'fx-wb__note' },
-          `Hold ${round(awayCashCap(tier + 1))} next time: upgrade it in the Shop for ${round(nightSafeCost(tier))}.`)
-      : null,
+  );
+  const lit = earnings > 0 ? Math.max(1, Math.floor(filled * BLOCKS)) : 0;
+  const safe = h('div', { class: 'fx-wb__safe' },
+    h('span', {}, 'NIGHT SAFE'),
+    h('b', { class: full ? 'is-full' : '' }, full ? `FULL · ${round(cashCap)}` : `${formatMoney(earnings)} OF ${round(cashCap)}`),
+    h('span', { class: 'fx-wb__bar', style: { '--lit': lit, '--of': BLOCKS }, aria: { hidden: 'true' } }, h('i', {})),
   );
 
+  // It was full: a bigger one, bought right here.
+  let upgrade: HTMLButtonElement | null = null;
+  const tier = state.shop.nightSafeTier;
+  const price = h('em', {});
+  const syncUpgrade = (): void => {
+    if (!upgrade) return;
+    // (Automation may have bought it since this opened.)
+    const ok = state.shop.nightSafeTier > tier || purchases.canBuyNightSafe().ok;
+    upgrade.disabled = !ok;
+    const text = `${ok ? 'UPGRADE' : 'NEEDS'} ${round(nightSafeCost(tier))}`;
+    if (price.textContent !== text) price.textContent = text;
+  };
+  if (full && tier < ECONOMY.nightSafeMaxTier) {
+    upgrade = h('button', {
+      class: 'fx-wb__up',
+      type: 'button',
+      onClick: () => {
+        if (state.shop.nightSafeTier === tier && !purchases.buyNightSafe()) return;
+        const done = h('p', { class: 'fx-wb__up is-done', role: 'status' },
+          h('span', {}, 'Night Safe now holds ', h('b', {}, round(awayCashCap(state.shop.nightSafeTier)))), h('em', {}, 'DONE'));
+        upgrade?.replaceWith(done);
+        upgrade = null;
+        collectBtn.focus();
+      },
+    },
+      h('span', {}, 'Hold ', h('b', {}, round(awayCashCap(tier + 1))), ' next time'),
+      price,
+    ) as HTMLButtonElement;
+    syncUpgrade();
+  }
+  const offChange = state.events.on('change', syncUpgrade);
+
   const shuffles = tagBox('SHUFFLES', 'mint',
-    h('b', {}, summary.simulated.toLocaleString('en-US')),
-    h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${summary.unique.toLocaleString('en-US')} unique`),
+    h('b', {}, hudIcon('heart'), count(summary.simulated)),
+    h('span', {}, summary.unique >= summary.simulated ? 'all unique' : `${count(summary.unique)} unique`),
   );
   const book = collectionTotals(state.handCollection);
   const hands = summary.hands > 0 ? tagBox('HANDS FOUND', 'gold',
-    h('b', {}, `${summary.hands.toLocaleString('en-US')} new`),
-    h('span', {}, summary.rounds && state.runComplete ? 'You found every hand. You can cash out!'
-      : summary.rounds && state.handsComplete ? `You found every hand! ${openMoreTables(state)} to cash out.`
+    h('b', {}, hudIcon('star'), count(summary.hands)),
+    h('span', { class: summary.rounds ? 'is-good' : '' }, summary.rounds && state.runComplete ? 'Every hand found! You can cash out.'
+      : summary.rounds && state.handsComplete ? `Every hand found! ${openMoreTables(state)} to cash out.`
       : summary.rounds ? `Hands book finished! ${state.runRounds} of ${state.roundsNeeded} this run`
         : `Hands book ${(Math.floor((book.discovered / book.total) * 1000) / 10).toFixed(1)}% full`),
   ) : null;
@@ -94,10 +142,10 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
     ? tagBox(`${tiers} ACHIEVEMENT${tiers === 1 ? '' : 'S'}`, 'brass', h('ul', {}, ...rows))
     : null;
 
-  const collectBtn = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'COLLECT') as HTMLButtonElement;
+  const collectBtn = h('button', { class: 'fx-wb__ok', type: 'button', onClick: () => close() }, 'COLLECT') as HTMLButtonElement;
   const doubleBtn = state.angel.angelsBanked > 0
     ? h('button', {
-        class: 'fx-modal__cancel fx-hire__no',
+        class: 'fx-wb__x2',
         type: 'button',
         onClick: () => {
           if (closing || state.angel.angelsBanked <= 0) return;
@@ -114,7 +162,7 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
           close();
         },
         title: `Spend 1 platinum chip to double your take (+${formatMoney(earnings)})`,
-      }, '×2 FOR 1 CHIP')
+      }, h('b', {}, '×2'), h('span', {}, 'DOUBLE IT', h('small', {}, 'for 1 chip')))
     : null;
 
   const modal = h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-wb-title' } },
@@ -123,18 +171,21 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
       h('h2', { id: 'fx-wb-title' }, 'WELCOME BACK'),
       h('span', { class: 'fx-wb__away' }, `${formatTime(summary.wallMs)} AWAY`),
     ),
+    vault,
     h('div', { class: 'fx-wb__body' },
-      take,
+      safe,
+      upgrade,
       h('div', { class: 'fx-wb__pair' }, shuffles, hands, bought),
       achievements,
     ),
-    h('div', { class: 'fx-hire__foot' }, doubleBtn, collectBtn),
+    h('div', { class: 'fx-wb__foot' }, doubleBtn, collectBtn),
   );
 
   let closing = false;
   function close(): void {
     if (closing) return;
     closing = true;
+    offChange();
     backdrop.classList.add('is-closing');
     window.setTimeout(() => {
       backdrop.remove();
@@ -148,14 +199,18 @@ export function WelcomeBackModal({ state, summary, onClose }: Deps): HTMLElement
   });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); close(); }
-    if (e.key === 'Enter')  { e.preventDefault(); collectBtn.click(); }
+    // (Enter on another button presses that one.)
+    if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement && modal.contains(document.activeElement))) {
+      e.preventDefault();
+      collectBtn.click();
+    }
   };
   window.addEventListener('keydown', onKey);
-  backdrop.addEventListener('remove', () => window.removeEventListener('keydown', onKey));
-  // Fallback: also remove the listener once the node is detached.
+  // Let go of everything once the node is detached, however that happened.
   const observer = new MutationObserver(() => {
     if (!backdrop.isConnected) {
       window.removeEventListener('keydown', onKey);
+      offChange();
       observer.disconnect();
     }
   });
