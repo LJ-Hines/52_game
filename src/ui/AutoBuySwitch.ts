@@ -3,7 +3,7 @@
  * one for the selected table and one for every table at once, so cash can be
  * saved up for the next table. In the Quick Shop. Hidden until an automation talent that spends on
  * tables is learned and switched on. All the
- * tables' switches are on the Automation tab as well (AutomationPanel.ts).
+ * tables' switches are in the Control Room as well (AutomationPanel.ts).
  */
 import type { GameState } from '../game/state';
 import { autoBuyText, autoBuys, setAutoBuy } from '../game/prestigePerks';

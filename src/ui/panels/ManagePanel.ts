@@ -10,7 +10,7 @@
  *                  resets and what you keep)
  *   TALENT LEDGER  the platinum skill tree in an open ledger
  *                  (TalentLedger.ts); what it automates is switched on
- *                  and off on the Automation tab
+ *                  and off in the Control Room
  *   LUCKY CHARMS   the Pit Boss's charms
  *
  * Phones get the same things cut up to fit one screen (phonePager.ts): the

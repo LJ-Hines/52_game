@@ -220,7 +220,7 @@ export const ANGEL_UPGRADES: Readonly<Record<string, AngelUpgradeDef>> = Object.
     id: 'auto_tips', name: 'Automation: Tip Runs', icon: '⛁',
     // Jan 2027: was 3 chips below Staff Contracts, about 17 h in.
     at: { tier: 1, col: 0 }, after: [{ id: 'more_tables', level: 1 }],
-    desc: 'The Floor Manager, once hired in a run, empties every full tip jar into your cash. Works in every run. Switch it on or off on the Automation tab.',
+    desc: 'The Floor Manager, once hired in a run, empties every full tip jar into your cash. Works in every run. Switch it on or off in the Control Room.',
     maxLevel: 1, baseCost: 1, costMult: 1, costs: [1],
     describe: (l) => l ? 'Full tip jars empty themselves' : 'You empty tip jars by hand',
   },

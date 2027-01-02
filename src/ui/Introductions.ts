@@ -149,7 +149,7 @@ const WORDS: Record<IntroId, Intro> = {
       body: 'Your tables shuffle by themselves now. This turns it off and on. Pressing SHUFFLE still adds extra.',
     }, {
       target: '.fx-prod[data-id="speed"]', view: 'automation', settleMs: 200, padding: 4,
-      title: 'New: Automation Tab',
+      title: 'New: Control Room',
       body: 'All that runs by itself is in here. Start with Auto Speed: each level makes every table shuffle faster.',
     }, {
       target: '.fx-prod[data-id="night_safe"]', view: 'automation', padding: 4,

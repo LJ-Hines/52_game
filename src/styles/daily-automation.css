@@ -1,5 +1,5 @@
 /* =====================================================================
-   The Daily tab (DailyPanel.ts) and the Automation tab (AutomationPanel.ts)
+   The Daily tab (DailyPanel.ts) and the Control Room tab (AutomationPanel.ts)
    ===================================================================== */
 .fx-front--daily   { --aw1: #2b4a7a; --aw2: #f4ead8; --sign: #ffd98a; }
 .fx-front--daily .fx-front__awning { --b2: #ffd98a; }
@@ -80,4 +80,4 @@
   .view--daily .fx-msn__row { gap: 1px 8px; padding: 1px 6px 2px 9px; }
   .view--daily .fx-msn__bar { height: 5px; }
 }
-@media (max-width: 380px) { .fx-tabs__menu > .fx-tab { padding-inline: 6px; font-size: 9px !important; } }
+@media (max-width: 380px) { .fx-tabs__menu > .fx-tab.is-new::after { right: 2px; padding-inline: 1px; font-size: 7px; } .fx-tabs__menu > .fx-tab { padding-inline: 6px; font-size: 9px !important; } }
