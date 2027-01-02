@@ -96,15 +96,15 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: 1px;
   box-shadow: 0 0 0 3px var(--fx-wood-edge), inset 0 0 0 3px var(--fx-wood-edge), inset 0 0 26px rgba(240, 198, 116, .18), 4px 4px 0 3px rgba(0, 0, 0, .45);
 }
 .fx-hud__cash {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding-top: 8px;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 18px; min-width: 0; padding-top: 3px;
   /* The counter ticks up most frames during auto-shuffle: repaint only this box. */
   isolation: isolate; will-change: transform; contain: layout style;
 }
 .fx-hud__money .fx-tagbox__tag { top: -13px; left: 8px; }
-.fx-hud__led {
-  display: flex; font-size: 68px; line-height: 1; color: #ffd98a;
-  text-shadow: 0 0 6px rgba(255, 190, 80, .7), 0 0 16px rgba(255, 160, 40, .35), 3px 3px 0 #000;
-}
+/* White, with no glow: a glow reads as blur at this size. The coin stays put;
+   the amount is centred in a slot for its usual lengths ($999M to $99.9M). */
+.fx-hud__led { display: flex; justify-content: center; width: 6ch; font-size: 68px; line-height: 1; color: #fff; text-shadow: 3px 3px 0 #000; }
+.fx-hud__led > .fx-cash { width: auto; }
 .fx-hud__led > i { font-style: normal; }
 .fx-coin > .fx-ic { width: 40px; height: 40px; }
 .fx-coin.is-flip { animation: fx-coin-flip .45s ease-out; }
@@ -192,7 +192,7 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: 1px;
   .fx-hud__logo > i { border-width: 2px; }
   .fx-hud__logo > small { padding: 3px 4px 2px; font-size: 7px; border-width: 1px; }
   .fx-hud__money { grid-area: 1 / 2 / auto / -1; grid-template-columns: minmax(0, 1fr) 104px; margin: 2px; border-width: 3px; box-shadow: 0 0 0 2px var(--fx-wood-edge), inset 0 0 0 2px var(--fx-wood-edge); }
-  .fx-hud__cash { gap: 6px; padding-top: 8px; }
+  .fx-hud__cash { gap: 10px; padding-top: 0; }
   .fx-hud__led { font-size: 36px; }
   .fx-coin > .fx-ic { width: 24px; height: 24px; }
   .fx-hud .fx-tagbox__tag { top: -8px; left: 3px; padding: 2px 4px 1px; font-size: 7px; border-width: 1px; box-shadow: none; }
@@ -226,7 +226,6 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: 1px;
 @media (max-width: 600px) and (max-height: 690px) {
   .app-table .fx-hud { grid-template-rows: 45px 24px 17px; gap: 6px; padding-block: 13px 10px; }
   .app-table .fx-hud__logo { --w: 27px; }
-  .app-table .fx-hud__cash { padding-top: 7px; }
   .app-table .fx-hud__led { font-size: 29px; }
   .app-table .fx-hud__last > b { font-size: 24px; }
   .app-table .fx-coin > .fx-ic { width: 20px; height: 20px; }
@@ -238,7 +237,7 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: 1px;
   .fx-hud__logo > small { padding-inline: 2px; font-size: 6px; }
   .fx-hud__money { grid-template-columns: minmax(0, 1fr) 97px; }
   .fx-hud__led { font-size: 34px; }
-  .fx-hud__cash { gap: 3px; }
+  .fx-hud__cash { gap: 9px; }
   .fx-coin > .fx-ic { width: 20px; height: 20px; }
   :is(.fx-hud__stat, .fx-light) { padding-inline: 4px; gap: 3px; }
   .fx-hud__stat > b { font-size: 18px; }

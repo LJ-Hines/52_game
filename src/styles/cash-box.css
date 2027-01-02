@@ -38,7 +38,7 @@
   display: grid;
   align-content: center;
   min-width: 0;
-  padding: 6px 0 0 16px;
+  padding: 3px 0 0 16px;
 }
 /* The line between it and the cash. */
 .fx-hud__last::after { content: ''; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; background: var(--fx-brass-dk); }
@@ -51,8 +51,7 @@
   font-size: 38px;
   font-weight: normal;
   color: color-mix(in srgb, var(--tag) 80%, #fff);
-  /* The same lettering as the cash number, in the hand's colour. */
-  text-shadow: 0 0 6px color-mix(in srgb, var(--tag) 70%, transparent), 0 0 16px color-mix(in srgb, var(--tag) 35%, transparent), 2px 2px 0 #000;
+  text-shadow: 2px 2px 0 #000;
 }
 
 /* ---------- Big win: the whole window turns gold ---------- */
@@ -91,7 +90,7 @@
 
 @media (max-width: 1360px) { .fx-hud__last { padding-left: 12px; } .fx-hud__last > b { font-size: 32px; } }
 @media (max-width: 600px) {
-  .fx-hud__last { padding: 5px 0 0 8px; }
+  .fx-hud__last { padding: 1px 0 0 8px; }
   .fx-hud__last::after { top: 7px; bottom: 7px; }
   .fx-hud__last > b { font-size: 27px; }
   .fx-hud__win { gap: 8px; font-size: min(28px, calc(220px / var(--len, 8))); }
