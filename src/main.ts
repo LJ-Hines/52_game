@@ -33,6 +33,7 @@ import './styles/phone-pager.css';
 import './styles/tagbox.css';
 import './styles/card-art.css';
 import './styles/hand-popups.css';
+import './styles/deck-view.css';
 import './styles/news.css';
 import './styles/phone-game.css';
 import './styles/table-strip.css';

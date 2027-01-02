@@ -119,14 +119,15 @@
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp { top: 3px; right: 3px; width: 15px; height: 15px; padding: 0; border-width: 1px; font-size: 0; }
   .fx-paged.fx-compact .fx-hrow:not(.fx-pop) .fx-hrow__stamp::after { content: '✓'; display: block; font-family: var(--font-body); font-size: 15px; line-height: 13px; letter-spacing: 0; text-align: center; }
 
-  /* Archive: hand switches shrink to their short names; a deck is four rows of 13 cards */
+  /* Archive: hand switches shrink to their short names */
   .fx-vault__hand > span { display: none; }
   .fx-vault__hand > abbr { display: inline; text-decoration: none; }
   .fx-paged.archive-view .fx-front__filter { font-size: 15px; }
-  :is(.modal--archive, .fx-bestline) > .archive-deck-row--single { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 16px 3px; padding: 18px 6px 8px; border-width: 4px; }
   /* The cards are already tagged, and the page has to fit the screen. */
-  .fx-shelf--bestline > .fx-shelf__sign, .fx-bestline > .archive-legend { display: none; }
+  .fx-shelf--bestline > .fx-shelf__sign, .fx-bestline > .fx-deal__hands { display: none; }
   .fx-bestline__score { font-size: 17px; }
+  .fx-bestline__what { font-size: 16px; }
+  .fx-bestline__what > span { display: none; }
 
   /* Challenges and bounties: only four of each, so goal and reward fit on the tile */
   .fx-paged.fx-compact :is(.fx-shelf--trials, .fx-shelf--onetable, .fx-shelf--house, .fx-shelf--bounties) .fx-shelf__items { grid-template-columns: repeat(2, minmax(0, 1fr)); }

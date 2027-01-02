@@ -2670,8 +2670,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 /* Plain blocks on purpose: the deck row's container-sized cards inside a grid
    here send Chromium's layout into an endless loop. */
 .fx-bestline { display: block; text-align: center; }
-.fx-bestline > .archive-deck-row--single { margin: 18px 9px 0; padding-top: 24px; grid-template-columns: repeat(26, minmax(0, 1fr)); gap: 20px 4px; }
-.fx-bestline > .archive-legend { margin-top: 18px; justify-content: center; }
 .fx-bestline__score { font-family: var(--font-title); font-size: 22px; font-weight: normal; color: var(--fx-brass-hi); }
 .fx-bestline__what, .fx-bestline__note { margin: 6px 0 0; font-size: 18px; line-height: 1.1; color: var(--text-muted); }
 .fx-bestline__note { color: var(--text-dim); }
