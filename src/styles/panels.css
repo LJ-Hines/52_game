@@ -564,7 +564,6 @@
    ========================= */
 
 /* ---- Page header + summary ---- */
-.view--achievements { padding-bottom: var(--sp-8); }
 
 .ach-header {
   display: flex;
@@ -1065,7 +1064,6 @@
 /* =========================
    Hands — sectioned pokédex
    ========================= */
-.view--hands { padding-bottom: var(--sp-8); }
 
 .ach-summary--hands {
   /* Same chrome as the achievements summary, but the gold tint shifts

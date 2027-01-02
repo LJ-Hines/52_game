@@ -41,7 +41,7 @@ import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
 import { compactCards } from '../paneKit';
 import { productCard, syncSaving } from '../productCard';
-import { onTurnTo } from '../phonePager';
+import { Storefront, storeSection } from '../storefront';
 import { windowArt } from '../art/cardArt';
 
 interface Deps {
@@ -52,20 +52,12 @@ interface Deps {
 /** A section's sign: [name, whose picture it wears, that item's plain symbol]. */
 type Sign = readonly [string, string, string];
 
-/** The section you were on, for as long as the game is open. */
-let openSection = '';
-
 export function ShopPanel(deps: Deps): HTMLElement {
   const { state, purchases } = deps;
 
   // ── Static frame ────────────────────────────────────────────────────
-  const signTitle = h('div', { class: 'fx-store__name', role: 'heading', aria: { level: '2' } }, '');
-  const signsEl = h('div', { class: 'fx-store__signs', role: 'tablist', aria: { label: 'Shop sections' } });
-  const shelvesEl = h('div', { class: 'fx-store__counter' });
-  const root = h('div', { class: 'view fx-shop' },
-    h('div', { class: 'fx-store__awning', aria: { hidden: 'true' } }),
-    signTitle,
-    h('div', { class: 'fx-store__floor' }, signsEl, shelvesEl));
+  const store = Storefront({ id: 'shop', cls: 'fx-shop', title: '', label: 'Shop sections', onOpen: () => sync(true) });
+  const { root, counter: shelvesEl } = store;
 
   function signOf(s: Shelf): Sign {
     switch (s.slug) {
@@ -75,13 +67,6 @@ export function ShopPanel(deps: Deps): HTMLElement {
       case 'bag': return ['CHARMS', '', '♣'];
       default: return [s.title.toUpperCase(), '', s.items[0]?.icon ?? '♟'];
     }
-  }
-  function openShelf(slug: string): void {
-    if (openSection === slug) return;
-    openSection = slug;
-    sync(true);
-    root.scrollTop = 0;
-    if (window.scrollY > 0) window.scrollTo(0, 0);
   }
 
   // ── Model ───────────────────────────────────────────────────────────
@@ -157,7 +142,6 @@ export function ShopPanel(deps: Deps): HTMLElement {
 
   // ── Rendering ───────────────────────────────────────────────────────
   let key = '';
-  let signKey = '';
   let flashId: string | null = null;
   const buyAll = BuyAllButton(state, purchases);
 
@@ -168,7 +152,7 @@ export function ShopPanel(deps: Deps): HTMLElement {
   const sunk = new Set<string>();
   const done = (i: Item): boolean => i.state === 'owned' || i.state === 'maxed';
   function sink(shelves: Shelf[]): void {
-    const at = `${state.shopSubTab}/${openSection}/${state.activeTableId}`;
+    const at = `${state.shopSubTab}/${store.open()}/${state.activeTableId}`;
     if (at === sunkFor) return;
     sunkFor = at;
     sunk.clear();
@@ -182,39 +166,28 @@ export function ShopPanel(deps: Deps): HTMLElement {
     shelvesEl.replaceChildren(...shelves.map((s) => {
       const items = [...s.items].sort((a, b) => Number(sunk.has(a.id)) - Number(sunk.has(b.id)));
       const picks = s.slug === 'tables';
-      return h('section', {
-        class: `fx-shelf fx-shelf--${s.slug}`, role: 'tabpanel', aria: { label: s.title },
-        dataset: { shelf: s.slug }, hidden: s.slug !== openSection,
-      },
+      return storeSection({
+        slug: s.slug, title: s.title, open: s.slug === store.open(),
         // Table upgrades: pick which table they're for.
-        picks ? h('div', { class: 'fx-store__head' }, TablePicker(state, purchases).el, buyAll.el) : null,
-        h('div', { class: 'fx-store__rows' }, ...items.map((it) => productCard(it, { flash: flashId === it.id }))),
-        picks ? null : h('p', { class: 'fx-store__about' }, s.blurb),
-      );
+        ...(picks ? { head: [TablePicker(state, purchases).el, buyAll.el] } : { about: s.blurb }),
+        body: h('div', { class: 'fx-store__rows' }, ...items.map((it) => productCard(it, { flash: flashId === it.id }))),
+      });
     }));
     if (prevScroll > 0) root.scrollTop = prevScroll;
   }
 
   function renderSigns(shelves: Shelf[]): void {
     const chip = state.shopSubTab === 'chip';
-    const model = shelves.map((s) => ({ slug: s.slug, sign: signOf(s), ready: s.items.filter((i) => i.state === 'buy').length }));
-    const k = JSON.stringify([model, openSection, chip, state.chipShop.chips]);
-    if (k === signKey) return;
-    signKey = k;
-    const had = signsEl.contains(document.activeElement) ? openSection : '';
-    signsEl.replaceChildren(...model.map(({ slug, sign: [name, art, icon], ready }) => h('button', {
-      class: `fx-store__sign fx-shelf--${slug}${slug === openSection ? ' is-on' : ''}`, type: 'button', role: 'tab',
-      aria: { selected: String(slug === openSection), label: ready ? `${name}, ${ready} you can buy` : name },
-      dataset: { section: slug }, onClick: () => openShelf(slug),
-    },
-      h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt(art, icon)),
-      h('b', {}, name),
-      h('em', { hidden: !ready, aria: { hidden: 'true' } }, String(ready)))),
-      // Chip shop parked for now (FEATURES.chips).
-      ...(FEATURES.chips ? [h('button', { class: 'fx-store__sign fx-store__swap', type: 'button', onClick: () => setTab(chip ? 'cash' : 'chip') },
-        h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt('', chip ? '◆' : '♟')),
-        h('b', {}, chip ? 'CASH SHOP' : `CHIPS ${state.chipShop.chips.toLocaleString()}`))] : []));
-    if (had) signsEl.querySelector<HTMLElement>('.is-on')?.focus();
+    store.setSigns(shelves.map((s) => {
+      const [name, art, icon] = signOf(s);
+      const ready = s.items.filter((i) => i.state === 'buy').length;
+      return { slug: s.slug, name, art: () => windowArt(art, icon), ready, label: ready ? `${name}, ${ready} you can buy` : name };
+    }),
+    // Chip shop parked for now (FEATURES.chips).
+    () => (FEATURES.chips ? [h('button', { class: 'fx-store__sign fx-store__swap', type: 'button', onClick: () => setTab(chip ? 'cash' : 'chip') },
+      h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt('', chip ? '◆' : '♟')),
+      h('b', {}, chip ? 'CASH SHOP' : `CHIPS ${state.chipShop.chips.toLocaleString()}`))] : []),
+    [chip, state.chipShop.chips]);
   }
 
   function setTab(id: ShopSubTab): void {
@@ -236,14 +209,12 @@ export function ShopPanel(deps: Deps): HTMLElement {
     if (!FEATURES.chips && state.shopSubTab === 'chip') state.shopSubTab = 'cash';
     const chip = state.shopSubTab === 'chip';
     root.classList.toggle('is-chip', chip);
-    const name = chip ? 'THE CHIP EXCHANGE' : 'THE PRO SHOP';
-    if (signTitle.textContent !== name) signTitle.textContent = name;
+    store.setTitle(chip ? 'THE CHIP EXCHANGE' : 'THE PRO SHOP');
     const shelves = chip ? chipShelves() : cashShelves(state, purchases, actions);
-    if (!shelves.some((s) => s.slug === openSection)) openSection = shelves[0]!.slug;
-    sink(shelves);
     renderSigns(shelves);
+    sink(shelves);
 
-    const k = JSON.stringify([state.shopSubTab, openSection, flashId, shelves]);
+    const k = JSON.stringify([state.shopSubTab, store.open(), flashId, shelves]);
     if (force || k !== key) {
       key = k;
       render(shelves);
@@ -267,19 +238,6 @@ export function ShopPanel(deps: Deps): HTMLElement {
   sync(true);
   const off = state.events.on('change', () => sync());
   const offCompact = compactCards(root, { through: '.fx-prod__buy' });
-  // Tours, news and NEXT STEP open the section holding what they point at.
-  onTurnTo(root, (el) => {
-    const slug = el.closest<HTMLElement>('.fx-shelf[data-shelf]')?.dataset.shelf;
-    if (slug) openShelf(slug);
-  });
-  // Phones: the list stretches to the bottom of the screen (--room).
-  const fit = (): void => root.style.setProperty('--room', `${Math.floor(window.innerHeight - root.getBoundingClientRect().top - window.scrollY)}px`);
-  const ro = new ResizeObserver(fit);
-  ro.observe(document.documentElement);
-  const top = document.querySelector('.fx-top');
-  if (top) ro.observe(top);
-  requestAnimationFrame(fit);
-  window.addEventListener('resize', fit);
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); ro.disconnect(); window.removeEventListener('resize', fit); };
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); store.off(); };
   return root;
 }

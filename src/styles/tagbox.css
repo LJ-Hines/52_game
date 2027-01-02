@@ -117,9 +117,8 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-case__won.fx-tagbox { --tag: var(--rc); padding: 17px 16px 12px; }
 
 /* ---------- Progress boards (Hands, Upgrades) ---------- */
-:is(.fx-cprog, .fx-uprog).fx-tagbox { margin-top: 9px; }
-@media (min-width: 601px) { :is(.fx-cprog, .fx-uprog).fx-tagbox { padding: 22px 20px 16px; } }
-.fx-cprog.fx-tagbox { --tag: #6fc394; }
+.fx-uprog.fx-tagbox { margin-top: 9px; }
+@media (min-width: 601px) { .fx-uprog.fx-tagbox { padding: 22px 20px 16px; } }
 .fx-uprog.fx-tagbox { --tag: #7eb8e6; }
 
 /* ---------- Back Office ---------- */
@@ -212,7 +211,7 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 /* An opened pop-up keeps its own shadow: that is what dims the screen. */
 :is(.fx-hrow, .fx-urow):is(.is-empty, .is-complete):not(.fx-pop) { box-shadow: var(--frame); }
 
-:is(.fx-hrow__emblem, .fx-urow__emblem) {
+.fx-urow__emblem {
   background: color-mix(in srgb, var(--acc) 20%, #0c0705);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 65%, #000);
   text-shadow: 2px 2px 0 #000;
@@ -221,19 +220,14 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   background: color-mix(in srgb, var(--acc) 20%, #0c0705);
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 65%, #000);
 }
-:is(.fx-urow__tier b, .fx-cprog__found, .fx-uprog__tiers) { text-shadow: 2px 2px 0 #000; }
-:is(.fx-hrow__fill, .fx-cprog__fill, .fx-uprog__fill, .fx-urow__fill) { box-shadow: none; }
-.fx-hrow__fill { background: var(--acc); }
+:is(.fx-urow__tier b, .fx-uprog__tiers) { text-shadow: 2px 2px 0 #000; }
+:is(.fx-hrow__fill, .fx-uprog__fill, .fx-urow__fill) { box-shadow: none; }
 .fx-urow__fill { background: repeating-linear-gradient(90deg, transparent 0 8px, rgba(0, 0, 0, .2) 8px 10px), var(--acc); }
-.fx-cprog__fill { background: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, .2) 10px 12px), #6fc394; }
 .fx-uprog__fill { background: repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, .2) 10px 12px), var(--acc); }
 /* Almost there: a solid outline on the bar in place of the glow. */
 .fx-urow.is-close .fx-urow__bar { border-color: var(--fx-brass); box-shadow: none; }
 .fx-urow.is-close .fx-urow__fill { box-shadow: none; filter: none; }
 
-.fx-cprog__stone.is-next { box-shadow: none; }
-.fx-cprog__badge.is-on { border-color: var(--acc); text-shadow: none; }
-.fx-cprog__badge.is-full { box-shadow: none; }
 .fx-uprog__badge.is-on { border-color: var(--acc); box-shadow: none; }
 .fx-uprog__badge.is-on i { text-shadow: none; }
 .fx-uprog__badge.is-top { border-color: #fff1c4; }
@@ -246,7 +240,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 
 @media (max-width: 600px) {
   /* Small tiles: one solid line, so it stays clear of the text. */
-  .fx-paged.fx-compact .fx-hrow:not(.fx-pop) { padding-inline: 7px; }
   :is(.fx-hrow, .fx-urow, .fx-prod):not(.fx-pop) { --frame: inset 0 0 0 2px var(--line), 2px 2px 0 rgba(0, 0, 0, .45); border-width: 1px; }
 }
 @media (max-width: 400px) {

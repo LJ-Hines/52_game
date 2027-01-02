@@ -1,14 +1,16 @@
 /* =====================================================================
-   shop.css: the Shop tab as a price list (panels/ShopPanel.ts).
-     awning, signs down the side, the open section's rows beside them.
+   shop.css: the frame the Shop, Achievements and Hands tabs share
+   (ui/storefront.ts): awning, signs down the side, the open section's rows
+   beside them. Then the Shop's own rows (panels/ShopPanel.ts); the other
+   two have theirs in trophies-hands.css.
    A row is a product card (ui/productCard.ts) laid flat:
      picture | name, now → next | description (PC) | BUY, savings or lock
    An opened phone pop-up (.fx-pop) keeps the card's own look.
    ===================================================================== */
-body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: column; gap: 0; padding: 0 18px 14px !important; }
+body.fx-body .fx-main--pane > .view.fx-store { display: flex; flex-direction: column; gap: 0; padding: 0 18px 14px !important; }
 .fx-store__awning {
   flex: none; height: 26px; margin: 0 -18px 10px;
-  background: linear-gradient(rgba(0, 0, 0, .25) 0 5px, transparent 5px), repeating-linear-gradient(90deg, #b5303f 0 20px, #f3e6c8 20px 40px);
+  background: linear-gradient(rgba(0, 0, 0, .25) 0 5px, transparent 5px), repeating-linear-gradient(90deg, var(--aw1, #b5303f) 0 20px, var(--aw2, #f3e6c8) 20px 40px);
   -webkit-mask: radial-gradient(circle at 10px 14px, #000 10px, transparent 10.5px) 0 0 / 20px 26px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 15px no-repeat;
   mask: radial-gradient(circle at 10px 14px, #000 10px, transparent 10.5px) 0 0 / 20px 26px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 15px no-repeat;
 }
@@ -23,13 +25,14 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
 /* ---------- Signs ---------- */
 .fx-store__signs { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; margin-right: -3px; padding-top: 12px; }
 .fx-store__sign {
-  position: relative; display: flex; align-items: center; gap: 10px; height: 78px; padding: 0 12px 0 11px; cursor: pointer; text-align: left;
+  position: relative; display: flex; align-items: center; gap: 10px; flex: 1 1 0px; min-height: 52px; max-height: 78px; box-sizing: border-box; padding: 0 12px 0 11px; cursor: pointer; text-align: left;
   color: #d9c6a6; background: #3a2115; border: 3px solid var(--fx-wood-edge); box-shadow: inset 4px 0 0 var(--acc, #b89ad3), inset 0 -4px 0 rgba(0, 0, 0, .3);
 }
 .fx-store__sign > :is(b, em) { font-weight: normal; font-style: normal; }
 .fx-store__sign > b { flex: 1; min-width: 0; font-family: var(--font-title); font-size: 11px; line-height: 1.25; }
 .fx-store__sign > em { min-width: 21px; padding: 5px 4px 3px; text-align: center; font-family: var(--font-title); font-size: 9px; line-height: 1; color: #08301c; background: #5cf09a; border: 2px solid var(--fx-wood-edge); }
 .fx-store__sign > em[hidden] { display: none; }
+.fx-store__sign > b > small { display: block; margin-top: 4px; font-family: var(--font-body); font-size: 18px; line-height: 1; opacity: .8; }
 .fx-store__sign:hover:not(.is-on) { filter: brightness(1.15); }
 .fx-store__sign:focus-visible { outline: 3px solid var(--fx-brass-hi); outline-offset: -6px; }
 .fx-store__sign.is-on { color: var(--fx-ink); background: var(--acc); border-right-color: var(--acc); box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35); }
@@ -54,6 +57,15 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
 .fx-store__head .fx-buyall__what { grid-area: 1 / 2; padding-top: 2px; font-size: 18px; }
 .fx-store__head .fx-buyall__price { grid-area: 1 / 3; }
 .fx-store__about { flex: none; max-width: 92ch; padding: 2px 4px; font-size: 17px; line-height: 1.1; color: var(--text-dim); }
+
+/* A headline count: its box fills like a bar. */
+.fx-store__sum { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 38px; box-sizing: border-box; padding: 2px 12px 0; overflow: hidden; background: #0b0705; border: 3px solid var(--fx-wood-edge); box-shadow: 0 0 0 1px var(--fx-wood-dk); }
+.fx-store__sum > i { position: absolute; left: 0; top: 0; height: 100%; width: 0; background: color-mix(in srgb, var(--acc) 42%, #0b0705); }
+.fx-store__sum > :is(small, b) { position: relative; line-height: 1; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
+.fx-store__sum > small { font-family: var(--font-title); font-size: 9px; color: #f3dcc0; }
+.fx-store__sum > b { overflow: hidden; text-overflow: ellipsis; font-weight: normal; font-size: 22px; color: #fff1c4; font-variant-numeric: tabular-nums; }
+.fx-store__sum em { font-style: normal; }
+.fx-store__head:has(> .fx-store__sum) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 
 /* ---------- Rows: as tall as there's room for ---------- */
 .fx-store__rows { flex: 1 0 auto; display: flex; flex-direction: column; gap: 6px; }
@@ -105,12 +117,13 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
   .fx-store__rows.fx-store__rows > .fx-prod:not(.fx-pop) .fx-prod__desc { -webkit-line-clamp: 2; }
   .fx-store__rows.fx-store__rows > .fx-prod:not(.fx-pop) .fx-prod__pips { display: none; }
   .fx-store__counter > .fx-shelf { padding: 9px 10px; gap: 7px; }
-  .fx-store__sign { height: 66px; }
+  .fx-store__sign { max-height: 66px; }
 }
 /* Tablets: no room for a description beside the name, so it goes under it. */
 @media (min-width: 601px) and (max-width: 1100px) {
   .fx-store__floor { grid-template-columns: 176px minmax(0, 1fr); }
   .fx-store__pic { width: 46px; }
+  .fx-store__sum em { display: none; }
   .fx-store__head { grid-template-columns: minmax(0, 1fr); }
   .fx-store__rows.fx-store__rows > .fx-prod:not(.fx-pop) { grid-template-columns: 110px minmax(0, 1fr) 150px; grid-template-rows: minmax(0, 1fr) auto auto auto minmax(0, 1fr); flex: none; min-height: 88px; max-height: none;
     .fx-prod__window { grid-row: 1 / 6; }
@@ -120,22 +133,27 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
 }
 
 @media (max-width: 600px) {
-  body.fx-body .fx-main--pane > .view.fx-shop { min-height: calc(var(--room, 0px) - 10px); padding: 0 8px 9px !important; }
-  .fx-store__awning { height: 15px; margin: 0 -8px 4px; background: repeating-linear-gradient(90deg, #b5303f 0 14px, #f3e6c8 14px 28px);
+  body.fx-body .fx-main--pane > .view.fx-store { min-height: calc(var(--room, 0px) - 10px); padding: 0 8px 9px !important; }
+  .fx-store__awning { height: 15px; margin: 0 -8px 4px; background: repeating-linear-gradient(90deg, var(--aw1, #b5303f) 0 14px, var(--aw2, #f3e6c8) 14px 28px);
     -webkit-mask: radial-gradient(circle at 7px 7px, #000 7px, transparent 7.5px) 0 0 / 14px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 8px no-repeat;
     mask: radial-gradient(circle at 7px 7px, #000 7px, transparent 7.5px) 0 0 / 14px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 8px no-repeat; }
   /* An open pop-up goes over the tab's own frame. */
-  .app-pop .fx-shop > .fx-store__floor { z-index: 3; }
+  .app-pop .fx-store > .fx-store__floor { z-index: 3; }
   /* The menu above already says SHOP. */
   .fx-store__name { display: none; }
   .fx-store__floor { grid-template-columns: 58px minmax(0, 1fr); }
   .fx-store__signs { gap: 7px; margin-right: -2px; padding-top: 8px; }
-  .fx-store__sign { flex-direction: column; justify-content: center; gap: 4px; height: 74px; padding: 3px 0 2px 2px; border-width: 2px; box-shadow: inset 3px 0 0 var(--acc, #b89ad3); }
+  .fx-store__sign { flex-direction: column; justify-content: center; gap: 4px; flex: 1 1 0px; min-height: 50px; max-height: 74px; padding: 3px 0 2px 2px; border-width: 2px; box-shadow: inset 3px 0 0 var(--acc, #b89ad3); }
   .fx-store__sign > b { flex: none; max-width: 100%; text-align: center; font-family: var(--font-body); font-size: 15px; line-height: .9; }
+  .fx-store__sign > b > small { margin-top: 1px; font-size: 14px; line-height: .85; }
   .fx-store__sign > em { position: absolute; top: -7px; right: 2px; min-width: 18px; padding: 4px 3px 2px; font-size: 8px; }
-  .fx-store__pic { width: 44px; height: 32px; border-width: 1px; }
+  .fx-store__pic { flex: 0 1 32px; min-height: 16px; width: 44px; height: auto; border-width: 1px; }
   .fx-store__counter > .fx-shelf { gap: 5px; padding: 7px; }
-  .fx-store__head { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .fx-store__head, .fx-store__head:has(> .fx-store__sum) { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .fx-store__sum { height: 26px; padding: 1px 7px 0; border-width: 2px; }
+  .fx-store__sum.is-extra { display: none; }
+  .fx-store__sum > small { font-size: 7px; }
+  .fx-store__sum > b { font-size: 17px; }
   .fx-store__head .fx-tpick:not(.is-solo) { grid-template-columns: 34px minmax(0, 1fr) 34px; }
   .fx-store__head .fx-tpick__label { gap: 1px; padding: 3px 4px 1px; }
   .fx-store__head .fx-tpick__sub { font-size: 14px; }
@@ -168,7 +186,9 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
 
 /* Short phones: thinner rows, one line of text each (the pop-up has it all). */
 @media (max-width: 600px) and (max-height: 690px) {
-  .fx-store__sign { height: 66px; }
+  .fx-store__sign { min-height: 41px; max-height: 66px; }
+  .fx-store__signs { gap: 5px; }
+  .fx-store__sign > b > small { display: none; }
   .fx-store__rows { gap: 3px; }
   .fx-shelf--tables .fx-store__rows.fx-store__rows > .fx-prod:not(.fx-pop) { min-height: 35px; padding-block: 1px;
     .fx-prod__title, .fx-prod__effect, .fx-prod__lock > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -179,6 +199,7 @@ body.fx-body .fx-main--pane > .view.fx-shop { display: flex; flex-direction: col
 @media (max-width: 385px) {
   .fx-store__floor { grid-template-columns: 50px minmax(0, 1fr); }
   .fx-store__sign > b { font-size: 14px; }
+  .fx-store__sum em { display: none; }
   .fx-store__pic { width: 38px; }
   .fx-store__counter > .fx-shelf { padding-inline: 5px; }
   .fx-store__rows.fx-store__rows > .fx-prod:not(.fx-pop) { grid-template-columns: 40px minmax(0, 1fr) 76px; gap: 0 5px; padding-right: 3px;
