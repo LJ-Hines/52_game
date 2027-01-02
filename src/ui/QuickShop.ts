@@ -48,7 +48,7 @@ const TILE_LIMIT = 6;
 const TILE_MQ = '(max-width: 860px)';
 /** The phone dock has room for one row of each. */
 const DOCK_LIMIT = 4;
-const DOCK_FIRST = new Set(['line', 'multi', 'table_upgrade']);
+const ALWAYS = new Set(['line', 'multi', 'table_upgrade']);
 const DOCK_MQ = '(max-width: 600px)';
 /** How long a row glows after it becomes affordable. */
 const PULSE_MS = 2400;
@@ -99,9 +99,10 @@ export function QuickShop({ state, purchases, onOpenShop, onReady }: Deps): HTML
     for (const s of shelves) for (const i of s.items) shelfOf.set(i.id, s.slug);
     const shelf = (slug: string): Item[] => (shelves.find((s) => s.slug === slug)?.items ?? []).filter(open);
     tableItems = shelf('tables').sort(byPrice);
-    // Phones buy decks and Multi-Hand here only (the table has no buttons for
-    // them), so those always get a spot, however cheap the others are.
-    if (dock.matches) tableItems.sort((a, b) => Number(DOCK_FIRST.has(b.id)) - Number(DOCK_FIRST.has(a.id)));
+    // Decks, Multi-Hand and table upgrades are bought here only (the table has
+    // no buttons for them), so those always get a spot, however cheap the
+    // others are.
+    tableItems.sort((a, b) => Number(ALWAYS.has(b.id)) - Number(ALWAYS.has(a.id)));
     tableItems = tableItems.slice(0, room(TABLE_LIMIT)).sort(byPrice);
     // Rush Hour gets one row (its cheapest), or on phones whatever tiles are
     // left, so it doesn't crowd out Auto-Shuffle and new tables.

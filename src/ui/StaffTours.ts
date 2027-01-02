@@ -37,7 +37,7 @@ function floorSteps(): TutorialStep[] {
     {
       id: 'fm-tips',
       target: '.fx-tv__act--tip',
-      placement: 'bottom',
+      placement: 'auto',
       scene: 'table',
       settleMs: 900,
       padding: 6,

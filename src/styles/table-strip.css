@@ -8,7 +8,7 @@
 @media (min-width: 861px) {
   .fx-stage.has-strip {
     --strip: 106px;      /* from the stage's bottom edge to the decks */
-    --rim: 32px;         /* clear of the leather rail */
+    --rim: 38px;         /* clear of the leather rail */
     --shuffle-half: 110px;
   }
   .fx-stage.has-strip.is-floor { background: linear-gradient(180deg, #2a180c, #160c06); }
@@ -21,7 +21,7 @@
   /* ---------- Goals: two slim cards, left of SHUFFLE (goal-cards.css) ---------- */
   .fx-stage.has-strip > .fx-goalstack {
     left: var(--rim); bottom: 26px; flex-direction: column; justify-content: flex-end; gap: 4px;
-    width: calc(50% - var(--shuffle-half) - var(--rim) - 14px); max-width: 330px;
+    width: calc(50% - var(--shuffle-half) - var(--rim) - 24px); max-width: 330px;
   }
   .fx-stage.has-strip > .fx-goalstack > * {
     flex: none; width: 100%; padding: 3px 7px 4px 4px; row-gap: 2px; border-width: 2px; box-shadow: 2px 2px 0 rgba(0, 0, 0, .45);
@@ -29,7 +29,7 @@
 
   /* ---------- SHUFFLE | AUTO | chain ---------- */
   .fx-stage.has-strip > .fx-shuffle { bottom: 30px; padding: 16px 32px 14px; }
-  .fx-stage.has-strip > .fx-auto { left: calc(50% + var(--shuffle-half) + 6px); bottom: 34px; }
+  .fx-stage.has-strip > .fx-auto { left: calc(50% + var(--shuffle-half) + 22px); bottom: 34px; }
   .fx-stage.has-strip > .fx-combo.fx-tagbox {
     left: auto; right: var(--rim); bottom: 34px; transform: none; min-width: 0; padding: 12px 10px 7px;
   }
@@ -51,12 +51,8 @@
   }
 
   /* ---------- Laptops: room for a whole deck ----------
-     The value sits beside the title, and a deck is two rows of 26. */
+     A deck is two rows of 26. */
   @container fx-stage (min-width: 600px) and (max-width: 940px) {
-    .fx-tableview .fx-tv__head { grid-template-columns: minmax(0, 1fr) auto; }
-    .fx-tableview .fx-tv__head .fx-tv__left { grid-column: 1; }
-    .fx-tableview .fx-tv__head .fx-tv__mid { justify-self: end; }
-    .fx-tableview .fx-tv__head .fx-tv__acts { grid-column: 1 / -1; justify-self: start; justify-content: flex-start; }
     .fx-tableview .fx-cards { display: grid; grid-template-columns: repeat(26, minmax(0, 28px)); }
     .fx-tableview .fx-c { width: auto; }
   }

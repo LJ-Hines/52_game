@@ -51,6 +51,7 @@ import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, ch
 import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import type { TableState } from '../../game/state';
 import { charmArt } from '../art/charmArt';
+import { charmChip, sortCharms } from '../charmChip';
 import { RewardBoxModal } from '../RewardBoxModal';
 import { forgeOwned, forgeable, forgeCharms, forgeResult, FORGE_COST } from '../../game/prestigePerks';
 
@@ -115,19 +116,6 @@ export function ManagePanel(deps: Deps): HTMLElement {
   }
 
   // ── Lucky Charms ─────────────────────────────────────────────────────
-  const rarityRank = (c: LuckyCharm): number => RARITY_ORDER.indexOf(c.rarity);
-  const sortCharms = (a: LuckyCharm, b: LuckyCharm): number => rarityRank(b) - rarityRank(a) || a.id - b.id;
-  function charmChip(c: LuckyCharm, removable: boolean): HTMLElement {
-    const d = RARITIES[c.rarity];
-    return h('div', { class: `fx-charm is-${c.rarity}`, dataset: { charm: String(c.id) }, style: { '--rc': d.color, '--hc': charmColor(c.target) }, title: `${d.label} ${charmName(c)} · ${charmText(c)} on its table` },
-      charmArt(c.target),
-      h('span', { class: 'fx-charm__txt' },
-        h('b', {}, charmLabel(c.target)),
-        h('span', { class: 'fx-charm__pct' }, charmPct(c), h('small', {}, d.label.toUpperCase()))),
-      removable ? h('button', { class: 'fx-charm__x', type: 'button', title: 'Take it off this table', aria: { label: `Take the ${charmName(c)} off this table` }, dataset: { unassign: String(c.id) } }, '✕') : null,
-    );
-  }
-
   /** What a table already does best, so you can match charms to it. */
   const tableStyle = (t: TableState): string =>
     [payoutText(t), charmSummary(t.charms)].filter(Boolean).join(' · ');
@@ -223,7 +211,7 @@ export function ManagePanel(deps: Deps): HTMLElement {
     const free = spareCharms();
     const tables = state.tables.map((t) => {
       const on = charmsOn(state, t.id).sort(sortCharms);
-      return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : '') },
+      return h('div', { class: 'fx-ltable fx-tagbox' + (on.length ? ' is-on' : ''), dataset: { table: String(t.id) } },
         boxTag(`TABLE ${t.id}`),
         h('div', { class: 'fx-ltable__head' }, h('span', {}, tableStyle(t) || 'nothing extra yet')),
         h('div', { class: 'fx-ltable__slots' },

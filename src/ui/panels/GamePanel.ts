@@ -19,7 +19,6 @@
  * up to date, but only rows near the viewport hold their 52 card nodes.
  */
 import type { GameState, LineState } from '../../game/state';
-import { maxMultiHandTier } from '../../game/sets';
 import type { ShuffleEngine } from '../../game/shuffle';
 import type { Purchases } from '../../game/purchase';
 import type { HandType } from '../../core/types';
@@ -30,7 +29,6 @@ import { StepsModal } from '../StepsModal';
 import { selectTalent } from '../TalentLedger';
 import { openOfficePage } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
-import { TableAutoSwitch } from '../AutoBuySwitch';
 import { goalProgress, goalText, progressText } from '../../game/bonusRun';
 import { currentGuideStep, stepOnCard, type GuideLink } from '../../game/guide';
 import { h } from '../../utils/dom';
@@ -40,9 +38,7 @@ import { QuickShop } from '../QuickShop';
 import { PhoneDock } from '../PhoneDock';
 import { FloorBar } from '../FloorBar';
 import { fullFloor, onFullFloor, setFullFloor } from '../fullFloor';
-import { buyAllTitle } from '../BuyAllButton';
 import { GLOW_MS, takeTableGlow } from '../tableGlow';
-import { planBuyAll } from '../../game/buyAll';
 import { markLineVisible, markLineHidden, clearLineVisibility } from '../lineVisibility';
 import { TOUR_EVENT, type TourEventDetail } from '../Tutorial';
 import { GamblerModal } from '../GamblerModal';
@@ -66,7 +62,9 @@ import { collectTips, tipFill, tipsFull, tipPercent, TIPS, HOT, hotBoostMs } fro
 import { VisitorModal, type DealKind } from '../VisitorModals';
 import { OfferChip } from '../OfferChip';
 import { PayTableModal, PAY_TABLE_CLOSE_EVENT } from '../PayTableModal';
-import { MYSTERY_NAME, multiHandHint, multiHandKnown, multiHandProgress, tableUpgradeKnown } from '../../game/mysteries';
+import { TableCharmsModal } from '../TableCharmsModal';
+import { luckySlots } from '../../game/challenges';
+import { charmsOn } from '../../game/luckyCharms';
 import { payTablesUnlocked, payPoints } from '../../game/payTables';
 import { autoOn } from '../../game/prestigePerks';
 
@@ -123,14 +121,6 @@ function jarIcon(frac: number, full: boolean): string {
     + '</svg>';
 }
 /** Pixel-art deck of cards (a fanned stack of three, red backs). */
-const DECK_ICON = '<svg class="fx-tv__ico fx-tv__ico--deck" viewBox="0 0 20 20" shape-rendering="crispEdges" aria-hidden="true">'
-  + '<rect x="7" y="1" width="12" height="16" fill="#1a0e06"/><rect x="8" y="2" width="10" height="14" fill="#f6ecd8"/>'
-  + '<rect x="4" y="2" width="12" height="16" fill="#1a0e06"/><rect x="5" y="3" width="10" height="14" fill="#f6ecd8"/>'
-  + '<rect x="1" y="3" width="12" height="16" fill="#1a0e06"/><rect x="2" y="4" width="10" height="14" fill="#f6ecd8"/>'
-  + '<rect x="3" y="5" width="8" height="12" fill="#b3263a"/>'
-  + '<rect x="4" y="6" width="6" height="10" fill="#d8475c"/>'
-  + '<rect x="6" y="8" width="2" height="6" fill="#f6ecd8"/><rect x="5" y="10" width="4" height="2" fill="#f6ecd8"/>'
-  + '</svg>';
 
 /** The steps pane's button to the current step's place, by link. */
 const GOAL_GO: Record<NonNullable<GuideLink>, string> = {
@@ -375,12 +365,21 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     document.body.appendChild(PayTableModal({ state, tableId, onClose: () => syncHead() }));
   }
   const payBtn = h('button', {
-    class: 'fx-tv__pay', type: 'button', hidden: true,
-    title: 'Tune what this table pays for each hand',
+    class: 'fx-tv__act fx-tv__act--pay', type: 'button', hidden: true,
     onClick: () => openPayTable(state.activeTable.id),
-  }, '') as HTMLButtonElement;
-  // Automatic buying for this table, on or off.
-  const autoBuyBtn = TableAutoSwitch(state, 'fx-tv__auto');
+  }) as HTMLButtonElement;
+  // Lucky Charms (once the Pit Boss has brought them): a look at this table's.
+  const charmBtn = h('button', {
+    class: 'fx-tv__act fx-tv__act--charms', type: 'button', hidden: true,
+    onClick: () => {
+      if (document.querySelector('.fx-tcharms')) return;
+      const tableId = state.activeTable.id;
+      document.body.appendChild(TableCharmsModal({
+        state, tableId,
+        onChange: () => onGoTo?.({ view: 'manage', office: 'charms', find: `.fx-ltable[data-table="${tableId}"]` }),
+      }));
+    },
+  }) as HTMLButtonElement;
   // Shuffle value: what this table made on its last shuffle, centred on
   // the top of the table, with the hot-table timer beside it.
   const tvReels = new Reels('fx-tv__gain', true);
@@ -408,16 +407,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
-  // Table actions: buy a deck for this table / upgrade it once it's full.
-  // (Phones hide the buying ones: the Quick Shop right below has them.)
-  const deckBtn = h('button', {
-    class: 'fx-tv__act fx-tv__act--deck', type: 'button',
-    onClick: () => { purchases.buyLine(); },
-  }) as HTMLButtonElement;
-  const upBtn = h('button', {
-    class: 'fx-tv__act fx-tv__act--up', type: 'button', hidden: true,
-    onClick: () => openUpgrade(),
-  }) as HTMLButtonElement;
   // Tip jar: empties into cash; glows when full.
   const tipBtn = h('button', {
     class: 'fx-tv__act fx-tv__act--tip', type: 'button',
@@ -428,16 +417,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
         tipBtn.classList.remove('is-collect'); requestAnimationFrame(() => tipBtn.classList.add('is-collect'));
       }
     },
-  }) as HTMLButtonElement;
-  // Multi-Hand lives beside BUY DECK (one more scored hand per deck).
-  const multiBtn = h('button', {
-    class: 'fx-tv__act fx-tv__act--multi', type: 'button',
-    onClick: () => { purchases.buyMultiHand(); },
-  }) as HTMLButtonElement;
-  // Buy All: the decks and Multi-Hand this table can afford.
-  const allBtn = h('button', {
-    class: 'fx-tv__act fx-tv__act--all', type: 'button',
-    onClick: () => { purchases.buyAllForTable(); },
   }) as HTMLButtonElement;
   // Hot-table bonus countdown (Floor Manager's call, claimed by sitting down).
   const hotFlames = flameRow('fx-fire', 5, 'tuft');
@@ -479,11 +458,15 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const rimHot = h('div', {}, hotBadge);
   const rimJob = h('div', {});
   const tvRim = h('div', { class: 'fx-tv__rim' }, rimHot, rimJob);
-  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, multiBtn, deckBtn, upBtn, allBtn);
+  // This table's own buttons. Buying is the Quick Shop's job.
+  const tvActs = h('div', { class: 'fx-tv__acts' }, tipBtn, charmBtn, payBtn);
   const linesEl = h('div', { class: 'fx-lines' });
-  const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext), h('div', { class: 'fx-tv__tools' }, payBtn, autoBuyBtn.el), hotCallBtn, chOther);
+  const tvStrip = h('div', { class: 'fx-tv__strip' }, pgPrev, tvSub, pgNext);
+  const tvTitles = h('div', { class: 'fx-tv__titles' }, h('div', { class: 'fx-tv__titlerow' }, tvPrev, tvTitle, tvNext), tvMenu, tvStrip);
   const tvHead = h('div', { class: 'fx-tv__head' }, h('div', { class: 'fx-tv__left' }, backBtn, tvTitles), tvMid, tvActs);
-  const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl);
+  // Phones: the deck pages and the buttons go under the decks, near the thumb.
+  const tvFoot = h('div', { class: 'fx-tv__foot' });
+  const tableview = h('div', { class: 'fx-tableview' }, tvHead, linesEl, tvFoot);
   // Bought something for the table you're at: its edge lights up and fades.
   const tvGlow = h('div', { class: 'fx-tvglow', aria: { hidden: 'true' } });
   let glowAnim: Animation | null = null;
@@ -681,10 +664,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       shufBar.append(autoBtn, shuffleBtn, combo.el);
       // These sit on the table's frame, so they never push the decks down.
       stage.append(chBadge, chOther, hotCallBtn);
+      tvFoot.append(tvStrip, tvActs);
       return;
     }
     root.prepend(quickShop);
     rimHot.append(hotCallBtn);
+    tvTitles.append(tvStrip);
+    tvHead.append(tvActs);
     rimJob.append(chBadge, chOther);
     offers.el.append(offers.timed);
     for (const el of [shuffleBtn, autoBtn, combo.el]) stage.insertBefore(el, visitorChip);
@@ -767,18 +753,28 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       ? (pg.pages > 1 ? `Decks ${pg.from + 1}-${pg.to}/${t.lines.length}` : `${t.lines.length} deck${t.lines.length === 1 ? '' : 's'} · ${hands}`)
       : `${t.lines.length}/${TABLE_DECK_COUNT} decks · ${hands}` + (t.charms.length ? ` · ${charmSummary(t.charms)}` : '');
     if (tvSub.textContent !== sub) tvSub.textContent = sub;
-    {
-      const on = payTablesUnlocked(state);
-      payBtn.hidden = !on;
-
-      if (on) {
-        const p = payPoints(state, t.id);
-        const txt = (phoneMq.matches ? (innerWidth <= 380 ? 'PAY' : '☰ PAY') : '☰ PAY TABLE' + (p.cuts > 0 ? ` · ${p.cuts} CUT` : '')) + (p.free > 0 ? ` · ${p.free} FREE` : '');
-        if (payBtn.textContent !== txt) payBtn.textContent = txt;
-        payBtn.classList.toggle('has-free', p.free > 0);
-      }
+    if (tvSub.title !== sub) tvSub.title = sub;
+    const phone = phoneMq.matches;
+    const payOn = payTablesUnlocked(state), charmsOpen = state.staff.pit;
+    payBtn.hidden = !payOn;
+    if (payOn) {
+      const { free, cuts } = payPoints(state, t.id);
+      setBtn(payBtn, phone ? 'PAY' : 'PAY TABLE', free > 0 ? `${free} FREE` : cuts > 0 ? `${cuts} CUT` : 'NORMAL', true, 'Tune what this table pays for each hand');
+      payBtn.classList.toggle('has-free', free > 0);
     }
-    autoBuyBtn.sync();
+    charmBtn.hidden = !charmsOpen;
+    tableview.classList.toggle('has-acts', payOn || charmsOpen || state.staff.floor);
+    tableview.classList.toggle('is-paged', pg.pages > 1);
+    if (charmsOpen) {
+      const on = charmsOn(state, t.id).length, slots = Math.max(on, luckySlots(state, t.id));
+      const spare = on < slots && state.pit.charms.some((c) => c.tableId === null);
+      setBtn(charmBtn, 'CHARMS', `${on}/${slots}`, true, spare ? 'This table has an empty slot, and you have a spare charm for it' : 'See the Lucky Charms on this table');
+      charmBtn.classList.toggle('has-free', spare);
+    }
+    // Phones: with these unlocked the buttons need a line of their own, and
+    // the decks give up a row for it where it would squash them.
+    const more = phone && (payOn || charmsOpen);
+    if (more !== tableview.classList.contains('has-more')) { tableview.classList.toggle('has-more', more); fitDecks(); }
     // The digits roll to each new value, but not when another table opens.
     tvReels.show('+' + formatMoney(Math.max(0, t.lastShuffleGain)), gainTable === t.id && !document.hidden && !reducedMotion());
     gainTable = t.id;
@@ -789,7 +785,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     tipBtn.hidden = !state.staff.floor;
     const tips = Math.floor(t.tips);
     const jarFull = tipsFull(t);
-    setBtn(tipBtn, jarFull ? 'JAR FULL!' : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
+    setBtn(tipBtn, jarFull ? (phone ? 'FULL!' : 'JAR FULL!') : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
       jarFull ? `Collect ${formatMoney(tips)} in tips`
         : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
       jarIcon(tipFill(t), jarFull));
@@ -876,49 +872,9 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
       hotCallBtn.title = `Jump to Table ${call.tableId} for ×${HOT.mult} payouts`;
     }
 
-    // Multi-Hand
-    {
-      const mh = purchases.canBuyMultiHand();
-      const tier = t.multiHand;
-      const max = maxMultiHandTier(state);
-      multiBtn.hidden = tier >= max;
-      if (tier < max && !multiHandKnown(state)) {
-        const [have, need] = multiHandProgress(state);
-        setBtn(multiBtn, MYSTERY_NAME, `${have}/${need} DECKS`, false, multiHandHint(state));
-      } else if (tier < max) {
-        const now = state.handsPerLineLimit();
-        setBtn(multiBtn, `MULTI-HAND ${now}→${now + 1}`, mh.locked ? 'LOCKED' : formatMoney(mh.cost), mh.ok,
-          mh.locked ? (mh.reason ?? 'Locked') : `Every deck scores ${now + 1} hands per shuffle (now ${now})`);
-      }
-    }
-    // Buy All
-    {
-      const plan = planBuyAll(state, purchases);
-      setBtn(allBtn, 'BUY ALL', plan.count ? formatMoney(plan.cost) : '—', plan.count > 0, buyAllTitle(plan, t.id));
-    }
     // Felt print shows this table
     const fl = `TABLE ${t.id} · LEVEL ${t.charms.length + 1}`;
     if (feltPlate.textContent !== fl) feltPlate.textContent = fl;
-
-    const full = t.lines.length >= TABLE_DECK_COUNT;
-    deckBtn.hidden = full;
-    upBtn.hidden = !full;
-    if (!full) {
-      const line = purchases.canBuyLine();
-      const capped = !line.ok && line.reason && line.reason !== 'Not enough cash';
-      setBtn(deckBtn, capped ? 'DECK CAP' : 'BUY DECK', capped ? `${t.lines.length}/${state.maxLines + 1}` : formatMoney(line.cost), line.ok,
-        capped ? line.reason! : `Add deck ${t.lines.length + 1} to Table ${t.id}`, DECK_ICON);
-    } else {
-      const up = purchases.canUpgradeTable();
-      if (up.locked) {
-        // Full, but upgrading waits for the first cash-out's talent.
-        const known = tableUpgradeKnown(state);
-        setBtn(upBtn, known ? 'UPGRADE' : MYSTERY_NAME, known ? 'NEEDS TALENT' : state.platinumUnlocked ? 'CASH OUT ONCE' : 'TABLE FULL', false, up.reason!);
-      } else {
-        setBtn(upBtn, `UPGRADE → LV${t.charms.length + 2}`, formatMoney(up.cost), up.ok,
-          up.ok ? 'Pick its type: the table goes back to 1 deck, keeps its level and type' : (up.reason ?? 'Not enough cash'));
-      }
-    }
   }
   /** Update a two-line action button in place (never swapped mid-click). */
   const btnHtml = new WeakMap<HTMLButtonElement, string>();
@@ -1136,11 +1092,11 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     renderRows(false);
   }
   /** Recount how many rows fit whenever the space for them changes. */
-  const deckSize = new ResizeObserver(() => {
+  function fitDecks(): void {
     const room = linesEl.clientHeight;
     if (!phoneMq.matches || !room) return;
     const rows = (tall: number): number => Math.floor((room + DECK_GAP) / (tall + DECK_GAP));
-    const fit = Math.max(1, rows(DECK_H), Math.min(3, rows(DECK_MIN_H)));
+    const fit = Math.max(1, rows(DECK_H), Math.min(tableview.classList.contains('has-more') ? 2 : 3, rows(DECK_MIN_H)));
     linesEl.style.setProperty('--deck-rows', String(fit));
     if (fit === deckRows) return;
     // Stay on the page holding the deck that was first.
@@ -1150,7 +1106,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (floorShowing()) return;
     syncHead();
     renderRows(false);
-  });
+  }
+  const deckSize = new ResizeObserver(fitDecks);
   deckSize.observe(linesEl);
   let swipe: { x: number; y: number } | null = null;
   tableview.addEventListener('touchstart', (e) => {
