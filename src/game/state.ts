@@ -21,7 +21,7 @@ export interface StaffState { floor: boolean; pit: boolean; casino: boolean }
 import { type MilestonesSeen, loadMilestonesSeen } from './milestones';
 import { type ShuffleArchive, emptyArchive, repairArchive, HashLRU, encodeDeck, decodeDeck } from './uniqueShuffle';
 import { keepsRoyals } from './sets';
-import { type PitState, emptyPit, loadPit } from './challenges';
+import { type ChallengeId, type PitState, emptyPit, loadPit } from './challenges';
 import { type OfferResult, type OffersState, emptyOffers, loadOffers } from './offers';
 import { type HandMastery, loadMastery } from './laps';
 import { type RushState, emptyRush, loadRush } from './rushHour';
@@ -494,7 +494,7 @@ export type GameEvents = {
   /** A new hand variant was added to the collection. */
   handDiscovered: { type: HandType; index: number };
   /** Pit Boss challenge started / completed / failed (`quit`: the player gave up). */
-  challenge: { phase: 'start' | 'complete' | 'fail'; tableId: number; quit?: boolean };
+  challenge: { phase: 'start' | 'complete' | 'fail'; defId: ChallengeId; tableId: number; quit?: boolean };
   /** A casino visitor arrived, changed phase, or left ('gone'). */
   visitor: { kind: VisitorKind; phase: VisitorPhase | 'gone' };
   /** A visitor's game paid out (`paid` can be less than the stake). Sent

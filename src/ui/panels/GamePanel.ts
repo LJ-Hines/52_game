@@ -47,14 +47,13 @@ import { autoIntervalMs } from '../../game/trials';
 import { attachTableFire } from '../TableFire';
 import { rushActive, rushBonus, rushDurationMs } from '../../game/rushHour';
 import { VISITOR_NAMES, visitorAvailable, visitorStays, applicantRole, type StaffRole } from '../../game/visitors';
-import { whenHelpDone } from '../helpFirst';
 import { HireModal, StaffBriefModal } from '../HireModal';
 import { PitBossModal } from '../PitBossModal';
 import { blinker, flameRow, onFlicker, reduced as noMotion } from '../flicker';
 import { replayClass } from '../replayClass';
 import { Reels, reducedMotion } from '../Reels';
 import { RewardBoxModal } from '../RewardBoxModal';
-import { CHALLENGES, fmtGoal, tickChallenges } from '../../game/challenges';
+import { CHALLENGES, fmtGoal, restartClock, tickChallenges } from '../../game/challenges';
 import { ComboMeter } from '../ComboMeter';
 import { GoalCard } from '../GoalCard';
 import { PinnedTracker } from '../PinnedTracker';
@@ -66,7 +65,6 @@ import { TableCharmsModal } from '../TableCharmsModal';
 import { luckySlots } from '../../game/challenges';
 import { charmsOn } from '../../game/luckyCharms';
 import { payTablesUnlocked, payPoints } from '../../game/payTables';
-import { autoOn } from '../../game/prestigePerks';
 
 interface Deps {
   state: GameState;
@@ -194,6 +192,8 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (role === 'pit') {
       document.body.appendChild(PitBossModal({
         state, onGoTable: goTable, onOpenBox: openBoxes,
+        // Watch him walk over, then sit down with him and start the clock.
+        onPicked: () => floor.followBoss(() => restartClock(state)),
         onClose: () => { briefOpen = false; },
       }));
       return;
@@ -1284,17 +1284,6 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   renderRows(false);
   if (!floorShowing()) syncGlow();
   const visitorTimer = window.setInterval(() => { tickChallenges(state); syncVisitor(); if (!floorShowing()) syncHead(); }, 1000);
-  // A won challenge pops its reward box straight open (unless a popup is up).
-  offs.push(state.events.on('challenge', (ev) => {
-    if (ev.phase !== 'complete') return;
-    window.setTimeout(() => whenHelpDone(() => {
-      if (!root.isConnected || document.querySelector('.fx-modal, .modal-backdrop')) return;
-      // Pit Boss Runs (platinum) opens boxes by itself.
-      if (autoOn(state, 'pit')) return;
-      openBoxes();
-    }), 900);
-  }));
-
   (root as { __cleanup?: () => void }).__cleanup = () => {
     goalsAboveMq.removeEventListener('change', place);
     goalCard.destroy();

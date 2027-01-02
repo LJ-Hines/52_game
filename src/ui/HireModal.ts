@@ -59,7 +59,7 @@ function duties(role: StaffRole): [string, string][] {
   }
   if (role === 'pit') {
     return [
-      ['PIT BOSS JOBS', 'Click me and pick one of three jobs, each at one of your tables. I\'ll start the clock.'],
+      ['PIT BOSS JOBS', 'Click me and pick one of three jobs, each at one of your tables. I\'ll take you there and start the clock.'],
       ['REWARD BOXES', 'Beat the clock and you win a box. It holds a Lucky Charm or, 1 time in 10, the JACKPOT.'],
       ['LUCKY CHARMS', `Each makes one hand or suit pay more at a table. Put them on in the MANAGE tab, ${LUCKY_SLOTS} a table.`],
     ];

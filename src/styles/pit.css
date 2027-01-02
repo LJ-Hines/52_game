@@ -378,3 +378,18 @@
 .fx-desk__move span { color: var(--text-dim); font-size: 17px; }
 .fx-desk__move .fx-charm__pick, .fx-paged .fx-desk__move .fx-charm__pick { flex: 0 1 300px; min-width: 0; width: 100%; }
 .fx-desk__count span { color: var(--text-dim); font-size: 17px; }
+
+/* ── A finished job (JobDoneModal.ts): near the top, clear of SHUFFLE ── */
+.fx-modal.fx-jobdone { align-items: start; padding-top: 12vh; }
+.fx-jobdone > .fx-modal__card { max-width: 460px; padding-bottom: 9px; outline: none; }
+.fx-jobdone__body { display: flex; align-items: center; gap: 12px; padding-inline: 12px; }
+.fx-jobdone__body p { margin: 0; font-size: 20px; line-height: 1.1; }
+.fx-jobdone .fx-tagbox { margin: 8px 12px 0; }
+.fx-jobdone__prize { display: flex; align-items: center; gap: 16px; }
+.fx-jobdone__prize > span { font-size: 19px; line-height: 1.1; }
+.fx-jobdone__prize .fx-boxicon--big { width: 72px; height: 60px; animation: fx-box-wobble 1.6s ease-in-out infinite; }
+@media (max-width: 600px) {
+  .fx-jobdone .fx-hire__foot { flex-direction: row; }
+  .fx-jobdone .fx-hire__foot > * { padding-inline: 6px; letter-spacing: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-jobdone__prize .fx-boxicon--big { animation: none; } }
