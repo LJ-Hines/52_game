@@ -45,39 +45,45 @@
   border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 2px 0 var(--fx-brass-hi), 2px 2px 0 rgba(0, 0, 0, .5);
 }
 
-/* ---------- The two black boards ---------- */
-.fx-hud__stats, .fx-hud__lights {
-  display: grid; grid-auto-rows: minmax(0, 1fr); box-sizing: border-box; padding: 3px 4px;
-  background: #0b0705; border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 2px var(--fx-brass-dk), 3px 3px 0 rgba(0, 0, 0, .45);
+/* ---------- Heading tags ----------
+   Every label sits on the top-left edge of its box, as in tagbox.css. */
+.fx-hud .fx-tagbox__tag { z-index: 4; max-width: none; top: -10px; left: 5px; padding: 4px 5px 2px; }
+
+/* ---------- Small boxes: the numbers on the left, the lights on the right ----------
+   Two above, a wide one (the one with more to say) below. */
+.fx-hud__stats, .fx-hud__lights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 11px 7px; }
+.fx-hud__stat, .fx-light {
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; padding: 6px 9px 0;
+  font-family: var(--font-body); text-align: left; white-space: nowrap; background: #0b0705; border: 3px solid var(--fx-wood-edge); border-radius: 0;
+  box-shadow: inset 0 0 0 1px var(--fx-wood-hi), inset 0 0 0 3px var(--fx-wood), 3px 3px 0 rgba(0, 0, 0, .45);
 }
 :is(.fx-hud__stat, .fx-light)[hidden] { display: none; }
-:is(.fx-hud__stat, .fx-light):not([hidden]) ~ :is(.fx-hud__stat, .fx-light) { border-top: 1px solid #33221a; }
+.fx-hud__stat--unique, .fx-light--fire { order: 1; grid-column: 1 / -1; }
+/* Nothing beside it yet. */
+.fx-hud__stats:not(:has(> :is(.fx-hud__stat--plat, .fx-hud__stat--chips):not([hidden]))) > .fx-hud__stat--life { grid-column: 1 / -1; }
 
-.fx-hud__stat { --tone: #f0c674; display: grid; grid-template-columns: 16px 82px auto 1fr; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; }
-.fx-hud__stat--unique { --tone: #5fb7c9; }
-.fx-hud__stat--chips  { --tone: #a77be0; }
-.fx-hud__stat--plat   { --tone: #c8d0d8; }
-.fx-hud__stat > small { color: var(--tone); }
-.fx-hud__stat > b { min-width: 7ch; font-size: 24px; color: var(--text); text-shadow: 2px 2px 0 #000; }
-.fx-hud__stat > em { justify-self: end; font-style: normal; font-size: 17px; line-height: 1; white-space: nowrap; color: color-mix(in srgb, var(--tone) 75%, #8a7a66); }
-.fx-hud__stat > .fx-hud__ready { padding: 1px 5px; color: #0f2a1a; background: #8fe0b0; }
+.fx-hud__stat--unique { --tag: #5fb7c9; }
+.fx-hud__stat--chips  { --tag: #c9a6e6; }
+.fx-hud__stat--plat   { --tag: #c8d0d8; }
+.fx-hud__stat > b { font-size: 23px; color: var(--text); text-shadow: 2px 2px 0 #000; }
+/* (Longest: $99.9Qi, 1.23M / 500K.) */
+.fx-hud__stat--life > b { min-width: 7ch; }
+.fx-hud__stat:is(.fx-hud__stat--unique, .fx-hud__stat--plat) > b { min-width: 5ch; }
+.fx-hud__stat > .ms-next { min-width: 6ch; }
+.fx-hud__stat > em { margin-left: auto; text-align: right; font-style: normal; font-size: 17px; line-height: 1; color: #8fd0dc; }
+.fx-hud__stat > .fx-hud__ready { padding: 1px 4px; font-size: 15px; color: #0f2a1a; background: #8fe0b0; }
 
-/* ---------- Lights ---------- */
-.fx-light {
-  --lit: #6d5c49;
-  display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 0 10px; text-align: left;
-  font-family: var(--font-title); font-size: 8px; letter-spacing: .5px; white-space: nowrap; color: #a8957d; background: none; border: 0;
-}
-.fx-light.is-on { --lit: #5dff9a; color: #d9c7ac; }
-.fx-light > b { margin-left: auto; font-family: var(--font-body); font-size: 20px; letter-spacing: 0; color: var(--text); }
-.fx-light--star.is-on > b { color: #8fe0b0; }
+.fx-light { --lit: #6d5c49; --tag: #b9a78c; }
+.fx-light.is-on { --lit: #5dff9a; --tag: #8fd16a; }
+.fx-light--fire, .fx-light--fire.is-on { --tag: #ffb347; }
+.fx-light--fire.is-locked { --tag: #b9a78c; }
+.fx-light--star, .fx-light--star.is-on { --tag: #8fe0b0; }
+.fx-light > b { margin-left: auto; font-size: 20px; color: var(--text); }
 button.fx-light { cursor: pointer; }
-button.fx-light:hover > span { color: #fff1c4; }
-button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px; }
-/* The crowd's bar, from the name to the number's slot (100%). */
+button.fx-light:hover { background: #1d1410; }
+button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: 1px; }
+/* The crowd's bar, up to the number's slot (100%). */
 .fx-light--fire > u { flex: 1; height: 8px; background: linear-gradient(90deg, #ff8a3c var(--p, 0%), #2a1a12 var(--p, 0%)); }
-.fx-light--fire > span { min-width: calc(10em + 5px); }   /* POPULARITY */
 .fx-light--fire > b { min-width: 4ch; margin-left: 0; text-align: right; }
 .fx-light--fire:not(.is-on, .is-locked) > .fx-ic { opacity: .75; }
 .fx-light--fire.is-locked > .fx-ic { filter: grayscale(1); opacity: .5; }
@@ -94,7 +100,7 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px
   /* The counter ticks up most frames during auto-shuffle: repaint only this box. */
   isolation: isolate; will-change: transform; contain: layout style;
 }
-.fx-hud__cash > small { position: absolute; left: 10px; top: 9px; color: var(--fx-brass); }
+.fx-hud__money .fx-tagbox__tag { top: -13px; left: 8px; }
 .fx-hud__led {
   display: flex; font-size: 68px; line-height: 1; color: #ffd98a;
   text-shadow: 0 0 6px rgba(255, 190, 80, .7), 0 0 16px rgba(255, 160, 40, .35), 3px 3px 0 #000;
@@ -148,54 +154,56 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px
 /* ---------- Narrower windows ---------- */
 @media (max-width: 1360px) {
   .fx-hud { grid-template-columns: 124px 250px minmax(0, 1fr) 232px 38px; column-gap: 12px; }
-  .fx-hud__stat { grid-template-columns: 16px 74px auto 1fr; gap: 6px; padding: 0 5px; }
-  .fx-hud__stat > b { font-size: 22px; }
-  .fx-hud__stat > em { font-size: 15px; }
+  :is(.fx-hud__stat, .fx-light) { gap: 6px; padding-inline: 7px; }
+  .fx-hud__stat > b { font-size: 21px; }
+  .fx-light:not(.fx-light--fire) > b { font-size: 18px; }
   .fx-hud__money { grid-template-columns: minmax(0, 1fr) 150px; }
   .fx-hud__led { font-size: 52px; }
 }
 @media (max-width: 1180px) {
-  .fx-hud { grid-template-columns: 124px minmax(0, 1fr) minmax(0, 1fr) 38px; grid-template-rows: 90px 40px 22px; }
+  .fx-hud { grid-template-columns: 124px minmax(0, 1fr) minmax(0, 1fr) 38px; grid-template-rows: 90px 38px 22px; row-gap: 13px; }
   .fx-hud__logo { grid-area: 1 / 1; }
   .fx-hud__money { grid-area: 1 / 2 / auto / 4; }
   .fx-hud > .fx-hud__btns { grid-area: 1 / 4 / 3; }
   .fx-hud > .fx-hud__btns > .fx-hud__help { max-height: 42px; }
   .fx-hud__stats { grid-area: 2 / 1 / auto / 3; }
   .fx-hud__lights { grid-area: 2 / 3; }
-  :is(.fx-hud__stats, .fx-hud__lights) { grid-auto-flow: column; grid-auto-columns: auto; }
-  .fx-hud__lights { grid-auto-columns: minmax(0, 1fr); }
-  :is(.fx-hud__stat, .fx-light):not([hidden]) ~ :is(.fx-hud__stat, .fx-light) { border-top: 0; border-left: 1px solid #4a3424; }
-  .fx-hud__stat { grid-template-columns: auto auto 1fr; gap: 1px 5px; align-content: center; }
-  .fx-hud__stat > small { order: -1; grid-column: 1 / -1; }
-  .fx-hud__stat > em { justify-self: start; }
-  .fx-hud__stat > b { font-size: 18px; }
-  .fx-light { gap: 6px; padding: 0 7px; }
-  .fx-light > span { display: none; }
+  /* All three side by side. */
+  :is(.fx-hud__stats, .fx-hud__lights) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+  .fx-hud__lights { grid-template-columns: 1fr 1.4fr 1fr; }
+  :is(.fx-hud__stats, .fx-hud__lights) > :nth-child(n) { order: 0; grid-column: auto; }
+  .fx-hud__stat > em { margin-left: 0; text-align: left; }
   .fx-ic { width: 14px; height: 14px; }
 }
 @media (max-width: 860px) {
   .fx-ours__name, .fx-ours__count { padding-inline: 6px; font-size: 8px; }
+  /* The numbers and the lights get a row each. */
+  .fx-hud { grid-template-rows: 90px 38px 38px 22px; }
+  .fx-hud__stats { grid-area: 2 / 1 / auto / -1; }
+  .fx-hud__lights { grid-area: 3 / 1 / auto / -1; }
+  .fx-hud > .fx-hud__btns { grid-row-end: 2; }
+  .fx-hud__win { font-size: min(36px, calc(300px / var(--len, 8))); }
 }
 
 /* ---------- Phones ---------- */
 @media (max-width: 600px) {
-  .fx-hud { grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0fr); grid-template-rows: 54px 36px 24px 18px; gap: 5px 6px; padding: 14px 15px 12px; }
+  .fx-hud { grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0fr); grid-template-rows: 52px 29px 27px 18px; gap: 7px 6px; padding: 14px 15px 12px; }
   .fx-hud__logo { --w: 32px; grid-area: 1 / 1; align-self: stretch; }
   .fx-hud__logo > i { border-width: 2px; }
   .fx-hud__logo > small { padding: 3px 4px 2px; font-size: 7px; border-width: 1px; }
   .fx-hud__money { grid-area: 1 / 2 / auto / -1; grid-template-columns: minmax(0, 1fr) 104px; margin: 2px; border-width: 3px; box-shadow: 0 0 0 2px var(--fx-wood-edge), inset 0 0 0 2px var(--fx-wood-edge); }
   .fx-hud__cash { gap: 6px; padding-top: 8px; }
-  .fx-hud__cash > small { left: 7px; top: 6px; }
   .fx-hud__led { font-size: 36px; }
   .fx-coin > .fx-ic { width: 24px; height: 24px; }
-  :is(.fx-hud__stats, .fx-hud__lights) { grid-column: 1 / -1; padding: 2px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-brass-dk); }
-  .fx-hud__stats { grid-row: 2; grid-auto-columns: minmax(0, 1fr); }
-  .fx-hud__stat--unique { min-width: 118px; }
-  .fx-hud__stat > b { min-width: 5ch; font-size: 20px; }
+  .fx-hud .fx-tagbox__tag { top: -8px; left: 3px; padding: 2px 4px 1px; font-size: 7px; border-width: 1px; box-shadow: none; }
+  .fx-hud__money .fx-tagbox__tag { top: -9px; left: 5px; }
+  :is(.fx-hud__stats, .fx-hud__lights) { grid-column: 1 / -1; gap: 5px; }
+  .fx-hud__stats { grid-row: 2; grid-template-columns: none; grid-auto-columns: auto; }
+  .fx-hud__lights { grid-row: 3; grid-template-columns: 1fr 1.25fr 1fr; }
+  :is(.fx-hud__stat, .fx-light) { gap: 5px; padding: 4px 6px 0; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-wood), 2px 2px 0 rgba(0, 0, 0, .45); }
+  .fx-hud__stat > b { font-size: 20px; }
   .fx-hud__stat > em { font-size: 14px; }
-  .fx-hud__lights { grid-row: 3; grid-auto-columns: minmax(0, 1fr); }
-  .fx-light { gap: 5px; padding: 0 6px; }
-  .fx-light > b { font-size: 18px; }
+  .fx-light > b, .fx-light:not(.fx-light--fire) > b { font-size: 18px; }
   .fx-light--fire > u { height: 6px; }
   .fx-light--fire.is-locked > u { display: none; }
   .fx-light--fire.is-locked > b { margin-left: auto; font-size: 16px; }
@@ -210,18 +218,16 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px
 /* At a table the decks need the room (phone-game.css): the floor shows the
    lifetime numbers, and the shortest phones squeeze the rest. */
 @media (max-width: 600px) and (max-height: 790px) {
-  .app-table .fx-hud { grid-template-rows: 54px 24px 18px; }
+  .app-table .fx-hud { grid-template-rows: 52px 27px 18px; }
   .app-table .fx-hud__stats { display: none; }
   .app-table .fx-hud__lights { grid-row: 2; }
   .app-table .fx-hud__strip { grid-row: 3; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
-  .app-table .fx-hud { grid-template-rows: 46px 20px 18px; gap: 4px 6px; padding-block: 13px 11px; }
+  .app-table .fx-hud { grid-template-rows: 45px 24px 17px; gap: 6px; padding-block: 13px 10px; }
   .app-table .fx-hud__logo { --w: 27px; }
   .app-table .fx-hud__cash { padding-top: 7px; }
-  .app-table .fx-hud__cash > small { top: 4px; }
   .app-table .fx-hud__led { font-size: 29px; }
-  .app-table .fx-hud__last { gap: 3px; }
   .app-table .fx-hud__last > b { font-size: 24px; }
   .app-table .fx-coin > .fx-ic { width: 20px; height: 20px; }
   .app-table .fx-light > .fx-ic { width: 14px; height: 14px; }
@@ -234,9 +240,8 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px
   .fx-hud__led { font-size: 34px; }
   .fx-hud__cash { gap: 3px; }
   .fx-coin > .fx-ic { width: 20px; height: 20px; }
-  .fx-hud__stat { padding: 0 3px; gap: 1px 3px; }
+  :is(.fx-hud__stat, .fx-light) { padding-inline: 4px; gap: 3px; }
   .fx-hud__stat > b { font-size: 18px; }
-  .fx-light { padding: 0 4px; gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-coin.is-flip { animation: none; }
