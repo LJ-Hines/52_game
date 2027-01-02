@@ -586,13 +586,13 @@ export class GameState {
   payTables: PayTables = {};
   /** The player has opened the Manage tab since it unlocked (clears its NEW badge). */
   manageSeen = false;
-  /** Daily and Automation: opened since they unlocked (clears their NEW badge). */
+  /** Daily and Control Room: opened since they unlocked (clears their NEW badge). */
   tabsSeen: ViewId[] = [];
   /** The Daily tab: opens with the first thing in it, for good. */
   get dailyUnlocked(): boolean {
     return this.missionsUnlocked || this.push.open || this.wanted !== null;
   }
-  /** The Automation tab: opens with Auto-Shuffle, and stays open through
+  /** The Control Room tab ('automation' in code and saves): opens with Auto-Shuffle, and stays open through
    *  cash-outs (nobody gets to one without it, and talents run from the start). */
   get automationUnlocked(): boolean {
     return this.shop.autoShuffleUnlocked || (this.angel.cashOuts ?? 0) > 0 || (this.introsSeen?.includes('auto_shuffle') ?? false);

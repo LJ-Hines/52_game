@@ -34,7 +34,7 @@ export function autoOn(s: GameState, kind: AutoKind): boolean {
 
 // ── Auto-buy, table by table ─────────────────────────────────────────────
 /** Is there automation on that spends cash on tables? (New tables themselves
- *  have only the switch on the Automation tab.) */
+ *  have only the switch in the Control Room.) */
 export function autoBuys(s: GameState): boolean {
   return autoOn(s, 'decks') || autoOn(s, 'shop') || autoOn(s, 'upgrades');
 }

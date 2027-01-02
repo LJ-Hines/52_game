@@ -8,8 +8,8 @@
  *                 "???" that says how to get the first one
  *   Auto-Buy      which tables the staff may spend cash on
  *
- * The tab opens with Auto-Shuffle and stays (state.automationUnlocked). The
- * switches where you play are still there: AUTO beside SHUFFLE, and AUTO-BUY
+ * The tab (`automation` in code and saves) opens with Auto-Shuffle and stays
+ * (state.automationUnlocked). The switches where you play are still there: AUTO beside SHUFFLE, and AUTO-BUY
  * in the Quick Shop and on the table.
  */
 import { MYSTERY_ICON, MYSTERY_NAME, cashOutHint } from '../../game/mysteries';
