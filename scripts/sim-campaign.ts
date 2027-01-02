@@ -21,7 +21,7 @@
  * ROTATE=1 plays the first run in the NEXT STEP order: the newest table's decks and Multi-Hand in turns, then Table 1's round of decks, before it saves for the next table.
  * ROUNDS=1 prints every table's decks and Multi-Hand each time the first run opens one,
  * at 300K and 600K shuffles, and at every cash-out.
- * SHOP=1 also buys the popularity upgrades, Night Safe and Valet Parking, counts Rush Hour's
+ * SHOP=1 also buys the popularity upgrades, Night Safe, Bigger Tip Jars and Valet Parking, counts Rush Hour's
  * average pay (from 4 tables) and prints when each level was bought (Multi-Hand: every table's levels; payout upgrades: Table 1's levels and every table's first).
  * TIPS=fillMinutes,share,floorShare tries other tip jars.
  * SAVE12=path stops at the first 12th table and writes that save (scripts/sim-bonus.ts plays bonus runs from it).
@@ -335,6 +335,7 @@ function wanted(): { cost: number; what: string; buy: () => boolean }[] {
     const extra = (what: string, c: { ok: boolean; cost: number }, buy: () => boolean): void =>
       add(c, what, () => { const ok = buy(); if (ok) (shopLog[what] ??= []).push(`${fmt(c.cost)} at ${fmtT(t - runStart)}/T${st.tables.length}`); return ok; });
     extra('Night Safe', pur.canBuyNightSafe(), () => pur.buyNightSafe());
+    extra('Bigger Tip Jars', pur.canBuyTipJar(), () => pur.buyTipJar());
     extra('Valet Parking', pur.canBuyValet(), () => pur.buyValet());
     if (st.tables.length >= RUSH_TABLES) for (const id of RUSH_UPGRADE_IDS) extra(RUSH_UPGRADES[id].name, pur.canBuyRush(id), () => pur.buyRush(id));
   }

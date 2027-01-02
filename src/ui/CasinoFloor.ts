@@ -640,11 +640,18 @@ export class CasinoFloor {
    *  come back from a table, or changed size, and both move the camera. */
   private holdLook(now: number): void {
     if (!this.looking) return;
-    if (this.locked() && this.el.scrollTop > 0) this.el.scrollTop = 0;
-    if (this.looking === 'pit') {
+    const phone = this.locked();
+    const boss = this.looking === 'pit' ? this.staffPos('pit', now) : null;
+    if (phone) {
+      // The floor's box can be very short: bring him to the middle of it.
+      const box = this.el.clientHeight;
+      const top = boss ? Math.max(0, Math.min(this.cssH - box, Math.round((boss.y - 16) * (this.cssW / W) - box / 2))) : 0;
+      if (Math.abs(this.el.scrollTop - top) > 1) this.el.scrollTop = top;
+    }
+    if (boss) {
       // Computers: the floor's box may be too short to show the wall from home.
-      if (this.locked()) return;
-      this.cam.tx = W / 2; this.cam.ty = STAFF_POST.pit.y; this.cam.tz = this.fitZoom();
+      if (phone) return;
+      this.cam.tx = W / 2; this.cam.ty = boss.y; this.cam.tz = this.fitZoom();
       this.cam.rate = this.reduced ? 40 : 5;
       this.clamp();
       return;
@@ -652,8 +659,9 @@ export class CasinoFloor {
     if (this.unveilAt === -1) { this.unveilAt = now; this.unveilRang = false; }
     const p = BOARD_POS.spare;
     this.cam.tx = p.x + BOARD_W / 2;
-    this.cam.ty = p.y + BOARD_H / 2;
-    this.cam.tz = this.locked() ? this.fitZoom() * 1.9 : Math.max(4, this.fitZoom() + 1);
+    this.cam.tz = phone ? this.fitZoom() * 1.9 : Math.max(4, this.fitZoom() + 1);
+    // (Phones: mid-box, which is only the top part of the canvas.)
+    this.cam.ty = p.y + BOARD_H / 2 + (phone ? (this.cssH - this.el.clientHeight) / 2 / this.cam.tz : 0);
     this.cam.rate = this.reduced ? 40 : 4;
     this.clamp();
   }

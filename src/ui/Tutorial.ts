@@ -441,8 +441,11 @@ export class Tutorial {
       const hidden = document.querySelector(step.target);
       if (hidden) turnToPageWith(hidden);
     }
-    const tgt = visible(step.target);
-    if (!tgt) return;
+    const spot = visible(step.target);
+    if (!spot) return;
+    // Something in the room: the floor's camera brings it into its box, so the
+    // page only has to show the box (the spot may still be on its way there).
+    const tgt = spot.closest<HTMLElement>('.casino-floor') ?? spot;
     const r = tgt.getBoundingClientRect();
     // Manage scrolls inside its own frame (and under the phone header), so
     // being on screen isn't enough there: always line the target up.

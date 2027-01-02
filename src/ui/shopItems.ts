@@ -25,7 +25,7 @@ import {
 import { COMBO_CONFIG } from '../game/combo';
 import { chainStepOf } from '../game/comboLapse';
 import { FEATURES } from '../game/features';
-import { LESSONS } from '../game/floorManager';
+import { LESSONS, TIPS, TIP_JAR } from '../game/floorManager';
 import { staffRuledOut, VALET, visitorGapMs } from '../game/visitors';
 import { shopUnlockState } from '../game/shopUnlocks';
 import { PAYOUT_LEVELS, PAYOUT_STEPS, TABLE_DECK_COUNT, TABLE_SLOT_COUNT, tableLevelMult } from '../game/tables';
@@ -227,7 +227,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const cap = (n: number): string => formatMoney(awayCashCap(n)).replace(/\.0+(?=\D|$)/, '');
     speedItems.push({
       id: 'night_safe', icon: '☾', title: 'Night Safe',
-      effect: lvl >= max ? `Holds ${cap(lvl)} while you're away (max)` : `Holds ${cap(lvl)} → ${cap(lvl + 1)} while you're away`,
+      effect: lvl >= max ? `Holds ${cap(lvl)} while away (max)` : `Holds ${cap(lvl)} → ${cap(lvl + 1)} while away`,
       desc: 'The most cash Auto-Shuffle can bring in each time you leave the game and come back. Shuffles always count, however long you are gone.',
       price: ns.cost, currency: 'cash',
       state: lvl >= max ? 'maxed' : stateFrom(ns.ok, state.shop.autoShuffleUnlocked),
@@ -240,7 +240,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const cb = purchases.canBuyCombo();
     speedItems.push({
       id: 'combo', icon: '⛓', title: 'Shuffle Chain',
-      effect: `+${chainStepOf(state)} per shuffle in a row (up to ×${COMBO_CONFIG.BASE_CAP})`,
+      effect: `+${chainStepOf(state)} a shuffle, up to ×${COMBO_CONFIG.BASE_CAP}`,
       desc: `Press SHUFFLE again within 3 seconds to build a chain. Every shuffle in a row pays ${chainStepOf(state)} more, so a long chain is worth protecting: stop for longer and it slides back down until you press again.`,
       price: ECONOMY.comboUnlockPrice, currency: 'cash',
       state: state.shop.comboUnlocked ? 'owned' : stateFrom(cb.ok, true),
@@ -275,6 +275,21 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
       pips: { current: lvl, max: VALET.max },
     });
     actions.set('valet', () => { purchases.buyValet(); });
+  }
+  {
+    const c = purchases.canBuyTipJar();
+    const lvl = state.shop.tipJarTier;
+    const more = (n: number): string => `+${Math.round(TIP_JAR.perLevel * 100 * n)}%`;
+    speedItems.push({
+      id: 'tip_jar', icon: '🫙', title: 'Bigger Tip Jars',
+      effect: c.maxed ? `Jars hold ${more(lvl)} (max)` : lvl ? `Jars hold ${more(lvl)} → ${more(lvl + 1)}` : `Jars hold ${more(1)}`,
+      desc: `Every table's tip jar holds more, so a full one is worth more when you empty it. They still fill in ${TIPS.fillMs / 60_000} minutes.`,
+      price: c.cost, currency: 'cash',
+      state: c.maxed ? 'maxed' : stateFrom(c.ok, !c.locked),
+      lockReason: staffRuledOut(state, 'floor') ? ruleReason(state) : 'Hire the Floor Manager',
+      pips: { current: lvl, max: TIP_JAR.max },
+    });
+    actions.set('tip_jar', () => { purchases.buyTipJar(); });
   }
 
   // Rush Hour
@@ -326,7 +341,7 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
 
   const shelves: Shelf[] = [
     { slug: 'tables', title: `Table ${t.id} Upgrades`, blurb: `Decks, Multi-Hand and more for Table ${t.id}. Every table buys its own.`, items: tableItems },
-    { slug: 'speed', title: 'Speed & Automation', blurb: 'Global upgrades: Auto-Shuffle, Auto Speed, the Night Safe, the Shuffle Chain, new tables and visitors.', items: speedItems },
+    { slug: 'speed', title: 'Speed & Automation', blurb: 'For the whole casino: speed, the Night Safe, new tables, visitors and tip jars.', items: speedItems },
     { slug: 'rush', title: rushKnown(state) ? 'Rush Hour' : MYSTERY_NAME, blurb: 'Keep shuffling, by hand or with Auto-Shuffle, and the popularity meter on the back wall fills. It stops 20 seconds after your last shuffle. When it does, a crowd floods in and every table pays more for a while.', items: rushItems },
   ];
   if (FEATURES.consumables) {
