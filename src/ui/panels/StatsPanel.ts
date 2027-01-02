@@ -346,6 +346,16 @@ export function StatsPanel({ state, saveSystem }: Deps): HTMLElement {
         h('button', {
           class: 'fx-paper__btn', type: 'button',
           onClick: () => {
+            state.angel.angelsBanked += 100;
+            state.angel.angelsLifetime += 100;
+            state.events.emit('toast', { message: 'TEST · 100 platinum for the Talent Ledger', variant: 'info' });
+            state.markChanged();
+            saveSystem.save();
+          },
+        }, '+100 PLATINUM'),
+        h('button', {
+          class: 'fx-paper__btn', type: 'button',
+          onClick: () => {
             // Fill the selected table to 52 decks so the Upgrade Table
             // flow can be tested without the Shuffle Master grind.
             const t = state.activeTable;
