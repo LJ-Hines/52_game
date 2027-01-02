@@ -29,7 +29,7 @@ export const INTRO_IDS = [
   // Answers to something the player just did come first.
   'multi_hand', 'jackpot', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_map', 'kings', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
-  'table_types', 'bounties', 'two_books', 'house_rules', 'tip_jar', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
+  'missions', 'table_types', 'bounties', 'two_books', 'house_rules', 'tip_jar', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
 ] as const;
 export type IntroId = typeof INTRO_IDS[number];
 
@@ -88,6 +88,10 @@ export const INTROS: Record<IntroId, IntroDef> = {
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },
   charm_forge: { name: 'Charm Forge', prompt: true, due: forgeOwned },
+
+  // The Floor Manager's tour shows them. This is for anyone who skipped out of it
+  // first, and (January 2027) for saves from before this was kept track of.
+  missions: { name: 'Daily and weekly missions', due: (s) => !s.bonusRun && s.staff.floor && s.missionsUnlocked, met: () => false },
 
   hand_upgrades: { name: 'Hand Upgrades', prompt: true, due: handUpgradesOn },
   // Line Collector's first tier: it plays as that achievement is completed.

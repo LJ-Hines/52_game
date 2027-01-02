@@ -3,7 +3,7 @@
  *
  * Same spotlight tour as the opening one (Tutorial.ts), in the manager's
  * voice, showing what the hire just unlocked:
- *   Floor Manager (2 tables): tip jars, growing every table, missions.
+ *   Floor Manager (2 tables): missions, tip jars, growing every table.
  *     He teaches the rest later, as more tables open (playLesson): hot tables
  *     (3), popularity (4), and visitors (4, after the first Rush Hour).
  *   Pit Boss (6 tables): the jackpot (he unveils its board on the back wall),
@@ -25,7 +25,25 @@ const FLOOR: Omit<TutorialStep, 'id' | 'title' | 'body'> = {
   target: '.fx-stage', showTop: true, placement: 'bottom', view: 'game', scene: 'floor', action: 'fit', settleMs: 900, padding: 4,
 };
 
-function floorSteps(): TutorialStep[] {
+/** The Daily tab and its two sets of missions. Part of his tour, and an
+ *  introduction of its own (Introductions.ts) for anyone who didn't get that far. */
+export function missionSteps(state: GameState): TutorialStep[] {
+  const onShow = (): void => markIntroSeen(state, 'missions');
+  return [
+    {
+      id: 'ms-daily', target: '.fx-msn__set--daily', view: 'daily', settleMs: 300, padding: 10,
+      title: 'New: Daily Tab',
+      body: 'I post three missions here every day. They count by themselves as you shuffle, and each one pays cash.',
+    },
+    {
+      id: 'ms-weekly', target: '.fx-msn__set--weekly', view: 'daily', settleMs: 300, padding: 10, onShow,
+      title: 'Weekly Missions',
+      body: 'These three are tougher, so you get until Monday, and they pay more. Look in on this tab whenever you play.',
+    },
+  ];
+}
+
+function floorSteps(state: GameState): TutorialStep[] {
   return [
     {
       id: 'fm-hello',
@@ -37,6 +55,8 @@ function floorSteps(): TutorialStep[] {
       title: 'Your Floor Manager',
       body: 'Thanks for the job, boss! I\'ll be in the top-left corner of the floor. Here\'s what I\'ve opened for you.',
     },
+    // Early, so it isn't lost to a Skip half way.
+    ...missionSteps(state),
     {
       id: 'fm-tips',
       target: '.fx-tv__act--tip',
@@ -56,16 +76,6 @@ function floorSteps(): TutorialStep[] {
       padding: 4,
       title: 'Grow Every Table',
       body: 'Every table buys its own decks and Multi-Hand. Pick one with ◀ TABLE ▶, then press BUY ALL.',
-    },
-    {
-      id: 'fm-missions',
-      target: '.fx-msn',
-      placement: 'auto',
-      view: 'daily',
-      settleMs: 300,
-      padding: 4,
-      title: 'New: Daily Tab',
-      body: 'Three missions a day, and three tougher ones a week. Finish one for a cash bonus.',
     },
     {
       id: 'fm-next',
@@ -192,8 +202,8 @@ export function playLesson(state: GameState, lesson: Lesson): void {
 }
 
 /** Start the Floor Manager's walkthrough (no-op if this browser saw it, unless `replay`). */
-export function startFloorManagerTour(replay = false): void {
-  const tour = new Tutorial(floorSteps(), 'floor', { flagKey: FM_TOUR_FLAG_KEY });
+export function startFloorManagerTour(state: GameState, replay = false): void {
+  const tour = new Tutorial(floorSteps(state), 'floor', { flagKey: FM_TOUR_FLAG_KEY });
   if (replay) tour.forceStart(); else tour.start();
 }
 /** Start the Pit Boss's walkthrough (no-op if this browser saw it, unless `replay`). */

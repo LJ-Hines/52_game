@@ -1,0 +1,50 @@
+/* =====================================================================
+   Managers' windows (ui/HireModal.ts): the job pitch, and the refresher
+   you get by clicking one on the floor. Nothing in them scrolls, down to
+   a 360 x 640 phone: a line a duty in the pitch, and one story at a time
+   in the refresher.
+   ===================================================================== */
+.fx-staff > .fx-modal__card { max-width: 540px; gap: 18px; padding-bottom: 14px; }
+.fx-staff > .fx-modal__card > .fx-tagbox { margin-inline: 12px; }
+.fx-staff .fx-hire__body { flex-direction: row; align-items: center; }
+.fx-staff .fx-hire__who .fx-portrait { flex: none; width: 75px; height: 85px; }
+.fx-staff .fx-hire__copy { gap: 7px; }
+.fx-staff .fx-hire__copy > p { color: var(--text); line-height: 1.1; }
+.fx-staff__name { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.fx-staff__name b { font-family: var(--font-title); font-size: 10px; font-weight: normal; text-transform: uppercase; color: var(--fx-brass); }
+.fx-staff__name span { padding: 1px 6px 0; font-size: 16px; line-height: 17px; color: #10240c; background: #8ed06c; }
+
+.fx-staff__icon { flex: none; display: grid; place-items: center; width: 34px; height: 34px; font-size: 22px; line-height: 1; color: var(--fx-brass); background: var(--fx-glass-2, #2e2420); box-shadow: inset 0 0 0 2px var(--fx-wood-dk); }
+.fx-staff ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.fx-staff > .fx-modal__card > .fx-staff__list { padding-top: 18px; }
+.fx-staff__list ul { gap: 10px; }
+.fx-staff__list li { display: flex; align-items: center; gap: 11px; }
+.fx-staff__list li > div { display: grid; gap: 4px; min-width: 0; }
+.fx-staff__list b, .fx-staff__tab { font-family: var(--font-title); font-size: 9px; font-weight: normal; color: var(--fx-brass); }
+.fx-staff__list li > div > span { font-size: 18px; line-height: 1; color: var(--text); }
+.fx-staff__now ul { gap: 3px; }
+.fx-staff__now li { font-size: 18px; line-height: 1.15; }
+.fx-staff__now li.is-hot { color: #ff8a4c; }
+
+/* The refresher's buttons, and the story of the one that's pressed in. */
+.fx-staff__picker { margin-inline: 12px; }
+.fx-staff__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fx-staff__tab { display: grid; justify-items: center; align-content: center; gap: 6px; padding: 7px 2px 8px; line-height: 1.2; letter-spacing: 0; text-align: center; cursor: pointer; background: var(--fx-glass); border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 2px var(--fx-wood); }
+.fx-staff__tab .fx-staff__icon { width: auto; height: 22px; background: none; box-shadow: none; }
+.fx-staff__tab[aria-pressed="true"], .fx-staff__tab[aria-pressed="true"] .fx-staff__icon { color: #4a2a06; }
+.fx-staff__tab[aria-pressed="true"] { background: var(--fx-brass); box-shadow: inset 0 3px 0 var(--fx-brass-dk); }
+.fx-staff__tab:focus-visible { outline: 3px solid var(--fx-brass-hi); outline-offset: 1px; }
+.fx-staff__stories { display: grid; margin-top: 8px; padding: 11px 12px; background: var(--fx-glass); box-shadow: inset 0 0 0 2px var(--fx-wood); }
+.fx-staff__story { grid-area: 1 / 1; display: grid; align-content: space-between; gap: 10px; visibility: hidden; }
+.fx-staff__story.is-on { visibility: visible; }
+.fx-staff__story p { font-size: 18px; line-height: 1.1; color: var(--text); }
+.fx-staff__story button { margin: 0; justify-self: start; }
+
+@media (max-width: 600px) {
+  .fx-staff__tab { font-size: 8px; }
+  .fx-staff > .fx-modal__card { gap: 14px; padding-bottom: 9px; }
+  .fx-staff > .fx-modal__card > .fx-tagbox, .fx-staff__picker { margin-inline: 7px; }
+  .fx-staff .fx-hire__body, .fx-staff .fx-hire__foot { padding-inline: 7px; }
+  .fx-staff .fx-hire__foot { flex-direction: row; }
+  .fx-staff .fx-hire__who .fx-portrait { width: 60px; height: 68px; }
+}
