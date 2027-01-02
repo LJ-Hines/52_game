@@ -6,13 +6,13 @@ const ART = {
   bolt: ['....gg..', '...gg...', '..gg....', '.gggggg.', '...gg...', '..gg....', '.gg.....', '........'],
   fire: ['...r....', '..rr.r..', '.rrorr..', '.roorrr.', 'rrooyor.', 'royyyor.', '.ryyyr..', '..rrr...'],
   star: ['...mm...', '...mm...', 'mmmmmmmm', '.mmmmmm.', '..mmmm..', '.mmmmmm.', '.mm..mm.', 'mm....mm'],
-  table: ['........', '........', '.ffffff.', 'fFFFFFFf', 'fFFFFFFf', '.ffffff.', '.w....w.', '.w....w.'],
+  rise: ['......yy', '......YY', '...yy.YY', '...YY.YY', 'yy.YY.YY', 'YY.YY.YY', 'YY.YY.YY', 'oo.oo.oo'],
 } as const;
 export type HudIcon = keyof typeof ART;
 
 const INK: Record<string, string> = {
   y: '#ffe9a8', Y: '#f0c674', d: '#8a5a14', o: '#c98a35', c: '#5fb7c9', s: '#8f9aa6', S: '#e3e9ee',
-  g: 'var(--lit, #5dff9a)', r: '#e8552a', m: '#8fe0b0', f: '#a9742a', F: '#2f8a5f', w: '#8a5a2c',
+  g: 'var(--lit, #5dff9a)', r: '#e8552a', m: '#8fe0b0',
 };
 
 const NS = 'http://www.w3.org/2000/svg';

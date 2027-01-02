@@ -4,7 +4,7 @@
  * Built once and updated in place on every `change`, so it never swaps
  * DOM nodes under the player's cursor:
  *   52 as two cards · lifetime / unique / chips† / platinum‡ · the big cash window with
- *   the last shuffle beside it (CashBox.ts) · lights (auto, popularity, Today's Push) · ♪ ?
+ *   the last shuffle beside it (CashBox.ts) · lights (auto, popularity, Today's Push or cash a minute) · ♪ ?
  *   under them all, a strip with everyone's goal, 52!, or what's going on (HudStrip.ts)
  * (The pinned achievement lives on the Game tab: PinnedTracker.ts.)
  * Marquee bulbs run round the edge (Marquee.ts). The look is in top-box.css.
@@ -21,6 +21,7 @@ import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game
 import { LESSONS } from '../game/floorManager';
 import { HudStrip, type StripNote, type StripNotes } from './HudStrip';
 import { hudIcon, type HudIcon } from './art/hudArt';
+import { PayRate } from './PayRate';
 import { boxTag } from './tagBox';
 import { pushLamp, pushLampTip } from './TodaysPush';
 import { HelpModal } from './HelpModal';
@@ -64,8 +65,12 @@ export class Hud {
   private readonly auto = light('bolt', 'AUTO');
   private readonly rush = light('fire', 'POPULARITY', true);
   private readonly push: Light;
-  /** Until there's a Push to show: where you are. */
-  private readonly where = light('table', 'YOU\'RE AT');
+  /** Until there's a Push to show: what shuffles pay a minute. */
+  private readonly rate = light('rise', 'CASH/MIN');
+  private readonly payRate = new PayRate();
+  private ticks = 0;
+  /** Which casino the rate is about, and how much it had made. */
+  private rateFor = { bonus: false, made: 0 };
   private readonly strip: HudStrip;
   private readonly offs: (() => void)[] = [];
   private readonly timer: number;
@@ -112,7 +117,7 @@ export class Hud {
         (this.platStat = stat('PLATINUM', 'crown', 'plat', this.platEl, this.platPending)),
       ),
       this.cashBox.el,
-      h('div', { class: 'fx-hud__lights' }, this.auto.el, this.rush.el, this.push.el, this.where.el),
+      h('div', { class: 'fx-hud__lights' }, this.auto.el, this.rush.el, this.push.el, this.rate.el),
       this.buttons,
       this.strip.el,
     );
@@ -123,11 +128,15 @@ export class Hud {
       { translate: '0 0' }, { translate: '0 -3px', rotate: '5deg', offset: 0.4 }, { translate: '0 0' },
     ], 350, 7000));
     this.offs.push(state.events.on('change', () => this.refresh()));
+    this.offs.push(state.events.on('shuffleBatch', (b) => this.payRate.add(b.totalGained)));
     this.timer = window.setInterval(() => {
       this.strip.tick();
+      // Every few seconds is enough: any faster and it only flickers.
+      if (this.ticks++ % 3 === 0) this.showRate();
       // (Its countdown is on the lights too.)
       if (rushActive(state, Date.now())) this.refresh();
     }, 1000);
+    this.showRate();
     this.refresh();
   }
 
@@ -180,11 +189,20 @@ export class Hud {
 
     const push = pushLamp(state);
     this.push.el.hidden = push === null;
-    this.where.el.hidden = push !== null;
+    this.rate.el.hidden = push !== null;
     if (push !== null) set(this.push, push.includes('×'), push.replace(/^PUSH /, '').replace(' SPEED', ' ·'), 'PUSH', pushLampTip(state));
-    else set(this.where, false, state.floorMode && state.floorOpenTableId === null ? 'FLOOR' : `TABLE ${state.activeTableId}`);
 
     this.strip.refresh();
+  }
+
+  private showRate(): void {
+    const { state } = this.deps;
+    // A cash-out or a Bonus Run is another casino: start counting again.
+    const now = { bonus: !!state.bonusRun, made: state.stats.runMoney };
+    if (now.bonus !== this.rateFor.bonus || now.made < this.rateFor.made) this.payRate.reset();
+    this.rateFor = now;
+    const rate = this.payRate.perMinute();
+    set(this.rate, false, rate === null ? '...' : formatMoney(rate), 'CASH/MIN', 'What your shuffles pay a minute, going by about the last minute of play.');
   }
 
   /** What the strip has to say besides the goal. */
