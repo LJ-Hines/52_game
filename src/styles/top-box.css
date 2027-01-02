@@ -184,9 +184,9 @@ button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px
   .fx-hud__logo > i { border-width: 2px; }
   .fx-hud__logo > small { padding: 3px 4px 2px; font-size: 7px; border-width: 1px; }
   .fx-hud__money { grid-area: 1 / 2 / auto / -1; grid-template-columns: minmax(0, 1fr) 104px; margin: 2px; border-width: 3px; box-shadow: 0 0 0 2px var(--fx-wood-edge), inset 0 0 0 2px var(--fx-wood-edge); }
-  .fx-hud__cash { gap: 6px; padding-top: 10px; }
+  .fx-hud__cash { gap: 6px; padding-top: 8px; }
   .fx-hud__cash > small { left: 7px; top: 6px; }
-  .fx-hud__led { font-size: 38px; }
+  .fx-hud__led { font-size: 36px; }
   .fx-coin > .fx-ic { width: 24px; height: 24px; }
   :is(.fx-hud__stats, .fx-hud__lights) { grid-column: 1 / -1; padding: 2px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-brass-dk); }
   .fx-hud__stats { grid-row: 2; grid-auto-columns: minmax(0, 1fr); }
