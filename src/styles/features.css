@@ -1744,7 +1744,6 @@
 /* =========================
    Archive panel
    ========================= */
-.archive-view { padding: var(--sp-6); }
 .archive-header { margin-bottom: var(--sp-4); }
 .archive-stats {
   display: grid;

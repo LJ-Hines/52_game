@@ -1,12 +1,14 @@
 /**
- * Archive panel — "The Vault": gallery of memorable shuffles.
+ * Archive panel — "The Vault": memorable shuffles, laid out like the Shop
+ * (storefront.ts) with a sign for each list.
  *
- * RECENT / BY SCORE / MOMENTS list the hands switched on in the second row
- * (Royal and Straight Flushes until the player adds more). BOOKMARKED shows
+ * RECENT / TOP SCORES / MOMENTS list the hands switched on at the top
+ * (Royal and Straight Flushes until the player adds more). STARRED shows
  * every ☆, and BEST LINE lays out the highest-scoring single line ever.
  *
- * Each card shows: best hand, score tag, deck, time, a ☆ bookmark (keeps
- * the entry safe from eviction) and VIEW, which opens the 52-card window (DeckView.ts).
+ * One line per shuffle: the winning cards, hand, what it paid, a ☆ (keeps
+ * the entry safe from eviction). Pressing the line, or VIEW, opens the
+ * 52-card window (DeckView.ts). As many lines as fit make a page.
  */
 
 import { GameState } from '../../game/state';
@@ -19,18 +21,23 @@ import {
   toggleShownHand,
 } from '../../game/uniqueShuffle';
 import { h } from '../../utils/dom';
-import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo } from '../paneKit';
+import { liveRender } from '../paneKit';
+import { Storefront, storeSection, sumBox, setSum } from '../storefront';
 import { tagBox } from '../tagBox';
-import { vaultArt } from '../art/cardArt';
-import { phonePager } from '../phonePager';
+import { handArt, vaultArt, windowArt } from '../art/cardArt';
 import { handColor } from '../handColors';
 import { dealtAt, deckLayout, openShuffleModal } from '../DeckView';
-import { formatMoney, formatShort } from '../../utils/format';
+import { formatMoney } from '../../utils/format';
 import { Card } from '../../core/Card';
 import { HandDetector } from '../../core/HandDetector';
 import type { HandType } from '../../core/types';
 
-type ArchiveFilter = 'all' | 'best' | 'bookmarked' | 'moments' | 'recent';
+const LISTS = ['recent', 'all', 'best', 'bookmarked', 'moments'] as const;
+type ArchiveFilter = typeof LISTS[number];
+const TITLE: Record<ArchiveFilter, string> = {
+  recent: 'Most Recent', all: 'Highest Scores', best: 'Best Line Ever', bookmarked: 'Starred', moments: 'Moments',
+};
+const slugOf = (f: ArchiveFilter): string => `vault-${f}`;
 
 interface Deps {
   state: GameState;
@@ -66,50 +73,34 @@ function winningCards(rec: ShuffleRecord): Card[] {
 }
 
 export function ArchivePanel({ state }: Deps): HTMLElement {
-  let filter: ArchiveFilter = 'recent';
-
-  const filters = segmented<ArchiveFilter>('Show', [
-    { id: 'recent', label: 'RECENT' },
-    { id: 'all', label: 'BY SCORE' },
-    { id: 'best', label: 'BEST LINE' },
-    { id: 'bookmarked', label: 'BOOKMARKED' },
-    { id: 'moments', label: 'MOMENTS' },
-  ], (f) => { filter = f; relist(); });
+  const store = Storefront({
+    id: 'archive', cls: 'fx-pane archive-view', title: 'THE VAULT', label: 'Archive lists',
+    onOpen: () => relist(),
+  });
+  const { root, counter: host } = store;
+  const filter = (): ArchiveFilter => LISTS.find((f) => slugOf(f) === store.open()) ?? 'recent';
 
   /** One switch per hand; any mix can be on. */
   const switches = ARCHIVE_HANDS.map((type) => ({
     type,
     el: h('button', {
-      class: 'fx-front__filter fx-vault__hand', type: 'button', style: { '--acc': handColor(type) },
+      class: 'fx-vault__hand', type: 'button', style: { '--acc': handColor(type) },
       aria: { label: type },
       onClick: () => { toggleShownHand(state.shuffleArchive, type); relist(); state.markChanged(); },
     }, h('span', {}, type.toUpperCase()), h('abbr', { aria: { hidden: 'true' } }, shortHand(type))),
   }));
-  const handBar = h('div', { class: 'fx-front__filters fx-vault__hands', role: 'group', aria: { label: 'Hands to show' } },
+  const handBar = h('div', { class: 'fx-vault__hands', role: 'group', aria: { label: 'Hands to show' } },
     ...switches.map((x) => x.el));
 
-  function relist(): void { limit = PAGE; view.refresh(true); pager.reset(); }
+  /** Back to the first page of a fresh list. */
+  function relist(): void { page = 0; list = null; view.refresh(true); fitRows(); }
 
-  const front = PaneFront({
-    theme: 'vault',
-    title: 'THE VAULT',
-    sub: 'The rarest shuffles the universe has dealt you. Switch on more hands to see your high-scoring ones too. Press ☆ to bookmark one and keep it safe; VIEW lays out all 52 cards.',
-    purses: [
-      { label: 'UNIQUE SHUFFLES', icon: '◆', tone: 'blue' },
-      { label: 'BEST SCORE', icon: '$', tone: 'gold' },
-      { label: 'IN THE VAULT', icon: '▤', tone: 'silver' },
-    ],
-    tools: [filters.el, handBar],
-  });
-  const host = h('div', { class: 'fx-pane__host' });
-  const root = h('div', { class: 'view fx-pane archive-view' }, front.el, host);
-
-  function recordsForFilter(): ShuffleRecord[] {
+  function recordsFor(f: ArchiveFilter): ShuffleRecord[] {
     const all = state.shuffleArchive.records;
-    if (filter === 'bookmarked') return all.filter((r) => r.bookmarked);
+    if (f === 'bookmarked') return all.filter((r) => r.bookmarked);
     const on = shownHands(state.shuffleArchive);
     const recs = all.filter((r) => on.includes(r.bestHand));
-    switch (filter) {
+    switch (f) {
       case 'moments':    return recs.filter((r) => r.momentId);
       case 'all':        return recs.sort((a, b) => b.score - a.score);
       case 'recent':
@@ -117,33 +108,30 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     }
   }
 
-  function recordCard(rec: ShuffleRecord): HTMLElement {
+  function recordRow(rec: ShuffleRecord): HTMLElement {
+    const moment = rec.momentId?.replace(/_/g, ' ').toUpperCase();
     return h('article', {
-      class: 'fx-prod fx-prod--wide' + (rec.bookmarked ? ' is-pinned' : ''),
+      class: 'fx-vrow' + (rec.bookmarked ? ' is-pinned' : ''),
       dataset: { hash: rec.hash },
       style: { '--acc': handColor(rec.bestHand) },
     },
-      h('div', { class: 'fx-prod__window' },
-        h('button', {
-          class: 'fx-prod__pin' + (rec.bookmarked ? ' is-on' : ''), type: 'button',
-          dataset: { mark: rec.hash },
-          title: rec.bookmarked ? 'Bookmarked — click to remove' : 'Bookmark this shuffle',
-          aria: { label: rec.bookmarked ? 'Remove bookmark' : 'Bookmark this shuffle', pressed: String(!!rec.bookmarked) },
-        }, rec.bookmarked ? '★' : '☆'),
-        ...vaultArt(rec.hash, rec.bestHand, winningCards(rec), HAND_EMBLEM[rec.bestHand] ?? '·'),
-        h('span', { class: 'fx-prod__tag' }, `+${formatMoney(rec.score)}`),
-        rec.momentId ? h('span', { class: 'fx-prod__stack' }, 'MOMENT') : null,
-      ),
-      cardInfo(rec.bestHand,
-        rec.momentId ? h('p', { class: 'fx-prod__effect' }, rec.momentId.replace(/_/g, ' ')) : null,
-        h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${dealtAt(rec)}`)),
-      h('button', { class: 'fx-prod__act', type: 'button', dataset: { view: rec.hash } },
-        h('b', {}, 'VIEW'), h('span', {}, 'all 52 cards')),
+      h('div', { class: 'fx-prod__window' }, ...vaultArt(rec.hash, rec.bestHand, winningCards(rec), HAND_EMBLEM[rec.bestHand] ?? '·')),
+      h('h3', {}, rec.bestHand),
+      h('span', { class: 'fx-vrow__when' }, `Deck ${rec.lineId + 1} · ${dealtAt(rec)}`),
+      moment ? h('em', { title: moment }, `✦ ${moment}`) : null,
+      h('b', {}, `+${formatMoney(rec.score)}`),
+      h('button', { class: 'fx-vrow__view', type: 'button', aria: { label: `View all 52 cards of this ${rec.bestHand}` } }, 'VIEW'),
+      h('button', {
+        class: 'fx-prod__pin' + (rec.bookmarked ? ' is-on' : ''), type: 'button',
+        dataset: { mark: rec.hash },
+        title: rec.bookmarked ? 'Starred: press to remove' : 'Star this shuffle to keep it safe',
+        aria: { label: rec.bookmarked ? 'Remove star' : 'Star this shuffle', pressed: String(!!rec.bookmarked) },
+      }, rec.bookmarked ? '★' : '☆'),
     );
   }
 
   /** The highest-scoring line ever, laid out in full. */
-  function bestLineShelf(): HTMLElement {
+  function bestLine(): HTMLElement {
     const a = state.shuffleArchive;
     const rec = a.bestLine;
     if (!rec) {
@@ -152,94 +140,135 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
         h('span', {}, 'Your highest-scoring line from a single shuffle will be laid out here.'));
     }
     const { deck, hands } = deckLayout(rec);
-    return shelf({
-      slug: 'bestline',
-      title: 'Best Line Ever',
-      layout: 'free',
-      body: tagBox('ONE LINE, ONE SHUFFLE', 'gold', h('div', { class: 'fx-bestline' },
+    return tagBox('ONE LINE, ONE SHUFFLE', 'gold', h('div', { class: 'fx-bestline' },
         h('b', { class: 'fx-bestline__score' }, `+${formatMoney(rec.score)}`),
         h('p', { class: 'fx-bestline__what' }, h('span', {}, 'Best hand: '), `${rec.bestHand} · Deck ${rec.lineId + 1} · ${dealtAt(rec)}`),
         // Older saves kept the record score but not always its cards.
         rec.score < a.bestScore
           ? h('p', { class: 'fx-bestline__note' }, `Your record is +${formatMoney(a.bestScore)}, but its cards weren't saved back then. This is the best line still on file.`)
           : null,
-        deck, hands)),
-    });
+        deck, hands));
   }
 
-  // Auto-shuffle can add records many times a second; rebuilding up to
-  // 250 cards each time froze the tab. New records show at most every 4s.
+  function empty(f: ArchiveFilter): HTMLElement {
+    const on = shownHands(state.shuffleArchive);
+    const starred = f === 'bookmarked';
+    return h('div', { class: 'fx-shop__empty' },
+      h('b', {}, starred ? 'NOTHING STARRED YET' : !on.length ? 'NO HANDS SWITCHED ON' : f === 'moments' ? 'NO MOMENTS YET' : 'NOTHING HERE YET'),
+      h('span', {}, starred
+        ? 'Press ☆ on any shuffle to keep it here for good.'
+        : !on.length ? 'Switch on a hand above to see its shuffles.'
+        : on.length < ARCHIVE_HANDS.length ? 'Rare hands are saved here automatically. Switch on more hands above to see the rest.'
+        : 'Shuffle the tables. Rare hands and high scores are saved here automatically.'));
+  }
+
+  /** Lines to a page: as many as the room takes (fitRows). */
+  let per = 7;
+  let page = 0;
+  /** The list being paged through. Held still past page 1, so a new find
+   *  doesn't push every line along while you read. */
+  let list: ShuffleRecord[] | null = null;
+
+  function rowsFor(f: ArchiveFilter): HTMLElement {
+    if (!list || page === 0) list = [...recordsFor(f)];
+    else if (f === 'bookmarked') list = list.filter((r) => r.bookmarked);
+    if (!list.length) return empty(f);
+    const pages = Math.ceil(list.length / per);
+    page = Math.min(page, pages - 1);
+    const turn = (by: number, label: string, glyph: string): HTMLElement => h('button', {
+      class: 'fx-vault__turn', type: 'button', dataset: { turn: String(by) }, aria: { label }, disabled: page + by < 0 || page + by >= pages,
+    }, glyph);
+    return h('div', { class: 'fx-vault__list' },
+      h('div', { class: 'fx-store__rows' }, ...list.slice(page * per, (page + 1) * per).map(recordRow)),
+      h('div', { class: 'fx-vault__pages' },
+        turn(-1, 'Previous page', '◀'), h('span', {}, `PAGE ${page + 1} / ${pages}`), turn(1, 'Next page', '▶')));
+  }
+
+  /** Measure how many lines fit: with one line showing, the list is as tall
+   *  as the room left for it. */
+  function fitRows(): void {
+    const rows = host.querySelector<HTMLElement>('.fx-shelf:not([hidden]) .fx-store__rows');
+    if (!rows || !root.isConnected) return;
+    rows.classList.add('is-measuring');
+    const style = getComputedStyle(rows);
+    const gap = parseFloat(style.rowGap) || 0;
+    const line = parseFloat(style.getPropertyValue('--line-h')) || 50;
+    // Tablets scroll the page instead of stretching the tab, so there is nothing to measure.
+    const least = window.matchMedia('(min-width: 601px) and (max-width: 1100px)').matches ? 10 : 5;
+    const n = Math.max(least, Math.floor((rows.clientHeight + gap) / (line + gap)));
+    rows.classList.remove('is-measuring');
+    if (n === per) return;
+    // Keep the line at the top of the page on show.
+    page = Math.floor((page * per) / n);
+    per = n;
+    view.refresh(true);
+  }
+
+  // Auto-shuffle can add records many times a second; new ones show at
+  // most every 4s.
   let headShown: string | undefined;
-  /** Cards drawn per filter; SHOW MORE adds another page. */
-  const PAGE = 48;
-  let limit = PAGE;
   let headAt = 0;
   const view = liveRender({
     state, root, host,
     key: () => {
-      if (filter === 'best') return JSON.stringify([filter, state.shuffleArchive.bestLine?.hash]);
-      const recs = state.shuffleArchive.records;
-      const head = recs[0]?.hash;
+      const a = state.shuffleArchive;
+      if (filter() === 'best') return JSON.stringify(['best', a.bestLine?.hash]);
+      const head = a.records[0]?.hash;
       const now = performance.now();
       if (head !== headShown && (headShown === undefined || now - headAt >= 4000)) { headShown = head; headAt = now; }
-      return JSON.stringify([filter, limit, headShown, shownHands(state.shuffleArchive), recs.filter((r) => r.bookmarked).map((r) => r.hash)]);
+      return JSON.stringify([filter(), page, page === 0 && headShown, shownHands(a), a.records.filter((r) => r.bookmarked).map((r) => r.hash)]);
     },
     render: () => {
-      if (filter === 'best') return [bestLineShelf()];
+      signs();
+      const open = filter();
       const on = shownHands(state.shuffleArchive);
-      const visible = recordsForFilter();
-      if (!visible.length) {
-        return [h('div', { class: 'fx-shop__empty' },
-          h('b', {}, filter === 'bookmarked' ? 'NO BOOKMARKS YET' : !on.length ? 'NO HANDS SWITCHED ON' : filter === 'moments' ? 'NO MOMENTS YET' : 'NOTHING HERE YET'),
-          h('span', {}, filter === 'bookmarked'
-            ? 'Press ☆ on any shuffle to keep it here for good.'
-            : !on.length ? 'Switch on a hand above to see its shuffles.'
-            : on.length < ARCHIVE_HANDS.length ? 'Rare hands are saved here automatically. Switch on more hands above to see the rest.'
-            : 'Shuffle the tables. Rare hands and high scores are saved here automatically.'))];
-      }
-      return [shelf({
-        slug: 'vault',
-        title: filter === 'all' ? 'Highest Scores' : filter === 'bookmarked' ? 'Bookmarked' : filter === 'moments' ? 'Moments' : 'Most Recent',
-        badge: `${visible.length} SHUFFLE${visible.length === 1 ? '' : 'S'}`,
-        body: [
-          ...visible.slice(0, limit).map(recordCard),
-          ...(visible.length > limit ? [h('button', {
-            class: 'fx-prod__act fx-archive__more', type: 'button', dataset: { more: '1' },
-          }, h('b', {}, 'SHOW MORE'), h('span', {}, `${visible.length - limit} more`))] : []),
-        ],
-      })];
-    },
-    live: () => {
-      const a = state.shuffleArchive;
-      front.setPurse(0, formatShort(a.uniqueCount), `${a.uniqueCount.toLocaleString('en-US')} found, all time`);
-      front.setPurse(1, `+${formatMoney(a.bestScore)}`);
-      front.setPurse(2, String(a.records.length));
-      const on = shownHands(a);
-      handBar.hidden = filter === 'best' || filter === 'bookmarked';
       for (const x of switches) {
         const lit = on.includes(x.type);
         x.el.classList.toggle('is-on', lit);
         x.el.setAttribute('aria-pressed', String(lit));
       }
-      filters.sync(filter, {
-        bookmarked: `BOOKMARKED (${a.records.filter((r) => r.bookmarked).length})`,
-        moments: `MOMENTS (${a.records.filter((r) => r.momentId && on.includes(r.bestHand)).length})`,
-      });
+      // Every list has its place, so tours can find it; only the open one is filled.
+      return LISTS.map((f) => storeSection({
+        slug: slugOf(f), title: TITLE[f], open: f === open,
+        ...(f === open && f !== 'best' ? { head: [f === 'bookmarked' ? sumBox('starred', 'STARRED') : handBar, sumBox('kept', 'IN THE VAULT', 'is-extra')] } : {}),
+        body: f !== open ? h('div', {}) : f === 'best' ? bestLine() : rowsFor(f),
+      }));
+    },
+    live: () => {
+      const a = state.shuffleArchive;
+      signs();
+      setSum(host, 'kept', `${a.records.length} shuffles`);
+      setSum(host, 'starred', String(a.records.filter((r) => r.bookmarked).length));
     },
   });
 
+  function signs(): void {
+    const a = state.shuffleArchive;
+    const on = shownHands(a);
+    const starred = a.records.filter((r) => r.bookmarked).length;
+    const moments = a.records.filter((r) => r.momentId && on.includes(r.bestHand)).length;
+    store.setSigns([
+      { slug: slugOf('recent'), name: 'RECENT', art: () => [handArt('Straight Flush')] },
+      { slug: slugOf('all'), name: 'TOP SCORES', label: 'Highest scores', art: () => windowArt('money_bags', '$') },
+      { slug: slugOf('best'), name: 'BEST LINE', art: () => [handArt('Royal Flush')] },
+      { slug: slugOf('bookmarked'), name: 'STARRED', note: String(starred), art: () => windowArt('', '★') },
+      { slug: slugOf('moments'), name: 'MOMENTS', note: String(moments), art: () => windowArt('challenge_champion', '✦') },
+    ]);
+  }
+
   host.addEventListener('click', (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-more]')) { limit += PAGE; view.refresh(); return; }
+    const turn = t.closest<HTMLButtonElement>('[data-turn]');
+    if (turn) { page += Number(turn.dataset.turn); view.refresh(true); return; }
     const mark = t.closest<HTMLElement>('[data-mark]');
     if (mark) {
       toggleBookmark(state.shuffleArchive, mark.dataset.mark!);
       state.markChanged();
       return;
     }
-    const v = t.closest<HTMLElement>('[data-view]');
+    const v = t.closest<HTMLElement>('.fx-vrow');
     if (v) {
-      const rec = state.shuffleArchive.records.find((r) => r.hash === v.dataset.view);
+      const rec = state.shuffleArchive.records.find((r) => r.hash === v.dataset.hash);
       if (rec) {
         const emblem = HAND_EMBLEM[rec.bestHand] ?? '·';
         openShuffleModal(rec, emblem, vaultArt(rec.hash, rec.bestHand, winningCards(rec), emblem)[0] ?? null);
@@ -247,9 +276,11 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     }
   });
 
-  const offCompact = compactCards(root, { key: 'hash' });
-  const pager = phonePager(root, { id: 'archive', shelves: {} });
-  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
+  // (After storefront.ts has set --room.)
+  const ro = new ResizeObserver(() => requestAnimationFrame(fitRows));
+  ro.observe(document.documentElement);
+  ro.observe(root);
+  (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); store.off(); ro.disconnect(); };
   return root;
 }
 

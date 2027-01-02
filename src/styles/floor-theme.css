@@ -1569,10 +1569,8 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 0 0 3px var(--fx-wood-dk), var(--fx-frame-sm);
 }
-.fx-front--workshop { --aw1: #2a6f7a; --aw2: #e8f4f6; --sign: #9fd8e2; }
 .fx-front--office   { --aw1: #6d7884; --aw2: #e8eef2; --sign: #e8eef2; }
 .fx-front--fame     { --aw1: #8a1c2c; --aw2: #f0c674; --sign: #f0c674; }
-.fx-front--vault    { --aw1: #243a5e; --aw2: #c9a14a; --sign: #c9d8f0; }
 .fx-front--ledger   { --aw1: #2f4a2a; --aw2: #efe6cc; --sign: #efe6cc; }
 .fx-front--challenge { --aw1: #5a1424; --aw2: #1c1a24; --sign: #ff8a6a; }
 .fx-front__awning {
@@ -1656,7 +1654,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-shelf--album-volume    { --acc: #c8c2bc; }
 .fx-shelf--office          { --acc: #c8d0d8; }
 .fx-shelf--fame            { --acc: #e85d75; }
-.fx-shelf--vault           { --acc: #7eb8c9; }
 .fx-shelf--ledger, .fx-shelf--sound { --acc: #c9b98a; }
 .fx-shelf--dev             { --acc: #e85d75; }
 
@@ -1988,10 +1985,8 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 
 /* Each room's accent bulbs */
 .fx-shop.is-chip .fx-shop__awning   { --b2: #d7b8f5; }
-.fx-front--workshop .fx-front__awning { --b2: #7fd6e8; }
 .fx-front--office   .fx-front__awning { --b1: #ffffff; --b2: #c8d0d8; }
 .fx-front--fame     .fx-front__awning { --b2: #ff5a6e; }
-.fx-front--vault    .fx-front__awning { --b2: #8fb4ff; }
 .fx-front--ledger   .fx-front__awning { --b2: #c8e6a0; }
 .fx-front--challenge .fx-front__awning { --b2: #ff5a6e; }
 
@@ -2366,18 +2361,11 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   .fx-hrow.is-new::after, .fx-slot.is-new::after { animation: none; }
 }
 
-/* Archive: SHOW MORE tile at the end of the grid */
-/* Archive: one switch per hand, and the best line laid out in full */
-.fx-vault__hands[hidden] { display: none; }
-.fx-front__filter.fx-vault__hand.is-on { background: var(--acc); box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .3), var(--fx-drop); }
-.fx-vault__hand abbr { display: none; }
-/* Plain blocks on purpose: the deck row's container-sized cards inside a grid
-   here send Chromium's layout into an endless loop. */
+/* Archive: the best line laid out in full */
 .fx-bestline { display: block; text-align: center; }
 .fx-bestline__score { font-family: var(--font-title); font-size: 22px; font-weight: normal; color: var(--fx-brass-hi); }
 .fx-bestline__what, .fx-bestline__note { margin: 6px 0 0; font-size: 18px; line-height: 1.1; color: var(--text-muted); }
 .fx-bestline__note { color: var(--text-dim); }
-.fx-archive__more { align-self: stretch; min-height: 120px; display: grid; place-content: center; gap: 6px; }
 
 /* =====================================================================
    Side rail: Recent Rare Hands (RareHandsList.ts)
@@ -2674,86 +2662,10 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tv__tag.is-up { color: #9ad0ff; }
 @keyframes fx-tag-blink { 50% { opacity: .45; } }
 
-/* ═══ Upgrades tab (The Workshop) — laid out like the Hands tab ═══════ */
-.view--upgrades .fx-shelf__free { display: grid; gap: 12px; }
-.fx-urow { contain: layout paint; }
-.fx-uprog { contain: layout; }
-.fx-uprog {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 18px 26px;
-  align-items: center;
-  padding: 16px 20px;
-  font-family: var(--font-body);
-}
-.fx-uprog small, .fx-urow small { display: block; font-family: var(--font-title); font-size: 9px; letter-spacing: 1px; color: var(--fx-label); }
-.fx-uprog__count { display: grid; gap: 4px; }
-.fx-uprog__tiers {
-  font-weight: normal; font-size: 56px; line-height: .9; color: #c4e4ff; font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 10px rgba(126, 184, 230, .55), 3px 3px 0 #000;
-}
-.fx-uprog__of { font-size: 19px; color: var(--text-dim); }
-.fx-uprog__mid { display: grid; gap: 7px; min-width: 0; }
-.fx-uprog__next { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.fx-uprog__close { font-weight: normal; font-size: 24px; color: #fff1c4; }
-.fx-uprog__bar { display: block; height: 18px; background: #0c0a0a; border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #2a2a3a; overflow: hidden; }
-.fx-uprog__fill {
-  --acc: #7eb8e6;
-  display: block; height: 100%; width: 0;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 10px, rgba(0, 0, 0, .18) 10px 12px),
-    linear-gradient(180deg, color-mix(in srgb, var(--acc) 55%, #fff), var(--acc));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--acc) 70%, transparent);
-}
-.fx-uprog__togo { font-size: 18px; color: var(--text-muted); }
-.fx-uprog__best { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
-.fx-uprog__bestv { font-size: 19px; color: #f0c674; }
-.fx-uprog__sets { display: grid; gap: 6px; justify-items: center; }
-.fx-uprog__badges { display: grid; grid-template-columns: repeat(4, 40px); gap: 6px; }
-.fx-uprog__badge {
-  --glow: 0;
-  position: relative; display: grid; place-items: center; grid-template-rows: 1fr auto;
-  width: 40px; height: 44px; padding-top: 3px;
-  color: #4a3a2c; background: #120d0a; border: 2px solid #3a2a1a;
-}
-.fx-uprog__badge i { font-style: normal; font-family: var(--font-card); font-weight: 700; font-size: 17px; line-height: 1; }
-.fx-uprog__badge b { font-weight: normal; font-size: 16px; line-height: 1; padding-bottom: 2px; color: #6b5a48; font-variant-numeric: tabular-nums; }
-.fx-uprog__badge.is-on {
-  color: var(--acc); border-color: color-mix(in srgb, var(--acc) 60%, #000);
-  background: color-mix(in srgb, var(--acc) calc(var(--glow) * 22%), #120d0a);
-  box-shadow: 0 0 calc(var(--glow) * 10px) color-mix(in srgb, var(--acc) 60%, transparent);
-}
-.fx-uprog__badge.is-on i { text-shadow: 0 0 6px var(--acc); }
-.fx-uprog__badge.is-on b { color: #fff3e0; }
-.fx-uprog__badge.is-top { border-color: #fff1c4; }
-.fx-uprog__badge.is-top::after { content: '★'; position: absolute; top: -7px; right: -5px; font-size: 11px; color: #f0c674; text-shadow: 1px 1px 0 #000; }
-
-/* Rows */
-.fx-urows { display: grid; gap: 10px; }
-.fx-urow {
-  --acc: var(--fx-brass);
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(190px, 230px) 92px minmax(220px, 1.3fr) minmax(170px, 220px) minmax(160px, 1fr);
-  gap: 12px 18px;
-  align-items: center;
-  padding: 12px 16px 12px 12px;
-  font-family: var(--font-body);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 14%, #1c120c), #160e09 40%);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 4px 0 0 var(--acc), inset 0 0 0 1px #3a2a1a, 3px 4px 0 rgba(0, 0, 0, .4);
-}
-.fx-urow__id { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.fx-urow__emblem {
-  flex: none; display: grid; place-items: center; width: 52px; height: 52px;
-  font-family: var(--font-card); font-weight: 700; font-size: 28px; color: var(--acc);
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--acc) 30%, #000), #0c0705 70%);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 45%, #000);
-  text-shadow: 0 0 10px var(--acc);
-}
-.fx-urow__id small { font-size: 8px; color: color-mix(in srgb, var(--acc) 70%, #8a7a66); }
-.fx-urow__id h3 { margin: 3px 0 2px; font-family: var(--font-title); font-size: 12px; font-weight: normal; letter-spacing: .5px; line-height: 1.3; color: var(--acc); }
+/* ═══ Upgrades tab (The Workshop): a hand's parts. Rows: vault-workshop.css;
+   the phone pop-up: hand-popups.css ═══════ */
+.fx-urow { --acc: var(--fx-brass); position: relative; contain: layout paint; font-family: var(--font-body); border: 3px solid var(--fx-wood-edge); }
+.fx-urow small { display: block; font-family: var(--font-title); font-size: 9px; letter-spacing: 1px; color: var(--fx-label); }
 .fx-urow__found { font-size: 17px; color: var(--text-dim); }
 /* Tier plaque */
 .fx-urow__tier {
@@ -2810,9 +2722,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-urow__chip.is-red { --c: #e85d5d; }
 .fx-urow__chip.is-empty { font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #6b5a48; background: transparent; border: 2px dashed #3a2a1a; padding: 6px 8px 5px; }
 /* States */
-.fx-urow.is-empty { background: #140d09; box-shadow: inset 4px 0 0 #3a2a1a, inset 0 0 0 1px #2a1d14, 3px 4px 0 rgba(0, 0, 0, .4); }
-.fx-urow.is-empty .fx-urow__emblem { color: #4a3a2c; text-shadow: none; box-shadow: inset 0 0 0 2px #2a1d14; background: #0c0705; }
-.fx-urow.is-empty .fx-urow__id h3 { color: #8a7a66; }
 .fx-urow.is-empty .fx-urow__tier { opacity: .55; }
 .fx-urow::after {
   content: 'TIER UP!'; position: absolute; top: 50%; left: 50%; pointer-events: none;
@@ -2835,23 +2744,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 }
 @keyframes fx-urow-glow { 0% { opacity: 1; } 100% { opacity: 0; } }
 
-@media (max-width: 1280px) {
-  .fx-urow { grid-template-columns: minmax(180px, 230px) 92px minmax(0, 1fr) minmax(160px, 200px); }
-  .fx-urow__bonus { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
-}
-@media (max-width: 860px) {
-  .fx-uprog { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 12px; }
-  .fx-uprog__tiers { font-size: 42px; }
-  .fx-uprog__sets { justify-items: start; }
-  .fx-uprog__badges { grid-template-columns: repeat(6, 38px); }
-  .fx-urow { grid-template-columns: minmax(0, 1fr) 84px; padding: 10px; gap: 10px 12px; }
-  .fx-urow__prog, .fx-urow__pays, .fx-urow__bonus { grid-column: 1 / -1; }
-  .fx-urow__pays { grid-template-columns: auto 1fr; align-items: baseline; column-gap: 10px; }
-  .fx-urow__pays small { grid-column: 1 / -1; }
-  .fx-urow__emblem { width: 42px; height: 42px; font-size: 22px; }
-  .fx-urow__id h3 { font-size: 11px; }
-  .fx-urow__tier b { font-size: 30px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .fx-urow.is-tierup::after, .fx-urow.is-tierup::before { animation: none; }
 }
@@ -3263,21 +3155,6 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   }
   .fx-compact .fx-pop .fx-prod__window { margin-top: 34px; }
 
-  /* Upgrades rows: emblem, name and progress bar only */
-  .fx-compact .fx-urows { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .fx-compact .fx-urow:not(.fx-pop) {
-    display: flex; flex-direction: column; align-items: stretch; gap: 7px;
-    padding: 8px 8px 9px 10px; cursor: pointer;
-  }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__id { flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__emblem { width: 38px; height: 38px; font-size: 21px; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__id h3 { margin: 0; font-size: 8px; line-height: 1.4; overflow-wrap: anywhere; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__id small,
-  .fx-compact .fx-urow:not(.fx-pop) :is(.fx-urow__found, .fx-urow__nums, .fx-urow__sub, .fx-urow__pays, .fx-urow__bonus, .fx-urow__tier small, .fx-urow__tier span, .fx-urow__tier em) { display: none; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier { position: absolute; top: 5px; right: 5px; padding: 2px 5px 1px; border-width: 2px; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__tier b { font-size: 16px; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__prog { gap: 0; }
-  .fx-compact .fx-urow:not(.fx-pop) .fx-urow__bar { height: 7px; }
   .fx-compact :is(.fx-hrow, .fx-urow).fx-pop { padding-top: 44px; }
 }
 
