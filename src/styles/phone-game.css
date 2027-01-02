@@ -214,7 +214,6 @@
   .fx-dock .fx-qs__item.is-locked .fx-qs__eff { font-size: 12px; line-height: 12px; white-space: nowrap; overflow: hidden; }
   .fx-dock .fx-qs__empty { display: grid; align-content: center; height: 35px; font-size: 15px; }
 
-
   /* ---------- Bottom bar ---------- */
   .fx-shufbar {
     flex: none; position: relative; z-index: 40;
@@ -246,15 +245,10 @@
   .fx-shufbar { padding-top: 5px; padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
 }
 /* At a table on all but tall phones: six decks always fit (GamePanel's
-   DECK_MIN_H). The room comes from things the table view already says: the
-   TABLE, AUTO and SAVED pills, and the Quick Shop's own table picker. */
+   DECK_MIN_H). The room comes from things shown elsewhere: the top bar's
+   lifetime numbers (top-box.css), and the Quick Shop's own table picker. */
 @media (max-width: 600px) and (max-height: 790px) {
   .fx-app.app-table.app-game { gap: 5px; }
-  .app-table .fx-hud__pills { display: flex; flex-wrap: wrap; }
-  .app-table .fx-pill { flex: 1 1 0; }
-  .app-table .fx-pill--idle:not(.fx-pill--rule, .is-error) { display: none; }
-  /* A running challenge takes the row; the table shows Rush Hour itself. */
-  .app-table .fx-hud__pills.has-trial > .fx-pill:not(.fx-pill--trial, .is-error) { display: none; }
   body.fx-body .fx-app.app-table > .fx-main > .fx-game { gap: 5px; }
   .at-table .fx-tableview { padding: 11px 11px 8px; gap: 4px; }
   .at-table .fx-tableview .fx-ln { gap: 1px; padding: 1px 3px 2px; }
@@ -277,9 +271,7 @@
   .at-table .fx-dock .fx-autobuy__btn[hidden] { display: none; }
   .at-table .fx-dock .fx-qs__item, .at-table .fx-dock .fx-qs__empty { height: 32px; }
 }
-/* The shortest also leave the lifetime numbers to the floor. */
 @media (max-width: 600px) and (max-height: 690px) {
-  .app-table .fx-hud__stats { display: none; }
   .at-table .fx-tableview .fx-tv__mid { padding-top: 0; }
   .at-table .fx-tableview .fx-lines { row-gap: 3px; }
   .at-table .fx-tableview .fx-c b { font-size: 17px; }

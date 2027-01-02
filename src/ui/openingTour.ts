@@ -34,7 +34,7 @@ const WELCOME: TutorialStep[] = [
   },
   {
     id: 'together',
-    target: '.fx-hud__turns',
+    target: '.fx-hud__strip',
     placement: 'bottom',
     scene: 'floor',
     action: 'fit',

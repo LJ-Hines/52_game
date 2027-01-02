@@ -1,5 +1,5 @@
 /**
- * CashBox — the CASH window in the top bar, and the LAST SHUFFLE box under it.
+ * CashBox — the CASH window in the top bar, and LAST SHUFFLE beside it, in one frame.
  *
  * The total always follows the real number at once: every gain rolls the
  * digits up, every purchase drops them. The extras are decoration on top and
@@ -30,6 +30,7 @@ import { fullFloor } from './fullFloor';
 import { handColor } from './handColors';
 import { Reels, reducedMotion } from './Reels';
 import { replayClass } from './replayClass';
+import { hudIcon } from './art/hudArt';
 import { WinMeter, type WinSize } from './winMeter';
 
 /** Back Room: pay out a win of a chosen size (detail: CashDemo). */
@@ -50,7 +51,7 @@ const FLASH_GAP_MS = 600;
 export class CashBox {
   readonly el: HTMLElement;
   private readonly reels = new Reels('fx-cash');
-  private readonly coin = h('span', { class: 'fx-coin', aria: { hidden: 'true' } }, '$');
+  private readonly coin = h('span', { class: 'fx-coin', aria: { hidden: 'true' } }, hudIcon('coin'));
   private readonly winAmount = h('b', {});
   private readonly win = h('span', { class: 'fx-hud__win', aria: { hidden: 'true' } },
     this.winAmount, h('small', {}, 'BIG WIN'));
@@ -78,14 +79,14 @@ export class CashBox {
     this.seen = state.cash;
     this.cash = h('div', { class: 'fx-hud__cash', title: 'Cash' },
       this.coin,
-      h('small', { class: 'fx-tagbox__tag' }, 'CASH'),
-      h('span', { class: 'fx-hud__led' }, this.reels.el),
+      h('small', {}, 'CASH'),
+      h('span', { class: 'fx-hud__led' }, h('i', { aria: { hidden: 'true' } }, '$'), this.reels.el),
       this.win,
     );
     this.el = h('div', { class: 'fx-hud__money' },
       this.cash,
       (this.last = h('div', { class: 'fx-hud__last', title: 'What the last shuffle paid, all tables together' },
-        h('small', { class: 'fx-tagbox__tag' }, 'LAST SHUFFLE'), this.lastReels.el)),
+        h('small', {}, 'LAST SHUFFLE'), this.lastReels.el)),
     );
     // Classes come off as each animation ends, so the next one always plays
     // (replayClass can't restart one that is still on the element).

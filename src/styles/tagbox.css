@@ -50,8 +50,8 @@ section.fx-tagbox { display: grid; gap: 4px; align-content: start; }
 /* A box you can press lights up its frame. */
 button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 0 0 7px color-mix(in srgb, var(--tag) 45%, transparent); }
 
-/* ---------- HUD: cash window; table view: shuffle value ---------- */
-.fx-hud__cash > .fx-tagbox__tag { top: -8px; left: 6px; padding: 3px 5px 2px; }
+/* ---------- Table view: shuffle value ---------- */
+
 .fx-tv__value > .fx-tagbox__tag { left: 50%; transform: translateX(-50%); max-width: none; }
 .fx-tv__mid.is-hot, .fx-tv__mid.is-rush { --tag: #ffb347; }
 .fx-tv__hot { --tag: #ffd23a; }
@@ -143,8 +143,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 }
 @media (max-width: 600px) {
   .fx-tagbox { padding: 14px 10px 8px; }
-
-  .fx-hud__cash > .fx-tagbox__tag { padding: 2px 4px 1px; }
 
   /* Plaques: three across, so a slim frame and the readable face. */
   .fx-paged .fx-front__purses { gap: 5px; padding-top: 6px; }

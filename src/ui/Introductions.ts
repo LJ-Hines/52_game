@@ -87,7 +87,7 @@ const WORDS: Record<IntroId, Intro> = {
   shared_goal: {
     back: true,
     steps: (s) => [{
-      target: '.fx-hud__turns', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
+      target: '.fx-hud__strip', placement: 'bottom', view: 'game', goal: true, settleMs: 400, padding: 6,
       title: 'Our Goal: 52!',
       body: `Every player is hunting for all 52! orders of a deck. You've found ${s.shuffleArchive.uniqueCount.toLocaleString('en-US')}! This is everyone's total: press it any time.`,
     }, ...(hasDefaultName(s.profile) ? leaderboardSteps(s) : [])],

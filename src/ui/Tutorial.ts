@@ -63,7 +63,7 @@ export interface TutorialStep {
   board?: 'ranks' | 'road';
   /** A text box in the popup. Saved on Next; Skip and Back leave it. */
   field?: { label: string; maxLength: number; placeholder: string; value: () => string; save: (text: string) => void };
-  /** Hold everyone's goal, 52!, up in the top bar (GoalTurns.ts). */
+  /** Hold everyone's goal, 52!, up in the top bar (HudStrip.ts). */
   goal?: boolean;
   /** Re-measure the spotlight after this many ms (camera moves, fades). */
   settleMs?: number;
