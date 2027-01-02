@@ -436,11 +436,18 @@ export class CasinoFloor {
   private useLayout(): void {
     const width = this.roomWidth();
     const { clientWidth: w, clientHeight: hh } = this.el ?? { clientWidth: 0, clientHeight: 0 };
+    const oldW = W;
     // (At least as tall as its box, so there's never a gap under the room.)
     applyLayout(this.locked(), this.rowsInUse(), width, this.slimSpot(), w ? Math.floor((width * hh) / w) : 0);
     if (this.world) { this.world.width = W; this.world.height = H; }
     this.el?.style.setProperty('--floor-ar', `${W} / ${H}`);
     this.el?.classList.toggle('is-portrait', PORTRAIT);
+    // The Pit Boss stands at the same spot in the new room, not at the old x.
+    if (this.pit && W !== oldW) {
+      const a = this.deps.state.pit.active, t = a ? this.deps.state.tableById(a.tableId) : undefined;
+      const { x, y } = t ? this.pitSpot(t) : STAFF_POST.pit;
+      Object.assign(this.pit, { x, y, route: [], key: t ? `t${t.id}` : 'post' });
+    }
     this.cam.tx = this.cam.x = W / 2; this.cam.ty = this.cam.y = H / 2;
   }
   private raf: number | null = null;
