@@ -1,22 +1,24 @@
 /**
  * PitBossModal — click the Pit Boss on the floor.
  *
- *   No challenge running  → three cards (same difficulty, same reward
- *                           box), each a challenge on one of your tables;
- *                           pick one, he walks over, and you're
- *                           taken to that table as the clock starts.
- *   Challenge running     → its goal, progress, time left; GO TO TABLE or
- *                           GIVE UP.
- *   Cooling down          → when the next one is ready.
- * Unopened reward boxes show at the bottom with an OPEN button.
+ * A cork board (styles/job-board.css):
+ *   No job running  → three notes, each a job at one of your tables. Press
+ *                     one, he walks over, and you're taken to that table as
+ *                     the clock starts.
+ *   Job running     → its note, with progress and the time left; GO TO
+ *                     TABLE or GIVE UP.
+ *   On a break      → when the next jobs go up.
+ * Below it, what a job wins, with an OPEN button for unopened boxes.
  */
 import type { GameState } from '../game/state';
 import {
   CHALLENGES, BOX, pitMode, currentOffer, startChallenge, giveUpChallenge,
-  fmtGoal, goalText, type ChallengeOffer,
+  fmtGoal, goalText, type ChallengeId, type ChallengeOffer,
 } from '../game/challenges';
 import { h } from '../utils/dom';
-import { boxTag, tagBox } from './tagBox';
+import { formatMoney } from '../utils/format';
+import { handArt, windowArt } from './art/cardArt';
+import { staffPortrait } from './CasinoFloor';
 
 interface Deps {
   state: GameState;
@@ -25,6 +27,19 @@ interface Deps {
   onPicked?: () => void;
   onOpenBox?: () => void;
   onClose?: () => void;
+}
+
+/** The picture on a job's note. */
+function jobArt(id: ChallengeId): HTMLElement | null {
+  switch (id) {
+    case 'flush': return handArt('Flush');
+    case 'fullhouse': return handArt('Full House');
+    case 'quads': return handArt('Four of a Kind');
+    case 'straights': return handArt('Straight');
+    case 'trips': return handArt('Three of a Kind');
+    case 'cash': return windowArt('money_bags', '$')[0]!;
+    case 'chain': return windowArt('combo', '⚡')[0]!;
+  }
 }
 
 const mmss = (ms: number): string => {
@@ -40,6 +55,7 @@ export function PitBossModal({ state, onGoTable, onPicked, onOpenBox, onClose }:
   const foot = h('div', { class: 'fx-hire__foot' });
   backdrop.appendChild(h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-pit-title' } },
     h('div', { class: 'fx-modal__bar' }, h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '◎'), title),
+    h('div', { class: 'fx-pit__awning', aria: { hidden: 'true' } }),
     body, foot,
   ));
 
@@ -58,29 +74,27 @@ export function PitBossModal({ state, onGoTable, onPicked, onOpenBox, onClose }:
   const closeBtn = (label = 'CLOSE'): HTMLElement =>
     h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => close() }, label);
 
-  function boxesRow(): HTMLElement | null {
+  /** What a job wins, and the boxes still waiting to be opened. */
+  function prizeRow(): HTMLElement {
     const n = state.pit.boxes;
-    if (!n || !onOpenBox) return null;
-    return h('div', { class: 'fx-pit__boxes fx-tagbox' },
-      boxTag('REWARD BOXES'),
-      h('span', {}, `${n} to open`),
-      h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => { close(); onOpenBox(); } }, 'OPEN'),
+    return h('div', { class: 'fx-pit__prize' },
+      h('i', { class: 'fx-boxicon is-gold', aria: { hidden: 'true' } }),
+      h('span', {}, `Win a reward box. 1 in ${Math.round(1 / BOX.jackpotChance)} pays the `, h('b', {}, `${formatMoney(Math.floor(state.pit.jackpot))} jackpot`)),
+      n && onOpenBox
+        ? h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => { close(); onOpenBox(); } }, `OPEN ${n}`)
+        : null,
     );
   }
+  const cork = (...kids: (HTMLElement | null)[]): HTMLElement => h('div', { class: 'fx-pit__cork' }, ...kids);
+  const pic = (id: ChallengeId): HTMLElement => h('span', { class: 'fx-pit__pic', aria: { hidden: 'true' } }, jobArt(id));
 
-  /** The jackpot, and the odds of a box paying it. */
-  function jackpotRow(): HTMLElement {
-    return h('div', { class: 'fx-pit__jp fx-tagbox fx-tagbox--gold' },
-      boxTag('JACKPOT'),
-      h('b', {}, '$' + Math.floor(state.pit.jackpot).toLocaleString('en-US')),
-      h('span', {}, `${Math.round(BOX.jackpotChance * 100)}% chance in every reward box`),
-    );
-  }
-  function card(o: ChallengeOffer, i: number): HTMLElement {
+  /** A job pinned to the board. The whole note is the button. */
+  function note(o: ChallengeOffer, i: number): HTMLElement {
     const def = CHALLENGES[o.defId];
+    const n = fmtGoal(o);
     return h('button', {
-      class: 'fx-pit__card fx-tagbox', type: 'button',
-      style: { '--tier': BOX.color },
+      class: 'fx-pit__note', type: 'button',
+      aria: { label: `${def.name}: ${goalText(o)} at Table ${o.tableId} in ${mmss(o.durationMs)}. Take this job` },
       onClick: () => {
         if (startChallenge(state, i)) {
           close();
@@ -88,12 +102,12 @@ export function PitBossModal({ state, onGoTable, onPicked, onOpenBox, onClose }:
         }
       },
     },
-      boxTag(def.name.toUpperCase()),
-      h('span', { class: 'fx-pit__icon', aria: { hidden: 'true' } }, def.icon),
-      h('span', { class: 'fx-pit__table' }, `TABLE ${o.tableId}`),
-      h('span', { class: 'fx-pit__goal' }, goalText(o)),
-      h('span', { class: 'fx-pit__time' }, `in ${mmss(o.durationMs)}`),
-      h('span', { class: 'fx-pit__prize' }, h('i', { class: 'fx-boxicon is-gold', aria: { hidden: 'true' } }), 'REWARD BOX'),
+      pic(o.defId),
+      h('b', {}, def.name.toUpperCase()),
+      h('em', { class: n.length > 6 ? 'is-long' : '' }, n),
+      h('span', { class: 'fx-pit__noun' }, def.noun),
+      h('small', {}, h('span', {}, `Table ${o.tableId}`), h('span', {}, mmss(o.durationMs))),
+      h('span', { class: 'fx-pit__take' }, 'TAKE'),
     );
   }
 
@@ -107,60 +121,49 @@ export function PitBossModal({ state, onGoTable, onPicked, onOpenBox, onClose }:
       const t = `${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`;
       if (liveNum.textContent !== t) liveNum.textContent = t;
       liveBar.style.transform = `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})`;
-      liveSub.textContent = `${mmss(a.endsAt - Date.now())} LEFT · TABLE ${a.tableId}`;
+      liveSub.textContent = `${mmss(a.endsAt - Date.now())} left`;
     } else if (!a && liveSub) {
-      liveSub.textContent = `Next job in ${mmss(state.pit.cooldownUntil - Date.now())}`;
+      liveSub.textContent = mmss(state.pit.cooldownUntil - Date.now());
     }
   }
   function render(): void {
     liveNum = liveBar = liveSub = null;
     const mode = pitMode(state);
     if (mode === 'offer') {
-      title.textContent = 'PICK A JOB';
-      const offer = currentOffer(state);
-      body.replaceChildren(
-        h('p', { class: 'fx-pit__quote' }, '"Pick one, boss. I\'ll take you to its table and start the clock."'),
-        h('div', { class: 'fx-pit__cards' }, ...offer.map(card)),
-        jackpotRow(),
-        boxesRow() ?? '',
-      );
+      title.textContent = 'JOB BOARD';
+      body.replaceChildren(cork(...currentOffer(state).map(note)), prizeRow());
       foot.replaceChildren(closeBtn('MAYBE LATER'));
     } else if (mode === 'active') {
       const a = state.pit.active!;
       const def = CHALLENGES[a.defId];
-      title.textContent = `PIT BOSS · ${def.name.toUpperCase()}`;
-      const frac = Math.max(0, Math.min(1, a.progress / a.target));
-      liveNum = h('b', {}, `${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`);
-      liveBar = h('i', { style: { transform: `scaleX(${frac.toFixed(3)})` } });
-      liveSub = h('small', {}, `${mmss(a.endsAt - Date.now())} LEFT · TABLE ${a.tableId}`);
+      title.textContent = 'JOB ON';
+      liveNum = h('em', {}, `${fmtGoal(a, a.progress)} / ${fmtGoal(a)}`);
+      liveBar = h('i', { style: { transform: `scaleX(${Math.max(0, Math.min(1, a.progress / a.target)).toFixed(3)})` } });
+      liveSub = h('span', {}, `${mmss(a.endsAt - Date.now())} left`);
       body.replaceChildren(
-        h('p', { class: 'fx-pit__quote' }, `"I'm at Table ${a.tableId}. ${goalText(a)} and the reward box is yours."`),
-        h('div', { class: 'fx-pit__live fx-tagbox', style: { '--tier': BOX.color } },
-          boxTag(def.name.toUpperCase()),
-          h('span', { class: 'fx-pit__icon', aria: { hidden: 'true' } }, def.icon),
-          h('div', {},
-            liveNum,
-            h('span', { class: 'fx-pit__bar' }, liveBar),
-            liveSub,
-          ),
-        ),
-        jackpotRow(),
-        boxesRow() ?? '',
+        cork(h('div', { class: 'fx-pit__note is-wide' },
+          pic(a.defId),
+          h('b', {}, def.name.toUpperCase()),
+          h('span', { class: 'fx-pit__noun' }, goalText(a)),
+          liveNum,
+          h('span', { class: 'fx-pit__bar' }, liveBar),
+          h('small', {}, h('span', {}, `Table ${a.tableId}`), liveSub))),
+        prizeRow(),
       );
       foot.replaceChildren(
         h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { giveUpChallenge(state); render(); } }, 'GIVE UP'),
-        onGoTable ? h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => { close(); onGoTable(a.tableId); } }, `GO TO TABLE ${a.tableId}`) : closeBtn(),
+        onGoTable ? h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => { close(); onGoTable(a.tableId); } }, 'GO TO TABLE') : closeBtn(),
       );
     } else {
-      title.textContent = 'PIT BOSS · ON A BREAK';
+      title.textContent = 'JOB BOARD';
+      liveSub = h('em', {}, mmss(state.pit.cooldownUntil - Date.now()));
       body.replaceChildren(
-        h('p', { class: 'fx-pit__quote' }, '"Give me a minute to set up the next one, boss."'),
-        tagBox('PIT BOSS JOBS', 'mint',
-          (liveSub = h('p', { class: 'fx-pit__next' }, `Next job in ${mmss(state.pit.cooldownUntil - Date.now())}`)),
-          h('p', { class: 'fx-pit__stats' }, `Done: ${state.pit.completed} · missed: ${state.pit.failed}`),
-        ),
-        jackpotRow(),
-        boxesRow() ?? '',
+        cork(h('div', { class: 'fx-pit__note is-wide is-break' },
+          staffPortrait('pit'),
+          h('b', {}, 'NEXT JOBS IN'),
+          liveSub,
+          h('small', {}, h('span', {}, `${state.pit.completed} done`), h('span', {}, `${state.pit.failed} missed`)))),
+        prizeRow(),
       );
       foot.replaceChildren(closeBtn());
     }

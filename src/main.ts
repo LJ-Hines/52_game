@@ -52,6 +52,8 @@ import './styles/trophies-hands.css';
 import './styles/vault-workshop.css';
 import './styles/back-room.css';
 import './styles/back-office.css';
+import './styles/job-board.css';
+import './styles/reward-reel.css';
 import './styles/ask.css';
 import './styles/welcome-back.css';
 import './styles/icon-font.css';
@@ -95,8 +97,7 @@ document.body.classList.add('theme-8bit');
 // Scale the whole UI up on big screens (see ui/uiScale.ts).
 initUiScale();
 
-// ============ Systems ============
-const state = new GameState();
+// ============ Systems =====const state = new GameState();
 const engine = new ShuffleEngine(state);
 const purchases = new Purchases(state);
 const saveSystem = new SaveSystem(state);
@@ -105,15 +106,13 @@ const achievements = new AchievementEngine(state);
 // Run achievement check on every state change (cheap — O(achievements × inputs)).
 state.events.on('change', () => achievements.checkAll());
 
-// ============ Save / load ============
-const hadSave = saveSystem.load();
+// ============ Save / load =====const hadSave = saveSystem.load();
 // Online leaderboard: one last post when the tab is hidden or closed.
 installExitFlush(state);
 // First run: nothing is dealt or scored until the player presses SHUFFLE
 // (the table shows "SHUFFLE TO DEAL" until then).
 
-// ============ Offline catch-up ============
-// Away = the game is closed, or its tab is in the background, for more than
+// ============ Offline catch-up =====// Away = the game is closed, or its tab is in the background, for more than
 // 10 seconds. Only unique shuffles, hands found and cash move then (engine.catchUpOffline).
 // We credit them eagerly, before the player starts interacting.
 // The cash is also already added — the WelcomeBackModal is a celebratory
@@ -160,8 +159,7 @@ if (hadSave && state.lastSaveAt > 0 && state.shop.autoShuffleEnabled) {
 // was under way (game/bonusSession.ts), step back into it.
 resumeBonusRun(state);
 
-// ============ Title screen → App ============
-function startApp(): void {
+// ============ Title screen → App =====function startApp(): void {
   new App({ state, engine, purchases, saveSystem }, mount!);
   attachGameAudio(state);
   watchTableGlow(state);
@@ -200,8 +198,7 @@ function showTitle(): void {
 
 if (playNow) startApp(); else showTitle();
 
-// ============ Save policy ============
-// Three layered safety nets:
+// ============ Save policy =====// Three layered safety nets:
 //   1) Save IMMEDIATELY on every meaningful event (purchase, achievement
 //      tier-up, hand-upgrade tier-up, cashout). This is the most important
 //      net — it makes each shop click a durable commit, so even a forced
@@ -242,8 +239,7 @@ state.events.on('houseRule',       saveNow);
 state.events.on('bonusRun',        saveNow);
 state.events.on('push',            saveNow);
 
-// ============ Background tab catch-up ============
-// Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
+// ============ Background tab catch-up =====// Browsers throttle timers in hidden tabs, so auto-shuffle income stalls
 // there. While hidden we stop ticking, and on return we credit the gap the
 // same way as offline time, so the same few things move.
 document.addEventListener('visibilitychange', () => {
@@ -286,8 +282,7 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', saveNow);
 window.addEventListener('beforeunload', saveNow);
 
-// ============ Auto-shuffle tick (RAF) ============
-let lastTickMs = performance.now();
+// ============ Auto-shuffle tick (RAF) =====let lastTickMs = performance.now();
 function tick(now: number): void {
   const delta = Math.min(now - lastTickMs, 1000);
   lastTickMs = now;
@@ -312,8 +307,7 @@ function tick(now: number): void {
 }
 requestAnimationFrame((n) => { lastTickMs = n; requestAnimationFrame(tick); });
 
-// ============ Casino visitors ============
-// Staff who know the place join the moment there are tables enough.
+// ============ Casino visitors =====// Staff who know the place join the moment there are tables enough.
 state.events.on('purchase', ({ kind }) => { if (kind === 'table') signStaffOn(state); });
 // Walks visitors in/out and (when VISITOR_TUNING.randomEnabled) rolls
 // random arrivals. Never spawns into a hidden tab.

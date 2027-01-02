@@ -1,20 +1,19 @@
 /**
- * RewardBoxModal — open the Pit Boss's reward boxes, case-opening style:
- * a long strip of Lucky Charms (and the odd JACKPOT tile) races past a
- * centre marker, slows down and lands on what you won (rolled up front
- * with openBox()). Landing on the jackpot pays the whole meter out. Click while
- * it spins to skip to the end. Then OPEN NEXT, or go to Manage to put the
- * charm on a table.
+ * RewardBoxModal — open the Pit Boss's reward boxes on a slot reel: Lucky
+ * Charms (and the odd JACKPOT) roll down past a gold line, one a row, slow
+ * down and stop on what you won (rolled up front with openBox()). Landing on
+ * the jackpot pays the whole meter out. SKIP, or a press on the reel, goes
+ * straight to the end. Then OPEN NEXT, or go to Manage to put the charm on a
+ * table. Look: styles/reward-reel.css. The window keeps its size throughout.
  */
 import type { GameState } from '../game/state';
-import { BOX, openBox, rollPrize, prizeOdds } from '../game/challenges';
-import { RARITIES, RARITY_ORDER, charmColor, charmLabel, charmName, charmPct, charmText, rollTarget, type CharmKind, type LuckyCharm } from '../game/luckyCharms';
+import { openBox, rollPrize, prizeOdds } from '../game/challenges';
+import { RARITIES, RARITY_ORDER, charmLabel, charmName, charmPct, charmText, rollTarget, type CharmKind, type LuckyCharm } from '../game/luckyCharms';
 import { charmArt } from './art/charmArt';
 import { showJackpotCelebration } from './RoyalFlushCelebration';
 import { cueNow, spinTicks } from '../game/gameAudio';
 import { formatMoney } from '../utils/format';
 import { h } from '../utils/dom';
-import { boxTag } from './tagBox';
 
 interface Deps {
   state: GameState;
@@ -23,23 +22,28 @@ interface Deps {
   onClose?: () => void;
 }
 
-const ITEM_W = 118; // px incl. gap (matches .fx-case__item width + gap)
-const WIN_INDEX = 46;
-const STRIP_LEN = 54;
+const ROW_H = 66; // px incl. gap (matches .fx-prizes__row height + gap)
+/** Rows that roll past the line before it stops. */
+const ROLLS = 46;
+const WIN_INDEX = 4;
+/** A few spare rows either end fill the window. */
+const ROWS = WIN_INDEX + ROLLS + 4;
+/** Presses meant for SKIP don't reach the buttons that replace it. */
+const ARM_MS = 400;
 const SPIN_MS = 5200;
 /** The spin's easing, as control points (CSS cubic-bezier). */
 const SPIN_EASE = [0.06, 0.62, 0.1, 1] as const;
 /** Fastest the ticks go: any quicker is a buzz. */
 const MIN_TICK_S = 0.05;
 
-/** When each tile's edge passes the marker, in seconds from the start. */
+/** When each row passes the line, in seconds from the start. */
 function tickTimes(): number[] {
   const [x1, y1, x2, y2] = SPIN_EASE;
   const at = (a: number, b: number, u: number): number => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
   const out: number[] = [];
   let tile = 0;
   for (let u = 0; u <= 1; u += 0.001) {
-    const n = Math.floor(at(y1, y2, u) * WIN_INDEX);
+    const n = Math.floor(at(y1, y2, u) * ROLLS);
     const t = at(x1, x2, u) * (SPIN_MS / 1000);
     if (n === tile || t - (out[out.length - 1] ?? -1) < MIN_TICK_S) continue;
     tile = n;
@@ -58,13 +62,13 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   const foot = h('div', { class: 'fx-hire__foot' });
   const card = h('div', { class: 'fx-modal__card', role: 'dialog', aria: { modal: 'true', labelledby: 'fx-case-title' } },
     h('div', { class: 'fx-modal__bar' }, h('span', { class: 'fx-modal__icon', aria: { hidden: 'true' } }, '▣'), title),
+    h('div', { class: 'fx-pit__awning', aria: { hidden: 'true' } }),
     stage, result, foot,
   );
   backdrop.appendChild(card);
 
   let closed = false;
   let spinning: Animation | null = null;
-  let finish: (() => void) | null = null;
   let stopTicks = (): void => {};
   function close(): void {
     if (closed || spinning) return;
@@ -76,41 +80,45 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
   }
 
   const JP_COLOR = '#ffd23a';
-  const item = (r: CharmKind | 'jackpot', win = false, amount?: number): HTMLElement => {
+  const item = (r: CharmKind | 'jackpot', amount?: number): HTMLElement => {
     if (r === 'jackpot') {
-      return h('div', { class: `fx-case__item fx-tagbox is-jackpot${win ? ' is-win' : ''}`, style: { '--rc': JP_COLOR } },
-        boxTag('JACKPOT'),
-        h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
-        h('b', {}, formatMoney(amount ?? state.pit.jackpot)),
+      return h('div', { class: 'fx-prizes__row', style: { '--rc': JP_COLOR } },
+        h('span', { class: 'fx-prizes__jp', aria: { hidden: 'true' } }, '$'),
+        h('span', {}, h('b', {}, 'JACKPOT'), 'Full pot'),
+        h('em', {}, formatMoney(amount ?? state.pit.jackpot)),
       );
     }
     const d = RARITIES[r.rarity];
-    return h('div', { class: `fx-case__item fx-tagbox is-${r.rarity}${win ? ' is-win' : ''}`, style: { '--rc': d.color, '--hc': charmColor(r.target) } },
-      boxTag(d.label.toUpperCase()),
+    return h('div', { class: 'fx-prizes__row', style: { '--rc': d.color } },
       charmArt(r.target),
-      h('b', {}, charmLabel(r.target)),
-      h('small', {}, charmPct(r)),
+      h('span', {}, h('b', {}, d.label.toUpperCase()), charmLabel(r.target)),
+      h('em', {}, charmPct(r)),
     );
+  };
+  /** The machine: bulbs round a dark window. */
+  const machine = (...kids: HTMLElement[]): HTMLElement =>
+    h('div', { class: 'fx-prizes' }, h('div', { class: 'fx-prizes__view' }, ...kids));
+  const won = (color: string, art: HTMLElement, tag: string, text: string): HTMLElement =>
+    h('div', { class: 'fx-prizes__won', style: { '--rc': color } }, art, h('span', {}, h('b', {}, tag), text));
+  const oddsRow = (): HTMLElement => {
+    const odds = prizeOdds();
+    const one = (color: string, name: string, p: number): HTMLElement =>
+      h('span', { style: { '--rc': color } }, h('i', {}), `${name} ${Math.round(p * 100)}%`);
+    return h('div', { class: 'fx-prizes__odds' },
+      one(JP_COLOR, 'Jackpot', odds.jackpot),
+      ...RARITY_ORDER.map((r) => one(RARITIES[r].color, RARITIES[r].label, odds[r])));
   };
 
   /** The closed box, waiting to be opened. */
   function showBox(): void {
     const n = state.pit.boxes;
     if (n <= 0) { showEmpty(); return; }
-    title.textContent = `REWARD BOX${n > 1 ? ` · ${n} TO OPEN` : ''}`;
-    card.style.setProperty('--tier', BOX.color);
-    const odds = prizeOdds();
-    stage.replaceChildren(
-      h('div', { class: 'fx-case__box' },
-        h('i', { class: 'fx-boxicon fx-boxicon--big is-gold', aria: { hidden: 'true' } }),
-      ),
-      h('div', { class: 'fx-case__odds fx-tagbox' },
-        boxTag('ODDS'),
-        h('span', { class: 'is-jp', style: { '--rc': JP_COLOR } }, h('i', {}), `JACKPOT ${formatMoney(state.pit.jackpot)} · ${Math.round(odds.jackpot * 100)}%`),
-        ...RARITY_ORDER.map((r) => h('span', { style: { '--rc': RARITIES[r].color } }, h('i', {}), `${RARITIES[r].label} ${Math.round(odds[r] * 100)}%`)),
-      ),
-    );
-    result.replaceChildren(h('p', {}, 'Inside: a Lucky Charm that makes one hand or one suit pay more on a table, or the JACKPOT.'));
+    title.textContent = `REWARD BOX${n > 1 ? ` (${n})` : ''}`;
+    stage.replaceChildren(machine(h('div', { class: 'fx-prizes__box' },
+      h('i', { class: 'fx-boxicon fx-boxicon--big is-gold', aria: { hidden: 'true' } }),
+      h('p', {}, 'A Lucky Charm that makes one hand or suit pay more, or the ', h('b', {}, `${formatMoney(state.pit.jackpot)} jackpot`)),
+    )));
+    result.replaceChildren(oddsRow());
     const open = h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => spin() }, 'OPEN BOX') as HTMLButtonElement;
     foot.replaceChildren(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => close() }, 'LATER'), open);
     requestAnimationFrame(() => open.focus());
@@ -127,90 +135,68 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
     const jpBefore = state.pit.jackpot;
     const res = openBox(state);
     if (!res) { showEmpty(); return; }
-    title.textContent = 'OPENING REWARD BOX…';
+    title.textContent = 'OPENING…';
     const items: HTMLElement[] = [];
-    for (let i = 0; i < STRIP_LEN; i++) {
-      if (i === WIN_INDEX) items.push(res.kind === 'jackpot' ? item('jackpot', true, res.amount) : item(res.charm, true));
+    for (let i = 0; i < ROWS; i++) {
+      if (i === WIN_INDEX) items.push(res.kind === 'jackpot' ? item('jackpot', res.amount) : item(res.charm));
       else {
-        // Near misses: a jackpot tile often sits right next to the winner.
+        // Near misses: the jackpot often sits right next to the winner.
         const near = (i === WIN_INDEX - 1 || i === WIN_INDEX + 1) && res.kind !== 'jackpot' && Math.random() < 0.35;
         const pz = near ? 'jackpot' : rollPrize();
-        items.push(pz === 'jackpot' ? item(pz, false, jpBefore) : item({ rarity: pz, target: rollTarget() }));
+        items.push(pz === 'jackpot' ? item(pz, jpBefore) : item({ rarity: pz, target: rollTarget() }));
       }
     }
-    const strip = h('div', { class: 'fx-case__strip' }, ...items);
-    const viewEl = h('div', { class: 'fx-case__view' }, strip);
-    const windowEl = h('div', { class: 'fx-case__window' }, viewEl, h('span', { class: 'fx-case__marker', aria: { hidden: 'true' } }));
-    stage.replaceChildren(windowEl);
-    result.replaceChildren(h('p', { class: 'fx-case__hint' }, 'Click to skip'));
-    foot.replaceChildren();
-    // Land the winner under the marker, a little off-centre so it feels real.
-    requestAnimationFrame(() => {
-      const view = viewEl.clientWidth;
-      const jitter = (Math.random() - 0.5) * (ITEM_W * 0.6);
-      const endX = -(WIN_INDEX * ITEM_W + ITEM_W / 2 - view / 2 + jitter);
-      const done = (): void => {
-        if (!spinning && finish === null) return;
-        spinning = null;
-        stopTicks();
-        strip.style.transform = `translateX(${endX}px)`;
-        finish = null;
-        reveal(res, items[WIN_INDEX]!);
-      };
-      finish = done;
-      if (reduced) { done(); return; }
-      spinning = strip.animate(
-        [{ transform: 'translateX(0px)' }, { transform: `translateX(${endX}px)` }],
-        { duration: SPIN_MS, easing: `cubic-bezier(${SPIN_EASE.join(',')})`, fill: 'forwards' },
-      );
-      stopTicks = spinTicks(tickTimes());
-      spinning.onfinish = done;
-      windowEl.addEventListener('click', () => { if (spinning) { spinning.finish(); } }, { once: true });
-    });
+    const strip = h('div', { class: 'fx-prizes__strip' }, ...items);
+    const reel = machine(strip, h('div', { class: 'fx-prizes__line', aria: { hidden: 'true' } }));
+    stage.replaceChildren(reel);
+    result.replaceChildren(oddsRow());
+    const skip = (): void => { spinning?.finish(); };
+    const skipBtn = h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: skip }, 'SKIP');
+    foot.replaceChildren(skipBtn);
+    skipBtn.focus({ preventScroll: true });
+    // Rows roll down: it starts far up the strip and ends with the winner on the line.
+    const at = (i: number): string => `translateY(${-i * ROW_H}px)`;
+    const done = (): void => {
+      spinning = null;
+      stopTicks();
+      strip.style.transform = at(WIN_INDEX);
+      reveal(res, items[WIN_INDEX]!);
+    };
+    if (reduced) { done(); return; }
+    spinning = strip.animate(
+      [{ transform: at(WIN_INDEX + ROLLS) }, { transform: at(WIN_INDEX) }],
+      { duration: SPIN_MS, easing: `cubic-bezier(${SPIN_EASE.join(',')})`, fill: 'forwards' },
+    );
+    stopTicks = spinTicks(tickTimes());
+    spinning.onfinish = done;
+    reel.addEventListener('click', skip);
   }
 
   function reveal(res: NonNullable<ReturnType<typeof openBox>>, el: HTMLElement): void {
     el.classList.add('is-landed');
     if (res.kind === 'jackpot') {
-      card.style.setProperty('--tier', JP_COLOR);
       title.textContent = 'JACKPOT!';
-      result.replaceChildren(
-        h('div', { class: 'fx-case__won fx-tagbox is-jackpot', style: { '--rc': JP_COLOR } },
-          boxTag('THE JACKPOT'),
-          h('span', { class: 'fx-case__glyph', aria: { hidden: 'true' } }, '$'),
-          h('div', {},
-            h('b', {}, '+' + formatMoney(res.amount)),
-            h('span', {}, 'Paid straight into your cash. The meter starts again from zero.'),
-          ),
-        ),
-      );
+      result.replaceChildren(won(JP_COLOR, h('span', { class: 'fx-prizes__jp', aria: { hidden: 'true' } }, '$'),
+        `+${formatMoney(res.amount)}`, 'Paid into your cash. The pot starts again from zero.'));
       state.events.emit('toast', { message: `💰 JACKPOT! +${formatMoney(res.amount)}`, variant: 'success' });
       showJackpotCelebration(res.amount);
     } else {
       const charm: LuckyCharm = res.charm;
       const d = RARITIES[charm.rarity];
       cueNow(RARITY_ORDER.indexOf(charm.rarity) >= 2 ? 'charmBig' : 'charm');
-      card.style.setProperty('--tier', d.color);
       title.textContent = `${d.label.toUpperCase()}!`;
-      result.replaceChildren(
-        h('div', { class: `fx-case__won fx-tagbox is-${charm.rarity}`, style: { '--rc': d.color, '--hc': charmColor(charm.target) } },
-          boxTag(`${d.label.toUpperCase()} LUCKY CHARM`),
-          charmArt(charm.target),
-          h('div', {},
-            h('b', {}, charmName(charm)),
-            h('span', {}, `${charmText(charm)} on the table you put it on`),
-          ),
-        ),
-      );
+      result.replaceChildren(won(d.color, charmArt(charm.target), charmName(charm).toUpperCase(), `${charmText(charm)} on its table`));
       state.events.emit('toast', { message: `♣ ${d.label.toUpperCase()} · ${charmText(charm)}. Put it on a table in MANAGE`, variant: 'success' });
     }
+    const landed = performance.now();
+    const then = (fn: () => void) => (): void => { if (performance.now() - landed >= ARM_MS) fn(); };
     const btns: HTMLElement[] = [];
     if (onManage && res.kind === 'charm') {
       const { charm } = res;
-      btns.push(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: () => { close(); onManage(charm); } }, 'PUT ON A TABLE'));
+      btns.push(h('button', { class: 'fx-modal__cancel fx-hire__no', type: 'button', onClick: then(() => { close(); onManage(charm); }) }, 'PUT ON A TABLE'));
     }
-    if (state.pit.boxes > 0) btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => showBox() }, `OPEN NEXT (${state.pit.boxes})`));
-    else btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: () => close() }, 'NICE!'));
+    if (state.pit.boxes > 0) btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: then(showBox) }, `OPEN NEXT (${state.pit.boxes})`));
+    else btns.push(h('button', { class: 'fx-hire__yes', type: 'button', onClick: then(close) }, 'NICE!'));
     foot.replaceChildren(...btns);
     requestAnimationFrame(() => (btns[btns.length - 1] as HTMLElement).focus());
   }

@@ -1,0 +1,73 @@
+/* =====================================================================
+   Opening a reward box on a slot reel (ui/RewardBoxModal.ts). Box, spin
+   and prize all take the same room, so nothing moves under a finger.
+   ===================================================================== */
+.fx-case { z-index: 260; }
+.fx-case .fx-modal__card { max-width: 560px; gap: 0; padding-bottom: 10px; }
+.fx-case .fx-hire__foot { flex-direction: row; gap: 8px; padding: 10px 10px 0; }
+.fx-case__stage { padding: 10px 10px 0; }
+.fx-case__result { display: grid; align-items: center; min-height: 74px; padding: 9px 12px 0; }
+.fx-case__empty { margin: 0; padding: 30px 12px; color: var(--text-muted); text-align: center; }
+
+/* ---------- The machine ---------- */
+.fx-prizes {
+  --bulbs: radial-gradient(circle, #fff1c4 2.5px, #a8742a 3px 3.5px, transparent 4px);
+  padding: 15px 9px; border: 3px solid var(--fx-wood-edge);
+  background: var(--bulbs) 0 1px / 16px 12px repeat-x, var(--bulbs) 0 calc(100% - 1px) / 16px 12px repeat-x, #5a1522;
+}
+.fx-prizes__view { position: relative; height: 236px; box-sizing: border-box; overflow: hidden; background: #0b0705; border: 3px solid var(--fx-wood-edge); }
+.fx-prizes:has(.fx-prizes__strip) { cursor: pointer; }
+/* (The line sits at 85px: rows are 60px + 6px, like ROW_H.) */
+.fx-prizes__strip { position: absolute; top: 85px; left: 7px; right: 7px; display: grid; gap: 6px; will-change: transform; }
+.fx-prizes__row {
+  display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 60px; box-sizing: border-box; padding: 3px 12px 3px 12px;
+  background: #17100c; border: 2px solid #000; box-shadow: inset 6px 0 0 var(--rc);
+}
+.fx-prizes__row > .fx-charmart { width: 76px; height: 44px; }
+.fx-prizes__row > span { font-size: 20px; line-height: 1.05; color: #fff3e0; }
+.fx-prizes__row b { display: block; margin-bottom: 3px; font-family: var(--font-title); font-size: 9px; font-weight: normal; line-height: 1; color: color-mix(in srgb, var(--rc) 82%, #fff); }
+.fx-prizes__row > em { font-family: var(--font-title); font-size: 13px; font-style: normal; color: #fff3e0; }
+.fx-prizes .fx-prizes__jp, .fx-prizes__won > .fx-prizes__jp { text-align: center; font-family: var(--font-title); font-size: 26px; line-height: 1; color: #ffd23a; }
+.fx-prizes__line { position: absolute; z-index: 1; left: 0; right: 0; top: 82px; height: 66px; box-sizing: border-box; border: 3px solid #ffd23a; pointer-events: none; }
+.fx-prizes__line::before, .fx-prizes__line::after { content: ''; position: absolute; top: 19px; border: 11px solid transparent; }
+.fx-prizes__line::before { left: 0; border-left-color: #ffd23a; border-right: 0; }
+.fx-prizes__line::after { right: 0; border-right-color: #ffd23a; border-left: 0; }
+/* Stopped: the rest go dark and the winner blinks. */
+.fx-prizes__strip:has(.is-landed) > :not(.is-landed) { filter: brightness(.36); }
+.fx-prizes__row.is-landed { animation: fx-prizes-land .5s steps(2) 3; }
+@keyframes fx-prizes-land { 50% { background: color-mix(in srgb, var(--rc) 45%, #17100c); } }
+
+/* ---------- Before it's opened ---------- */
+.fx-prizes__box { height: 100%; display: grid; align-content: center; justify-items: center; gap: 20px; padding: 0 16px; }
+.fx-prizes__box > .fx-boxicon { animation: fx-box-wobble 1.6s ease-in-out infinite; }
+@keyframes fx-box-wobble { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-4deg); } 82% { transform: rotate(4deg); } 88% { transform: rotate(-2deg); } }
+.fx-prizes__box p { margin: 0; max-width: 34ch; text-align: center; font-size: 19px; line-height: 1.1; color: var(--text); }
+.fx-prizes__box b { font-weight: normal; color: #ffe27a; }
+
+/* ---------- Under it: the odds, then the prize ---------- */
+.fx-prizes__odds { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 14px; font-size: 17px; line-height: 1.1; color: #c9b596; }
+.fx-prizes__odds span { white-space: nowrap; }
+.fx-prizes__odds i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: var(--rc); border: 1px solid #000; }
+.fx-prizes__won { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 62px; box-sizing: border-box; padding: 5px 10px 5px 6px; background: #0b0705; border: 2px solid var(--fx-wood-edge); box-shadow: 0 0 0 2px var(--rc); }
+.fx-prizes__won > .fx-charmart { width: 82px; height: 48px; }
+.fx-prizes__won > span { font-size: 18px; line-height: 1; color: var(--text); }
+.fx-prizes__won b { display: block; margin-bottom: 4px; font-family: var(--font-title); font-size: 10px; font-weight: normal; line-height: 1.2; color: color-mix(in srgb, var(--rc) 82%, #fff); }
+
+@media (max-width: 600px) {
+  .fx-case .fx-modal__card { max-width: 400px; }
+  .fx-case .fx-hire__foot > * { padding-inline: 4px; letter-spacing: 0; }
+  .fx-case__result { min-height: 92px; }
+  .fx-prizes__row { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; padding-right: 9px; }
+  .fx-prizes__row > .fx-charmart { width: 62px; height: 36px; }
+  .fx-prizes__row > span { font-size: 18px; white-space: nowrap; }
+  .fx-prizes__row > em { font-size: 11px; }
+  .fx-case .fx-modal__bar h2 { font-size: 13px; white-space: nowrap; }
+  .fx-case .fx-hire__foot > * { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) { .fx-prizes__box > .fx-boxicon, .fx-prizes__row.is-landed { animation: none; } }
+@media (max-width: 380px) {
+  .fx-case__result { min-height: 105px; }
+  .fx-prizes__row { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 7px; }
+  .fx-prizes__row > .fx-charmart { width: 54px; height: 31px; }
+  .fx-prizes__row > em { font-size: 10px; }
+}
