@@ -172,12 +172,12 @@ const WORDS: Record<IntroId, Intro> = {
   },
   first_charm: {
     steps: (s) => [{
-      target: '.fx-lucky__auto', view: 'manage', office: 'charms', settleMs: 200, padding: 6,
+      target: '.fx-lucky__auto', view: 'manage', office: 'tables', settleMs: 200, padding: 6,
       tryIt: () => s.pit.charms.some((c) => c.tableId !== null),
       title: 'Your First Lucky Charm',
       body: 'A charm only works on a table. Press AUTO-PLACE BEST and it goes where it earns the most.',
     }, {
-      target: '.fx-ltable.is-on', view: 'manage', office: 'charms', settleMs: 200, padding: 4,
+      target: '.fx-ltable.is-on', view: 'manage', office: 'tables', settleMs: 200, padding: 4,
       title: 'Working for You',
       body: `Its hand or suit pays more here now. A table has ${LUCKY_SLOTS} slots. Moving charms is free, and you keep them for good.`,
     }],

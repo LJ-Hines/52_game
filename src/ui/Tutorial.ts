@@ -29,7 +29,8 @@ export const CASH_TOUR_FLAG_KEY = '52game:cm-tour-seen-v1';
 /** The pay table walkthrough (PayTableTour.ts), once per browser. */
 export const PAY_TOUR_FLAG_KEY = '52game:pay-tour-seen-v1';
 /** Pages of the Manage tab (see ManagePanel). */
-export type OfficePage = 'cash' | 'talents' | 'charms';
+/** The Manage tab's sections (ManagePanel.ts). */
+export type OfficePage = 'cash' | 'tables' | 'charms' | 'talents' | 'keep';
 
 export interface TutorialStep {
   id: string;

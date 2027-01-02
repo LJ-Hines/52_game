@@ -237,14 +237,6 @@
 /* The slip's one-line summary is for small screens only. */
 .fx-tl__bar { display: none; }
 
-/* ---------- Cash-out desk → ledger ---------- */
-.fx-desk__go {
-  margin-left: auto; padding: 9px 12px 8px;
-  font-family: var(--font-title) !important; font-size: 10px !important;
-  color: var(--fx-ink) !important; background: var(--fx-mint);
-  border: 3px solid #000; box-shadow: inset 0 -3px 0 var(--fx-mint-dk); cursor: pointer;
-}
-
 /* ---------- Narrow: one long page; the entry is a slip along the bottom ---------- */
 @media (max-width: 1000px) {
   .fx-tl { padding: 48px 14px 18px; background-size: calc(100% - 12px) calc(100% - 42px), auto, auto, auto; background-position: 6px 34px, 0 0, 0 0, 0 0; }
@@ -325,11 +317,6 @@
   .fx-tl__more small { display: none; }
   .fx-tl__more { --ring: 40px; gap: 7px; }
   .fx-tl__node b { padding: 0 1px; }
-}
-/* Phones scroll the page itself, but .fx-main is still a scroll box there,
-   which would trap the entry slip. */
-@media (max-width: 860px) {
-  body.fx-body .fx-main--pane:has(.fx-tl) { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-tl__node.is-flash .fx-tl__pic { animation: none; }

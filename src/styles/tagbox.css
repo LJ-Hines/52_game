@@ -115,25 +115,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-pit__boxes.fx-tagbox { padding: 15px 12px 10px; }
 .fx-case__odds.fx-tagbox { width: 100%; padding: 18px 14px 12px; }
 .fx-case__won.fx-tagbox { --tag: var(--rc); padding: 17px 16px 12px; }
-
-/* ---------- Progress boards (Hands, Upgrades) ---------- */
-
-/* ---------- Back Office ---------- */
-.fx-desk { gap: 20px; padding-top: 9px; }
-@media (min-width: 601px) { .fx-desk__main.fx-tagbox { padding: 20px 16px 16px; } }
-.fx-desk__count.fx-tagbox { padding: 15px 12px 10px; align-items: center; }
-.fx-desk__lists { gap: 20px 10px; }
-.fx-lucky { gap: 20px; }
-.fx-lucky__grid { gap: 18px 10px; padding-top: 8px; }
-.fx-ltable.fx-tagbox { padding: 15px 10px 10px; }
-.fx-ltable.is-on { box-shadow: var(--fx-frame-sm); }
-.fx-ltable:not(.is-on) { --tag: #a8a29e; }
-.fx-ltable__head { justify-content: flex-end; }
-.fx-lucky__inv.fx-tagbox { margin-top: 27px; }
-.fx-forge.fx-tagbox { margin: 0; }
-.fx-lucky__top { padding-top: 6px; }
-.fx-lucky__boxes.fx-tagbox { padding: 15px 12px 10px; box-shadow: var(--fx-frame-sm), 0 0 14px rgba(240, 198, 116, .2); }
-
 /* ---------- The Ledger: paper pages and settings ---------- */
 .fx-ledger { gap: 20px 12px; padding-top: 6px; }
 .fx-ledger__page.fx-tagbox { --tag: #9db38c; padding: 20px 14px 12px; }
@@ -166,8 +147,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 
   /* Tabs */
   .fx-paged .fx-ledger__page.fx-tagbox { padding: 15px 10px 8px; }
-  .fx-paged .fx-desk__lists { gap: 10px 6px; padding-top: 8px; }
-  .fx-paged .fx-desk__lists > .fx-tagbox { padding: 12px 9px 7px; }
   .fx-paged .fx-shelf--dev .fx-paper.fx-tagbox { padding: 16px 9px 9px; }
   /* The sound switches: as many boxes to a page as will fit. */
   .fx-paged .fx-shelf--sound .fx-shelf__free { row-gap: 14px; }
@@ -176,8 +155,6 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-paged .fx-paper__sfx .fx-paper__toggle { min-height: 27px; font-size: 18px; line-height: .9; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
-  .fx-paged .fx-desk__lists { padding-top: 5px; }
-  .fx-paged .fx-desk__lists > .fx-tagbox { padding: 9px 8px 4px; }
   .fx-paged .fx-paper__sfx .fx-paper__toggle { min-height: 24px; }
   .fx-paged .fx-shelf--sound .fx-paper--wide.fx-tagbox { padding: 13px 10px 4px; }
   .fx-paged .fx-paper__tip { display: none; } /* the MUSIC box fits without it */

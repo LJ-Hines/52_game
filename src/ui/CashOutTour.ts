@@ -2,7 +2,7 @@
  * The cash-out walkthrough — runs once, the first time every poker hand has
  * been found (CollectionFinish.ts starts it after the party). It opens the
  * Back Office and explains cashing out, platinum chips and the Talent Ledger,
- * spotlighting each. SHOW ME AGAIN on the cash-out desk replays it.
+ * spotlighting each. SHOW ME HOW IT WORKS under KEEP & LOSE replays it.
  */
 import type { GameState } from '../game/state';
 import { ANGEL_CONFIG, TABLE_CAP_STEP, handKeep } from '../game/angelPrestige';
@@ -51,8 +51,9 @@ function steps(state: GameState): TutorialStep[] {
     {
       ...manage,
       id: 'cash-lose',
-      target: '.fx-desk__lists',
-      office: 'cash',
+      target: '.fx-desk__lists > .is-lose',
+      office: 'keep',
+      settleMs: 200,
       title: 'What You Lose',
       body: 'Cash, tables, decks, upgrades and your Hands book. ' +
         (handTiersAtStake(state) ? `Hand tiers drop to ${Math.round(handKeep(state.angel.levels) * 100)}%. ` : '') +
@@ -61,16 +62,17 @@ function steps(state: GameState): TutorialStep[] {
     {
       ...manage,
       id: 'cash-keep',
-      target: '.fx-desk__lists',
-      office: 'cash',
+      target: '.fx-desk__lists > .is-keep',
+      office: 'keep',
       title: 'What You Keep',
       body: `Platinum, talents, Lucky Charms, achievements${payTablesUnlocked(state) ? ', pay tables' : ''} and mastered hands.`,
     },
     {
       ...manage,
       id: 'cash-chips',
-      target: '.fx-front__purses',
+      target: '.fx-desk__boost',
       office: 'cash',
+      settleMs: 200,
       title: 'New: Platinum Chips',
       body: `Every chip you earn adds +${Math.round(ANGEL_CONFIG.BONUS_PER_CHIP * 100)}% to all your payouts for good, even once it's spent. So spend them!`,
     },
@@ -96,7 +98,7 @@ function steps(state: GameState): TutorialStep[] {
     {
       ...manage,
       id: 'cash-done',
-      target: '.fx-desk__main',
+      target: ready ? '.fx-desk__btn' : '.fx-desk__main',
       office: 'cash',
       settleMs: 200,
       title: 'When to Cash Out',

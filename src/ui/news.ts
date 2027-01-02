@@ -203,7 +203,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
       go: won ? 'OPEN IT' : 'FLOOR',
       text: won ? 'You won a reward box' : 'Out of time',
       sub: won ? 'It is waiting in the Back Office' : 'See the Pit Boss for another go',
-      to: won ? { view: 'manage', office: 'charms', find: '.fx-lucky__boxes' } : { view: 'game', table: null },
+      to: won ? { view: 'manage', office: 'tables', find: '.fx-lucky__boxes' } : { view: 'game', table: null },
     });
   }));
 

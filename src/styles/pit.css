@@ -184,42 +184,12 @@
 .fx-tv__chcall:hover { background: #1f4a33; }
 @media (max-width: 860px) { .fx-tv__ch-txt b { font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .fx-tv__ch-icon, .fx-tv__ch.is-ending { animation: none; } }
-
-/* ── Manage tab: Lucky Charms ── */
-.view--manage .fx-shelf__free { display: grid; gap: 12px; }
-.fx-lucky { display: grid; gap: 14px; font-family: var(--font-body); }
-.fx-lucky__top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.fx-lucky__boxes {
-  flex: 1 1 320px; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
-  background: rgba(240, 198, 116, .1); border: 2px solid rgba(240, 198, 116, .55);
-  box-shadow: 0 0 14px rgba(240, 198, 116, .2);
-}
-.fx-lucky__boxes span { flex: 1; font-size: 20px; color: #fff1c4; }
-.fx-lucky__boxes .fx-hire__yes { padding: 8px 16px 7px; }
-.fx-lucky__boxes.is-empty { background: transparent; border-style: dashed; border-color: #3a2a1a; box-shadow: none; }
-.fx-lucky__boxes.is-empty span { color: var(--text-dim); font-size: 18px; }
-.fx-lucky__auto {
-  padding: 10px 14px 9px; cursor: pointer; font-family: var(--font-title); font-size: 9px; letter-spacing: 1px;
-  color: #0f2a1a; background: #8fe0b0; border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 -4px 0 #3fae73, 2px 2px 0 rgba(0, 0, 0, .5);
-}
-.fx-lucky__cols { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-.fx-lucky__cap { display: block; margin-bottom: 6px; font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #8a7a66; }
-.fx-lucky__list { display: grid; gap: 6px; max-height: 520px; overflow-y: auto; padding-right: 4px; }
-.fx-lucky__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .fx-lucky__none { margin: 0; color: var(--text-dim); font-size: 18px; }
 .fx-charm__pick {
   width: 150px; /* the options name each table's ×2, so don't size to them */
   font-family: var(--font-title); font-size: 8px; padding: 7px 6px; color: #fff3e0; cursor: pointer;
   background: #2a1d14; border: 2px solid #5a3a20;
 }
-.fx-lucky__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 8px; }
-.fx-ltable { display: grid; gap: 6px; padding: 8px; background: #140d09; border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 1px #3a2a1a; }
-.fx-ltable.is-on { background: linear-gradient(180deg, rgba(240, 198, 116, .1), #140d09 60%); box-shadow: inset 0 0 0 1px #8a6a2a; }
-.fx-ltable__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.fx-ltable__head span { font-size: 16px; color: #8fff9c; }
-.fx-ltable:not(.is-on) .fx-ltable__head span { color: var(--text-dim); }
-.fx-ltable__slots { display: grid; gap: 4px; }
 .fx-ltable__empty {
   display: grid; place-items: center; height: 38px;
   font-family: var(--font-title); font-size: 8px; letter-spacing: 1px; color: #5a4a3a;
@@ -247,9 +217,6 @@
 .fx-lucky__locked > span { font-size: 28px; }
 .fx-lucky__locked div { display: grid; gap: 4px; }
 .fx-lucky__locked b { font-family: var(--font-title); font-size: 10px; letter-spacing: 1px; color: #c8c2bc; font-weight: normal; }
-@media (max-width: 860px) {
-  .fx-lucky__cols { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* Tall popups (hire, Pit Boss, boxes) scroll inside the card on short
    screens instead of running off the bottom. */
@@ -352,33 +319,6 @@
   .fx-pay__total { text-align: left; }
   .fx-pay__range { grid-column: 3; grid-row: 1 / 3; height: 34px; }
 }
-
-/* Charm Forge (Back Office, above the charm lists) */
-.fx-forge { display: grid; gap: 6px; margin: 10px 0; padding: 10px; background: #1d1410; border: 3px solid #5a3a1c; box-shadow: inset 0 0 0 2px #2c1810; }
-.fx-forge__hint { color: var(--text-dim); font-size: 16px; }
-.fx-forge__row { display: flex; flex-wrap: wrap; gap: 6px; }
-.fx-forge__btn {
-  display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px 5px; cursor: pointer;
-  font-size: 15px; color: var(--text); background: #120c0a; border: 2px solid var(--rc);
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, .5);
-}
-.fx-forge__btn span { color: var(--rc); }
-.fx-forge__btn b { color: var(--nc); font-weight: normal; }
-.fx-forge__btn i { font-style: normal; color: var(--text-dim); }
-.fx-forge__btn small { color: var(--text-dim); font-size: 13px; }
-.fx-forge__btn:not(:disabled):hover { filter: brightness(1.2); }
-.fx-forge__btn:disabled { opacity: .45; cursor: not-allowed; }
-
-
-/* Cash-out desk: count + next unlock */
-.fx-desk__count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 12px; background: rgba(0, 0, 0, .3); border: 2px dashed #5a3a1c; }
-.fx-desk__stay { margin: 0; color: var(--text-dim); font-size: 17px; }
-.fx-desk__stay + .fx-desk__stay { margin-top: 6px; }
-.fx-desk__move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-.fx-desk__move span { color: var(--text-dim); font-size: 17px; }
-.fx-desk__move .fx-charm__pick, .fx-paged .fx-desk__move .fx-charm__pick { flex: 0 1 300px; min-width: 0; width: 100%; }
-.fx-desk__count span { color: var(--text-dim); font-size: 17px; }
-
 /* ── A finished job (JobDoneModal.ts): near the top, clear of SHUFFLE ── */
 .fx-modal.fx-jobdone { align-items: start; padding-top: 12vh; }
 .fx-jobdone > .fx-modal__card { max-width: 460px; padding-bottom: 9px; outline: none; }
