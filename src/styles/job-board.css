@@ -1,0 +1,68 @@
+/* =====================================================================
+   The Pit Boss's job board (ui/PitBossModal.ts): paper notes pinned to
+   cork. Everything fits at 360x640 without scrolling.
+   ===================================================================== */
+.fx-pit .fx-modal__card { max-width: 620px; gap: 0; padding-bottom: 10px; }
+.fx-pit__awning {
+  height: 15px; background: repeating-linear-gradient(90deg, #b5303f 0 14px, #f3e6c8 14px 28px);
+  -webkit-mask: radial-gradient(circle at 7px 7px, #000 7px, transparent 7.5px) 0 0 / 14px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 8px no-repeat;
+  mask: radial-gradient(circle at 7px 7px, #000 7px, transparent 7.5px) 0 0 / 14px 15px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 8px no-repeat;
+}
+.fx-pit__body { display: grid; gap: 12px; padding: 10px 10px 0; }
+.fx-pit .fx-hire__foot { flex-direction: row; gap: 8px; padding: 10px 10px 0; }
+
+.fx-pit__cork {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding: 18px 9px 13px;
+  background: radial-gradient(#8d5f35 1.5px, transparent 2px) 0 0 / 9px 9px, radial-gradient(#c08a54 1.5px, transparent 2px) 4px 5px / 11px 11px, #a87343;
+  border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 4px #7a4a22;
+}
+.fx-pit__note {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 33px auto 34px 1fr auto; gap: 5px; justify-items: center;
+  margin: 0; padding: 13px 5px 7px; text-align: center; font-family: var(--font-body); color: #2c1810;
+  background: #f3e6c8; border: 0; box-shadow: 3px 4px 0 rgba(0, 0, 0, .45); transform: rotate(-1.4deg);
+}
+.fx-pit__note:nth-child(2) { transform: rotate(1deg); }
+.fx-pit__note:nth-child(3) { transform: rotate(-.7deg); }
+.fx-pit__note::before { /* the pin */
+  content: ''; position: absolute; z-index: 1; top: -7px; left: 50%; box-sizing: border-box; width: 14px; height: 14px; margin-left: -7px;
+  background: #c0392b; border: 2px solid var(--fx-wood-edge); box-shadow: inset 2px 2px 0 #f08070;
+}
+button.fx-pit__note { cursor: pointer; }
+button.fx-pit__note:hover { background: #fff6e0; }
+button.fx-pit__note:focus-visible { outline: 3px solid var(--fx-brass-hi); }
+button.fx-pit__note:active { transform: translateY(2px); }
+.fx-pit__pic { position: relative; width: 100%; height: 54px; box-sizing: border-box; overflow: hidden; background: #120c0a; border: 2px solid #000; }
+.fx-pit__pic > .fx-prod__art { top: 50%; left: 50%; width: 200px; height: 64px; margin: -32px 0 0 -100px; }
+.fx-pit__note > b { align-self: center; font-family: var(--font-title); font-size: 10px; font-weight: normal; line-height: 1.3; }
+.fx-pit__note > em { font-family: var(--font-title); font-size: 20px; font-style: normal; line-height: 1; white-space: nowrap; color: #a8281c; font-variant-numeric: tabular-nums; }
+.fx-pit__note > em.is-long { font-size: 14px; line-height: 20px; }
+.fx-pit__noun { align-self: center; font-size: 18px; line-height: .9; }
+.fx-pit__note > small { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 1px 12px; width: 100%; padding-top: 6px; font-size: 18px; line-height: 1; border-top: 2px dashed #b89a6a; }
+.fx-pit__take {
+  width: 100%; box-sizing: border-box; padding: 10px 4px 9px; font-family: var(--font-title); font-size: 10px; line-height: 1; color: #4a2a06;
+  background: var(--fx-brass); border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 3px 0 var(--fx-brass-hi), inset 0 -3px 0 var(--fx-brass-dk);
+}
+
+/* One note: the job that's on, or his break. */
+.fx-pit__note.is-wide { grid-column: 1 / -1; grid-template-rows: none; gap: 8px; justify-self: center; width: min(100%, 340px); box-sizing: border-box; padding: 17px 14px 12px; transform: rotate(-.6deg); }
+.is-wide > .fx-pit__pic { width: 204px; max-width: 100%; height: 68px; }
+.fx-pit__bar { width: 100%; height: 14px; box-sizing: border-box; overflow: hidden; background: #d2bd92; border: 2px solid var(--fx-wood-edge); }
+.fx-pit__bar i { display: block; height: 100%; background: #3fae73; transform-origin: left; transition: transform .4s ease-out; }
+.is-break > .fx-portrait { width: 60px; height: 68px; image-rendering: pixelated; background: #5a2414; border: 3px solid var(--fx-wood-edge); }
+.is-break > em { font-size: 26px; }
+
+.fx-pit__prize { display: flex; align-items: center; gap: 10px; margin: 0 2px; padding: 7px 10px; font-size: 18px; line-height: 1.05; background: #0b0705; border: 2px solid var(--fx-wood-edge); box-shadow: 0 0 0 2px #ffd23a; }
+.fx-pit__prize > span { flex: 1; }
+.fx-pit__prize b { font-weight: normal; color: #ffe27a; }
+.fx-pit__prize .fx-hire__yes { flex: none; padding: 9px 11px 8px; }
+
+@media (max-width: 600px) {
+  .fx-pit .fx-modal__card { max-width: 400px; }
+  .fx-pit .fx-hire__foot > * { padding-inline: 6px; letter-spacing: 0; }
+  .fx-pit__note:not(.is-wide) > b { font-size: 8px; }
+  .fx-pit__note:not(.is-wide) > em { font-size: 14px; }
+  .fx-pit__note:not(.is-wide) > em.is-long { font-size: 10px; line-height: 14px; }
+  .fx-pit__note > small { min-height: 37px; }
+  .is-wide > small { min-height: 0; }
+}
+@media (max-width: 380px) { .fx-pit__note:not(.is-wide) > em { font-size: 13px; } }

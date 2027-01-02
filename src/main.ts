@@ -51,6 +51,8 @@ import './styles/shop.css';
 import './styles/trophies-hands.css';
 import './styles/vault-workshop.css';
 import './styles/back-room.css';
+import './styles/job-board.css';
+import './styles/reward-reel.css';
 import './styles/ask.css';
 import './styles/welcome-back.css';
 import './styles/icon-font.css';
