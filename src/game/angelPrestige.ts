@@ -215,7 +215,7 @@ const CARDS: Record<string, AngelUpgradeDef> = {
   },
   auto_decks: {
     id: 'auto_decks', name: 'Automation: Deck Buyer', icon: '▤',
-    desc: 'The Floor Manager, once hired in a run, buys the cheapest deck on the floor whenever it costs a quarter of your cash or less, so there is always money left for tables and upgrades. LV2 keeps it going while you are away.',
+    desc: 'The Floor Manager, once hired in a run, buys the cheapest deck whenever it costs a quarter of your cash or less. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Floor Manager buys decks${awayNote(l)}` : 'You buy every deck',
   },
@@ -228,7 +228,7 @@ const CARDS: Record<string, AngelUpgradeDef> = {
   auto_tables: {
     id: 'auto_tables', name: 'Automation: Floor Expansion', icon: '▣',
     needsStaff: 'casino',
-    desc: 'The Casino Manager buys the next table as soon as you can afford it. Once learned, he does it from the start of every run, before he is back on the floor. LV2 keeps it going while you are away.',
+    desc: 'The Casino Manager buys the next table as soon as you can afford it, from the start of every run. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Casino Manager buys new tables${awayNote(l)}` : 'You buy every table',
   },
@@ -240,7 +240,7 @@ const CARDS: Record<string, AngelUpgradeDef> = {
   },
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, plus any extra decks your tables open with. LV2 keeps it going while you are away.',
+    desc: 'Upgrades a full table when it costs half your cash or less, to the same type as last time. Its decks start again, as when you do it. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Full tables upgrade themselves${awayNote(l)}` : 'You upgrade full tables',
   },
@@ -253,7 +253,7 @@ const CARDS: Record<string, AngelUpgradeDef> = {
 
   keep_table: {
     id: 'keep_table', name: 'Moving Day', icon: '⇥',
-    desc: 'Bring one table with you when a cash-out pays 3 platinum or more. It keeps its decks, level, types, payout upgrade, Multi-Hand and Lucky Charms, and opens the next run as Table 1. Pick the table at the cash-out desk.',
+    desc: 'Bring one table with you when a cash-out pays 3 platinum or more. It keeps everything on it and opens the next run as Table 1. Pick it at the cash-out desk.',
     // Saves the most (~40 min of a run) around the 4th run, before seed money
     // fills tables by itself.
     maxLevel: 1, baseCost: 5, costMult: 1, costs: [5],
