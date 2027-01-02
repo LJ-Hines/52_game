@@ -1292,126 +1292,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-shop { display: grid; gap: 22px; align-content: start; font-family: var(--font-body); color: var(--text); }
 .fx-shop h2, .fx-shop h3, .fx-shop p { margin: 0; }
 
-/* Shop front */
-.fx-shop__front {
-  position: relative;
-  display: grid;
-  gap: 14px;
-  padding: 0 0 14px;
-  background:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, .18) 0 2px, transparent 2px 28px),
-    linear-gradient(180deg, #4a2c1c, #2c1810);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 3px var(--fx-wood-dk), var(--fx-frame-sm);
-}
-.fx-shop__awning {
-  height: 38px;
-  background: repeating-linear-gradient(90deg, var(--fx-bar) 0 28px, var(--fx-bar-text) 28px 56px);
-  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, .16), inset 0 4px 0 rgba(255, 255, 255, .2), inset 0 3px 0 var(--fx-wood-edge);
-  /* scalloped bottom edge: a solid band plus a row of round tabs */
-  -webkit-mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat,
-    radial-gradient(circle at 14px 0, #000 13px, transparent 13.5px) bottom / 28px 10px repeat-x;
-          mask:
-    linear-gradient(#000, #000) top / 100% calc(100% - 10px) no-repeat,
-    radial-gradient(circle at 14px 0, #000 13px, transparent 13.5px) bottom / 28px 10px repeat-x;
-  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .45));
-}
-.fx-shop.is-chip .fx-shop__awning {
-  background:
-    repeating-linear-gradient(90deg, #6d4a8f 0 28px, #efe3ff 28px 56px);
-}
-.fx-shop__frontrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 0 16px; }
-.fx-shop__sign {
-  position: relative;
-  display: grid;
-  gap: 6px;
-  max-width: 560px;
-  padding: 12px 16px 12px;
-  background: #140d0a;
-  border: 3px solid #000;
-  box-shadow: inset 0 0 0 2px var(--fx-brass-dk), 4px 4px 0 rgba(0, 0, 0, .5);
-}
-.fx-shop__sign::before,
-.fx-shop__sign::after {
-  content: '';
-  position: absolute;
-  top: -12px;
-  width: 4px;
-  height: 10px;
-  background: var(--fx-brass-dk);
-}
-.fx-shop__sign::before { left: 24px; }
-.fx-shop__sign::after { right: 24px; }
-.fx-shop__sign-title {
-  font-family: var(--font-title);
-  font-size: 18px;
-  letter-spacing: 2px;
-  color: var(--fx-brass);
-  text-shadow: var(--fx-head-shadow);
-}
-.fx-shop.is-chip .fx-shop__sign-title { color: #d7b8f5; }
-.fx-shop__sign-sub { color: var(--text-muted); font-size: 20px; line-height: 1.1; }
-
-.fx-shop__wallet { display: flex; gap: 10px; flex-wrap: wrap; }
-.fx-shop__purse {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px 8px 8px;
-  background: rgba(0, 0, 0, .45);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 2px var(--fx-wood-dk);
-}
-.fx-shop__purse > span:last-child { display: grid; line-height: 1; }
-.fx-shop__purse b { font-weight: normal; font-size: 28px; color: var(--fx-brass-hi); text-shadow: 2px 2px 0 var(--fx-wood-edge); font-variant-numeric: tabular-nums; }
-.fx-shop__purse--chips b { color: #e2cdf7; }
-.fx-shop__coin {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  font-family: var(--font-title);
-  font-size: 13px;
-  color: #7a3d0c;
-  background: var(--fx-brass);
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 -4px 0 var(--fx-brass-dk), inset 0 3px 0 var(--fx-brass-hi);
-}
-.fx-shop__coin--chip { color: #2a1840; background: #b89ad3; box-shadow: inset 0 -4px 0 #6d4a8f, inset 0 3px 0 #e2cdf7; }
-
-.fx-shop__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 16px; }
-.fx-shop__tabs, .fx-shop__filters { display: flex; gap: 8px; flex-wrap: wrap; }
-.fx-shop__tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 16px 9px;
-  cursor: pointer;
-  font-family: var(--font-title);
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: var(--fx-bar-text);
-  background: #6b3a1c;
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), 2px 2px 0 rgba(0, 0, 0, .5);
-}
-.fx-shop__tab.is-on { background: var(--fx-bar); box-shadow: inset 0 3px 0 var(--fx-bar-hi), inset 0 -4px 0 var(--fx-bar-dk), 2px 2px 0 rgba(0, 0, 0, .5); }
-.fx-shop__tab--chip.is-on { background: #6d4a8f; box-shadow: inset 0 3px 0 #8f6bb3, inset 0 -4px 0 #3d2558, 2px 2px 0 rgba(0, 0, 0, .5); }
-.fx-shop__filter {
-  padding: 8px 12px 7px;
-  cursor: pointer;
-  font-family: var(--font-title);
-  font-size: 8px;
-  letter-spacing: 1px;
-  color: var(--text-muted);
-  background: #1f130c;
-  border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 0 0 2px var(--fx-wood-dk), var(--fx-drop);
-}
-.fx-shop__filter.is-on { color: var(--fx-ink); background: var(--fx-mint); box-shadow: inset 0 -3px 0 var(--fx-mint-dk), var(--fx-drop); }
-.fx-shop__tab:focus-visible, .fx-shop__filter:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 2px; }
 
 /* Shelves */
 .fx-shelf { --acc: var(--fx-brass); display: grid; gap: 12px; }
@@ -1659,9 +1539,6 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-shop__empty span { color: var(--text-dim); font-size: 18px; }
 
 @media (max-width: 860px) {
-  .fx-shop__frontrow, .fx-shop__bar { padding: 0 10px; }
-  .fx-shop__sign-title { font-size: 14px; }
-  .fx-shop__purse b { font-size: 24px; }
   .fx-shelf__items { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; padding: 0; }
   .fx-prod__window { height: 78px; }
   .fx-prod__icon { font-size: 32px; }
@@ -2056,8 +1933,7 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 :is(.fx-shop, .fx-pane) .fx-prod__meter-text { font-size: 20px; }
 
 /* Header controls */
-.fx-shop .fx-shop__tab { font-size: 12px; padding: 13px 18px 11px; }
-:is(.fx-shop, .fx-pane) :is(.fx-shop__filter, .fx-front__filter) { font-size: 10px; padding: 10px 14px 9px; }
+:is(.fx-shop, .fx-pane) .fx-front__filter { font-size: 10px; padding: 10px 14px 9px; }
 
 @media (max-width: 860px) {
   :is(.fx-shop, .fx-pane) .fx-shelf__items { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
@@ -2071,7 +1947,7 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
    and the room's accent colour) chase each other. Same height/spot as
    the old awning, so nothing else moves.
    ===================================================================== */
-:is(.fx-shop__awning, .fx-front__awning),
+.fx-front__awning,
 .fx-shop.is-chip .fx-shop__awning {
   --b1: #fff1c4;
   --b2: #ffb347;
@@ -2089,8 +1965,8 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
   border-bottom: 3px solid var(--fx-wood-edge);
   box-shadow: 0 3px 0 rgba(0, 0, 0, .45);
 }
-:is(.fx-shop__awning, .fx-front__awning)::before,
-:is(.fx-shop__awning, .fx-front__awning)::after {
+.fx-front__awning::before,
+.fx-front__awning::after {
   content: '';
   position: absolute;
   inset: 4px 0;
@@ -2105,8 +1981,8 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
   animation: fx-marquee-chase 1s steps(1) infinite;
   will-change: opacity;
 }
-:is(.fx-shop__awning, .fx-front__awning)::before { --c: var(--b1); }
-:is(.fx-shop__awning, .fx-front__awning)::after  { --c: var(--b2); background-position: 28px 0; animation-delay: -.5s; }
+.fx-front__awning::before { --c: var(--b1); }
+.fx-front__awning::after  { --c: var(--b2); background-position: 28px 0; animation-delay: -.5s; }
 @keyframes fx-marquee-chase {
   0%   { opacity: 1; }
   50%  { opacity: .16; }
@@ -2124,8 +2000,8 @@ body.fx-body .tut-btn--skip { color: var(--text); background: var(--fx-glass-2);
 .fx-front--challenge .fx-front__awning { --b2: #ff5a6e; }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.fx-shop__awning, .fx-front__awning)::before,
-  :is(.fx-shop__awning, .fx-front__awning)::after { animation: none; opacity: 1; }
+  .fx-front__awning::before,
+  .fx-front__awning::after { animation: none; opacity: 1; }
 }
 
 /* =====================================================================
@@ -2159,21 +2035,21 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
   border: 3px solid var(--fx-wood-edge);
   box-shadow: inset 0 0 0 3px var(--fx-wood-dk);
 }
-.view:is(.fx-shop, .fx-pane) > :is(.fx-shop__front, .fx-front) {
+.view:is(.fx-shop, .fx-pane) > .fx-front {
   padding-bottom: 6px;
   background: none;
   border: 0;
   box-shadow: none;
 }
-.view:is(.fx-shop, .fx-pane) > :is(.fx-shop__shelves, .fx-pane__host, .fx-shelf) { margin-inline: 18px; }
+.view:is(.fx-shop, .fx-pane) > :is(.fx-pane__host, .fx-shelf) { margin-inline: 18px; }
 /* The marquee spans the tab's full inner width, right under the frame. */
-.view:is(.fx-shop, .fx-pane) :is(.fx-shop__awning, .fx-front__awning) { margin: 3px 3px 0; }
+.view:is(.fx-shop, .fx-pane) .fx-front__awning { margin: 3px 3px 0; }
 /* Shelf blurbs and empty states sit straight on the wood now. */
 .view:is(.fx-shop, .fx-pane) .fx-shelf__sign p { color: #d8c4a8; text-shadow: 2px 2px 0 rgba(0, 0, 0, .5); }
 .view:is(.fx-shop, .fx-pane) .fx-shop__empty { background: rgba(20, 12, 8, .7); }
 
 @media (max-width: 860px) {
-  .view:is(.fx-shop, .fx-pane) > :is(.fx-shop__shelves, .fx-pane__host, .fx-shelf) { margin-inline: 10px; }
+  .view:is(.fx-shop, .fx-pane) > :is(.fx-pane__host, .fx-shelf) { margin-inline: 10px; }
 }
 
 /* ---------- Hire popup (job applicants) ---------- */
@@ -3386,54 +3262,39 @@ body.fx-body .fx-main--pane:has(> .view:is(.fx-shop, .fx-pane))::after {
 .fx-tpick__top { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; white-space: nowrap; }
 .fx-tpick__lv { font-size: 14px; line-height: 10px; color: var(--text-dim); }
 .fx-tpick__sub { font-size: 14px; line-height: 1; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-/* In the Shop tab: its own row, centred over the shelf. The width is fixed,
-   so the arrows stay put whatever each table's text says. */
-.fx-shelf__sign .fx-tpick { width: 340px; max-width: 100%; margin: 6px max(0px, calc(50% - 170px)) 0; }
-.fx-shelf__sign .fx-tpick:not(.is-solo) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
-.fx-shelf__sign .fx-tpick__nav { width: auto; }
-.fx-shelf__sign .fx-tpick__sub { font-size: 16px; }
-.fx-shelf__none { grid-column: 1 / -1; padding: 18px 12px; text-align: center; font-size: 18px; color: var(--text-dim); }
 
-/* BUY ALL: the picked table's decks and Multi-Hand (BuyAllButton.ts). Felt
-   green with a brass price plate, so it reads as the shop's main button and
-   not as one more item. The text line keeps its height. */
+/* BUY ALL: the picked table's decks and Multi-Hand (BuyAllButton.ts). One
+   plain green button: its name, what it buys, the price on the right. The
+   text line keeps its height. */
 .fx-buyall {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 5px 8px;
+  gap: 4px 10px;
   width: 100%;
-  padding: 8px 8px 11px;
+  padding: 9px 11px 10px;
   text-align: left;
   cursor: pointer;
   font-family: var(--font-body);
   color: #fff6dc;
   background: #1f7a4f;
   border: 3px solid var(--fx-wood-edge);
-  box-shadow: inset 0 3px 0 #4cc088, inset 0 -5px 0 #0f4a2d, var(--fx-drop);
+  box-shadow: inset 0 2px 0 #3fa878, inset 0 -3px 0 #0f4a2d, var(--fx-drop);
 }
-.fx-buyall b { font-family: var(--font-title); font-size: 11px; font-weight: normal; letter-spacing: 1px; line-height: 1; white-space: nowrap; text-shadow: 2px 2px 0 #0f4a2d; }
-/* Three cards fanned out. */
-.fx-buyall__cards { position: relative; width: 28px; height: 20px; }
-.fx-buyall__cards i { position: absolute; left: 8px; top: 2px; width: 12px; height: 17px; background: var(--card-face, #fff8e7); border: 2px solid #1a0e06; transform-origin: 50% 100%; }
-.fx-buyall__cards i:nth-child(1) { transform: rotate(-24deg); }
-.fx-buyall__cards i:nth-child(3) { transform: rotate(24deg); background: #fff8e7 linear-gradient(#c22f45, #c22f45) 50% 50% / 4px 5px no-repeat; }
-.fx-buyall__price { min-height: 18px; padding: 2px 5px 0; font-size: 18px; line-height: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--fx-ink); background: var(--fx-brass); box-shadow: inset 0 -2px 0 var(--fx-brass-dk), 1px 1px 0 #0f4a2d; }
+.fx-buyall b { font-family: var(--font-title); font-size: 11px; font-weight: normal; letter-spacing: 1px; line-height: 1; white-space: nowrap; }
+.fx-buyall__price { min-height: 18px; padding-top: 1px; font-size: 21px; line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fx-buyall__price:empty { visibility: hidden; }
-.fx-buyall__what { grid-column: 1 / -1; padding: 2px 6px 1px; font-size: 16px; line-height: 1; white-space: nowrap; overflow: hidden; color: #c8f5d8; background: #0f3a24; }
+.fx-buyall__what { grid-column: 1 / -1; font-size: 16px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #b9ecd0; }
 .fx-buyall__bar { display: none; }
 .fx-buyall:hover:not(:disabled) { filter: brightness(1.1); }
-.fx-buyall:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 3px 0 #4cc088, inset 0 -3px 0 #0f4a2d; }
+.fx-buyall:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 2px 0 #3fa878, inset 0 -1px 0 #0f4a2d; }
 .fx-buyall:focus-visible { outline: 3px solid var(--fx-brass); outline-offset: 2px; }
 /* Nothing affordable: greyed out like the items under it, saving up for the next. */
-.fx-buyall:disabled { cursor: not-allowed; color: #b5a793; background: var(--fx-disabled); box-shadow: inset 0 3px 0 #544a43, inset 0 -5px 0 #2a2420, var(--fx-drop); }
-.fx-buyall:disabled b { text-shadow: 2px 2px 0 #1d1714; }
-.fx-buyall:disabled .fx-buyall__cards { filter: grayscale(1) brightness(.6); }
-.fx-buyall:disabled .fx-buyall__what { color: #b5a793; background: #1d1714; }
+.fx-buyall:disabled { cursor: not-allowed; color: #b5a793; background: var(--fx-disabled); box-shadow: inset 0 2px 0 #544a43, inset 0 -3px 0 #2a2420, var(--fx-drop); }
+.fx-buyall:disabled .fx-buyall__what { color: inherit; }
 .fx-buyall:disabled .fx-buyall__bar { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #14100e; }
 .fx-buyall__bar > span { display: block; width: 0; height: 100%; background: var(--fx-brass-dk); }
-.fx-shelf__sign .fx-buyall { width: 340px; max-width: 100%; margin: 0 max(0px, calc(50% - 170px)); }
 
 /* =====================================================================
    Phones: the tab strip becomes one wooden button with a drop-down list

@@ -261,6 +261,8 @@ export function compactCards(
   /** Card selector and the dataset key that names each card. */
   opts: {
     card?: string; key?: string;
+    /** Buttons on a closed card that work right away instead of opening it. */
+    through?: string;
     /** Builds the picture for cards that only have one while open. */
     window?: (card: HTMLElement) => HTMLElement;
   } = {},
@@ -308,7 +310,7 @@ export function compactCards(
   function close(): void { openId = null; apply(); }
 
   const onClick = (e: MouseEvent): void => {
-    if (!mq.matches) return;
+    if (!mq.matches || (opts.through && (e.target as HTMLElement).closest(opts.through))) return;
     const card = (e.target as HTMLElement).closest<HTMLElement>(sel);
     const id = card?.dataset[key];
     if (!card || !id || !root.contains(card) || card.classList.contains('fx-pop')) return;
