@@ -52,6 +52,7 @@ import './styles/trophies-hands.css';
 import './styles/vault-workshop.css';
 import './styles/back-room.css';
 import './styles/ask.css';
+import './styles/welcome-back.css';
 import './styles/icon-font.css';
 
 import { GameState } from './game/state';
@@ -171,7 +172,7 @@ function startApp(): void {
     offlineSummary = null;
     queueMicrotask(() => {
       document.body.appendChild(
-        WelcomeBackModal({ state: state.home ?? state, summary }),
+        WelcomeBackModal({ state: state.home ?? state, purchases: homeParts()?.purchases ?? purchases, summary }),
       );
     });
   }
@@ -275,7 +276,7 @@ document.addEventListener('visibilitychange', () => {
   state.markChanged();
   if (result.simulated > 0 && away >= ECONOMY.awayMinMs && document.querySelector('.fx-app')) {
     const summary = result;
-    const show = (): void => { document.body.appendChild(WelcomeBackModal({ state: casino.state, summary })); };
+    const show = (): void => { document.body.appendChild(WelcomeBackModal({ state: casino.state, purchases: casino.purchases, summary })); };
     // A run finished meanwhile: say so before its party and walkthrough start.
     if (summary.rounds && !helpOpen()) show(); else whenHelpDone(show);
   }
