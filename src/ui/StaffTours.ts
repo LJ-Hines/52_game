@@ -45,7 +45,7 @@ function floorSteps(): TutorialStep[] {
       settleMs: 900,
       padding: 6,
       title: 'New: Tip Jars',
-      body: `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. Tap it when it glows. I'll wave!`,
+      body: `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. Tap it when it turns yellow. I'll wave!`,
     },
     {
       id: 'fm-grow',

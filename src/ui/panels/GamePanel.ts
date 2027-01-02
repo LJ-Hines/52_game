@@ -415,7 +415,7 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
   const tvValueLabel = tvValue.querySelector('small')!;
   const rushFill = h('i', {});
   tvValue.appendChild(h('span', { class: 'fx-tv__rush-bar', aria: { hidden: 'true' } }, rushFill));
-  // Tip jar: empties into cash; glows when full.
+  // Tip jar: fills up green, then turns yellow and can be emptied into cash.
   const tipBtn = h('button', {
     class: 'fx-tv__act fx-tv__act--tip', type: 'button',
     onClick: () => {
@@ -802,11 +802,13 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     tipBtn.hidden = !state.staff.floor;
     const tips = Math.floor(t.tips);
     const jarFull = tipsFull(t);
-    setBtn(tipBtn, jarFull ? (phone ? 'FULL!' : 'JAR FULL!') : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', tips > 0,
+    setBtn(tipBtn, jarFull ? (phone ? 'FULL!' : 'JAR FULL!') : 'TIP JAR', tips > 0 ? '+' + formatMoney(tips) : 'empty', jarFull && tips > 0,
       jarFull ? `Collect ${formatMoney(tips)} in tips`
         : `${tipPercent(state)} of what the casino makes drops in for another ${Math.ceil((TIPS.fillMs - t.tipMs) / 1000)}s of dealing, then the jar is full`,
       jarIcon(tipFill(t), jarFull));
     tipBtn.classList.toggle('is-full', jarFull);
+    const fill = `${Math.floor(tipFill(t) * 100)}%`;
+    if (tipBtn.style.getPropertyValue('--fill') !== fill) tipBtn.style.setProperty('--fill', fill);
     // Hot bonus
     const msLeft = t.boostUntil - Date.now();
     const left = Math.ceil(msLeft / 1000);

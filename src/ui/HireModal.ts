@@ -53,7 +53,7 @@ function duties(role: StaffRole): [string, string][] {
   if (role === 'floor') {
     return [
       ['MISSIONS', 'Three a day, and three tougher ones a week. Finish one for a cash bonus.'],
-      ['TIP JARS', `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. Tap TIP JAR at the table to collect. I'll wave when one is full.`],
+      ['TIP JARS', `Each table's jar fills in ${TIPS.fillMs / 60_000} minutes with a share of what the casino makes. When TIP JAR at the table turns yellow, tap it to collect. I'll wave when one is full.`],
       ['MORE SOON', `I'll have more to show you at Table ${LESSONS.hot} and Table ${LESSONS.popularity}.`],
     ];
   }
