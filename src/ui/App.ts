@@ -475,7 +475,7 @@ export class App {
     app?.classList.toggle('app-game', this.state.currentView === 'game');
     app?.classList.toggle('app-table', view.classList.contains('at-table'));
     app?.classList.toggle('app-floor', view.classList.contains('is-fullfloor'));
-    app?.classList.toggle('app-paged', view.classList.contains('fx-paged'));
+    app?.classList.toggle('app-paged', view.matches('.fx-paged, .fx-shop'));
     app?.classList.toggle('app-pager', view.classList.contains('has-pager'));
     app?.classList.remove('app-pop');
   }

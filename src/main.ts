@@ -47,6 +47,7 @@ import './styles/full-floor.css';
 import './styles/title.css';
 import './styles/top-box.css';
 import './styles/fame.css';
+import './styles/shop.css';
 import './styles/ask.css';
 import './styles/icon-font.css';
 

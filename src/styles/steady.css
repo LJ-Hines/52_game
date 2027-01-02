@@ -7,7 +7,6 @@
    ===================================================================== */
 
 /* ---------- Plaques at the top of the tabs ---------- */
-.fx-shop__purse b { min-width: 7ch; }
 .fx-front__purse b { min-width: calc(max(4, var(--chars, 4)) * 1ch); }
 
 /* ---------- Shop cards ----------
@@ -54,6 +53,5 @@
   .fx-dock__badge:empty { display: block; height: 18px; visibility: hidden; }
   /* A tile you can afford loses its savings bar: keep the bar's room. */
   .fx-compact .fx-prod:not(.fx-pop) .fx-prod__save { min-height: 0; }
-  .fx-compact .fx-shop__shelves .fx-prod.is-buy:not(.fx-pop)::after { content: ''; display: block; height: 7px; }
 }
 

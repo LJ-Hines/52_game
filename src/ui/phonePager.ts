@@ -76,7 +76,7 @@ export function phonePager(root: HTMLElement, opts: {
   root.appendChild(bar);
 
   // The sign doubles as the ⓘ button for the descriptions hidden on phones.
-  const sign = root.querySelector<HTMLElement>('.fx-front__sign, .fx-shop__sign');
+  const sign = root.querySelector<HTMLElement>('.fx-front__sign');
   const about = h('p', {}, '');
   const blurb = h('p', {}, '');
   const info = h('button', {
@@ -84,7 +84,7 @@ export function phonePager(root: HTMLElement, opts: {
   }, 'i');
   sign?.append(info, h('div', { class: 'fx-paged__about' }, about, blurb));
   const setInfo = (open: boolean): void => {
-    if (open) about.textContent = sign?.querySelector('.fx-front__sub, .fx-shop__sign-sub')?.textContent ?? '';
+    if (open) about.textContent = sign?.querySelector('.fx-front__sub')?.textContent ?? '';
     sign?.classList.toggle('is-info', open);
     info.setAttribute('aria-expanded', String(open));
   };

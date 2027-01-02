@@ -67,14 +67,13 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
 .fx-combo.is-max { box-shadow: var(--fx-frame-sm), 0 0 18px rgba(240, 198, 116, .45); }
 
 /* ---------- Plaques at the top of every tab ---------- */
-.fx-front__purse.fx-tagbox, .fx-shop__purse.fx-tagbox { --tag: var(--tok, var(--fx-brass)); padding: 0 16px 9px 11px; }
+.fx-front__purse.fx-tagbox { --tag: var(--tok, var(--fx-brass)); padding: 0 16px 9px 11px; }
 /* Here the tag takes up width, so a short number never cuts its heading off. */
 @media (min-width: 601px) {
-  .fx-front__purse.fx-tagbox, .fx-shop__purse.fx-tagbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
-  .fx-shop__purse[hidden] { display: none; }
-  :is(.fx-front__purse, .fx-shop__purse) > .fx-tagbox__tag { position: relative; grid-row: 1; grid-column: 1 / -1; justify-self: start; top: auto; left: -3px; max-width: none; margin-top: -11px; }
+  .fx-front__purse.fx-tagbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; }
+  .fx-front__purse > .fx-tagbox__tag { position: relative; grid-row: 1; grid-column: 1 / -1; justify-self: start; top: auto; left: -3px; max-width: none; margin-top: -11px; }
 }
-.fx-front__purses, .fx-shop__wallet { row-gap: 18px; }
+.fx-front__purses { row-gap: 18px; }
 /* A count that builds toward a total fills its box from the left. The fill is
    a dark shade of the box's colour, so the pale number reads at any level;
    --edge keeps it inside the frame. */

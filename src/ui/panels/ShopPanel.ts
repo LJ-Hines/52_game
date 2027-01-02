@@ -1,26 +1,26 @@
 /**
- * ShopPanel — the Shop tab, laid out like a casino pro shop.
+ * ShopPanel: the Shop tab, a price list under a striped awning.
  *
- *   ┌ awning ───────────────────────────────────────────┐
- *   │ THE PRO SHOP sign            wallet: $cash · ♟chips│
- *   │ [ SHOP ] [ CHIP SHOP ]        [ALL] [CAN BUY] [HIDE SOLD]
- *   └───────────────────────────────────────────────────┘
- *   shelf: sign + product cards on a wooden plank
+ *   ┌ awning ──────── THE PRO SHOP ─────────────────────┐
+ *   │ TABLE 12  (1) │ ◀ TABLE 12 ▶   [ BUY ALL ]        │
+ *   │ CASINO        │ picture  name, now → next   [BUY] │
+ *   │ RUSH HOUR (3) │ picture  name, now → next   [BUY] │
+ *   └───────────────┴───────────────────────────────────┘
+ *   signs down the side pick the section; the number on a sign is how many
+ *   things in there you can afford right now.
  *
- * Each product card: display window (big icon, tier pips, price tag,
- * READY ribbon / SOLD stamp / lock panel), title, "now → next" effect,
- * short description, and a BUY button or a savings bar ("$X more").
+ * Each row is a product card (productCard.ts) laid flat by shop.css. On
+ * phones, tapping a row opens the whole card as a pop-up; its BUY button
+ * buys straight from the list.
  *
  * Cards are rebuilt only when something they show changes (affordability,
- * level, price…). Savings bars and the wallet update in place every tick,
+ * level, price…). Savings bars update in place every tick,
  * so a button is never swapped out between press and release.
  */
 import { FEATURES } from '../../game/features';
 import { GameState, type ShopSubTab } from '../../game/state';
 import { Purchases } from '../../game/purchase';
 import { h } from '../../utils/dom';
-import { boxTag } from '../tagBox';
-import { formatMoney } from '../../utils/format';
 import {
   HAND_BOOSTERS,
   HAND_BOOSTER_IDS,
@@ -41,81 +41,47 @@ import { cashShelves, stateFrom, type Item, type Shelf } from '../shopItems';
 import { MYSTERY_ICON, MYSTERY_NAME, rushKnown } from '../../game/mysteries';
 import { compactCards } from '../paneKit';
 import { productCard, syncSaving } from '../productCard';
-import { phonePager } from '../phonePager';
+import { onTurnTo } from '../phonePager';
+import { windowArt } from '../art/cardArt';
 
 interface Deps {
   state: GameState;
   purchases: Purchases;
 }
 
-type Filter = 'all' | 'ready';
-const PREF_KEY = '52game.shopFilter';
+/** A section's sign: [name, whose picture it wears, that item's plain symbol]. */
+type Sign = readonly [string, string, string];
 
-function loadPrefs(): { filter: Filter; hideSold: boolean } {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') as { filter?: Filter; hideSold?: boolean };
-    return { filter: raw.filter === 'ready' ? 'ready' : 'all', hideSold: raw.hideSold === true };
-  } catch {
-    return { filter: 'all', hideSold: false };
-  }
-}
-function savePrefs(p: { filter: Filter; hideSold: boolean }): void {
-  try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* ignore */ }
-}
+/** The section you were on, for as long as the game is open. */
+let openSection = '';
 
 export function ShopPanel(deps: Deps): HTMLElement {
   const { state, purchases } = deps;
-  const prefs = loadPrefs();
 
   // ── Static frame ────────────────────────────────────────────────────
-  const cashEl = h('b', {}, '');
-  const chipsEl = h('b', {}, '');
-  const signTitle = h('h2', { class: 'fx-shop__sign-title' }, '');
-  const signSub = h('p', { class: 'fx-shop__sign-sub' }, '');
-  const tabBtns: Record<ShopSubTab, HTMLButtonElement> = {
-    cash: h('button', { class: 'fx-shop__tab', type: 'button', onClick: () => setTab('cash') },
-      h('span', { aria: { hidden: 'true' } }, '◆'), 'SHOP') as HTMLButtonElement,
-    chip: h('button', { class: 'fx-shop__tab fx-shop__tab--chip', type: 'button', onClick: () => setTab('chip') },
-      h('span', { aria: { hidden: 'true' } }, '♟'), 'CHIP SHOP') as HTMLButtonElement,
-  };
-  const fAll = h('button', { class: 'fx-shop__filter', type: 'button', onClick: () => setFilter('all') }, 'ALL') as HTMLButtonElement;
-  const fReady = h('button', { class: 'fx-shop__filter', type: 'button', onClick: () => setFilter('ready') }, 'CAN BUY') as HTMLButtonElement;
-  const fSold = h('button', { class: 'fx-shop__filter', type: 'button', onClick: () => { prefs.hideSold = !prefs.hideSold; savePrefs(prefs); sync(true); } }, 'HIDE SOLD') as HTMLButtonElement;
+  const signTitle = h('div', { class: 'fx-store__name', role: 'heading', aria: { level: '2' } }, '');
+  const signsEl = h('div', { class: 'fx-store__signs', role: 'tablist', aria: { label: 'Shop sections' } });
+  const shelvesEl = h('div', { class: 'fx-store__counter' });
+  const root = h('div', { class: 'view fx-shop' },
+    h('div', { class: 'fx-store__awning', aria: { hidden: 'true' } }),
+    signTitle,
+    h('div', { class: 'fx-store__floor' }, signsEl, shelvesEl));
 
-  const front = h('header', { class: 'fx-shop__front' },
-    h('div', { class: 'fx-shop__awning', aria: { hidden: 'true' } }),
-    h('div', { class: 'fx-shop__frontrow' },
-      h('div', { class: 'fx-shop__sign' }, signTitle, signSub),
-      h('div', { class: 'fx-shop__wallet', aria: { label: 'Your wallet' } },
-        h('div', { class: 'fx-shop__purse fx-tagbox' },
-          h('span', { class: 'fx-shop__coin', aria: { hidden: 'true' } }, '$'),
-          boxTag('CASH', 'small'),
-          h('span', {}, cashEl)),
-        h('div', { class: 'fx-shop__purse fx-shop__purse--chips fx-tagbox fx-tagbox--plum', hidden: !FEATURES.chips },
-          h('span', { class: 'fx-shop__coin fx-shop__coin--chip', aria: { hidden: 'true' } }, '♟'),
-          boxTag('CHIPS', 'small'),
-          h('span', {}, chipsEl)),
-      ),
-    ),
-    h('div', { class: 'fx-shop__bar' },
-      // Chip shop parked for now (FEATURES.chips): no tab strip with one tab.
-      h('div', { class: 'fx-shop__tabs', role: 'tablist', hidden: !FEATURES.chips }, tabBtns.cash, tabBtns.chip),
-      h('div', { class: 'fx-shop__filters', role: 'group', aria: { label: 'Filter' } }, fAll, fReady, fSold),
-    ),
-  );
-  const shelvesEl = h('div', { class: 'fx-shop__shelves' });
-  const root = h('div', { class: 'view fx-shop' }, front, shelvesEl);
-
-  function setTab(id: ShopSubTab): void {
-    if (state.shopSubTab === id) return;
-    state.shopSubTab = id;
-    state.markChanged();
+  function signOf(s: Shelf): Sign {
+    switch (s.slug) {
+      case 'tables': return [`TABLE ${state.activeTableId}`, 'line', '▣'];
+      case 'speed': return ['CASINO', 'table', '▦'];
+      case 'rush': return rushKnown(state) ? ['RUSH HOUR', 'rush_boost', '★'] : [MYSTERY_NAME, '', MYSTERY_ICON];
+      case 'bag': return ['CHARMS', '', '♣'];
+      default: return [s.title.toUpperCase(), '', s.items[0]?.icon ?? '♟'];
+    }
   }
-  function setFilter(f: Filter): void {
-    prefs.filter = f;
-    savePrefs(prefs);
+  function openShelf(slug: string): void {
+    if (openSection === slug) return;
+    openSection = slug;
     sync(true);
-    pager.reset();
+    root.scrollTop = 0;
+    if (window.scrollY > 0) window.scrollTo(0, 0);
   }
 
   // ── Model ───────────────────────────────────────────────────────────
@@ -191,60 +157,78 @@ export function ShopPanel(deps: Deps): HTMLElement {
 
   // ── Rendering ───────────────────────────────────────────────────────
   let key = '';
+  let signKey = '';
   let flashId: string | null = null;
   const buyAll = BuyAllButton(state, purchases);
 
-  const card = (it: Item): HTMLElement => productCard(it, { flash: flashId === it.id });
+  /** Finished items go to the end of the list, but only when a list is opened:
+   *  a row that jumped away as you bought its last level would put the next
+   *  one under your finger. */
+  let sunkFor = '';
+  const sunk = new Set<string>();
+  const done = (i: Item): boolean => i.state === 'owned' || i.state === 'maxed';
+  function sink(shelves: Shelf[]): void {
+    const at = `${state.shopSubTab}/${openSection}/${state.activeTableId}`;
+    if (at === sunkFor) return;
+    sunkFor = at;
+    sunk.clear();
+    for (const s of shelves) for (const i of s.items) if (done(i)) sunk.add(i.id);
+  }
 
+  /** Every section is drawn, so tours and news can find what they point at;
+   *  only the open one shows. */
   function render(shelves: Shelf[]): void {
     const prevScroll = root.scrollTop;
-    const nodes: HTMLElement[] = [];
-    for (const s of shelves) {
-      let items = s.items;
-      if (prefs.filter === 'ready') items = items.filter((i) => i.state === 'buy');
-      if (prefs.hideSold) items = items.filter((i) => i.state !== 'owned' && i.state !== 'maxed');
-      // The table shelf stays up when a filter empties it: its picker is how
-      // you flick on to a table that does have something.
-      const picks = s.slug === 'tables' && state.shopSubTab !== 'chip';
-      if (!items.length && !(picks && state.tables.length > 1)) continue;
-      const ready = s.items.filter((i) => i.state === 'buy').length;
-      nodes.push(h('section', { class: `fx-shelf fx-shelf--${s.slug}`, dataset: { shelf: s.slug } },
-        h('div', { class: 'fx-shelf__sign' },
-          h('h3', {}, s.title.toUpperCase()),
-          ready ? h('span', { class: 'fx-shelf__count' }, `${ready} READY`) : null,
-          h('p', {}, s.blurb),
-          // Table upgrades: pick which table they're for.
-          picks ? TablePicker(state, purchases).el : null,
-          picks ? buyAll.el : null,
-        ),
-        h('div', { class: 'fx-shelf__items' }, ...(items.length ? items.map(card) : [
-          h('p', { class: 'fx-shelf__none' }, prefs.filter === 'ready'
-            ? `Nothing you can afford for Table ${state.activeTableId} yet.`
-            : `Nothing left to buy for Table ${state.activeTableId}.`),
-        ])),
-        h('div', { class: 'fx-shelf__plank', aria: { hidden: 'true' } }),
-      ));
-    }
-    if (!nodes.length) {
-      nodes.push(h('div', { class: 'fx-shop__empty' },
-        h('b', {}, prefs.filter === 'ready' ? 'NOTHING YOU CAN AFFORD YET' : 'SOLD OUT'),
-        h('span', {}, prefs.filter === 'ready' ? 'Keep shuffling. Items appear here the moment you can buy them.' : 'You own everything on these shelves.'),
-      ));
-    }
-    shelvesEl.replaceChildren(...nodes);
+    shelvesEl.replaceChildren(...shelves.map((s) => {
+      const items = [...s.items].sort((a, b) => Number(sunk.has(a.id)) - Number(sunk.has(b.id)));
+      const picks = s.slug === 'tables';
+      return h('section', {
+        class: `fx-shelf fx-shelf--${s.slug}`, role: 'tabpanel', aria: { label: s.title },
+        dataset: { shelf: s.slug }, hidden: s.slug !== openSection,
+      },
+        // Table upgrades: pick which table they're for.
+        picks ? h('div', { class: 'fx-store__head' }, TablePicker(state, purchases).el, buyAll.el) : null,
+        h('div', { class: 'fx-store__rows' }, ...items.map((it) => productCard(it, { flash: flashId === it.id }))),
+        picks ? null : h('p', { class: 'fx-store__about' }, s.blurb),
+      );
+    }));
     if (prevScroll > 0) root.scrollTop = prevScroll;
   }
 
-  /** Wallet, savings bars, tabs: cheap in-place updates every change. */
+  function renderSigns(shelves: Shelf[]): void {
+    const chip = state.shopSubTab === 'chip';
+    const model = shelves.map((s) => ({ slug: s.slug, sign: signOf(s), ready: s.items.filter((i) => i.state === 'buy').length }));
+    const k = JSON.stringify([model, openSection, chip, state.chipShop.chips]);
+    if (k === signKey) return;
+    signKey = k;
+    const had = signsEl.contains(document.activeElement) ? openSection : '';
+    signsEl.replaceChildren(...model.map(({ slug, sign: [name, art, icon], ready }) => h('button', {
+      class: `fx-store__sign fx-shelf--${slug}${slug === openSection ? ' is-on' : ''}`, type: 'button', role: 'tab',
+      aria: { selected: String(slug === openSection), label: ready ? `${name}, ${ready} you can buy` : name },
+      dataset: { section: slug }, onClick: () => openShelf(slug),
+    },
+      h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt(art, icon)),
+      h('b', {}, name),
+      h('em', { hidden: !ready, aria: { hidden: 'true' } }, String(ready)))),
+      // Chip shop parked for now (FEATURES.chips).
+      ...(FEATURES.chips ? [h('button', { class: 'fx-store__sign fx-store__swap', type: 'button', onClick: () => setTab(chip ? 'cash' : 'chip') },
+        h('span', { class: 'fx-store__pic', aria: { hidden: 'true' } }, ...windowArt('', chip ? '◆' : '♟')),
+        h('b', {}, chip ? 'CASH SHOP' : `CHIPS ${state.chipShop.chips.toLocaleString()}`))] : []));
+    if (had) signsEl.querySelector<HTMLElement>('.is-on')?.focus();
+  }
+
+  function setTab(id: ShopSubTab): void {
+    state.shopSubTab = id;
+    state.markChanged();
+  }
+
+  /** Savings bars: cheap in-place updates every change. */
   function syncLive(shelves: Shelf[]): void {
-    cashEl.textContent = formatMoney(state.cash);
     buyAll.sync();
-    chipsEl.textContent = state.chipShop.chips.toLocaleString();
     for (const s of shelves) for (const it of s.items) {
       if (it.state !== 'poor') continue;
       const el = shelvesEl.querySelector<HTMLElement>(`[data-save="${it.id}"]`);
-      if (!el) continue;
-      syncSaving(el, it, it.currency === 'chips' ? state.chipShop.chips : state.cash);
+      if (el) syncSaving(el, it, it.currency === 'chips' ? state.chipShop.chips : state.cash);
     }
   }
 
@@ -252,26 +236,14 @@ export function ShopPanel(deps: Deps): HTMLElement {
     if (!FEATURES.chips && state.shopSubTab === 'chip') state.shopSubTab = 'cash';
     const chip = state.shopSubTab === 'chip';
     root.classList.toggle('is-chip', chip);
-    signTitle.textContent = chip ? 'THE CHIP EXCHANGE' : 'THE PRO SHOP';
-    signSub.textContent = chip
-      ? 'Chips drop from Four of a Kinds, Straight Flushes, Royal Flushes and Moments. They survive prestige.'
-      : 'Decks, tables and upgrades for the serious shuffler.';
-    for (const id of ['cash', 'chip'] as ShopSubTab[]) {
-      const on = state.shopSubTab === id;
-      tabBtns[id].classList.toggle('is-on', on);
-      tabBtns[id].setAttribute('aria-selected', String(on));
-    }
+    const name = chip ? 'THE CHIP EXCHANGE' : 'THE PRO SHOP';
+    if (signTitle.textContent !== name) signTitle.textContent = name;
     const shelves = chip ? chipShelves() : cashShelves(state, purchases, actions);
-    const readyCount = shelves.reduce((n, s) => n + s.items.filter((i) => i.state === 'buy').length, 0);
-    fReady.textContent = `CAN BUY (${readyCount})`;
-    fAll.classList.toggle('is-on', prefs.filter === 'all');
-    fReady.classList.toggle('is-on', prefs.filter === 'ready');
-    fSold.classList.toggle('is-on', prefs.hideSold);
-    fAll.setAttribute('aria-pressed', String(prefs.filter === 'all'));
-    fReady.setAttribute('aria-pressed', String(prefs.filter === 'ready'));
-    fSold.setAttribute('aria-pressed', String(prefs.hideSold));
+    if (!shelves.some((s) => s.slug === openSection)) openSection = shelves[0]!.slug;
+    sink(shelves);
+    renderSigns(shelves);
 
-    const k = JSON.stringify([state.shopSubTab, prefs, flashId, shelves]);
+    const k = JSON.stringify([state.shopSubTab, openSection, flashId, shelves]);
     if (force || k !== key) {
       key = k;
       render(shelves);
@@ -294,20 +266,20 @@ export function ShopPanel(deps: Deps): HTMLElement {
 
   sync(true);
   const off = state.events.on('change', () => sync());
-  const offCompact = compactCards(root);
-  const pager = phonePager(root, {
-    id: 'shop',
-    shelves: {
-      tables: ['▣', 'TABLE'],
-      speed: ['⚡', 'SPEED'],
-      // (Read each time the bar is drawn: a secret until the Floor Manager.)
-      get rush(): [string, string] { return rushKnown(state) ? ['★', 'RUSH'] : [MYSTERY_ICON, MYSTERY_NAME]; },
-      bag: ['♣', 'CHARMS'],
-      boosters: ['×', 'BOOSTERS'],
-      rebirth: ['↻', 'REBIRTH'],
-      utility: ['⚙', 'UTILITY'],
-    },
+  const offCompact = compactCards(root, { through: '.fx-prod__buy' });
+  // Tours, news and NEXT STEP open the section holding what they point at.
+  onTurnTo(root, (el) => {
+    const slug = el.closest<HTMLElement>('.fx-shelf[data-shelf]')?.dataset.shelf;
+    if (slug) openShelf(slug);
   });
-  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); pager.off(); };
+  // Phones: the list stretches to the bottom of the screen (--room).
+  const fit = (): void => root.style.setProperty('--room', `${Math.floor(window.innerHeight - root.getBoundingClientRect().top - window.scrollY)}px`);
+  const ro = new ResizeObserver(fit);
+  ro.observe(document.documentElement);
+  const top = document.querySelector('.fx-top');
+  if (top) ro.observe(top);
+  requestAnimationFrame(fit);
+  window.addEventListener('resize', fit);
+  (root as { __cleanup?: () => void }).__cleanup = () => { off(); offCompact(); ro.disconnect(); window.removeEventListener('resize', fit); };
   return root;
 }
