@@ -30,9 +30,9 @@
   .fx-stage > .casino-floor::-webkit-scrollbar { display: none; }
   .fx-stage .casino-floor__canvas { position: relative; height: auto; aspect-ratio: var(--floor-ar, 288 / 218); touch-action: pan-y; cursor: pointer; }
   .fx-stage .casino-floor__zoom { display: none; }
-  /* The table switcher's list opens up over the top bar. */
+  /* The table switcher's list may hang out over the dock. */
   .fx-stage:not(.is-floor) { overflow: visible; }
-  .fx-game > .fx-stage.has-menu { z-index: 45; }
+  .fx-game > .fx-stage.has-menu { z-index: 2; }
   .fx-stage:not(.is-floor) > .casino-floor { visibility: hidden; }
   /* More floor below: its bottom edge fades out under a small arrow. */
   .fx-stage.is-floor::after {
@@ -60,12 +60,13 @@
   .fx-tableview .fx-tv__head { flex: none; display: flex; align-items: center; gap: 8px; }
   .fx-tableview .fx-tv__left { display: contents; }
   .fx-tableview .fx-tv__left .fx-back { order: 1; padding: 8px 7px 7px; font-size: 8px; letter-spacing: 0; }
-  .fx-tableview .fx-tv__titles { order: 1; min-width: 0; display: grid; }
+  /* (The list opens under the first line, over the decks and the dock.) */
+  .fx-tableview .fx-tv__titles { position: static; order: 1; min-width: 0; display: grid; }
   .fx-tableview .fx-tv__titlerow { min-width: 0; gap: 6px; }
   .fx-tableview .fx-tv__titlerow .fx-tv__title { flex: 1 1 auto; justify-content: center; gap: 4px; padding: 3px 1px; font-family: var(--font-body); font-size: 16px; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
   .fx-tableview .fx-tv__caret { display: none; }
   .fx-tableview .fx-tv__nav { width: 40px; border-width: 2px; }
-  .fx-tableview .fx-tv__menu { top: auto; bottom: calc(100% + 6px); left: 0; right: 0; width: auto; max-height: calc(46vh / var(--ui-zoom, 1)); }
+  .fx-tableview .fx-tv__menu { top: 50px; left: 12px; right: 12px; width: auto; max-height: calc(46vh / var(--ui-zoom, 1)); }
   .fx-tableview .fx-tv__mid { order: 1; flex: none; gap: 6px; }
   .fx-tableview .fx-tv__value { min-width: 86px; padding: 11px 8px 1px; }
   .fx-tableview .fx-tv__gain { font-size: 20px; line-height: 1; }
