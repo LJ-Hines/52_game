@@ -185,7 +185,7 @@ export function RewardBoxModal({ state, onManage, onClose }: Deps): HTMLElement 
       const d = RARITIES[charm.rarity];
       cueNow(RARITY_ORDER.indexOf(charm.rarity) >= 2 ? 'charmBig' : 'charm');
       title.textContent = `${d.label.toUpperCase()}!`;
-      result.replaceChildren(won(d.color, charmArt(charm.target), charmName(charm).toUpperCase(), `${charmText(charm)} on the table you put it on`));
+      result.replaceChildren(won(d.color, charmArt(charm.target), charmName(charm).toUpperCase(), `${charmText(charm)} on its table`));
       state.events.emit('toast', { message: `♣ ${d.label.toUpperCase()} · ${charmText(charm)}. Put it on a table in MANAGE`, variant: 'success' });
     }
     const landed = performance.now();
