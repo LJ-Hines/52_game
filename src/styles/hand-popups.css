@@ -50,7 +50,7 @@
   /* Never dealt: dim, but still in colour, like a locked shop card. */
   .fx-compact :is(.fx-hrow, .fx-urow).is-empty.fx-pop .fx-prod__art { filter: saturate(.6) brightness(.6); }
   /* The picture says these now. */
-  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop :is(.fx-urow__emblem, .fx-urow__id small, .fx-urow__tier) { display: none; }
+  .fx-compact :is(.fx-hrow, .fx-urow).fx-pop .fx-urow__tier { display: none; }
 
   /* ---------- The boxes ---------- */
   .fx-pop .fx-popbox.fx-tagbox { --tag: var(--fx-brass); padding: 19px 13px 12px; background: #120c0a; }
