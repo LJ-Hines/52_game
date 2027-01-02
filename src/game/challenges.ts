@@ -18,6 +18,7 @@
  * DOM-free: the floor, the table view and the modals read this state.
  */
 import type { GameState, TableState } from './state';
+import { ACHIEVEMENTS } from './achievements';
 import { baseIntervalMs } from './trials';
 import { RARITY_ORDER, charmFit, charmsOn, loadTarget, rollTarget, type LuckyCharm, type Rarity } from './luckyCharms';
 
@@ -110,12 +111,14 @@ export const CHALLENGES: Record<ChallengeId, ChallengeDef> = {
  *  should land in the time (shuffle chain: a fixed length). */
 export const DIFFICULTY = { factor: 0.75, time: 1.0, chain: 40 };
 
-/** Gap between challenges (after a win, a loss or giving up): 5 minutes,
- *  30 seconds shorter for each Job Master tier. */
-export const CHALLENGE_COOLDOWN_MS = 5 * 60_000;
-export const COOLDOWN_CUT_PER_TIER_MS = 30_000;
+/** Gap between challenges (after a win, a loss or giving up): 10 minutes,
+ *  1 minute shorter for each Job Master tier (5 at the best). */
+export const CHALLENGE_COOLDOWN_MS = 10 * 60_000;
+export const COOLDOWN_CUT_PER_TIER_MS = 60_000;
 export function challengeCooldownMs(s: GameState): number {
-  return CHALLENGE_COOLDOWN_MS - COOLDOWN_CUT_PER_TIER_MS * (s.achievementTiers['challenge_champion'] ?? 0);
+  // (Counted here too, so the job that earns a tier already shortens the wait after it.)
+  const earned = ACHIEVEMENTS.challenge_champion!.tiers.filter((n) => s.pit.completed >= n).length;
+  return CHALLENGE_COOLDOWN_MS - COOLDOWN_CUT_PER_TIER_MS * Math.max(earned, s.achievementTiers['challenge_champion'] ?? 0);
 }
 
 export interface ChallengeOffer { defId: ChallengeId; tableId: number; target: number; durationMs: number }

@@ -1370,3 +1370,9 @@ The bot empties every jar at once:
 | Level 1 / 2 / 3 bought in run 1 | | 1.0 to 1.8 h / 1.8 to 2.1 h / 2.3 to 2.8 h |
 
 Level 4 first comes in run 4, at 10 tables. A first level at $500K (x8) came at 1.6 to 1.9 h, after the 6th table.
+
+## v42: Pit Boss Jobs every 10 minutes, Job Master from 3 jobs (Jan 2027)
+
+The break between jobs starts at 10 minutes (was 5) and each Job Master tier takes 1 minute off (was 30 s), so 5 minutes
+at the best (was 2:30). Job Master's tiers are 3 / 5 / 10 / 20 / 50 finished jobs (were 5 / 10 / 15 / 20 / 25); tiers
+already claimed are kept. The Boss's Favourite bounty asks for 5 and 10 jobs in a run (was 5 and 15) to match.

@@ -131,9 +131,10 @@ function applyLayout(portrait: boolean, rows = Math.ceil(TABLE_SLOT_COUNT / 2), 
   TICKER_X1 = W - 14;
   // Portrait: just above the first row's money plates, so they stay readable.
   const left = SLOTS[0]!.x, right = SLOTS[1]!.x;
+  // The Pit Boss stands a little lower: the "!" over his head has to clear the popularity meter.
   STAFF_POST = PORTRAIT
-    ? { floor: { x: left + 28, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 25 }, casino: { x: right + TW - 46, y: FLOOR_Y + 25 } }
-    : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: W - 26, y: 78 } };
+    ? { floor: { x: left + 28, y: FLOOR_Y + 25 }, pit: { x: AISLE_X, y: FLOOR_Y + 37 }, casino: { x: right + TW - 46, y: FLOOR_Y + 25 } }
+    : { floor: { x: 26, y: 78 }, pit: { x: 320, y: 90 }, casino: { x: W - 26, y: 78 } };
   VISITOR_X = AISLE_X;
   VISITOR_START_Y = H - 4;
   VISITOR_STOP_Y = H - 110;
@@ -327,7 +328,7 @@ const OUTFITS: Record<'gambler' | 'shuffler' | 'prize' | 'shark' | 'fortune' | '
 /** Where hired managers stand (feet), either side of the top row of tables. */
 // (Pit Boss: top middle, under the 52 FACTORIAL sign at the head of the aisle.)
 let STAFF_POST: Record<StaffRole, { x: number; y: number }> = {
-  floor: { x: 26, y: 78 }, pit: { x: 320, y: 78 }, casino: { x: 640 - 26, y: 78 },
+  floor: { x: 26, y: 78 }, pit: { x: 320, y: 90 }, casino: { x: 640 - 26, y: 78 },
 };
 /** Rush Hour crowd: outfits, how many, where they stand round a table. */
 const CROWD_OUTFITS: Outfit[] = [
@@ -2164,8 +2165,8 @@ export class CasinoFloor {
     }
     return { x: f.x, y: f.y, walking: f.route.length > 0 };
   }
-  /** Pit Boss extras: a target sign when a challenge is on offer, and the
-   *  live goal in a speech bubble while one runs. */
+  /** Pit Boss extras: a "!" when a job is on offer, the time to the next one
+   *  while he's on a break, and the live goal in a speech bubble while one runs. */
   private drawPitExtras(x: number, y: number, now: number, walking: boolean): void {
     const st = this.deps.state;
     const a = st.pit.active;
@@ -2176,17 +2177,17 @@ export class CasinoFloor {
       return;
     }
     if (!a && pitMode(st) === 'offer' && !walking) {
-      // A bobbing bullseye: "come and get a challenge".
-      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      // Beside his head: above it is the popularity meter.
-      const cx = x + 13, cy = y - 18 + bb;
-      const g = this.g;
-      g.fillStyle = '#000'; g.fillRect(cx - 5, cy - 5, 11, 11);
-      g.fillStyle = '#fff6e0'; g.fillRect(cx - 4, cy - 4, 9, 9);
-      g.fillStyle = '#c0392b'; g.fillRect(cx - 3, cy - 3, 7, 7);
-      g.fillStyle = '#fff6e0'; g.fillRect(cx - 2, cy - 2, 5, 5);
-      g.fillStyle = '#c0392b'; g.fillRect(cx - 1, cy - 1, 3, 3);
+      this.drawCall(x, y, now);
+    } else if (!a && !walking && this.hoverStaff !== 'pit') {
+      // On a break: the clock to his next job, under his feet.
+      const t = this.jobClock();
+      this.txtOut(t, x - Math.floor(txtW(t) / 2), y + 6, '#8fe0b0', '#000');
     }
+  }
+  /** Time to the Pit Boss's next job: "9:42". */
+  private jobClock(): string {
+    const s = Math.max(0, Math.ceil((this.deps.state.pit.cooldownUntil - Date.now()) / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
 
   /** Rush Hour's popularity meter, on the wood panelling under the sign. */
@@ -2406,6 +2407,17 @@ export class CasinoFloor {
     this.txt(text, bx + 4, by + 2, '#2a1006');
   }
 
+  /** A floating "!" over a manager's head: they have something for you. */
+  private drawCall(x: number, y: number, now: number): void {
+    const g = this.g;
+    const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
+    const top = y - 33 + bb;
+    g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
+    g.fillStyle = '#ffd86a'; g.fillRect(x - 4, top, 9, 8);
+    g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
+    this.txt('!', x - 1, top + 2, '#7e3212');
+  }
+
   /** A hired manager at their lectern (or on the way to it). */
   private drawStaff(role: StaffRole, now: number): void {
     const g = this.g;
@@ -2429,7 +2441,7 @@ export class CasinoFloor {
       this.txtOut(title, lx, y - 32, '#f0c674', '#000');
       if (this.hoverStaff === role && !walking) {
         const sub = this.fm?.at != null && role === 'floor' ? 'TIP JAR FULL! CLICK'
-          : role === 'pit' ? (this.deps.state.pit.active ? 'JOB ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A JOB' : 'ON A BREAK')
+          : role === 'pit' ? (this.deps.state.pit.active ? 'JOB ON' : pitMode(this.deps.state) === 'offer' ? 'CLICK FOR A JOB' : `NEXT JOB IN ${this.jobClock()}`)
           : 'CLICK TO TALK';
         const sx = Math.max(14, Math.min(W - 14 - txtW(sub), x - Math.floor(txtW(sub) / 2)));
         this.txtOut(sub, sx, y + 6, '#c8c2bc', '#000');
@@ -2440,12 +2452,7 @@ export class CasinoFloor {
     const st = this.deps.state;
     // "!" while he's standing at a table with a full tip jar.
     if (this.fm?.at != null) {
-      const bb = this.reduced ? 0 : Math.round(Math.sin(now / 260));
-      const top = y - 33 + bb;
-      g.fillStyle = '#000'; g.fillRect(x - 5, top - 1, 11, 10);
-      g.fillStyle = '#ffd86a'; g.fillRect(x - 4, top, 9, 8);
-      g.fillRect(x - 1, top + 8, 2, 2); g.fillStyle = '#000'; g.fillRect(x - 2, top + 9, 1, 1); g.fillRect(x + 1, top + 9, 1, 1);
-      this.txt('!', x - 1, top + 2, '#7e3212');
+      this.drawCall(x, y, now);
     }
     // While a table is hot he keeps calling it out in a speech bubble, with
     // the seconds left (it shakes for the first couple of seconds).

@@ -195,16 +195,14 @@ export const ACHIEVEMENTS: Readonly<Record<string, AchievementDef>> = Object.fre
     group: 'staff',
     accent: '#3fae73',
     metric: 'Pit Boss Jobs done',
-    tiers: [5, 10, 15, 20, 25],
+    tiers: [3, 5, 10, 20, 50],
     describe: (t) => {
       const tiers = ACHIEVEMENTS.challenge_champion.tiers;
       if (t >= tiers.length) return 'Mastered — the Pit Boss is out of ideas.';
       return `Finish ${tiers[t]!} Pit Boss Jobs`;
     },
-    rewardHint: (t) => {
-      const m = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-      return `Pit Boss break ${m(300 - 30 * t)} between jobs (was ${m(300 - 30 * (t - 1))})`;
-    },
+    // (challengeCooldownMs in challenges.ts.)
+    rewardHint: (t) => `A new Pit Boss Job every ${10 - t} minutes (was ${11 - t})`,
   },
   jackpot_baron: {
     id: 'jackpot_baron',
