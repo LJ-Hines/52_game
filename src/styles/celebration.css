@@ -274,7 +274,6 @@ body.rf-shake > *:not(.rf-cel) { animation: rf-shake 0.8s cubic-bezier(.36, .07,
 .ms-bar > i { display: block; height: 100%; background: #5fb7c9; }
 .fx-pool .ms-bar { width: min(420px, 100%); height: 12px; margin: 8px 0 2px; background: #0b0d14; border: 2px solid var(--fx-wood-edge, #1a0e06); }
 .fx-pool .ms-bar > i { background: var(--fx-brass, #f0c674); }
-@media (max-width: 600px) { .fx-hud .ms-next { font-size: 12px; } .fx-hud .ms-bar { height: 3px; margin-top: 1px; } }
 
 /* ═══════════════════════════════════════════════════════════════════════
    Weekly recap (ui/WeeklyRecap.ts): two podiums that rise third, second,

@@ -1,0 +1,244 @@
+/* =====================================================================
+   top-box.css: the top bar as a show board on a red velvet curtain
+   (ui/Hud.ts, CashBox.ts, HudStrip.ts; the bulbs: Marquee.ts).
+     52 cards | lifetime, unique, platinum | CASH + LAST SHUFFLE | lights | buttons
+     ------------------ strip: our goal, or what's going on -------------------
+   Numbers change all the time and nothing may move: every one has a slot as
+   wide as its longest value (1ch = one letter), and the strip's contents lie
+   over each other. The cash window's animations are in cash-box.css.
+   ===================================================================== */
+.fx-hud {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px 274px minmax(0, 1fr) 274px 38px;
+  grid-template-rows: 90px 22px;
+  gap: 9px 14px;
+  padding: 19px 22px 18px;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255, 190, 90, .16), transparent 60%),
+    repeating-linear-gradient(90deg, #4d1220 0 10px, #5e1828 10px 16px, #6d1e30 16px 20px, #5e1828 20px 26px, #3d0d19 26px 32px);
+  border: 3px solid var(--fx-wood-edge);
+  box-shadow: var(--fx-frame), inset 0 0 0 3px #5a3a1c, inset 0 0 0 5px #1a0e06;
+  contain: layout paint;
+}
+.fx-hud > * { min-width: 0; }
+.fx-hud > :not(.fx-marquee) { position: relative; z-index: 1; }
+.fx-marquee { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+:where(.fx-hud) small { font-family: var(--font-title); font-size: 8px; font-weight: normal; line-height: 1; letter-spacing: 0; white-space: nowrap; }
+:where(.fx-hud) b { font-weight: normal; line-height: 1; }
+.fx-ic { flex: none; display: block; width: 16px; height: 16px; }
+
+/* ---------- 52, as two cards ---------- */
+.fx-hud__logo { --w: 50px; justify-self: center; width: calc(var(--w) * 2.3); }
+.fx-hud__logo > i {
+  position: absolute; top: 0; left: 0; box-sizing: border-box;
+  display: grid; place-items: center; width: var(--w); height: calc(var(--w) * 1.32); padding-top: calc(var(--w) * .1);
+  font: normal calc(var(--w) * .6)/1 var(--font-title); color: #1a1420; background: #f8f0dc;
+  border: 3px solid var(--fx-wood-edge); box-shadow: inset 0 0 0 2px #fff, 3px 3px 0 rgba(0, 0, 0, .5);
+  transform: rotate(-7deg);
+}
+.fx-hud__logo > i + i { left: auto; right: 0; color: #c8243c; transform: rotate(6deg); }
+.fx-hud__logo s { position: absolute; left: 8%; top: 4%; font: calc(var(--w) * .3)/1 var(--font-body); text-decoration: none; }
+.fx-hud__logo > small {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  padding: 6px 8px 5px; font-size: 10px; color: var(--fx-ink); background: var(--fx-brass);
+  border: 2px solid var(--fx-wood-edge); box-shadow: inset 0 2px 0 var(--fx-brass-hi), 2px 2px 0 rgba(0, 0, 0, .5);
+}
+
+/* ---------- The two black boards ---------- */
+.fx-hud__stats, .fx-hud__lights {
+  display: grid; grid-auto-rows: minmax(0, 1fr); box-sizing: border-box; padding: 3px 4px;
+  background: #0b0705; border: 3px solid var(--fx-wood-edge);
+  box-shadow: inset 0 0 0 2px var(--fx-brass-dk), 3px 3px 0 rgba(0, 0, 0, .45);
+}
+:is(.fx-hud__stat, .fx-light)[hidden] { display: none; }
+:is(.fx-hud__stat, .fx-light):not([hidden]) ~ :is(.fx-hud__stat, .fx-light) { border-top: 1px solid #33221a; }
+
+.fx-hud__stat { --tone: #f0c674; display: grid; grid-template-columns: 16px 82px auto 1fr; align-items: center; gap: 8px; min-width: 0; padding: 0 8px; }
+.fx-hud__stat--unique { --tone: #5fb7c9; }
+.fx-hud__stat--chips  { --tone: #a77be0; }
+.fx-hud__stat--plat   { --tone: #c8d0d8; }
+.fx-hud__stat > small { color: var(--tone); }
+.fx-hud__stat > b { min-width: 7ch; font-size: 24px; color: var(--text); text-shadow: 2px 2px 0 #000; }
+.fx-hud__stat > em { justify-self: end; font-style: normal; font-size: 17px; line-height: 1; white-space: nowrap; color: color-mix(in srgb, var(--tone) 75%, #8a7a66); }
+.fx-hud__stat > .fx-hud__ready { padding: 1px 5px; color: #0f2a1a; background: #8fe0b0; }
+
+/* ---------- Lights ---------- */
+.fx-light {
+  --lit: #6d5c49;
+  display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; padding: 0 10px; text-align: left;
+  font-family: var(--font-title); font-size: 8px; letter-spacing: .5px; white-space: nowrap; color: #a8957d; background: none; border: 0;
+}
+.fx-light.is-on { --lit: #5dff9a; color: #d9c7ac; }
+.fx-light > b { margin-left: auto; font-family: var(--font-body); font-size: 20px; letter-spacing: 0; color: var(--text); }
+.fx-light--star.is-on > b { color: #8fe0b0; }
+button.fx-light { cursor: pointer; }
+button.fx-light:hover > span { color: #fff1c4; }
+button.fx-light:focus-visible { outline: 2px solid #fff1c4; outline-offset: -2px; }
+/* The crowd's bar, from the name to the number's slot (100%). */
+.fx-light--fire > u { flex: 1; height: 8px; background: linear-gradient(90deg, #ff8a3c var(--p, 0%), #2a1a12 var(--p, 0%)); }
+.fx-light--fire > span { min-width: calc(10em + 5px); }   /* POPULARITY */
+.fx-light--fire > b { min-width: 4ch; margin-left: 0; text-align: right; }
+.fx-light--fire:not(.is-on, .is-locked) > .fx-ic { opacity: .75; }
+.fx-light--fire.is-locked > .fx-ic { filter: grayscale(1); opacity: .5; }
+.fx-light--fire.is-locked > u { background: none; }
+
+/* ---------- Cash, and the last shuffle beside it ---------- */
+.fx-hud__money {
+  display: grid; grid-template-columns: minmax(0, 1fr) 190px; margin: 3px; background: linear-gradient(180deg, #0d0705, #070403);
+  border: 4px solid var(--fx-brass);
+  box-shadow: 0 0 0 3px var(--fx-wood-edge), inset 0 0 0 3px var(--fx-wood-edge), inset 0 0 26px rgba(240, 198, 116, .18), 4px 4px 0 3px rgba(0, 0, 0, .45);
+}
+.fx-hud__cash {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding-top: 8px;
+  /* The counter ticks up most frames during auto-shuffle: repaint only this box. */
+  isolation: isolate; will-change: transform; contain: layout style;
+}
+.fx-hud__cash > small { position: absolute; left: 10px; top: 9px; color: var(--fx-brass); }
+.fx-hud__led {
+  display: flex; font-size: 68px; line-height: 1; color: #ffd98a;
+  text-shadow: 0 0 6px rgba(255, 190, 80, .7), 0 0 16px rgba(255, 160, 40, .35), 3px 3px 0 #000;
+}
+.fx-hud__led > i { font-style: normal; }
+.fx-coin > .fx-ic { width: 40px; height: 40px; }
+.fx-coin.is-flip { animation: fx-coin-flip .45s ease-out; }
+@keyframes fx-coin-flip { 0% { transform: rotateY(0) scale(1.1); } 100% { transform: rotateY(360deg) scale(1); } }
+
+/* ---------- The strip ----------
+   The goal and the note share one box; a change of turn slides them, once. */
+.fx-hud__strip { grid-column: 1 / -1; overflow: hidden; background: #0b0d14; border: 2px solid var(--fx-brass); box-shadow: 0 0 0 2px var(--fx-wood-edge); }
+.fx-hud__strip > * {
+  position: absolute; inset: 0; box-sizing: border-box; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch;
+  width: 100%; margin: 0; padding: 0; border: 0; font-family: var(--font-title); font-size: 9px; letter-spacing: 0; line-height: 1; white-space: nowrap;
+  transition: transform .35s steps(7), visibility .35s;
+}
+.fx-hud__strip:not(.is-note) > .fx-note { transform: translateY(110%); visibility: hidden; }
+.fx-hud__strip.is-note > .fx-ours { transform: translateY(-110%); visibility: hidden; }
+:is(.fx-ours__name, .fx-ours__count, .fx-note__name, .fx-note__end) { display: grid; align-items: center; padding: 1px 9px 0; font-style: normal; color: var(--fx-ink); background: var(--fx-brass); }
+/* The box is the bar: the hairline after the name is where we are. */
+.fx-ours { cursor: pointer; background: none; border-radius: 0; }
+.fx-ours:focus-visible { outline: 2px solid var(--fx-brass-hi); outline-offset: -4px; }
+.fx-ours__count { background: var(--fx-mint); }
+.fx-ours__share {
+  container-type: inline-size; display: grid; place-items: center; overflow: hidden; border-left: 2px solid var(--fx-brass-hi);
+  font-family: var(--font-body); color: #8d7f6c;
+}
+/* One line, however many zeros: letters of the body font are .4em wide. */
+.fx-ours__share > span { font-size: min(18px, calc(100cqw / var(--n, 60) / .41)); }
+.fx-ours__share b { color: var(--fx-brass-hi); }
+
+.fx-note { --fill: #b9501a; --rest: #3a1608; background: linear-gradient(90deg, var(--fill) var(--p, 0%), var(--rest) var(--p, 0%)); }
+.fx-note__text { align-self: center; overflow: hidden; text-align: center; text-overflow: ellipsis; font-family: var(--font-body); font-size: 19px; line-height: 18px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.fx-note > :is(b, em) { background: #ffcf6a; }
+.fx-note__end { min-width: 4ch; justify-items: center; }
+.fx-note__end:empty { min-width: 0; padding: 0; }
+.fx-note.is-lit > .fx-note__name { background: #fff1c4; }
+.fx-note[data-tone="trial"] { --fill: #a8324a; --rest: #3a0c16; }
+.fx-note[data-tone="trial"] > :is(b, em) { background: #ff9a7c; }
+.fx-note[data-tone="trial"].is-lit > .fx-note__name { background: #ffd8cc; }
+.fx-note[data-tone="gold"] { --fill: #8a6418; --rest: #2a1d08; }
+.fx-note[data-tone="rule"] { --fill: #5f3f86; --rest: #2a1840; }
+.fx-note[data-tone="rule"] > :is(b, em) { background: #c9a6e6; }
+.fx-note[data-tone="error"] { --fill: #a8182c; }
+
+/* Any number of buttons, as tall as the boards together. (Phones: in the dock.) */
+.fx-hud > .fx-hud__btns { grid-auto-rows: minmax(0, 1fr); gap: 6px; }
+.fx-hud > .fx-hud__btns > .fx-hud__help { width: 38px; height: auto; min-height: 0; padding-block: 0; }
+
+/* ---------- Narrower windows ---------- */
+@media (max-width: 1360px) {
+  .fx-hud { grid-template-columns: 124px 250px minmax(0, 1fr) 232px 38px; column-gap: 12px; }
+  .fx-hud__stat { grid-template-columns: 16px 74px auto 1fr; gap: 6px; padding: 0 5px; }
+  .fx-hud__stat > b { font-size: 22px; }
+  .fx-hud__stat > em { font-size: 15px; }
+  .fx-hud__money { grid-template-columns: minmax(0, 1fr) 150px; }
+  .fx-hud__led { font-size: 52px; }
+}
+@media (max-width: 1180px) {
+  .fx-hud { grid-template-columns: 124px minmax(0, 1fr) minmax(0, 1fr) 38px; grid-template-rows: 90px 40px 22px; }
+  .fx-hud__logo { grid-area: 1 / 1; }
+  .fx-hud__money { grid-area: 1 / 2 / auto / 4; }
+  .fx-hud > .fx-hud__btns { grid-area: 1 / 4 / 3; }
+  .fx-hud > .fx-hud__btns > .fx-hud__help { max-height: 42px; }
+  .fx-hud__stats { grid-area: 2 / 1 / auto / 3; }
+  .fx-hud__lights { grid-area: 2 / 3; }
+  :is(.fx-hud__stats, .fx-hud__lights) { grid-auto-flow: column; grid-auto-columns: auto; }
+  .fx-hud__lights { grid-auto-columns: minmax(0, 1fr); }
+  :is(.fx-hud__stat, .fx-light):not([hidden]) ~ :is(.fx-hud__stat, .fx-light) { border-top: 0; border-left: 1px solid #4a3424; }
+  .fx-hud__stat { grid-template-columns: auto auto 1fr; gap: 1px 5px; align-content: center; }
+  .fx-hud__stat > small { order: -1; grid-column: 1 / -1; }
+  .fx-hud__stat > em { justify-self: start; }
+  .fx-hud__stat > b { font-size: 18px; }
+  .fx-light { gap: 6px; padding: 0 7px; }
+  .fx-light > span { display: none; }
+  .fx-ic { width: 14px; height: 14px; }
+}
+@media (max-width: 860px) {
+  .fx-ours__name, .fx-ours__count { padding-inline: 6px; font-size: 8px; }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 600px) {
+  .fx-hud { grid-template-columns: 74px minmax(0, 1fr) minmax(0, 0fr); grid-template-rows: 54px 36px 24px 18px; gap: 5px 6px; padding: 14px 15px 12px; }
+  .fx-hud__logo { --w: 32px; grid-area: 1 / 1; align-self: stretch; }
+  .fx-hud__logo > i { border-width: 2px; }
+  .fx-hud__logo > small { padding: 3px 4px 2px; font-size: 7px; border-width: 1px; }
+  .fx-hud__money { grid-area: 1 / 2 / auto / -1; grid-template-columns: minmax(0, 1fr) 104px; margin: 2px; border-width: 3px; box-shadow: 0 0 0 2px var(--fx-wood-edge), inset 0 0 0 2px var(--fx-wood-edge); }
+  .fx-hud__cash { gap: 6px; padding-top: 10px; }
+  .fx-hud__cash > small { left: 7px; top: 6px; }
+  .fx-hud__led { font-size: 38px; }
+  .fx-coin > .fx-ic { width: 24px; height: 24px; }
+  :is(.fx-hud__stats, .fx-hud__lights) { grid-column: 1 / -1; padding: 2px; border-width: 2px; box-shadow: inset 0 0 0 1px var(--fx-brass-dk); }
+  .fx-hud__stats { grid-row: 2; grid-auto-columns: minmax(0, 1fr); }
+  .fx-hud__stat--unique { min-width: 118px; }
+  .fx-hud__stat > b { min-width: 5ch; font-size: 20px; }
+  .fx-hud__stat > em { font-size: 14px; }
+  .fx-hud__lights { grid-row: 3; grid-auto-columns: minmax(0, 1fr); }
+  .fx-light { gap: 5px; padding: 0 6px; }
+  .fx-light > b { font-size: 18px; }
+  .fx-light--fire > u { height: 6px; }
+  .fx-light--fire.is-locked > u { display: none; }
+  .fx-light--fire.is-locked > b { margin-left: auto; font-size: 16px; }
+  .fx-ic { width: 16px; height: 16px; }
+  .fx-hud__strip { grid-row: 4; }
+  :is(.fx-ours__name, .fx-ours__count, .fx-note__name, .fx-note__end) { padding-inline: 5px; font-size: 7px; }
+  .fx-note__text { font-size: 16px; line-height: 14px; }
+  /* No room for the count and the share at once. */
+  .fx-hud__strip.has-share.is-share > .fx-ours > .fx-ours__count { display: none; }
+  .fx-hud__strip.has-share:not(.is-share) .fx-ours__share > span { visibility: hidden; }
+}
+/* At a table the decks need the room (phone-game.css): the floor shows the
+   lifetime numbers, and the shortest phones squeeze the rest. */
+@media (max-width: 600px) and (max-height: 790px) {
+  .app-table .fx-hud { grid-template-rows: 54px 24px 18px; }
+  .app-table .fx-hud__stats { display: none; }
+  .app-table .fx-hud__lights { grid-row: 2; }
+  .app-table .fx-hud__strip { grid-row: 3; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .app-table .fx-hud { grid-template-rows: 46px 20px 18px; gap: 4px 6px; padding-block: 13px 11px; }
+  .app-table .fx-hud__logo { --w: 27px; }
+  .app-table .fx-hud__cash { padding-top: 7px; }
+  .app-table .fx-hud__cash > small { top: 4px; }
+  .app-table .fx-hud__led { font-size: 29px; }
+  .app-table .fx-hud__last { gap: 3px; }
+  .app-table .fx-hud__last > b { font-size: 24px; }
+  .app-table .fx-coin > .fx-ic { width: 20px; height: 20px; }
+  .app-table .fx-light > .fx-ic { width: 14px; height: 14px; }
+}
+@media (max-width: 385px) {
+  .fx-hud { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 0fr); column-gap: 4px; padding-inline: 13px; }
+  .fx-hud__logo { --w: 28px; }
+  .fx-hud__logo > small { padding-inline: 2px; font-size: 6px; }
+  .fx-hud__money { grid-template-columns: minmax(0, 1fr) 97px; }
+  .fx-hud__led { font-size: 34px; }
+  .fx-hud__cash { gap: 3px; }
+  .fx-coin > .fx-ic { width: 20px; height: 20px; }
+  .fx-hud__stat { padding: 0 3px; gap: 1px 3px; }
+  .fx-hud__stat > b { font-size: 18px; }
+  .fx-light { padding: 0 4px; gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-coin.is-flip { animation: none; }
+  .fx-hud__strip > * { transition: none; }
+}

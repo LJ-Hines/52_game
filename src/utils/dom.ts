@@ -131,3 +131,11 @@ export function replaceChildren(parent: Node, ...children: Child[]): void {
   clearNode(parent);
   for (const c of children) appendChild(parent, c);
 }
+
+/** Write text only when it changed (a same-text write still invalidates layout). */
+export function setText(el: HTMLElement, text: string): void {
+  if (el.textContent === text) return;
+  // Edit the text in place: swapping it for a new one lays out more of the page.
+  const only = el.childNodes.length === 1 ? el.firstChild! : null;
+  if (only?.nodeType === Node.TEXT_NODE) only.nodeValue = text; else el.textContent = text;
+}
