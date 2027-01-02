@@ -27,7 +27,7 @@ import { TABLE_DECK_COUNT, charmSummary } from '../../game/tables';
 import { formatMoney } from '../../utils/format';
 import { StepsModal } from '../StepsModal';
 import { selectTalent } from '../TalentLedger';
-import { openOfficePage } from './ManagePanel';
+import { openOfficePage, showSpareCharm } from './ManagePanel';
 import type { Destination } from '../NewsBubble';
 import { goalProgress, goalText, progressText } from '../../game/bonusRun';
 import { currentGuideStep, stepOnCard, type GuideLink } from '../../game/guide';
@@ -183,7 +183,10 @@ export function GamePanel({ state, engine, purchases, onOpenShop, onOpenView, on
     if (document.querySelector('.fx-case')) return;
     document.body.appendChild(RewardBoxModal({
       state,
-      onManage: (charm) => onGoTo?.({ view: 'manage', office: 'charms', find: `.fx-charm[data-charm="${charm.id}"]` }),
+      onManage: (charm) => {
+        showSpareCharm(charm.id);
+        onGoTo?.({ view: 'manage', office: charm.tableId === null ? 'charms' : 'tables', find: `.fx-srow[data-charms~="${charm.id}"], .fx-charm[data-charm="${charm.id}"]` });
+      },
     }));
   }
   function openStaffBrief(role: StaffRole): void {
