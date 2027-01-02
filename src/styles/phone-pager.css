@@ -102,20 +102,12 @@
   /* Hall of Fame */
 
   .fx-paged .fx-podium { gap: 6px; }
-  .fx-paged .fx-ranks__row { padding-block: 3px; }
   .fx-paged .fx-board { gap: 7px; padding: 7px 8px; }
   .fx-paged .fx-board.fx-pool { gap: 3px; }
   .fx-paged .fx-pool__label { font-size: 19px; }
   .fx-paged .fx-pool__odds { font-size: 17px; line-height: 1; }
   .fx-paged .fx-charm__pick { padding-inline: 3px; }
 
-  /* The Ledger */
-  .fx-paged .fx-ledger__line { min-height: 22px; font-size: 18px; line-height: 1.1; }
-  .fx-paged .fx-shelf--dev .fx-paper__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .fx-paged .fx-shelf--dev .fx-paper__btn { padding: 7px 3px; font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: .95; }
-  .fx-paged .fx-shelf--dev .fx-paper { gap: 6px; padding: 7px; }
-  .fx-paged .fx-shelf--dev .fx-paper > p { display: none; }
-  .fx-paged .fx-paper p { font-size: 16px; line-height: 1; }
 
   /* ---------- The bar ---------- */
   .fx-paged.has-pager > .fx-pager {
@@ -227,7 +219,6 @@
   /* The boards repeat numbers shown right above, and tiers on the next page. */
   .fx-paged .fx-front__purse { padding-block: 2px 1px; }
   .fx-paged .fx-front__purse b { font-size: min(18px, calc(100cqi / (var(--chars, 4) * .405))); line-height: 16px; }
-  .fx-paged .fx-ledger__line { min-height: 19px; }
   .fx-paged .fx-board { gap: 4px; padding: 5px 7px; }
   .fx-paged .fx-board.fx-pool { padding-top: 11px; }
   .fx-paged .fx-board .fx-pool__value { font-size: 20px; }

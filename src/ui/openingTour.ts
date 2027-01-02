@@ -145,7 +145,7 @@ export function leaderboardSteps(state: GameState): TutorialStep[] {
   const { profile } = state;
   return [{
     id: 'board',
-    target: '.leaderboard-view :is(.fx-fame__stage, .fx-shelf[data-shelf="board"] .fx-shop__empty)',
+    target: '.leaderboard-view :is(.fx-fame__stage, .fx-shop__empty)',
     placement: 'top',
     view: 'leaderboard',
     board: 'ranks',

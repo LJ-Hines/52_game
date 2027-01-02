@@ -132,18 +132,8 @@ button.fx-tagbox:not(:disabled):hover { box-shadow: var(--fx-frame-sm), inset 0 
   .fx-modal__choice.fx-tagbox { padding: 16px 10px 9px; }
 
   /* Tabs */
-  .fx-paged .fx-ledger__page.fx-tagbox { padding: 15px 10px 8px; }
-  .fx-paged .fx-shelf--dev .fx-paper.fx-tagbox { padding: 16px 9px 9px; }
-  /* The sound switches: as many boxes to a page as will fit. */
-  .fx-paged .fx-shelf--sound .fx-shelf__free { row-gap: 14px; }
-  .fx-paged .fx-shelf--sound .fx-paper.fx-tagbox { gap: 8px; padding: 15px 10px 8px; }
-  .fx-paged .fx-paper__sfx { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
-  .fx-paged .fx-paper__sfx .fx-paper__toggle { min-height: 27px; font-size: 18px; line-height: .9; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
-  .fx-paged .fx-paper__sfx .fx-paper__toggle { min-height: 24px; }
-  .fx-paged .fx-shelf--sound .fx-paper--wide.fx-tagbox { padding: 13px 10px 4px; }
-  .fx-paged .fx-paper__tip { display: none; } /* the MUSIC box fits without it */
 }
 @media (prefers-reduced-motion: reduce) { .fx-front__purse.is-meter { transition: none; } }
 

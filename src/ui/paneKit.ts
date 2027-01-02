@@ -5,7 +5,6 @@
  *   PaneFront   striped awning, lit sign, "purses" (headline numbers),
  *               and a toolbar row for tabs / filters.
  *   shelf       a section: coloured sign, contents, wooden plank.
- *   segmented   a row of toggle buttons (filters, board pickers).
  *   liveRender  rebuilds a host only when its content key changes, and
  *               never while the player is pressing a button or typing in
  *               it (so clicks land and inputs keep focus).
@@ -150,31 +149,6 @@ export function popWindow(art: HTMLElement, o: { kind: string; badge?: string; n
     label('fx-prod__badge', o.badge),
     label('fx-popwin__note', o.note),
     label('fx-prod__stamp', o.stamp));
-}
-
-/** Toggle-button group. Returns the group and a sync(active) to restyle. */
-export function segmented<T extends string>(
-  label: string,
-  options: { id: T; label: string }[],
-  onPick: (id: T) => void,
-): { el: HTMLElement; sync(active: T, labels?: Partial<Record<T, string>>): void } {
-  const btns = options.map((opt) => h('button', {
-    class: 'fx-front__filter', type: 'button', dataset: { id: opt.id },
-    onClick: () => onPick(opt.id),
-  }, opt.label) as HTMLButtonElement);
-  return {
-    el: h('div', { class: 'fx-front__filters', role: 'group', aria: { label } }, ...btns),
-    sync(active, labels) {
-      btns.forEach((b, i) => {
-        const id = options[i]!.id;
-        const on = id === active;
-        b.classList.toggle('is-on', on);
-        b.setAttribute('aria-pressed', String(on));
-        const text = labels?.[id] ?? options[i]!.label;
-        if (b.textContent !== text) b.textContent = text;
-      });
-    },
-  };
 }
 
 /**

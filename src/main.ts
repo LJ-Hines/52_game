@@ -50,6 +50,7 @@ import './styles/fame.css';
 import './styles/shop.css';
 import './styles/trophies-hands.css';
 import './styles/vault-workshop.css';
+import './styles/ledger.css';
 import './styles/back-room.css';
 import './styles/back-office.css';
 import './styles/job-board.css';

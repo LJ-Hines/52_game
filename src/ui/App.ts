@@ -233,10 +233,8 @@ export class App {
       },
       onOpenSound: () => {
         this.setView('stats');
-        const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf--sound');
-        if (!el) return;
-        turnToPageWith(el);
-        if (!this._phoneMq.matches) el.scrollIntoView({ block: 'start' });
+        const el = this.viewHost.querySelector<HTMLElement>('.fx-shelf.fx-shelf--sound');
+        if (el) turnToPageWith(el);
       },
     });
     // On phones the tab strip collapses into a GAME button that is always

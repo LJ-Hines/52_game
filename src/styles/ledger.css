@@ -1,0 +1,40 @@
+/* =====================================================================
+   ledger.css: the Stats tab (panels/StatsPanel.ts), in the Shop's frame
+   (shop.css), and the pages a tall section is cut into on phones
+   (ui/sectionPages.ts).
+   ===================================================================== */
+.fx-cut { display: none !important; }
+.view--stats { --aw1: #3f5a3c; --aw2: #efe6cc; }
+.fx-shelf--me { --acc: #9db38c; }
+.fx-shelf--found { --acc: #6fb0a6; }
+.fx-store :is(.fx-shelf--sound, .fx-shelf--effects) { --acc: #f0c674; }
+.fx-store .fx-shelf--effects { --acc: #e8a36a; }
+.fx-shelf--settings { --acc: #9cc6ff; }
+.fx-shelf--save { --acc: #c8d0d8; }
+.fx-store :is(.fx-shelf--dev) { --acc: #e85d75; }
+:is(.view--stats, .leaderboard-view) .fx-store__pic canvas:not(.fx-prod__art) { width: 36px; height: 36px; padding: 0; background: none; border: 0; object-fit: contain; image-rendering: pixelated; }
+.view--stats .fx-shelf__free { padding-inline: 0; }
+.view--stats .fx-store__counter .fx-tagbox { --tag: var(--acc); }
+
+@media (min-width: 901px) { .view--stats .fx-shelf--found > .fx-shelf__free { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+
+@media (max-width: 600px) {
+  :is(.view--stats, .leaderboard-view) .fx-store__pic canvas:not(.fx-prod__art) { width: 28px; height: 28px; }
+  .fx-store__counter .fx-vault__pages { margin-top: auto; }
+  .view--stats .fx-shelf__free.fx-shelf__free { grid-template-columns: minmax(0, 1fr); row-gap: 15px; padding-top: 6px; }
+  .view--stats .fx-tagbox:is(.fx-paper, .fx-ledger__page) { gap: 8px; padding: 15px 9px 9px; }
+  .view--stats .fx-ledger__page.fx-tagbox { gap: 2px; }
+  .view--stats .fx-ledger__line { min-height: 23px; font-size: 18px; line-height: 1.1; }
+  .view--stats .fx-paper__aside { display: none; }
+  .view--stats .fx-paper p { font-size: 17px; line-height: 1; }
+  .view--stats .fx-paper__toggle { font-size: 18px; line-height: 1; }
+  .view--stats .fx-paper__sfx { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+  .view--stats .fx-paper__sfx .fx-paper__toggle { min-height: 27px; line-height: .9; }
+  .view--stats .fx-shelf--dev .fx-paper__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .view--stats .fx-shelf--dev .fx-paper__btn { padding: 7px 3px; font-family: var(--font-body); font-size: 15px; letter-spacing: 0; line-height: .95; }
+  .view--stats .fx-shelf--dev .fx-paper > p { display: none; }
+}
+@media (max-width: 600px) and (max-height: 690px) {
+  .view--stats .fx-ledger__line { min-height: 21px; }
+  .view--stats .fx-paper__sfx .fx-paper__toggle { min-height: 24px; }
+}
