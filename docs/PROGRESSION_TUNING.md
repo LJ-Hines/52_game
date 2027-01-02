@@ -1376,3 +1376,28 @@ Level 4 first comes in run 4, at 10 tables. A first level at $500K (x8) came at 
 The break between jobs starts at 10 minutes (was 5) and each Job Master tier takes 1 minute off (was 30 s), so 5 minutes
 at the best (was 2:30). Job Master's tiers are 3 / 5 / 10 / 20 / 50 finished jobs (were 5 / 10 / 15 / 20 / 25); tiers
 already claimed are kept. The Boss's Favourite bounty asks for 5 and 10 jobs in a run (was 5 and 15) to match.
+
+## v43: The talent map (Jan 2027)
+
+The Talent Ledger is a map: 52 cards (23 talents from before at the same prices, 29 new) and 1-chip steps between them,
+474 chips in all (was 250). House Edge no longer holds the rest back. Kings change the rules and work one at a time.
+Talents live in `angelPrestige.ts`, their places in `talentMap.ts`, and what they do in `talentFx.ts`.
+
+`CHAIN_MIN=10 VISITORS=1 SHOP=1 ROTATE=1 TAPS=1.5,0.3 PATTERN=1,2,2,2 npx tsx scripts/sim-campaign.ts 2 14`, one
+playthrough of each, with the real talents. The bot buys from a list, a step at a time:
+
+| Run | Before | Old favourites first | All or Nothing first | The Boutique first |
+|---|---:|---:|---:|---:|
+| 1 | 2.7 h | 2.8 h | 2.7 h | 2.8 h |
+| 3 | 2.8 h | 2.8 h | 2.8 h | 2.8 h |
+| 5 | 1.8 h | 1.6 h | 2.0 h | 1.8 h |
+| 7 | 1.5 h | 1.5 h | 1.7 h | 1.6 h |
+| 10 | 80 min | 84 min | 1.5 h | 87 min |
+| 12 | 74 min | 78 min | 87 min | 84 min |
+
+Skipping More Tables 3 and Hand Upgrades to save for a King is slow (runs 4 to 8 stay around 3 h).
+With everything learned (`ALL=1 KING=…`) a run takes 51 min with All or Nothing or The Conductor, 52 with
+Open House and 45 in The Boutique; with only the old talents (`ALL=old`) 58 to 65 min.
+
+The Boutique first paid x2 and dealt at the normal speed. Late runs took 2.3 h, as 6 tables find hands at half the
+speed of 12. Now its tables deal twice as fast instead.

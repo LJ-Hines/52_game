@@ -40,6 +40,8 @@ export interface HighlightedCard {
   /** Number of cards in this hand (2/3/4 for sweep runs, 5 for poker windows).
    *  Used by the UI to size the hand label so it spans the full hand. */
   cardCount: number;
+  /** A near miss that pays like `handType` without being one (So Close). */
+  near?: boolean;
 }
 
 /** Per-hand summary record produced by the detector — useful for animations & analytics. */
@@ -53,6 +55,8 @@ export interface ScoredHand {
   score: number;
   /** Suit of the first card — useful for per-suit flush categorization. */
   leadSuit: Suit;
+  /** A near miss that pays like `type` without being one (So Close). */
+  near?: boolean;
 }
 
 export interface ShuffleOutcome {

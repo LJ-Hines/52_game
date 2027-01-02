@@ -21,7 +21,8 @@ import { SET_IDS } from './sets';
 import type { SfxId } from './sfxSettings';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
-import { CHALLENGE_TABLES, PAYOUT_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
+import { payoutTables, kingNow } from './talentFx';
+import { CHALLENGE_TABLES, TABLE_DECK_COUNT, TABLE_SLOT_COUNT } from './tables';
 import { TRIALS, HAND_TRIAL_PER_TYPE, handTrialWorth, seatedTableId, type TrialId } from './trials';
 import { STAFF_ROLES, handUpgradesOn, staffRuledOut, staffTablesNeeded, type StaffRole } from './visitors';
 
@@ -125,6 +126,7 @@ export function challengesHint(s: GameState): string {
 /** Why the floor can't take another table yet. */
 export function tableCapHint(s: GameState): string {
   if (ruleOn(s, 'one_table')) return ruleReason(s);
+  if (kingNow(s) === 'the_boutique') return `The Boutique holds ${s.tableCap} tables this run`;
   return s.platinumUnlocked
     ? `Learn ${ANGEL_UPGRADES.more_tables!.name} in the Talent Ledger`
     : `The floor holds ${s.tableCap} tables for now. Find every poker hand to learn how to open more`;
@@ -132,7 +134,7 @@ export function tableCapHint(s: GameState): string {
 /** What 10 tables is worth, for a player who hasn't been there: that it lasts,
  *  not what it is. Null once they know. */
 export function tenTablesHint(s: GameState): string | null {
-  const need = STAFF_ROLES.casino.tablesNeeded;
+  const need = staffTablesNeeded(s, 'casino');
   if (s.staffMet.casino || !s.platinumUnlocked || staffRuledOut(s, 'casino')) return null;
   if (s.tables.length >= need) return `You have ${need} tables. Hire the job applicant before you cash out: it brings something new on every table, yours for good.`;
   const have = `${s.tables.length} of ${need} tables open. `;
@@ -175,7 +177,7 @@ export function shopMystery(s: GameState, id: string, lockReason?: string): stri
     case 'straight':
     case 'full_house': {
       if (payoutsKnown(s)) return null;
-      return ruleTableCap(s) < PAYOUT_TABLES ? `${ruleReason(s)}.` : `Open ${PAYOUT_TABLES} tables ${FIND_OUT}.`;
+      return ruleTableCap(s) < payoutTables(s) ? `${ruleReason(s)}.` : `Open ${payoutTables(s)} tables ${FIND_OUT}.`;
     }
     case 'lucky_slot': return staffKnown(s, 'pit') ? null : staffHint(s, 'pit');
     case 'rush_boost':

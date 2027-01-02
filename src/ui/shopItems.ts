@@ -4,6 +4,7 @@
  * tab and the Quick Shop beside the game stage, so both always agree on
  * what costs what and what can be bought.
  */
+import { stepSpeed } from '../game/angelPrestige';
 import { LUCKY_SLOT_UPGRADES, luckyExtra, luckySlotCost, luckySlots } from '../game/challenges';
 import { ruleBlocksMultiHand, ruleOn, ruleReason } from '../game/houseRules';
 import { maxMultiHandTier } from '../game/sets';
@@ -207,8 +208,9 @@ function allShelves(state: GameState, purchases: Purchases, actions: Map<string,
     const lvl = state.shop.autoShuffleSpeedTier;
     const max = ECONOMY.autoShuffleSpeedMaxTier;
     const vel = state.angel.levels['velocity'] ?? 0;
-    const now = computeAutoInterval(lvl, vel) / 1000;
-    const next = computeAutoInterval(Math.min(max, lvl + 1), vel) / 1000;
+    const steps = stepSpeed(state.angel.levels);
+    const now = computeAutoInterval(lvl, vel, undefined, steps) / 1000;
+    const next = computeAutoInterval(Math.min(max, lvl + 1), vel, undefined, steps) / 1000;
     speedItems.push({
       id: 'speed', icon: '⚡', title: 'Auto Speed',
       effect: lvl >= max ? `Top speed: ${now.toFixed(2)}s` : `${now.toFixed(2)}s → ${next.toFixed(2)}s per shuffle`,

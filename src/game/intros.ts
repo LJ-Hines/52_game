@@ -21,12 +21,13 @@ import { POOL_MIN_OWN } from './milestones';
 import { AUTO_KINDS, autoBuys, autoOwned, forgeOwned } from './prestigePerks';
 import { shopUnlockState } from './shopUnlocks';
 import type { GameState } from './state';
+import { kingsLearned } from './talentFx';
 import { TABLE_DECK_COUNT } from './tables';
 import { handUpgradesOn } from './visitors';
 
 export const INTRO_IDS = [
   // Answers to something the player just did come first.
-  'multi_hand', 'jackpot', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
+  'multi_hand', 'jackpot', 'first_chip', 'auto_shuffle', 'chain', 'first_charm', 'payouts', 'challenges', 'daily_push', 'hand_upgrades', 'talent_map', 'kings', 'talent_reset', 'automation', 'auto_buy', 'moving_day', 'charm_forge',
   // Then what opened up by itself, roughly in the order it does.
   'table_types', 'bounties', 'two_books', 'house_rules', 'tip_jar', 'stay_or_go', 'one_table', 'bonus_runs', 'daily_wanted', 'shared_goal', 'full_floor',
 ] as const;
@@ -72,9 +73,17 @@ export const INTROS: Record<IntroId, IntroDef> = {
   // 2027, so older saves are shown it as well.
   talent_reset: {
     name: 'Resetting talents', prompt: true,
-    due: (s) => !s.bonusRun && (perkLevel(s.angel.levels, 'seed_money') > 0 || perkLevel(s.angel.levels, 'velocity') > 0),
+    due: (s) => !s.bonusRun && (introSeen(s, 'talent_map') && Object.values(s.angel.levels).filter((l) => l > 0).length >= 4),
     met: () => false,
   },
+  // Once the way into every suit is open. The ledger was a smaller tree until
+  // January 2027, so older saves are shown it as well.
+  talent_map: {
+    name: 'The talent map', prompt: true,
+    due: (s) => !s.bonusRun && perkLevel(s.angel.levels, 'more_tables') >= 2,
+    met: () => false,
+  },
+  kings: { name: 'Kings', prompt: true, due: (s) => !s.bonusRun && kingsLearned(s).length > 0, met: () => false },
   automation: { name: 'Automation', prompt: true, due: (s) => AUTO_KINDS.some((k) => autoOwned(s, k)) },
   auto_buy: { name: 'Auto-buy switches', due: autoBuys },
   moving_day: { name: 'Moving Day', prompt: true, due: keepTableOwned },

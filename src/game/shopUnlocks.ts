@@ -18,7 +18,7 @@ import { ACHIEVEMENTS } from './achievements';
 import { ruleReason, ruleTableCap } from './houseRules';
 import { SET_TUNING } from './sets';
 import type { GameState } from './state';
-import { PAYOUT_TABLES } from './tables';
+import { payoutTables } from './talentFx';
 
 export type ShopUnlockId =
   | 'multi_hand'
@@ -70,13 +70,14 @@ const ACHIEVEMENT_GATE: Partial<Record<ShopUnlockId, { ach: string; tier: number
 export function shopUnlockState(state: GameState, id: ShopUnlockId): UnlockState {
   // ---- The table payout upgrades open with the 7th table (Dec 2026) ----
   if (id === 'flush_2x' || id === 'straight_2x' || id === 'full_house_2x') {
-    if (ruleTableCap(state) < PAYOUT_TABLES) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
-    return state.tables.length >= PAYOUT_TABLES
+    const need = payoutTables(state);
+    if (ruleTableCap(state) < need) return { ok: false, badge: ruleReason(state), reason: ruleReason(state) };
+    return state.tables.length >= need
       ? { ok: true, badge: '', reason: '' }
       : {
           ok: false,
-          badge: `OPEN ${PAYOUT_TABLES} TABLES`,
-          reason: `Open ${PAYOUT_TABLES} tables to unlock payout upgrades.`,
+          badge: `OPEN ${need} TABLES`,
+          reason: `Open ${need} tables to unlock payout upgrades.`,
         };
   }
 

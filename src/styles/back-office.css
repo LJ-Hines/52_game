@@ -142,13 +142,12 @@
 .fx-forge__btn:disabled em { color: var(--text-dim); }
 
 /* ---------- The Talent Ledger in its section ----------
-   The book is as tall as the room; only the tree scrolls, inside its page. */
+   The book is as tall as the room, and the map fills its left page. */
 .view--manage .fx-shelf--mg-talents { padding: 3px; }
 .fx-shelf--mg-talents > .fx-tl { flex: 1 1 0; min-height: 540px; box-sizing: border-box; display: flex; max-width: none; padding: 20px 24px 22px; background-position: 9px 8px, 0 0, 0 0, 0 0; background-size: calc(100% - 18px) calc(100% - 16px), auto, auto, auto; border: 0; box-shadow: none; }
 .fx-tl .fx-tl__book { flex: 1; min-width: 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .fx-tl .fx-tl__page { min-width: 0; min-height: 0; }
-.fx-tl .fx-tl__page.is-left { display: flex; flex-direction: column; padding-bottom: 6px; }
-.fx-tl .fx-tl__scroll { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #a8986e transparent; }
+.fx-tl .fx-tl__page.is-left { display: flex; flex-direction: column; }
 .fx-tl .fx-tl__page.is-right { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #a8986e transparent; }
 .fx-shelf--mg-talents :is(.fx-tl__pen, .fx-tl__chips) { display: none; }
 
@@ -270,13 +269,12 @@
   .fx-forge__btn em { font-size: 8px; }
 
   .view--manage .fx-shelf--mg-talents { padding: 3px; }
-  .fx-shelf--mg-talents > .fx-tl { --ring: 42px; --tier-h: 94px; min-height: 0; margin: 0; padding: 5px; background-position: 2px 2px, 0 0, 0 0, 0 0; background-size: calc(100% - 4px) calc(100% - 4px), auto, auto, auto; }
+  .fx-shelf--mg-talents > .fx-tl { --ring: 42px; min-height: 0; margin: 0; padding: 5px; background-position: 2px 2px, 0 0, 0 0, 0 0; background-size: calc(100% - 4px) calc(100% - 4px), auto, auto, auto; }
   .fx-shelf--mg-talents .fx-tl__book { padding: 5px 5px 7px; box-shadow: inset 0 0 0 2px #7d3a26; }
   .fx-shelf--mg-talents .fx-tl__page.is-left { padding: 2px 2px 0; }
   .fx-shelf--mg-talents .fx-tl__account { padding: 5px 6px; gap: 7px; }
   .fx-shelf--mg-talents .fx-tl__reset { padding: 8px 6px 7px; font-size: 8px !important; border-width: 2px; }
   .fx-shelf--mg-talents .fx-tl__entry { padding: 5px; }
-  .fx-shelf--mg-talents .fx-tl__node b { font-size: 14px; padding: 0; }
   .fx-shelf--mg-talents .fx-tl__bar .fx-tl__learn { padding: 6px 7px 7px; font-size: 8px !important; }
   .fx-shelf--mg-talents .fx-tl__more { --ring: 36px; gap: 6px; }
   .fx-shelf--mg-talents .fx-tl__more b { font-size: 18px; }
@@ -295,7 +293,6 @@
   .fx-ltable:not(.fx-pop) { min-height: 20px; }
   .fx-srows { --line-h: 32; grid-auto-rows: minmax(32px, 42px); gap: 3px; }
   .view--manage .fx-vault__pages, .view--manage .fx-vault__pages > * { height: 26px; }
-  .fx-shelf--mg-talents > .fx-tl { --tier-h: 88px; }
 }
 @media (max-width: 600px) and (max-height: 690px) {
   .fx-ltable:not(.fx-pop) .fx-ltable__head > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

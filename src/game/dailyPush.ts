@@ -25,7 +25,7 @@ import { chainSpeedOf } from './comboLapse';
 import { dateKeyFor, seededRng } from './dailyHands';
 import { LESSONS } from './floorManager';
 import { autoOwned } from './prestigePerks';
-import { rushUnlocked } from './rushHour';
+import { openHouse, rushUnlocked } from './rushHour';
 import type { GameState } from './state';
 import { TRIAL_IDS, TRIAL_TIERS } from './trials';
 
@@ -85,7 +85,7 @@ export const PUSH_MISSIONS: Record<PushId, PushDef> = {
   },
   rush: {
     icon: '★', goal: 1, label: 'See a Rush Hour through', how: 'Keep shuffling to fill popularity',
-    open: rushUnlocked,
+    open: (s) => rushUnlocked(s) && !openHouse(s),
   },
   pit: {
     icon: '◎', goal: 1, label: 'Win a Pit Boss job', how: 'Talk to him on the floor',

@@ -12,7 +12,8 @@ import { addTips, tipClock, tableBoost, trackHotSpree } from './floorManager';
 import { challengeBefore, challengeAfter, feedJackpot } from './challenges';
 import { luckyMults } from './luckyCharms';
 import { FEATURES } from './features';
-import { chainCap, chainSpeedOf, settleCombo } from './comboLapse';
+import { chainCap, chainMult, chainSpeedOf, settleCombo } from './comboLapse';
+import { TALENT, conductorMult, has, kingNow, luckyBonus, onTableDealt, tablePace, talentTick, type TalentTick } from './talentFx';
 import { tickManualClick, computeMultiplier } from './combo';
 import { detectMoments, MOMENTS, type MomentId } from './moments';
 import { ingestHands as ingestHandCollection, collectionComplete, decodeHand, indexToCard } from './handCollection';
@@ -92,6 +93,8 @@ interface TickContext {
   trial: ReturnType<typeof trialHandMods>;
   /** The run's House Rule + rewards of beaten ones. */
   rule: ReturnType<typeof ruleHandMods>;
+  /** What the January 2027 talents add (talentFx.ts). */
+  talents: TalentTick;
   /** Bonus Runs: the boost in force, and what earlier runs won. */
   bonus: number;
 }
@@ -145,7 +148,8 @@ export class ShuffleEngine {
   /** Rotating sample cursor per table id. */
   private readonly sampleCursor = new Map<number, number>();
 
-  private _tickContext(): TickContext {
+  /** `live`: false for time away, when bonuses on a clock rest. */
+  private _tickContext(live = true): TickContext {
     const { state } = this;
     return {
       angelEff: computeAngelEffects(state.angel.levels, state.angel.angelsLifetime),
@@ -159,6 +163,7 @@ export class ShuffleEngine {
       fortune: activeFortune(state),
       trial: trialHandMods(state),
       rule: ruleHandMods(state),
+      talents: talentTick(state, live),
       bonus: bonusPayMult(state) * (doubleCashOn(state) ? 2 : 1),
     };
   }
@@ -188,18 +193,21 @@ export class ShuffleEngine {
     const setMults = ctx.setMults;
     const achMults = ctx.achMults;
     const fortune = ctx.fortune;
+    const talents = ctx.talents;
     const fullHousePay = payoutMult(table, 'Full House');
     return {
       flushBonusBySuit: ctx.flushBonusBySuit,
       // This table's payout upgrade (Flush / Straight here, Full House below).
       flushMultiplier: payoutMult(table, 'Flush'),
       straightMultiplier: payoutMult(table, 'Straight'),
+      nearMiss: talents.soClose,
+      bestHandMult: talents.star,
       handsPerLineLimit: 1 + table.multiHand + ctx.bonusHands,
       // Stack the manual combo multiplier on top of angel income mult.
       // …and this table's level bonus (every upgrade lifts the whole table).
       // …and Rush Hour (every table, while the crowd is in).
       // …and the all-payouts achievements (Rich Player, Unique Finder).
-      globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(table)
+      globalMultiplier: ctx.angelEff.incomeMult * comboMult * tableLevelMult(charms.length) * tableBoost(state, table) * talents.pay(table)
         * ctx.rush * ctx.achPayout * ctx.bonus * ruleTableMult(state, table.id),
       // Stacks (multiplicative across these three knobs):
       //   1) Hand Upgrade tier multiplier (per row, per suit for flush)
@@ -222,6 +230,8 @@ export class ShuffleEngine {
           * (handType === 'Full House' ? fullHousePay : 1)
           // 5) The Fortune Teller's card.
           * (fortune?.hand === handType ? fortune.mult : 1)
+          // …and the hand that's overdue.
+          * (talents.overdue === handType ? TALENT.overdueMult : 1)
           // 6) Challenges: the running handicap and beaten-tier rewards.
           * (trialMult ? trialMult(handType, cards) : 1)
           // 7) House Rules: the one this run is under and beaten ones' rewards.
@@ -311,21 +321,31 @@ export class ShuffleEngine {
    * Perform a manual shuffle (all lines at once). The combo multiplier is
    * applied **only** to manual shuffles; auto-shuffles bypass it.
    */
-  shuffleAll(opts: { silent?: boolean; manual?: boolean } = {}): void {
+  shuffleAll(opts: { silent?: boolean; manual?: boolean; second?: number } = {}): { gained: number; decks: number } {
     const { state } = this;
     // Roll the daily over now so per-line increments and the post-batch
     // _tickDaily reset both reference the same set of objectives.
     state.ensureDailyFresh();
     const manual = opts.manual !== false; // default true
     noteRushShuffle();
-    if (manual) trackHotSpree(state);
-    let comboMult = 1;
+    // Second Helping deals a shuffle again, at the same pay.
+    const second = opts.second !== undefined;
+    if (manual && !second) trackHotSpree(state);
+    let comboMult = opts.second ?? 1;
+    let again = false;
     // The chain only runs once the Shuffle Chain is bought in the Pro Shop.
-    if (manual && state.shop.comboUnlocked) {
+    if (!manual) {
+      // The Conductor lets Auto-Shuffle in on the player's chain.
+      if (state.shop.comboUnlocked && kingNow(state) === 'conductor') {
+        settleCombo(state);
+        comboMult = conductorMult(state, chainMult(state));
+      }
+    } else if (!second && state.shop.comboUnlocked) {
       // Slides first, if the player stopped for too long.
       settleCombo(state);
       const bestBefore = state.combo.bestChain;
       comboMult = tickManualClick(state.combo, Date.now(), chainCap(state), chainSpeedOf(state));
+      again = has(state, 'second_helping') && state.combo.count % TALENT.secondEvery === 0;
       // A new best chain goes straight onto the leaderboard.
       if (state.combo.bestChain > bestBefore) this.lbForce = true;
       state.events.emit('comboChange', {
@@ -334,7 +354,7 @@ export class ShuffleEngine {
       });
     }
     // The Shuffler's bonus: shuffles by hand only, on top of the chain.
-    if (manual) comboMult *= boostMult(state) * touchMult(state);
+    if (manual && !second) comboMult *= boostMult(state) * touchMult(state);
 
     let totalGained = 0;
     const paidBy: PaidBy = {};
@@ -361,6 +381,8 @@ export class ShuffleEngine {
     // One-table challenges count one kind of hand, at the open table.
     const countHand = trialHand(state);
     let trialHands = 0;
+    /** What Royal Treatment pays for this shuffle. */
+    let treat = 0;
     for (const table of state.tables) {
       // Skeleton Crew and one-table challenges: only the table you sit at plays.
       if (trialTableClosed(state, table.id)) { table.lastShuffleGain = 0; table.lastTopHand = null; continue; }
@@ -371,8 +393,12 @@ export class ShuffleEngine {
       let bestHand: HandType | null = null;
       let bestCards: Card[] = [];
       const N = table.lines.length;
+      // A Rush Job deals its table twice each time, and so does the Boutique.
+      const pace = tablePace(state, table);
+      const deals = N * pace;
+      let big = 0;
       const sampled = sampling && table.id !== focusId && table.id !== state.activeTableId && N > FLOOR_SAMPLE_DECKS;
-      const k = sampled ? FLOOR_SAMPLE_DECKS : N;
+      const k = sampled ? FLOOR_SAMPLE_DECKS * pace : deals;
       const start = sampled ? (this.sampleCursor.get(table.id) ?? 0) % N : 0;
       if (sampled) this.sampleCursor.set(table.id, (start + k) % N);
       const detectOpts = this._detectOptions(ctx, table, comboMult);
@@ -387,14 +413,15 @@ export class ShuffleEngine {
         const applyConsumables = manual && i === 0 && table.id === state.activeTableId;
         const out = this._shuffleLine(line, comboMult, { applyConsumables, table, ctx, detectOpts });
         sampleGain += line.lastScore;
-        addPaid(paidBy, out.hands, N / k);
+        big += out.big;
+        addPaid(paidBy, out.hands, deals / k);
         addPaid(tablePaid, out.hands);
         if (countHand) {
-          trialHands += out.hands.filter((sh) => boostShare(countHand, sh.type, []) > 0).length * handTrialWorth(countHand, table);
+          trialHands += out.hands.filter((sh) => !sh.near && boostShare(countHand, sh.type, []) > 0).length * handTrialWorth(countHand, table);
         }
         for (const sh of out.hands) {
-          if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (N / k);
-          if (sh.cardCount !== 5) continue;
+          if (fortune?.hand === sh.type) fortuneExtra += sh.score * (1 - 1 / fortune.mult) * (deals / k);
+          if (sh.cardCount !== 5 || sh.near) continue;
           const r = HAND_RANK[sh.type] ?? 0;
           if (r > bestRank || (r === bestRank && sh.score > bestScore)) {
             bestRank = r;
@@ -414,14 +441,15 @@ export class ShuffleEngine {
       if (sampled) {
         this.hitTallies.pop();
         // Scale the sampled decks' counters up to the whole table.
-        this._applyScaled(snapBefore!, this._snap(), tally, N / k - 1);
-        rollBonusRoyals(state, N - k);
-        tableGain = sampleGain * (N / k);
+        this._applyScaled(snapBefore!, this._snap(), tally, deals / k - 1);
+        rollBonusRoyals(state, deals - k);
+        tableGain = sampleGain * (deals / k);
       } else {
         tableGain = sampleGain;
       }
+      treat = Math.max(treat, onTableDealt(state, table, big, deals - k));
       totalGained += tableGain;
-      shuffledCount += N;
+      shuffledCount += deals;
       table.lastShuffleGain = tableGain;
       table.lastTopHand = topPaid(tablePaid);
       table.earned += tableGain;
@@ -431,6 +459,14 @@ export class ShuffleEngine {
       table.lastBestHand = bestHand;
       table.lastBestCards = bestCards.length === 5 ? bestCards : table.lines[0]!.deck.cards.slice(0, 5);
       table.lastShuffleAt = now;
+    }
+
+    const lucky = luckyBonus(state, shuffledCount, totalGained);
+    if (lucky > 0) this._say('lucky', `♠ LUCKY 777 · +$${Math.round(lucky).toLocaleString('en-US')}`);
+    totalGained += lucky;
+    if (treat > 0) {
+      this._payBonus(treat);
+      this._say('royal', `♦ ROYAL TREATMENT · +$${Math.round(treat).toLocaleString('en-US')}`);
     }
 
     // Every table that played puts its share of the whole casino's pay in its jar.
@@ -445,7 +481,7 @@ export class ShuffleEngine {
     state.stats.totalShuffles += shuffledCount;
     addTrialScore(state, totalGained, trialHands);
     noteBonusShuffle(state, totalGained);
-    noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra, paidBy, !opts.silent);
+    noteShufflePay(state, totalGained, manual, comboMult, fortuneExtra, paidBy, !opts.silent || second);
 
     // Cross-line moment detection (mirror match, rainbow). Re-detect with
     // the full batch so we can spot cross-line patterns.
@@ -457,15 +493,27 @@ export class ShuffleEngine {
     // Update local leaderboards.
     this._updateLeaderboards();
 
+    // (Before the news goes out, so it's one number for both.)
+    const more = again ? this.shuffleAll({ silent: true, manual: true, second: comboMult }) : null;
     if (!opts.silent) {
       state.events.emit('shuffleBatch', {
-        totalGained,
-        lineCount: shuffledCount,
+        totalGained: totalGained + (more?.gained ?? 0),
+        lineCount: shuffledCount + (more?.decks ?? 0),
         manual,
         topHand: topPaid(paidBy),
       });
       state.markChanged();
     }
+    return { gained: totalGained, decks: shuffledCount };
+  }
+
+  /** Talents that land often only say so now and then. */
+  private readonly saidAt: Record<string, number> = {};
+  private _say(what: string, message: string): void {
+    const now = Date.now();
+    if (now - (this.saidAt[what] ?? 0) < 30_000) return;
+    this.saidAt[what] = now;
+    this.state.events.emit('toast', { message, variant: 'success' });
   }
 
   /** Shuffle one specific line (used for auto-shuffle staggering if desired). */
@@ -524,7 +572,7 @@ export class ShuffleEngine {
     line: LineState,
     comboMult: number,
     shuffleOpts: { applyConsumables?: boolean; table?: TableState; ctx?: TickContext; detectOpts?: DetectOptions } = {},
-  ): { bestHand: HandType; archived: ShuffleRecord | null; hands: ScoredHand[] } {
+  ): { bestHand: HandType; archived: ShuffleRecord | null; hands: ScoredHand[]; big: number } {
     const { state } = this;
     const applyConsumables = FEATURES.consumables && (shuffleOpts.applyConsumables ?? false);
     const table = shuffleOpts.table ?? state.activeTable;
@@ -629,7 +677,8 @@ export class ShuffleEngine {
     }
 
     // Rolling history for animation scaling
-    this.cashFlyHistory.push(line.lastScore);
+    // (All or Nothing's empty shuffles would drag the usual pay down to zero.)
+    if (line.lastScore > 0) this.cashFlyHistory.push(line.lastScore);
     if (this.cashFlyHistory.length > this.cashFlyHistoryMax) {
       this.cashFlyHistory.shift();
     }
@@ -768,7 +817,7 @@ export class ShuffleEngine {
       hands: outcome.hands,
     });
 
-    return { bestHand, archived: archived.record, hands: outcome.hands };
+    return { bestHand, archived: archived.record, hands: outcome.hands, big: outcome.detected.straightFlushes.length + outcome.detected.royalFlushes.length };
   }
 
   /** Fire batch (cross-line) moment detection after all lines have shuffled. */
@@ -986,7 +1035,7 @@ export class ShuffleEngine {
     const tiersBefore = { ...state.achievementTiers };
 
     // (Double Cash is for time played.)
-    const ctx: TickContext = { ...this._tickContext(), bonus: bonusPayMult(state) };
+    const ctx: TickContext = { ...this._tickContext(false), bonus: bonusPayMult(state) };
     /** Average pay per deck by table, dealt again only once an upgrade changes it. */
     const pays = new Map<number, { key: string; pay: number }>();
     const payPerDeck = (t: TableState): number => {
@@ -1012,12 +1061,12 @@ export class ShuffleEngine {
         time -= ticks * interval;
         // Skeleton Crew (challenge) keeps the other tables closed.
         const open = state.tables.filter((t) => !trialTableClosed(state, t.id));
-        const made = open.map((t) => payPerDeck(t) * t.lines.length * ticks);
+        const made = open.map((t) => payPerDeck(t) * t.lines.length * tablePace(state, t, false) * ticks);
         const total = made.reduce((a, b) => a + b, 0);
         const paid = Math.min(total, cashCap - out.earnings);
         out.uncapped += total;
         out.earnings += paid;
-        const dealt = ticks * open.reduce((n, t) => n + t.lines.length, 0);
+        const dealt = ticks * open.reduce((n, t) => n + t.lines.length * tablePace(state, t, false), 0);
         out.simulated += dealt;
         draws += bookDraws(state, dealt);
         state.cash += paid;
@@ -1069,14 +1118,14 @@ export class ShuffleEngine {
   /** What Auto-Shuffle makes in a minute, with every table as it is now. */
   autoPayPerMinute(): number {
     const { state } = this;
-    const ctx: TickContext = { ...this._tickContext(), bonus: bonusPayMult(state), rush: 1 };
+    const ctx: TickContext = { ...this._tickContext(false), bonus: bonusPayMult(state), rush: 1 };
     const each = state.tables.reduce((sum, t) => sum + this._samplePay(t, ctx, 0, 250) * t.lines.length, 0);
     return (each * 60_000) / baseIntervalMs(state);
   }
 
   /** What one deck on the first table pays, leaving out the luckiest few. */
   plainDeckPay(decks = 2_000): number {
-    const opts = this._detectOptions(this._tickContext(), this.state.tables[0]!, 1);
+    const opts = this._detectOptions(this._tickContext(false), this.state.tables[0]!, 1);
     const deck = new Deck();
     const pays: number[] = [];
     for (let i = 0; i < decks; i++) {

@@ -17,9 +17,11 @@ import { cornersIcon } from './fullFloor';
 import { formatMoney, formatShort, formatFull } from '../utils/format';
 import { h, setText } from '../utils/dom';
 import { autoIntervalMs, activeTrial, TRIALS, HAND_TRIAL_SHUFFLES, trialGoal, roman } from '../game/trials';
-import { rushActive, rushDurationMs, rushGrowing, rushMeter, rushMult, rushUnlocked } from '../game/rushHour';
+import { openHouse, openHouseMult, rushActive, rushDurationMs, rushGrowing, rushMeter, rushMult, rushUnlocked } from '../game/rushHour';
 import { andTables, openMoreTables, popularityLock, rushRuledOut } from '../game/mysteries';
 import { LESSONS } from '../game/floorManager';
+import type { HandType } from '../core/types';
+import { TALENT, overdueNow, ripplesOn } from '../game/talentFx';
 import { HudStrip, type StripNote, type StripNotes } from './HudStrip';
 import { hudIcon, type HudIcon } from './art/hudArt';
 import { MinuteRate } from './MinuteRate';
@@ -184,14 +186,16 @@ export class Hud {
     const now = Date.now();
     const rush = rushActive(state, now);
     const locked = !rushUnlocked(state) && !rush;
-    const meter = locked ? 0 : rush ? (state.rush.until - now) / rushDurationMs(state) : rushMeter(state, now);
+    const open = !rush && openHouse(state);
+    const meter = locked ? 0 : open ? 1 : rush ? (state.rush.until - now) / rushDurationMs(state) : rushMeter(state, now);
     // "??? AT 4 TABLES": what it is, then what it's waiting for.
     const lock = locked ? /^(\?+|POPULARITY) (.*)$/.exec(popularityLock(state, true)) : null;
-    set(this.rush, rush || (!locked && rushGrowing(now)),
-      lock ? lock[2]! : rush ? `${secsLeft(state.rush.until, now)}S` : `${Math.floor(meter * 100)}%`,
-      lock ? lock[1]! : rush ? 'RUSH HOUR' : 'POPULARITY',
+    set(this.rush, rush || open || (!locked && rushGrowing(now)),
+      lock ? lock[2]! : rush ? `${secsLeft(state.rush.until, now)}S` : open ? `×${openHouseMult(state).toFixed(2).replace(/\.?0+$/, '')}` : `${Math.floor(meter * 100)}%`,
+      lock ? lock[1]! : rush ? 'RUSH HOUR' : open ? 'OPEN HOUSE' : 'POPULARITY',
       locked
         ? rushRuledOut(state) ? 'Not in this run.' : `Open ${LESSONS.popularity} tables and the Floor Manager will unlock this.`
+        : open ? 'Open House: the crowd never goes home, so every table pays this much more all the time.'
         : 'Rush Hour: keep shuffling to fill the popularity meter. It stops 20 seconds after the last shuffle.');
     this.rush.el.classList.toggle('is-locked', locked);
     const p = `${Math.round(meter * 50) * 2}%`;
@@ -242,6 +246,17 @@ export class Hud {
     if (doubleCashOn(state)) {
       turns.push({ tone: 'gold', name: 'DOUBLE CASH', text: 'THE CASINO PAYS ×2', end: clock(state.bonus.doubleMs), pct: 1, tip: 'Won in a Bonus Run. It counts down while you play.' });
     }
+    // Talents on a clock: the hand that's overdue, and the jackpot's ripples.
+    if (ripplesOn(state, now)) {
+      turns.push({ tone: 'gold', name: 'RIPPLES', text: `EVERY TABLE PAYS ×${TALENT.rippleMult}`, end: clock(state.ripplesUntil - now), pct: (state.ripplesUntil - now) / TALENT.rippleMs });
+    }
+    const due = overdueNow(state, now);
+    if (due) {
+      turns.push({
+        tone: 'gold', name: 'OVERDUE', text: `${HAND_PLURAL[due.hand]!} ×${TALENT.overdueMult}`, end: `${secsLeft(due.until, now)}S`,
+        pct: (due.until - now) / TALENT.overdueMs, tip: 'Your Overdue talent: a different hand every minute.',
+      });
+    }
     const c = state.consumables;
     if (c.speedRunUntil > now) turns.push({ tone: 'gold', name: 'SPEED RUN', text: '', end: `${secsLeft(c.speedRunUntil, now)}S`, pct: 1 });
     if (c.hotStreakUntil > now) turns.push({ tone: 'gold', name: 'HOT STREAK', text: '', end: `${secsLeft(c.hotStreakUntil, now)}S`, pct: 1 });
@@ -272,6 +287,10 @@ export class Hud {
   }
 }
 
+const HAND_PLURAL: Partial<Record<HandType, string>> = {
+  'One Pair': 'PAIRS', 'Two Pair': 'TWO PAIRS', 'Three of a Kind': 'THREES', 'Straight': 'STRAIGHTS',
+  'Flush': 'FLUSHES', 'Full House': 'FULL HOUSES', 'Four of a Kind': 'FOURS',
+};
 const secsLeft = (until: number, now: number): number => Math.max(0, Math.ceil((until - now) / 1000));
 /** 3:05 */
 const clock = (ms: number): string => {

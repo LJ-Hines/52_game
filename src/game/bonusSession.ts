@@ -21,6 +21,7 @@ import {
 } from './bonusRun';
 import { collectionSize } from './dailyHands';
 import { allHandTypeCodes } from './handCollection';
+import { TALENTS_2027 } from './angelPrestige';
 import { TIP_JAR } from './floorManager';
 import { INTRO_IDS } from './intros';
 import { rollTarget, type LuckyCharm } from './luckyCharms';
@@ -47,6 +48,8 @@ const copy = (snap: StateSnapshot): StateSnapshot => JSON.parse(JSON.stringify(s
 /** Turn a copy of the real casino into a fresh one, as after a cash-out. */
 function makeFresh(s: GameState): void {
   for (const id of HEAD_STARTS) delete s.angel.levels[id];
+  // Goals were sized before the January 2027 talents, so those rest too.
+  for (const id of Object.keys(s.angel.levels)) if (TALENTS_2027.has(id)) delete s.angel.levels[id];
   s.angel.angelsBanked = 0;
   s.house.active = s.house.next = null;
   s.resetRun();

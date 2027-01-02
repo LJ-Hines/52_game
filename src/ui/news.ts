@@ -22,7 +22,7 @@ import { popupOn, onPopupChange } from '../game/popups';
 import { autoOn } from '../game/prestigePerks';
 import type { Purchases } from '../game/purchase';
 import { rushBonus, rushDurationMs } from '../game/rushHour';
-import { HOT } from '../game/floorManager';
+import { hotMult } from '../game/floorManager';
 import type { GameState } from '../game/state';
 import { TABLE_DECK_COUNT } from '../game/tables';
 import { BOUNTIES, BOUNTY_CHIPS } from '../game/bounties';
@@ -175,7 +175,7 @@ export function attachNews(state: GameState, purchases: Purchases, onGo: (to: De
     say({
       tag: 'HOT TABLE', tone: 'red', icon: '♨', rank: 4, go: 'SIT DOWN',
       text: `Table ${tableId} is hot!`,
-      sub: `Sit down now for ×${HOT.mult} payouts`,
+      sub: `Sit down now for ×${hotMult(state)} payouts`,
       to: { view: 'game', table: tableId },
       fresh: () => state.hotCall?.tableId === tableId && Date.now() < state.hotCall.until,
     });

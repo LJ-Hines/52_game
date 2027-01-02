@@ -23,9 +23,10 @@
  *
  * DOM-free: the floor and the table header read this state.
  */
-import { HOT_STREAK_PER_LEVEL } from './angelPrestige';
+import { HOT_STREAK_PER_LEVEL, perkLevel, stepTips } from './angelPrestige';
 import type { GameState, TableState } from './state';
 import { RUSH, rushActive } from './rushHour';
+import { doubleAct } from './talentFx';
 
 export const TIPS = {
   /** Dealing time it takes to fill a jar, at any speed. */
@@ -56,6 +57,7 @@ export const TIP_BONUS_PER_TIER = 0.1;
 export function tipRate(state: GameState): number {
   return Math.min(TIPS.share, TIPS.floorShare / Math.max(1, state.tables.length))
     * (1 + TIP_JAR.perLevel * state.shop.tipJarTier)
+    * stepTips(state.angel.levels)
     * (1 + TIP_BONUS_PER_TIER * (state.achievementTiers['tip_collector'] ?? 0));
 }
 export const tipPercent = (state: GameState): string => `${Math.round(tipRate(state) * 100)}%`;
@@ -70,7 +72,11 @@ export const HOT = {
   /** How long the bonus lasts once you sit down. */
   boostMs: 30_000,
   mult: 2,
+  /** With Double Act. */
+  doubleMult: 5,
 };
+/** What a hot table pays for this player. */
+export const hotMult = (state: GameState): number => (perkLevel(state.angel.levels, 'double_act') ? HOT.doubleMult : HOT.mult);
 
 /** How full a jar is, 0 to 1. */
 export const tipFill = (t: TableState): number => Math.min(1, t.tipMs / TIPS.fillMs);
@@ -143,8 +149,8 @@ export function trackHotSpree(state: GameState, now = Date.now()): void {
 }
 
 /** Payout multiplier from a claimed hot-table bonus. */
-export function tableBoost(t: TableState, now = Date.now()): number {
-  return t.boostUntil > now ? HOT.mult : 1;
+export function tableBoost(state: GameState, t: TableState, now = Date.now()): number {
+  return t.boostUntil > now ? hotMult(state) : 1;
 }
 
 /** Floor Manager lessons: the table count that triggers each one. */
@@ -186,7 +192,7 @@ export function tickFloorManager(state: GameState, now = Date.now()): void {
   // Hot Streak (platinum) shortens the wait between calls.
   const streak = 1 - HOT_STREAK_PER_LEVEL * Math.max(0, Math.min(5, state.angel.levels['hot_streak'] ?? 0));
   nextCallAt = now + HOT.callMs + (HOT.minGapMs + Math.random() * (HOT.maxGapMs - HOT.minGapMs)) * streak;
-  state.events.emit('toast', { message: `🔥 FLOOR MANAGER: "TABLE ${t.id} IS HOT!" Sit down within ${HOT.callMs / 1000}s for ×${HOT.mult}!`, variant: 'warn' });
+  state.events.emit('toast', { message: `🔥 FLOOR MANAGER: "TABLE ${t.id} IS HOT!" Sit down within ${HOT.callMs / 1000}s for ×${hotMult(state)}!`, variant: 'warn' });
   state.events.emit('hotTable', { phase: 'call', tableId: t.id });
   state.markChanged();
 }
@@ -200,7 +206,8 @@ export function claimHot(state: GameState, tableId: number, now = Date.now()): b
   const boost = hotBoostMs(state);
   t.boostUntil = now + boost;
   state.hotCall = null;
-  state.events.emit('toast', { message: `🔥 TABLE ${tableId} IS HOT · ×${HOT.mult} PAYOUTS FOR ${boost / 1000}s`, variant: 'success' });
+  const mate = doubleAct(state, tableId, now);
+  state.events.emit('toast', { message: `🔥 TABLE ${tableId} ${mate ? `AND TABLE ${mate} ARE` : 'IS'} HOT · ×${hotMult(state)} PAYOUTS FOR ${boost / 1000}s`, variant: 'success' });
   state.events.emit('hotTable', { phase: 'claim', tableId });
   state.markChanged();
   return true;
