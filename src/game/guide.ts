@@ -419,6 +419,12 @@ function steps(s: GameState): StepDef[] {
 
   finish(1);
   learnMoreTables(1);
+  const keepAuto = ANGEL_UPGRADES.head_start!;
+  talent('auto_talent', keepAuto, (st) => perkLevel(st.angel.levels, keepAuto.id) > 0, () => ({
+    text: `Learn ${keepAuto.name} in the Talent Ledger (${angelUpgradeCost(keepAuto, 0)} platinum chip)`,
+    hint: 'Auto-Shuffle comes on now, and every new run starts with it on. No need to buy it again.',
+    pct: 1, link: 'talents', talent: keepAuto.id,
+  }));
   const hands = ANGEL_UPGRADES.hand_upgrades!;
   talent('hand_talent', hands, (st) => handUpgradesOn(st), () => {
     const cost = angelUpgradeCost(hands, 0);
@@ -590,6 +596,7 @@ function rowName(s: GameState, id: string): [name: string, secretUntil: string |
     case 'floor_mgr': return ['Hire the Floor Manager', !staffKnown(s, 'floor') && 'Open Table 2 to find out'];
     case 'pit_boss': return ['Hire the Pit Boss', !staffKnown(s, 'pit') && 'Open Table 6 to find out'];
     case 'pit_win': return ['Finish a job for the Pit Boss', !staffKnown(s, 'pit') && 'Open Table 6 to find out'];
+    case 'auto_talent': return [`Talent: ${ANGEL_UPGRADES.head_start!.name}`, cash];
     case 'hand_talent': return [`Talent: ${ANGEL_UPGRADES.hand_upgrades!.name}`, cash];
     case 'table_talent': return [`Talent: ${ANGEL_UPGRADES.table_upgrades!.name}`, cash];
     case 'doubler': return ['Buy a payout upgrade', !payoutsKnown(s) && `Open Table ${payoutTables(s)} to find out`];

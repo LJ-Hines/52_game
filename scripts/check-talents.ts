@@ -31,7 +31,7 @@ const again = (s: GameState): { s: GameState; p: Purchases } => { const t = new 
 /** Learn whatever is affordable until nothing is. */
 const learn = (p: Purchases): void => { while (Object.keys(ANGEL_UPGRADES).some((id) => p.buyAngelUpgrade(id))) { /* again */ } };
 /** What the whole map costs. */
-const ALL = 474;
+const ALL = 472;
 const bank = (snap: any, n: number): void => { snap.angel = { angelsBanked: n, angelsLifetime: n, levels: {}, talentsPaid: 0, cashOuts: 9 }; };
 
 { // Everything learned, reset with an empty bank, learned again.
@@ -85,13 +85,15 @@ for (const [what, angel, refund] of [
   was = row(s); p.resetTalents(); shuffles(s);
   ok('a reset rests them and keeps the tiers', !handUpgradesOn(s) && row(s) === was);
 }
-{ // Tip Runs: 1 chip from More Tables 1, so it can be learned at the second cash-out.
+{ // Keep Auto-Shuffle: 1 chip from More Tables 1, so the second cash-out buys it. Tip Runs is right behind it.
   const { s, p } = load((x) => { bank(x, 1); x.angel.cashOuts = 1; });
-  ok('Tip Runs waits for More Tables', !p.canBuyAngelUpgrade('auto_tips').ok && !!p.canBuyAngelUpgrade('auto_tips').locked);
+  ok('Keep Auto-Shuffle waits for More Tables', !p.canBuyAngelUpgrade('head_start').ok && !!p.canBuyAngelUpgrade('head_start').locked);
   p.buyAngelUpgrade('more_tables');
-  ok('the first chip is gone on More Tables', !p.canBuyAngelUpgrade('auto_tips').locked && !p.canBuyAngelUpgrade('auto_tips').ok);
+  ok('the first chip is gone on More Tables', !p.canBuyAngelUpgrade('head_start').locked && !p.canBuyAngelUpgrade('head_start').ok && !!p.canBuyAngelUpgrade('auto_tips').locked);
   s.angel.cashOuts = 2; s.angel.angelsBanked = 1;
-  ok('the second cash-out buys Tip Runs', p.buyAngelUpgrade('auto_tips') && autoOn(s, 'tips') && s.angel.angelsBanked === 0);
+  ok('the second cash-out buys Keep Auto-Shuffle', p.buyAngelUpgrade('head_start') && s.angel.angelsBanked === 0);
+  s.angel.angelsBanked = 1;
+  ok('and one more chip Tip Runs', p.buyAngelUpgrade('auto_tips') && autoOn(s, 'tips') && s.angel.angelsBanked === 0);
   s.staff.floor = true;
   for (const t of s.tables) { t.tips = 1000; t.tipMs = TIPS.fillMs; }
   const full = s.tables.filter(tipsFull).length;

@@ -52,7 +52,7 @@ export interface AngelUpgradeDef {
 // ── Run head starts and casino perks (bought with platinum) ──────────────
 /** Seed Money: cash each run starts with, by level. */
 export const SEED_MONEY = [0, 250e3, 5e6, 100e6, 2.5e9, 50e9] as const;
-/** Head Start: extra decks every new table opens with, by level (LV1 keeps Auto-Shuffle). */
+/** Keep Auto-Shuffle: extra decks every new table opens with, by level (LV1 keeps Auto-Shuffle). */
 export const HEAD_START_DECKS = [0, 0, 10, 25, 51] as const;
 /** Jackpot Seed: share of last run's biggest jackpot the next run starts with, per level. */
 export const JACKPOT_SEED_PER_LEVEL = 0.15;
@@ -80,7 +80,7 @@ const money = (n: number): string => n >= 1e9 ? `$${+(n / 1e9).toFixed(1)}B` : n
  * More Tables is in the middle and open from the start. It paces the floor over
  * the first runs: 6 tables, then 8, then 10 (where the Casino Manager applies),
  * then all 12, one level per cash-out at the most. Its first level opens the way
- * into Hearts (Tip Runs), its second the other three suits. After that any talent
+ * into Hearts (Keep Auto-Shuffle, with Tip Runs right behind it), its second the other three suits. After that any talent
  * next to one the player has can be learned. Ids are what saves store, so keep them.
  *
  *   SPADES    hands, speed and the player's own shuffling
@@ -199,10 +199,12 @@ const CARDS: Record<string, AngelUpgradeDef> = {
     describe: (l) => `Floor Manager at ${l ? '1 table' : '2 tables'} · Pit Boss at ${6 - l} tables`,
   },
   head_start: {
-    id: 'head_start', name: 'Head Start', icon: '▶',
-    desc: 'LV1 keeps Auto-Shuffle through cash-outs. Each level after that opens every new table with more decks already on it.',
-    maxLevel: 4, baseCost: 1, costMult: 1, costs: [3, 2, 2, 3],
-    describe: (l) => l === 0 ? 'Auto-Shuffle resets each run' : l === 1 ? 'Auto-Shuffle kept' : `Auto-Shuffle kept · tables open with ${HEAD_START_DECKS[l]! + 1} decks`,
+    id: 'head_start', name: 'Keep Auto-Shuffle', icon: '▶',
+    // Jan 2027: was Head Start, 3 chips in Clubs. Beside More Tables now, so the
+    // floor deals by itself right after a cash-out from early on.
+    desc: 'Auto-Shuffle comes on for free and stays on through every cash-out. Each level after the first opens new tables with more decks on them.',
+    maxLevel: 4, baseCost: 1, costMult: 1, costs: [1, 2, 2, 3],
+    describe: (l) => l === 0 ? 'Auto-Shuffle resets each run' : l === 1 ? 'Auto-Shuffle kept' : `Kept, and tables open with ${HEAD_START_DECKS[l]! + 1} decks`,
   },
   auto_tips: {
     id: 'auto_tips', name: 'Automation: Tip Runs', icon: '⛁',
@@ -238,7 +240,7 @@ const CARDS: Record<string, AngelUpgradeDef> = {
   },
   auto_upgrades: {
     id: 'auto_upgrades', name: 'Automation: Renovations', icon: '⬆',
-    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, plus any extra decks from Head Start. LV2 keeps it going while you are away.',
+    desc: 'Upgrades a full table (52 decks) when it costs half your cash or less, making it the same type as last time, or matching its payout upgrade the first time. The table restarts at 1 deck, plus any extra decks your tables open with. LV2 keeps it going while you are away.',
     maxLevel: 2, baseCost: 1, costMult: 1, costs: [3, 3],
     describe: (l) => l ? `Full tables upgrade themselves${awayNote(l)}` : 'You upgrade full tables',
   },
@@ -361,7 +363,7 @@ export const stepTips = (levels: Record<string, number>): number => 1 + STEP_FX.
 
 const ROOT = 'more_tables';
 /** Levels of More Tables that open the way from it into each suit. */
-export const ROOT_OPENS: Readonly<Record<string, number>> = { auto_tips: 1, table_upgrades: 2, house_edge: 2, hand_upgrades: 2 };
+export const ROOT_OPENS: Readonly<Record<string, number>> = { head_start: 1, table_upgrades: 2, house_edge: 2, hand_upgrades: 2 };
 
 /** Is a talent open to buy from (ignoring its price)? It is next to one the player
  *  has, or the player has it already: saves from before the map may hold some

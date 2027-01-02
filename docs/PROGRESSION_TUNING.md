@@ -1401,3 +1401,25 @@ Open House and 45 in The Boutique; with only the old talents (`ALL=old`) 58 to 6
 
 The Boutique first paid x2 and dealt at the normal speed. Late runs took 2.3 h, as 6 tables find hands at half the
 speed of 12. Now its tables deal twice as fast instead.
+
+## v44: Keep Auto-Shuffle beside More Tables (Jan 2027)
+
+Head Start is now Keep Auto-Shuffle: the ace of Hearts, opened by More Tables 1, with level 1 at 1 chip (was 3, behind
+Table Upgrades). Learning it also switches Auto-Shuffle on in the current run. Tip Runs sits right behind it, and Hot
+Streak took its old place in Clubs. The map costs 472 chips.
+
+Chips to the first level of each automation talent, from nothing by the cheapest way:
+
+| | Before | Now |
+|---|---:|---:|
+| Keep Auto-Shuffle | 9 | 2 |
+| Tip Runs | 2 | 3 |
+| Pit Boss Runs | 10 | 10 |
+| Deck Buyer | 11 | 11 |
+| Shop Steward | 19 | 19 |
+| Renovations | 20 | 20 |
+| Floor Expansion | 22 | 20 |
+
+Same bot as v43, one playthrough each: learning it second, before More Tables 2, leaves runs 1 to 11 the same length to
+within 0.2 h. The second cash-out came at 6.2 h (6.1 h before), with 4 chips earned in all by then, 8 by 9 h, 12 by 11 h,
+17 by 13 h and 22 by 14.7 h.

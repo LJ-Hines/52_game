@@ -64,8 +64,8 @@ const DRAW: Record<string, (p: Pen) => void> = {
     p.sprite((q) => { q.line(19, 6, 12, 15, C.red, 3); q.rect(11, 17, 2, 2, C.goldHi); q.rect(19, 5, 3, 3, C.gold); });
   },
   head_start: (p) => p.sprite((q) => {
-    q.rect(5, 2, 2, 20, C.woodHi);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) q.rect(7 + x * 3, 3 + y * 3, 3, 3, (x + y) % 2 ? C.cream : C.steelDk);
+    q.rect(3, 3, 11, 15, C.steelDk); q.rect(5, 2, 11, 15, C.cream); q.rect(7, 4, 3, 3, C.red);
+    q.poly([[11, 8], [22, 15], [11, 22]], C.goldDk); q.poly([[12, 10], [20, 15], [12, 20]], C.goldHi);
   }),
   marketing: (p) => p.sprite((q) => {
     q.poly([[2, 5], [7, 11], [12, 3], [13, 3], [18, 11], [23, 5], [21, 17], [4, 17]], C.gold);
