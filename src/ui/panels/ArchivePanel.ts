@@ -6,7 +6,7 @@
  * every ☆, and BEST LINE lays out the highest-scoring single line ever.
  *
  * Each card shows: best hand, score tag, deck, time, a ☆ bookmark (keeps
- * the entry safe from eviction) and VIEW, which opens the 52-card modal.
+ * the entry safe from eviction) and VIEW, which opens the 52-card window (DeckView.ts).
  */
 
 import { GameState } from '../../game/state';
@@ -18,16 +18,17 @@ import {
   toggleBookmark,
   toggleShownHand,
 } from '../../game/uniqueShuffle';
-import { h, clearNode } from '../../utils/dom';
+import { h } from '../../utils/dom';
 import { PaneFront, shelf, segmented, liveRender, compactCards, cardInfo } from '../paneKit';
 import { tagBox } from '../tagBox';
 import { vaultArt } from '../art/cardArt';
 import { phonePager } from '../phonePager';
 import { handColor } from '../handColors';
+import { dealtAt, deckLayout, openShuffleModal } from '../DeckView';
 import { formatMoney, formatShort } from '../../utils/format';
 import { Card } from '../../core/Card';
 import { HandDetector } from '../../core/HandDetector';
-import type { ScoredHand, HandType } from '../../core/types';
+import type { HandType } from '../../core/types';
 
 type ArchiveFilter = 'all' | 'best' | 'bookmarked' | 'moments' | 'recent';
 
@@ -117,7 +118,6 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   }
 
   function recordCard(rec: ShuffleRecord): HTMLElement {
-    const date = new Date(rec.ts);
     return h('article', {
       class: 'fx-prod fx-prod--wide' + (rec.bookmarked ? ' is-pinned' : ''),
       dataset: { hash: rec.hash },
@@ -136,7 +136,7 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
       ),
       cardInfo(rec.bestHand,
         rec.momentId ? h('p', { class: 'fx-prod__effect' }, rec.momentId.replace(/_/g, ' ')) : null,
-        h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${date.toLocaleString()}`)),
+        h('p', { class: 'fx-prod__desc' }, `Deck ${rec.lineId + 1} · ${dealtAt(rec)}`)),
       h('button', { class: 'fx-prod__act', type: 'button', dataset: { view: rec.hash } },
         h('b', {}, 'VIEW'), h('span', {}, 'all 52 cards')),
     );
@@ -151,19 +151,19 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
         h('b', {}, 'NO BEST LINE YET'),
         h('span', {}, 'Your highest-scoring line from a single shuffle will be laid out here.'));
     }
-    const { deckRow, legend } = deckLayout(rec, false);
+    const { deck, hands } = deckLayout(rec);
     return shelf({
       slug: 'bestline',
       title: 'Best Line Ever',
       layout: 'free',
       body: tagBox('ONE LINE, ONE SHUFFLE', 'gold', h('div', { class: 'fx-bestline' },
         h('b', { class: 'fx-bestline__score' }, `+${formatMoney(rec.score)}`),
-        h('p', { class: 'fx-bestline__what' }, `Best hand: ${rec.bestHand} · Deck ${rec.lineId + 1} · ${new Date(rec.ts).toLocaleString()}`),
+        h('p', { class: 'fx-bestline__what' }, h('span', {}, 'Best hand: '), `${rec.bestHand} · Deck ${rec.lineId + 1} · ${dealtAt(rec)}`),
         // Older saves kept the record score but not always its cards.
         rec.score < a.bestScore
           ? h('p', { class: 'fx-bestline__note' }, `Your record is +${formatMoney(a.bestScore)}, but its cards weren't saved back then. This is the best line still on file.`)
           : null,
-        deckRow, legend)),
+        deck, hands)),
     });
   }
 
@@ -240,7 +240,10 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
     const v = t.closest<HTMLElement>('[data-view]');
     if (v) {
       const rec = state.shuffleArchive.records.find((r) => r.hash === v.dataset.view);
-      if (rec) openShuffleModal(rec);
+      if (rec) {
+        const emblem = HAND_EMBLEM[rec.bestHand] ?? '·';
+        openShuffleModal(rec, emblem, vaultArt(rec.hash, rec.bestHand, winningCards(rec), emblem)[0] ?? null);
+      }
     }
   });
 
@@ -248,186 +251,6 @@ export function ArchivePanel({ state }: Deps): HTMLElement {
   const pager = phonePager(root, { id: 'archive', shelves: {} });
   (root as { __cleanup?: () => void }).__cleanup = () => { view.off(); offCompact(); pager.off(); };
   return root;
-}
-
-/** The full 52-card layout as a single row with scoring hands highlighted,
- *  and a legend of those hands. Detection is re-run on the decoded deck so we can
- *  display the same colour-coded windows the player would have seen
- *  during the shuffle itself.
- *
- *  Interaction: clicking a legend chip isolates that hand on the deck —
- *  the matching cards stay full-colour, everything else dims. Click again
- *  (or press the "Show all" chip) to clear.
- *
- *  `scores` prints each hand's base value, before the player's upgrades. */
-function deckLayout(rec: ShuffleRecord, scores: boolean): { deckRow: HTMLElement; legend: HTMLElement } {
-  const decoded = decodeDeck(rec.encoded);
-  const cards = decoded.map((c) => new Card(c.suit, c.rank));
-
-  // Re-detect with neutral options so the hand windows match raw shapes.
-  // (We don't restore the player's exact upgrades — the visual is "what
-  // hands does this deck contain", which is the natural read.)
-  const detector = new HandDetector();
-  const outcome = detector.detect(cards);
-  const hands = outcome.hands;
-
-  // Build a map: cardIndex → { handType, isFirst, handStart }. We use the
-  // hand's `start` as a stable id for selection (each scored hand has a
-  // unique start position).
-  const cardHandInfo = new Map<number, { hand: ScoredHand; isFirst: boolean }>();
-  for (const hand of hands) {
-    for (let k = hand.start; k < hand.start + hand.cardCount; k++) {
-      cardHandInfo.set(k, { hand, isFirst: k === hand.start });
-    }
-  }
-
-  /** Currently isolated hand by start position; null = show all. */
-  let selectedHandStart: number | null = null;
-
-  // Card row — 52 columns. Each scored card gets a `data-hand-start` so
-  // we can flip a single class on the row to drive the isolation effect.
-  const deckRow = h('div', { class: 'archive-deck-row archive-deck-row--single' },
-    ...cards.map((c, i) => {
-      const info = cardHandInfo.get(i);
-      const handClass = info ? ` archive-deck-card--scored archive-deck-card--${slugifyHand(info.hand.type)}` : '';
-      const firstClass = info?.isFirst ? ' archive-deck-card--lead' : '';
-      const colorClass = c.suit === 'Hearts' || c.suit === 'Diamonds' ? 'red' : 'black';
-      const tooltipParts = [
-        `${c.rank}${suitSym(c.suit)}  ·  pos ${i + 1}`,
-        info ? `Part of ${info.hand.type}${scores ? `  +${formatMoney(info.hand.score)}` : ''}` : null,
-      ].filter(Boolean);
-      return h('div', {
-        class: `archive-deck-card archive-deck-card--${colorClass}${handClass}${firstClass}`,
-        title: tooltipParts.join('\n'),
-        dataset: info ? { handStart: String(info.hand.start) } : {},
-      },
-        h('span', { class: 'archive-deck-card__r' }, c.rank),
-        h('span', { class: 'archive-deck-card__s' }, suitSym(c.suit)),
-        info?.isFirst
-          ? h('span', { class: 'archive-deck-card__tag' }, shortHand(info.hand.type))
-          : null,
-      );
-    }),
-  );
-
-  // Legend — distinct hands found, sorted by score. Each chip is now an
-  // interactive button that toggles isolation for its hand.
-  const legendEntries = [...hands].sort((a, b) => b.score - a.score);
-
-  function setSelected(start: number | null): void {
-    selectedHandStart = start;
-    if (start === null) {
-      deckRow.classList.remove('is-isolated');
-    } else {
-      deckRow.classList.add('is-isolated');
-    }
-    // Update card highlight classes
-    deckRow.querySelectorAll<HTMLElement>('.archive-deck-card').forEach((el) => {
-      const ds = el.dataset.handStart;
-      const matches = start !== null && ds !== undefined && Number(ds) === start;
-      el.classList.toggle('is-current-hand', matches);
-    });
-    // Update legend chips
-    legendChips.forEach((chip) => {
-      const cs = chip.dataset.handStart;
-      const isMe = cs !== undefined && start !== null && Number(cs) === start;
-      chip.classList.toggle('is-active', isMe);
-    });
-    // Reveal / hide the "Show all" reset
-    if (resetChip) resetChip.classList.toggle('is-visible', start !== null);
-  }
-
-  const legendChips: HTMLButtonElement[] = [];
-  let resetChip: HTMLButtonElement | null = null;
-
-  let legend: HTMLElement;
-  if (legendEntries.length > 0) {
-    resetChip = h('button', {
-      class: 'archive-legend__item archive-legend__item--reset',
-      type: 'button',
-      onClick: () => setSelected(null),
-      title: 'Clear hand selection',
-    },
-      h('span', { class: 'archive-legend__chip archive-legend__chip--reset' }, '✕'),
-      h('span', { class: 'archive-legend__name' }, 'Show all'),
-    ) as HTMLButtonElement;
-
-    const items = legendEntries.map((hand) => {
-      const btn = h('button', {
-        class: `archive-legend__item archive-legend__item--${slugifyHand(hand.type)}`,
-        type: 'button',
-        dataset: { handStart: String(hand.start) },
-        title: `Click to isolate this hand on the deck (positions ${hand.start + 1}–${hand.start + hand.cardCount})`,
-        onClick: () => {
-          if (selectedHandStart === hand.start) setSelected(null);
-          else setSelected(hand.start);
-        },
-      },
-        h('span', { class: 'archive-legend__chip' }),
-        h('span', { class: 'archive-legend__name' }, hand.type),
-        scores ? h('span', { class: 'archive-legend__score' }, `+${formatMoney(hand.score)}`) : null,
-      ) as HTMLButtonElement;
-      legendChips.push(btn);
-      return btn;
-    });
-
-    legend = h('div', { class: 'archive-legend' }, resetChip, ...items);
-  } else {
-    legend = h('p', { class: 'muted archive-legend--empty' }, 'No scoring hands in this layout.');
-  }
-
-  return { deckRow, legend };
-}
-
-/** Modal showing one saved shuffle in full. */
-function openShuffleModal(rec: ShuffleRecord): void {
-  const { deckRow, legend } = deckLayout(rec, true);
-  const backdrop = h('div', { class: 'modal-backdrop modal-backdrop--archive' });
-  const modal = h('div', { class: 'modal modal--archive' },
-    h('div', { class: 'archive-modal-header' },
-      h('h3', {},
-        rec.bestHand,
-        '  ·  ',
-        `+${formatMoney(rec.score)}`,
-        '  ·  ',
-        `Line ${rec.lineId + 1}`,
-      ),
-      h('p', { class: 'muted' }, new Date(rec.ts).toLocaleString()),
-    ),
-    deckRow,
-    legend,
-    h('div', { class: 'modal__actions' },
-      h('button', {
-        class: 'secondary',
-        onClick: async () => {
-          try {
-            await navigator.clipboard.writeText(rec.encoded);
-            (document.querySelector('.modal-backdrop--archive') as HTMLElement)?.remove();
-          } catch {
-            prompt('Shuffle code:', rec.encoded);
-          }
-        },
-      }, 'Copy code'),
-      h('button', {
-        class: 'primary',
-        onClick: () => backdrop.remove(),
-      }, 'Close'),
-    ),
-  );
-  backdrop.appendChild(modal);
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) backdrop.remove();
-  });
-  document.body.appendChild(backdrop);
-  void clearNode;
-}
-
-function suitSym(s: string): string {
-  return s === 'Spades' ? '♠' : s === 'Hearts' ? '♥' : s === 'Diamonds' ? '♦' : '♣';
-}
-
-function slugifyHand(t: HandType): string {
-  return t.toLowerCase().replace(/\s+/g, '-');
 }
 
 function shortHand(t: HandType): string {
